@@ -13,4 +13,8 @@ assert.equal(await dom.window.AHDocxText(asFile(zipSync({'word/document.xml':doc
 await assert.rejects(dom.window.AHDocxText(asFile(zipSync({'word/document.xml':doc('x'.repeat(1100000))}))),/too (large|much)/i);
 await assert.rejects(dom.window.AHDocxText(asFile(zipSync({'other.xml':doc('missing')}))),/not found/i);
 await assert.rejects(dom.window.AHDocxText({name:'x.docx',size:3*1024*1024}),/no larger/i);
+const large=zipSync({'word/document.xml':doc('Large document preview'),'extra.bin':new Uint8Array(2*1024*1024)},{level:0});
+assert.ok(large.length>2*1024*1024);
+assert.equal(await dom.window.AHDocxText(asFile(large),{maxFileBytes:10*1024*1024,maxXmlBytes:4*1024*1024,maxChars:200000}),'Large document preview');
+await assert.rejects(dom.window.AHDocxText({name:'x.docx',size:11*1024*1024},{maxFileBytes:20*1024*1024}),/no larger than 10 MB/i);
 console.log('PASS Word import extracts plain text and rejects oversize or missing document content');

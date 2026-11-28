@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+
+const source=readFileSync('frontend/js/pages/admin-dashboard.js','utf8');
+const match=source.match(/const navf=([^\n]+);\r?\n/);
+assert.ok(match,'administrator navigation policy exists');
+const NAV2=[['overview','Overview',()=>true],['apps','Applications',()=>true],['documents','Documents',()=>true]];
+const D={roles:[{code:'hr',is_system:false,dashboard_modules:['applications']}],hiddenTabs:['admin.documents'],tabSettingsReady:true};
+const build=new Function('D','me','isAdmin','NAV2','moduleForNav','return '+match[1]);
+const visible=build(D,{role:'hr'},false,NAV2,{apps:'applications',documents:'applications'});
+assert.deepEqual(visible().map(row=>row[0]),['overview','apps']);
+D.tabSettingsReady=false;
+assert.deepEqual(visible().map(row=>row[0]),['overview'],'navigation fails closed if saved tab settings cannot load');
+assert.deepEqual(build(D,{role:'administrator'},true,NAV2,{apps:'applications',documents:'applications'})().map(row=>row[0]),['overview','apps','documents'],'super administrator retains protected access');
+console.log('PASS role-specific administrator tabs and fail-closed navigation');

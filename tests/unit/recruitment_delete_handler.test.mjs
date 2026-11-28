@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { transform } from 'esbuild';
+
+const source=readFileSync(new URL('../../supabase/functions/recruitment-delete/index.ts',import.meta.url),'utf8');
+const compiled=await transform(source,{loader:'ts',format:'esm',target:'es2022'});
+const code=compiled.code.replace(/^import .*?;\s*/gm,'');
+let handler,state;
+const reset=()=>state={actor:true,approvalError:null,status:'approved',paths:['guest/example/cv.pdf'],storageError:false,finalizeError:false,calls:[]};
+const requestId='11111111-1111-4111-8111-111111111111';
+const userClient={rpc:async(name,args)=>{state.calls.push([name,args]);return state.approvalError?{error:{message:state.approvalError}}:{data:{status:state.status,paths:state.paths}};}};
+const serviceClient={storage:{from:bucket=>({remove:async paths=>{state.calls.push(['remove',bucket,paths]);return state.storageError?{error:{message:'unavailable'}}:{data:[]};}})},rpc:async(name,args)=>{state.calls.push([name,args]);return state.finalizeError?{error:{message:'unavailable'}}:{data:{ok:true,status:'completed'}};}};
+const json=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{'content-type':'application/json'}});
+new Function('createClient','admin','json','safe','userFrom','Deno',code)(()=>userClient,()=>serviceClient,json,fn=>fn,async()=>state.actor?{id:'admin'}:null,{env:{get:()=> 'example'},serve:fn=>handler=fn});
+const request=()=>new Request('https://example.test',{method:'POST',headers:{authorization:'Bearer test','content-type':'application/json'},body:JSON.stringify({request_id:requestId})});
+
+reset();state.actor=false;let response=await handler(request());
+assert.equal(response.status,401);assert.equal(state.calls.length,0);
+reset();state.approvalError='Super administrator access required';response=await handler(request());
+assert.equal(response.status,403);assert.equal(state.calls.some(call=>call[0]==='remove'),false);
+reset();state.approvalError='This application has documents shared with another application; contact an administrator';response=await handler(request());
+assert.equal(response.status,409);assert.equal(state.calls.some(call=>call[0]==='remove'),false);
+reset();state.storageError=true;response=await handler(request());
+assert.equal(response.status,503);assert.equal(state.calls.some(call=>call[0]==='recruitment_finalize_deletion'),false);
+reset();state.finalizeError=true;response=await handler(request());
+assert.equal(response.status,503);assert.deepEqual(state.calls.map(call=>call[0]),['recruitment_approve_deletion','remove','recruitment_finalize_deletion']);
+state.finalizeError=false;state.calls=[];response=await handler(request());
+assert.equal(response.status,200);assert.equal((await response.json()).status,'completed');assert.deepEqual(state.calls.map(call=>call[0]),['recruitment_approve_deletion','remove','recruitment_finalize_deletion']);
+reset();state.status='completed';response=await handler(request());
+assert.equal(response.status,200);assert.deepEqual(state.calls.map(call=>call[0]),['recruitment_approve_deletion']);
+reset();state.paths=[];response=await handler(request());
+assert.equal(response.status,200);assert.deepEqual(state.calls.map(call=>call[0]),['recruitment_approve_deletion','recruitment_finalize_deletion']);
+console.log('PASS recruitment deletion: authorization, shared files, cleanup failure, retry and completion');

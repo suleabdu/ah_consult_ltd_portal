@@ -4,7 +4,7 @@ import { transform } from 'esbuild';
 
 const source = readFileSync(new URL('../../supabase/functions/recruitment-apply/index.ts', import.meta.url), 'utf8');
 const compiled = await transform(source, { loader:'ts', format:'esm', target:'es2022' });
-const code = compiled.code.replace(/^import .*?;\s*/m, '');
+const code = compiled.code.replace(/^import .*?;\s*/gm, '');
 const vacancy = '00000000-0000-4000-8000-000000000001';
 const submission = '00000000-0000-4000-8000-000000000002';
 let handler, state;
@@ -21,7 +21,7 @@ const db={
   storage:{from:()=>({upload:async(path)=>{state.uploads.push(path);return {data:{path}}},remove:async(paths)=>{state.removed.push(...paths);return {data:[]}}})}
 };
 const json=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{'content-type':'application/json'}});
-new Function('admin','clientIp','json','safe','Deno',code)(()=>db,()=> '203.0.113.1',json,fn=>fn,{serve:fn=>handler=fn});
+new Function('admin','clientIp','json','safe','normalizeWhatsAppE164','Deno',code)(()=>db,()=> '203.0.113.1',json,fn=>fn,phone=>/^\+\d{8,15}$/.test(phone)?phone:null,{serve:fn=>handler=fn});
 
 function request(overrides={},file=new File(['%PDF-1.7 example'],'cv.pdf',{type:'application/pdf'})) {
   const form=new FormData();

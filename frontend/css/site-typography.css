@@ -21,8 +21,10 @@ body.ahds.v18 main h1 { font-size: clamp(1.4rem, 2vw, 1.8rem) !important; }
 body.ahds.v18 main h2 { font-size: 1.25rem !important; }
 body.ahds.v18 main h3 { font-size: 1rem !important; }
 body.ahds.v18 .wrap > .hero h1 { font-size: clamp(1.55rem, 2.8vw, 2.2rem) !important; }
+body.ahds.v18 #auth .hero h1 { font-size: clamp(1.55rem, 2.8vw, 2.2rem) !important; }
+body.ahds.v18 #auth .authbox h2, body.ahds.v18 .wrap > .side h2 { font-size: 1.4rem !important; }
 
 /* Keep form text readable and prevent automatic mobile form zoom. */
 @media (max-width: 767px) {
-  body :is(input:not([type=checkbox]):not([type=radio]),select,textarea) { font-size: 16px !important; }
+  body :is(input:not([type=checkbox]):not([type=radio]),select,textarea), body.ahds.v18 :is(input:not([type=checkbox]):not([type=radio]),select,textarea) { font-size: 16px !important; }
 }

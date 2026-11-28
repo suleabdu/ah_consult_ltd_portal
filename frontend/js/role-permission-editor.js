@@ -14,9 +14,11 @@
   ['Recruitment · vacancies',[
    ['recruitment.vacancy.create','Create vacancies'],['recruitment.vacancy.edit','Edit vacancies'],['recruitment.vacancy.delete','Delete vacancies'],['recruitment.vacancy.publish','Publish vacancies']]],
   ['Recruitment · questions and applications',[
-   ['recruitment.question.create','Create questions'],['recruitment.question.edit','Edit questions'],['recruitment.question.delete','Delete questions'],['recruitment.question.copy','Copy questions'],['recruitment.application.request_deletion','Request application deletion']]],
+   ['recruitment.question.create','Create questions'],['recruitment.question.edit','Edit questions'],['recruitment.question.delete','Delete questions'],['recruitment.question.copy','Copy questions'],['recruitment.application.shortlist','Shortlist applicants for interview'],['recruitment.application.reject','Reject applicants'],['recruitment.application.request_deletion','Request application deletion']]],
   ['Recruitment · applicant feedback',[
    ['recruitment.feedback.email','Send applicant email feedback'],['recruitment.feedback.whatsapp','Send applicant WhatsApp feedback']]],
+  ['People & development',[
+   ['hr.activity.create','Create activities and courses'],['hr.activity.edit','Edit activities and courses'],['hr.activity.delete','Delete activities and courses'],['hr.activity.email_team','Email the team']]],
   ['Governance · team',[
    ['governance.team.approve','Approve staff'],['governance.team.reject','Reject staff'],['governance.team.suspend','Suspend staff'],['governance.team.restore_pending','Return staff to pending'],['governance.team.assign_role','Assign staff roles']]],
   ['Governance · roles',[
