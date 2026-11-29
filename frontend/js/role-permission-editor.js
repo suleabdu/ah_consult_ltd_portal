@@ -46,6 +46,22 @@
   ['HR · people & development', [['hr.activities','Activities & refresher courses'],['hr.email','Email the team']]],
   ['HR · governance & system', [['hr.team','Team access'],['hr.roles','Roles & permissions'],['hr.invite','Invite staff'],['hr.audit','Audit trail'],['hr.health','System health']]]
  ];
+ // Only map tabs whose current navigation policy can expose them. This list
+ // controls presentation and never adds a module or bypasses server checks.
+ function tabsForModule(module,level,role){
+  if(level!=='read'&&level!=='write')return [];
+  const write=level==='write',adminWorkspace=role!=='tutor';
+  const mapping={
+   applications:[...(adminWorkspace?['admin.apps','admin.documents','admin.deferments']:[]),...(role==='registrar'&&write?['admin.bulkImport']:[])],
+   payments:adminWorkspace?['admin.payments',...((write||role==='registrar'||role==='academic')?['admin.enrolment']:[])]:[],
+   intakes:adminWorkspace?['admin.intakes']:[],courses:adminWorkspace?['admin.courses']:[],lecturers:adminWorkspace?['admin.lecturers']:[],
+   media:adminWorkspace&&write?['admin.media']:[],website_settings:role==='operations'&&write?['admin.site']:[],
+   recruitment:['hr.vacancies','hr.applications'],hr_activities:['hr.activities',...(write?['hr.email']:[])],
+   governance_team:['hr.team'],governance_roles:['hr.roles'],governance_user_invite:role==='hr'&&write?['hr.invite']:[],
+   governance_audit:[...(adminWorkspace?['admin.audit']:[]),'hr.audit'],governance_health:[...(adminWorkspace?['admin.health']:[]),'hr.health']
+  };
+  return mapping[module]||[];
+ }
  const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  function mount(root,modules,permissionRows,role){
   const byId=new Map(modules.map(module=>[module[0],module]));
@@ -70,7 +86,10 @@
   groups.querySelectorAll('[data-role-group]').forEach(input=>input.onchange=()=>setGroup(Number(input.dataset.roleGroup),input.checked));
   groups.querySelectorAll('[data-role-group-clear]').forEach(button=>button.onclick=()=>setGroup(Number(button.dataset.roleGroupClear),false));
   renderRows();updateAddButtons();
-  return {value:()=>({permissions:Object.fromEntries(modules.map(([id])=>[id,state[id].level])),modules:modules.filter(([id])=>state[id].shown).map(([id])=>id)})};
+  return {
+   value:()=>({permissions:Object.fromEntries(modules.map(([id])=>[id,state[id].level])),modules:modules.filter(([id])=>state[id].shown).map(([id])=>id)}),
+   show:id=>{if(state[id]&&state[id].level!=='none'){state[id].shown=true;renderRows();updateAddButtons();}}
+  };
  }
  function mountActions(root,deniedActions){
   const denied=new Set(Array.isArray(deniedActions)?deniedActions:[]);
@@ -80,9 +99,16 @@
  }
  function mountTabs(root,hiddenTabs){
   const hidden=new Set(Array.isArray(hiddenTabs)?hiddenTabs:[]);
+  // Preserve an administrator's explicit choice made in this editing session.
+  const touched=new Set();
   root.innerHTML=`<section class="role-action-settings"><h4>Dashboard tab visibility</h4><p class="sub">Choose which tabs appear as available within each group. This changes navigation only; access still requires the applicable permission area and server-side task rules. Unchecked tabs remain visible as locked where their group is available. Some Admin tabs remain protected to super administrators or designated roles.</p>${TABS.map(([group,tabs],index)=>`<details><summary>${esc(group)}</summary><div class="role-group-controls"><label><input type="checkbox" data-tab-group="${index}"> Select all tabs</label><button type="button" class="btn s g" data-tab-clear="${index}">Deselect all</button></div><div class="role-action-list" data-tab-list="${index}">${tabs.map(([id,label])=>`<label><input type="checkbox" data-role-tab="${esc(id)}" ${hidden.has(id)?'':'checked'}> ${esc(label)}</label>`).join('')}</div></details>`).join('')}</section>`;
-  root.querySelectorAll('[data-tab-group]').forEach(group=>{const list=root.querySelector(`[data-tab-list="${group.dataset.tabGroup}"]`),items=[...list.querySelectorAll('[data-role-tab]')];const sync=()=>{const count=items.filter(x=>x.checked).length;group.checked=count===items.length;group.indeterminate=count>0&&count<items.length;};group.onchange=()=>{items.forEach(x=>{x.checked=group.checked});sync()};items.forEach(x=>x.addEventListener('change',sync));root.querySelector(`[data-tab-clear="${group.dataset.tabGroup}"]`).onclick=()=>{items.forEach(x=>{x.checked=false});sync()};sync();});
-  return {value:()=>[...root.querySelectorAll('[data-role-tab]')].filter(input=>!input.checked).map(input=>input.dataset.roleTab)};
+  function syncGroup(input){const list=input.closest('[data-tab-list]'),group=root.querySelector(`[data-tab-group="${list.dataset.tabList}"]`),items=[...list.querySelectorAll('[data-role-tab]')],count=items.filter(x=>x.checked).length;group.checked=count===items.length;group.indeterminate=count>0&&count<items.length;}
+  root.querySelectorAll('[data-tab-group]').forEach(group=>{const list=root.querySelector(`[data-tab-list="${group.dataset.tabGroup}"]`),items=[...list.querySelectorAll('[data-role-tab]')];group.onchange=()=>{items.forEach(x=>{x.checked=group.checked;touched.add(x.dataset.roleTab)});if(items.length)syncGroup(items[0])};items.forEach(x=>x.addEventListener('change',()=>{touched.add(x.dataset.roleTab);syncGroup(x)}));root.querySelector(`[data-tab-clear="${group.dataset.tabGroup}"]`).onclick=()=>{items.forEach(x=>{x.checked=false;touched.add(x.dataset.roleTab)});if(items.length)syncGroup(items[0])};if(items.length)syncGroup(items[0]);});
+  return {
+   value:()=>[...root.querySelectorAll('[data-role-tab]')].filter(input=>!input.checked).map(input=>input.dataset.roleTab),
+   revealIfUntouched:id=>{const input=[...root.querySelectorAll('[data-role-tab]')].find(item=>item.dataset.roleTab===id);if(input&&!touched.has(id)){input.checked=true;syncGroup(input);}},
+   reveal:id=>{const input=[...root.querySelectorAll('[data-role-tab]')].find(item=>item.dataset.roleTab===id);if(input){input.checked=true;touched.add(id);syncGroup(input);}}
+  };
  }
- window.AHRolePermissionEditor={mount,mountActions,mountTabs};
+ window.AHRolePermissionEditor={mount,mountActions,mountTabs,tabsForModule};
 })();

@@ -4,6 +4,8 @@ Apply migrations 069–072 in order after 001–068, then deploy the updated fro
 
 To delegate website editing, sign in as the super administrator, open Roles & Permissions, edit Operations, and add Website settings under Website & branding. Set it to View and edit and enable its dashboard visibility. Save the role and ensure the Website settings dashboard tab is enabled. An approved Operations user can then manage public website identity, colours, fonts, page images, contact information and the published office address. Homepage gallery is a separate permission and must be granted independently if required.
 
+The Website Settings page has a section index on the right on larger screens and a horizontal index on smaller screens. Settings are displayed continuously; the index follows the current section. Related workspaces remain individual views and keep their existing access checks. Newly assigned visible areas also reveal their corresponding untouched dashboard tabs. If a previously assigned area is still hidden, use the visibility repair control in the role editor and save; this preserves deliberate tab restrictions until an administrator chooses to change them.
+
 Website Settings groups also link to documents, gallery, communications, reports and system workspaces. These links retain their existing independent access checks. Some actions, including payment methods, archives, career application deletion, WhatsApp communications and restricted deletion, remain reserved to designated roles and cannot be delegated merely by showing a dashboard tab.
 
 The website contacts editor manages public emails, phone numbers and additional addresses. The published map address is managed separately. The WhatsApp enquiry destination is not changed by the phone list.
