@@ -33,12 +33,16 @@ Deno.serve(safe(async(req:Request)=>{
  let body:Record<string,unknown>;try{body=await requestBody(req);}catch{return json({error:"Invalid request."},400);}
  const applicationId=String(body?.application_id||"");
  if(!UUID.test(applicationId)||body?.acknowledge_external_processing!==true)return json({error:"Select an application and acknowledge external processing."},400);
- const key=Deno.env.get("OPENAI_API_KEY"),model=Deno.env.get("RECRUITMENT_AI_MODEL");
- if(Deno.env.get("RECRUITMENT_AI_REVIEW_ENABLED")!=="true"||!key||!model||!/^[a-zA-Z0-9._:-]{1,80}$/.test(model))return json({error:"AI evidence review is not configured. Contact an administrator."},503);
+ const key=Deno.env.get("OPENAI_API_KEY"),defaultModel=Deno.env.get("RECRUITMENT_AI_MODEL");
+ if(Deno.env.get("RECRUITMENT_AI_REVIEW_ENABLED")!=="true"||!key||!defaultModel||!/^[a-zA-Z0-9._:-]{1,80}$/.test(defaultModel))return json({error:"AI evidence review is not configured. Contact an administrator."},503);
  const sb=createClient(Deno.env.get("SUPABASE_URL")!,Deno.env.get("SUPABASE_ANON_KEY")!,{global:{headers:{Authorization:req.headers.get("Authorization")||""}},auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
  const [permission,action]=await Promise.all([sb.rpc("can_write",{m:"recruitment"}),sb.rpc("action_allowed",{p_action:"recruitment.ai_review"})]);
  if(permission.error||permission.data!==true||action.error||action.data!==true)return json({error:"Career application review access is required."},403);
  const db=admin();
+ let runtime;try{runtime=await db.rpc("recruitment_ai_runtime_settings");}catch{return json({error:"AI evidence review is not configured. Contact an administrator."},503);}
+ const model=runtime?.data?.model;
+ const allowedModels=[defaultModel,...String(Deno.env.get("RECRUITMENT_AI_ALLOWED_MODELS")||"").split(",").map((x:string)=>x.trim()).filter((x:string)=>/^[a-zA-Z0-9._:-]{1,80}$/.test(x))];
+ if(runtime?.error||runtime?.data?.enabled!==true||typeof model!=="string"||!allowedModels.includes(model))return json({error:"AI evidence review is not configured. Contact an administrator."},503);
  const limits=await Promise.all([
   db.rpc("check_rate_limit",{p_key:"recruitment-ai:actor:"+user.id,p_max:60,p_window_seconds:3600}),
   db.rpc("check_rate_limit",{p_key:"recruitment-ai:all",p_max:300,p_window_seconds:3600})

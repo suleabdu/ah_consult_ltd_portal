@@ -8,7 +8,8 @@ const code=compiled.code.replace(/^import .*?;\s*/gm,'');
 const appId='11111111-1111-4111-8111-111111111111',jobId='22222222-2222-4222-8222-222222222222';
 const settings={RECRUITMENT_AI_REVIEW_ENABLED:'true',OPENAI_API_KEY:'test-key',RECRUITMENT_AI_MODEL:'configured-model',SUPABASE_URL:'https://project.example',SUPABASE_ANON_KEY:'public'};
 let handler,allowed=true,authenticated=true,logged=true,downloaded=[],requests=[];
-const db={rpc:async()=>({data:true})};
+let runtime={data:{enabled:true,model:'configured-model'}};
+const db={rpc:async name=>name==='recruitment_ai_runtime_settings'?runtime:{data:true}};
 const sb={
  rpc:async name=>name==='can_write'||name==='action_allowed'?{data:allowed}:name==='recruitment_record_ai_evidence_request'?{error:logged?null:{message:'denied'}}:{error:{message:'unexpected'}},
  from:table=>({select:()=>({eq:()=>({maybeSingle:async()=>table==='recruitment_applications'?{data:{id:appId,vacancy_id:jobId,cv_path:'private/cv.pdf',answers:{q1:'Drafted plans'},question_snapshot:[{id:'q1',prompt:'Experience',kind:'text'}]}}:{data:{title:'Architect',description:'Design',responsibilities:'Draw plans',requirements:'CAD'}}})})}),
@@ -27,5 +28,11 @@ response=await handler(request({acknowledge_external_processing:false}));assert.
 allowed=false;response=await handler(request());assert.equal(response.status,403);assert.equal(requests.length,1);
 allowed=true;logged=false;response=await handler(request());assert.equal(response.status,403);assert.equal(requests.length,1);
 authenticated=false;response=await handler(request());assert.equal(response.status,401);
-authenticated=true;settings.RECRUITMENT_AI_REVIEW_ENABLED='false';response=await handler(request());assert.equal(response.status,503);
+authenticated=true;logged=true;settings.RECRUITMENT_AI_REVIEW_ENABLED='false';response=await handler(request());assert.equal(response.status,503);
+settings.RECRUITMENT_AI_REVIEW_ENABLED='true';
+runtime={data:{enabled:false,model:'configured-model'}};response=await handler(request());assert.equal(response.status,503,'disabled settings block AI');
+runtime={error:{message:'database unavailable'}};response=await handler(request());assert.equal(response.status,503,'settings errors fail closed');
+runtime={data:{enabled:true,model:'unapproved-model'}};response=await handler(request());assert.equal(response.status,503,'unapproved models cannot reach the provider');
+settings.RECRUITMENT_AI_ALLOWED_MODELS='allowed-model,another-model';runtime={data:{enabled:true,model:'allowed-model'}};response=await handler(request());assert.equal(response.status,200,'server allowlist permits a selected model');
+assert.equal(requests.length,2);assert.equal(requests[1][1].model,'allowed-model');
 console.log('PASS AI evidence requires permission and acknowledgement; only the authorised CV is sent and no decision is automated');

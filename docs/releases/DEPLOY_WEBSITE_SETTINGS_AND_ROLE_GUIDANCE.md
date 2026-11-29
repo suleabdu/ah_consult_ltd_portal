@@ -1,0 +1,17 @@
+# Website settings and role guidance
+
+Apply migrations 069–072 in order after 001–068, then deploy the updated frontend and the `communication-worker` and `recruitment-ai-evidence` Edge Functions. Test first in a staging project with synthetic accounts. These migrations do not grant website access automatically.
+
+To delegate website editing, sign in as the super administrator, open Roles & Permissions, edit Operations, and add Website settings under Website & branding. Set it to View and edit and enable its dashboard visibility. Save the role and ensure the Website settings dashboard tab is enabled. An approved Operations user can then manage public website identity, colours, fonts, page images, contact information and the published office address. Homepage gallery is a separate permission and must be granted independently if required.
+
+Website Settings groups also link to documents, gallery, communications, reports and system workspaces. These links retain their existing independent access checks. Some actions, including payment methods, archives, career application deletion, WhatsApp communications and restricted deletion, remain reserved to designated roles and cannot be delegated merely by showing a dashboard tab.
+
+The website contacts editor manages public emails, phone numbers and additional addresses. The published map address is managed separately. The WhatsApp enquiry destination is not changed by the phone list.
+
+Role editors can update a role’s duties and dashboard highlight. These descriptions do not confer permissions. Check the generated defaults and customise them for the organisation. The administrator’s protected role has a separate duties-only editor.
+
+Before production, verify with an approved Operations account that editing works only after explicit assignment and that protected workspaces and unrelated storage paths remain inaccessible. Confirm public contacts and the office map with synthetic values, and check that role guidance is visible only in the intended staff portal.
+
+The super administrator can open Website Settings → Communications & AI to control the application's channels and the careers AI evidence-review configuration. Expand WhatsApp communications in that workspace to manage its provider, chatbot and campaigns. Channel switches initially retain the existing enabled state to avoid interrupting service. Pausing email or automated WhatsApp holds worker jobs in the queue; turning them back on allows the scheduled worker to process them. Pausing manual WhatsApp prevents preparation of new applicant feedback links. These controls do not govern Supabase Auth emails, visitor-initiated links, inbound messages, links already opened, or requests already handed to providers. The worker schedule and provider credentials remain necessary. Do not retry uncertain dispatches blindly; a provider may already have accepted a message.
+
+AI evidence review defaults to disabled and can be reset in the settings panel. The server still requires `RECRUITMENT_AI_REVIEW_ENABLED=true`, `OPENAI_API_KEY`, and `RECRUITMENT_AI_MODEL`; an optional comma-separated `RECRUITMENT_AI_ALLOWED_MODELS` can authorise additional model identifiers. The model selected in the panel must be in that server-side list. Credentials stay in server secrets, and provider availability must be tested separately. Review the privacy and human-review guidance in [the AI evidence deployment guide](DEPLOY_RECRUITMENT_AI_EVIDENCE.md).

@@ -4,7 +4,7 @@
  const GROUPS=[
   ['Admissions & finance',['applications','payments','intakes']],
   ['Academic delivery',['courses','lecturers']],
-  ['Website & branding',['media']],
+  ['Website & branding',['website_settings','media']],
   ['Careers & people',['recruitment','hr_activities']],
   ['Governance & system',['governance_team','governance_roles','governance_user_invite','governance_audit','governance_health']]
  ];
@@ -13,7 +13,7 @@
   ['Sheet sync','Super administrator only.'],['Payment methods','Super administrator only.'],
   ['Staff & access','Super administrator only in the Admin dashboard; Team & access controls delegated HR workspace access.'],
   ['Role permissions','Super administrator only in the Admin dashboard; Role management controls delegated HR workspace access.'],
-  ['Website settings','Super administrator only.'],['Audit trail','Delegable through Audit centre.'],
+  ['Website settings','The super administrator may grant editing to the Operations role.'],['Audit trail','Delegable through Audit centre.'],
   ['System health','Delegable through System health.'],['Release checks','Super administrator or academic role.'],
   ['Archives','Super administrator only.'],['Career application deletion requests','Super administrator only.'],
   ['Restricted deletion','Super administrator only.']
@@ -50,11 +50,11 @@
  function mount(root,modules,permissionRows,role){
   const byId=new Map(modules.map(module=>[module[0],module]));
   const state=Object.fromEntries(modules.map(([id])=>[id,{level:(permissionRows.find(p=>p.role===role.code&&p.module===id)||{}).level||'none',shown:(role.dashboard_modules||[]).includes(id)}]));
-  const levels=id=>id==='governance_audit'||id==='governance_health'?['none','read']:id==='governance_user_invite'?['none','write']:['none','read','write'];
+  const levels=id=>id==='governance_audit'||id==='governance_health'?['none','read']:id==='governance_user_invite'||id==='website_settings'?['none','write']:['none','read','write'];
   const levelLabel=(id,level)=>level==='none'?'No access':level==='read'?'View only':id==='governance_user_invite'?'Allow invitations':'View and edit';
   root.innerHTML='<div class="role-permission-editor"><p class="sub">Manage supported permission areas below. Some sensitive tasks remain restricted to designated roles; access to an area does not override those checks.</p><div class="tw role-permission-table-wrap"><table class="role-permission-table"><thead><tr><th scope="col">Permission area</th><th scope="col">Access</th><th scope="col">Dashboard</th><th scope="col">Action</th></tr></thead><tbody data-role-rows></tbody></table></div><p class="sub" data-role-empty hidden>No permissions selected. Use Add permission to choose an area.</p><button type="button" class="btn g" data-role-add aria-expanded="false">Add permission</button><div class="role-permission-browser" data-role-browser hidden><p class="sub">Expand a group and add a supported permission area.</p><div data-role-groups></div></div></div>';
   const rows=root.querySelector('[data-role-rows]'),empty=root.querySelector('[data-role-empty]'),browser=root.querySelector('[data-role-browser]'),add=root.querySelector('[data-role-add]'),groups=root.querySelector('[data-role-groups]');
-  groups.innerHTML=GROUPS.map(([label,ids],index)=>`<details><summary>${esc(label)}</summary><div class="role-group-controls"><label><input type="checkbox" data-role-group="${index}"> Select all permission areas</label><button type="button" class="btn s g" data-role-group-clear="${index}">Deselect all</button></div><p class="sub">New areas are added with view access where available. Staff invitations allow sending when selected; other existing access levels stay unchanged.</p><div class="role-permission-options">${ids.filter(id=>byId.has(id)).map(id=>{const item=byId.get(id);return `<div class="role-permission-option"><div><strong>${esc(item[1])}</strong><small>${esc(item[2])}</small></div><button type="button" class="btn s g" data-role-include="${esc(id)}">Add</button></div>`}).join('')}</div>${label==='Governance & system'?`<div class="role-governance-explanation"><p class="sub">Admin dashboard tabs and their current access rules are listed below. Dashboard tab visibility is configured separately and cannot override protected server access.</p><ul>${GOVERNANCE_TABS.map(([name,rule])=>`<li><strong>${esc(name)}:</strong> ${esc(rule)}</li>`).join('')}</ul></div>`:''}</details>`).join('');
+  groups.innerHTML=GROUPS.map(([label,ids],index)=>`<details><summary>${esc(label)}</summary><div class="role-group-controls"><label><input type="checkbox" data-role-group="${index}"> Select all permission areas</label><button type="button" class="btn s g" data-role-group-clear="${index}">Deselect all</button></div><p class="sub">New areas are added with view access where available. Staff invitations and Website Settings grant their respective actions when selected; existing access levels stay unchanged.</p><div class="role-permission-options">${ids.filter(id=>byId.has(id)).map(id=>{const item=byId.get(id);return `<div class="role-permission-option"><div><strong>${esc(item[1])}</strong><small>${esc(item[2])}</small></div><button type="button" class="btn s g" data-role-include="${esc(id)}">Add</button></div>`}).join('')}</div>${label==='Governance & system'?`<div class="role-governance-explanation"><p class="sub">Admin dashboard tabs and their current access rules are listed below. Dashboard tab visibility is configured separately and cannot override protected server access.</p><ul>${GOVERNANCE_TABS.map(([name,rule])=>`<li><strong>${esc(name)}:</strong> ${esc(rule)}</li>`).join('')}</ul></div>`:''}</details>`).join('');
   function updateAddButtons(){groups.querySelectorAll('[data-role-include]').forEach(button=>{const entry=state[button.dataset.roleInclude],active=entry.level!=='none'||entry.shown;button.disabled=active;button.textContent=active?'Added':'Add';});groups.querySelectorAll('[data-role-group]').forEach(input=>{const ids=GROUPS[Number(input.dataset.roleGroup)][1].filter(id=>byId.has(id)),count=ids.filter(id=>state[id].level!=='none'||state[id].shown).length;input.checked=ids.length>0&&count===ids.length;input.indeterminate=count>0&&count<ids.length;});}
   function renderRows(){
    const selected=modules.filter(([id])=>state[id].level!=='none'||state[id].shown);
@@ -65,8 +65,8 @@
    rows.querySelectorAll('[data-role-remove]').forEach(button=>button.onclick=()=>{state[button.dataset.roleRemove]={level:'none',shown:false};renderRows();updateAddButtons();});
   }
   add.onclick=()=>{browser.hidden=!browser.hidden;add.setAttribute('aria-expanded',String(!browser.hidden));};
-  groups.querySelectorAll('[data-role-include]').forEach(button=>button.onclick=()=>{const id=button.dataset.roleInclude;state[id]={level:id==='governance_user_invite'?'write':'read',shown:true};renderRows();updateAddButtons();});
-  function setGroup(index,enabled){GROUPS[index][1].filter(id=>byId.has(id)).forEach(id=>{if(!enabled)state[id]={level:'none',shown:false};else if(state[id].level==='none')state[id]={level:id==='governance_user_invite'?'write':'read',shown:true};});renderRows();updateAddButtons();}
+  groups.querySelectorAll('[data-role-include]').forEach(button=>button.onclick=()=>{const id=button.dataset.roleInclude;state[id]={level:id==='governance_user_invite'||id==='website_settings'?'write':'read',shown:true};renderRows();updateAddButtons();});
+  function setGroup(index,enabled){GROUPS[index][1].filter(id=>byId.has(id)).forEach(id=>{if(!enabled)state[id]={level:'none',shown:false};else if(state[id].level==='none')state[id]={level:id==='governance_user_invite'||id==='website_settings'?'write':'read',shown:true};});renderRows();updateAddButtons();}
   groups.querySelectorAll('[data-role-group]').forEach(input=>input.onchange=()=>setGroup(Number(input.dataset.roleGroup),input.checked));
   groups.querySelectorAll('[data-role-group-clear]').forEach(button=>button.onclick=()=>setGroup(Number(button.dataset.roleGroupClear),false));
   renderRows();updateAddButtons();

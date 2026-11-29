@@ -32,7 +32,7 @@
     } catch (e) { return ""; }
   }
   function normaliseSettings(raw) {
-    raw = plain(raw); var b = plain(raw.branding), im = plain(raw.images), t = plain(raw.theme), l = plain(raw.location), out = { branding: {}, images: {}, theme: {}, location: {}, gallery: [] };
+    raw = plain(raw); var b = plain(raw.branding), im = plain(raw.images), t = plain(raw.theme), l = plain(raw.location), out = { branding: {}, images: {}, theme: {}, location: {}, gallery: [], contacts: null };
     out.branding.org = string(b.org, 160); out.branding.tagline = string(b.tagline, 240); out.branding.logo = publicUrl(b.logo); out.branding.favicon = publicUrl(b.favicon);
     Object.keys(IMAGE_KEYS).forEach(function (key) { var url = publicUrl(im[key]); if (url) out.images[key] = url; });
     out.theme.primary = colour(t.primary); out.theme.primaryDark = colour(t.primaryDark); out.theme.dark = colour(t.dark); out.theme.fontBody = font(t.fontBody); out.theme.fontHeading = font(t.fontHeading);
@@ -40,6 +40,13 @@
     out.theme.headingScale = ["0.9", "1", "1.15", "1.3"].indexOf(String(t.headingScale)) >= 0 ? String(t.headingScale) : "";
     ["address", "state", "lga", "city", "published_at"].forEach(function (key) { out.location[key] = string(l[key], key === "published_at" ? 64 : 240); });
     ["lat", "lon"].forEach(function (key) { var n = Number(l[key]), max = key === "lat" ? 90 : 180; if (Number.isFinite(n) && Math.abs(n) <= max) out.location[key] = n; });
+    if (raw.contacts && typeof raw.contacts === "object" && !Array.isArray(raw.contacts)) {
+      var contacts = raw.contacts;
+      out.contacts = { emails: [], phones: [], addresses: [] };
+      if (Array.isArray(contacts.emails)) out.contacts.emails = contacts.emails.slice(0, 20).map(function (x) { return string(x, 254); }).filter(function (x) { return /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,63}$/i.test(x); });
+      if (Array.isArray(contacts.phones)) out.contacts.phones = contacts.phones.slice(0, 20).map(function (x) { return string(x, 30); }).filter(function (x) { return /^\+?[0-9 ()-]{7,30}$/.test(x) && x.replace(/\D/g, "").length >= 7; });
+      if (Array.isArray(contacts.addresses)) out.contacts.addresses = contacts.addresses.slice(0, 20).map(function (x) { return string(x, 240); }).filter(Boolean);
+    }
     if (Array.isArray(raw.gallery)) out.gallery = raw.gallery.slice(0, 30).map(function (item) { item = plain(item); return { url: publicUrl(item.url), caption: string(item.caption, 240), alt: string(item.alt, 240) }; }).filter(function (item) { return item.url; });
     return out;
   }
@@ -63,6 +70,34 @@
     st.textContent = css;
     [t.fontHeading, t.fontBody].forEach(function (f) { if (!f || document.getElementById("gf-" + f.replace(/\W/g, ""))) return; var l = document.createElement("link"); l.id = "gf-" + f.replace(/\W/g, ""); l.rel = "stylesheet"; l.href = gfont(f); document.head.appendChild(l); });
   }
+  function paintContacts(contacts) {
+    if (!contacts) return;
+    function addEntries(list) {
+      [["Email", contacts.emails], ["Phone", contacts.phones], ["Address", contacts.addresses]].forEach(function (entry) {
+        entry[1].forEach(function (value) {
+          var li = document.createElement("li"), label = document.createElement("small"); label.textContent = entry[0]; li.appendChild(label);
+          var item = document.createElement(entry[0] === "Address" ? "span" : "a"); item.textContent = value;
+          if (entry[0] === "Email") { item.href = "mailto:" + value; item.dataset.publicContactEntry = ""; }
+          if (entry[0] === "Phone") item.href = "tel:" + value.replace(/[^+\d]/g, "");
+          li.appendChild(item); list.appendChild(li);
+        });
+      });
+    }
+    document.querySelectorAll("#consult .contact-list").forEach(function (list) {
+      list.querySelectorAll("li:not(#publicAddressRow)").forEach(function (row) { row.remove(); });
+      addEntries(list);
+    });
+    document.querySelectorAll(".site-footer .foot-grid").forEach(function (grid) {
+      var previous = grid.querySelector("[data-public-contact-details]"); if (previous) previous.remove();
+      if (!contacts.emails.length && !contacts.phones.length && !contacts.addresses.length) return;
+      var section = document.createElement("div"), heading = document.createElement("h2"), list = document.createElement("ul");
+      section.dataset.publicContactDetails = ""; heading.textContent = "Contact details"; section.appendChild(heading); addEntries(list); section.appendChild(list); (grid.lastElementChild || grid).appendChild(section);
+    });
+    document.querySelectorAll('a[href="mailto:ahconsultltd02@gmail.com"]:not([data-public-contact-entry]), a[data-website-contact-email]').forEach(function (a) {
+      a.dataset.websiteContactEmail = ""; a.hidden = !contacts.emails.length;
+      if (contacts.emails.length) { if (a.textContent.trim().indexOf("@") >= 0) a.textContent = contacts.emails[0]; a.href = "mailto:" + contacts.emails[0]; }
+    });
+  }
   function paint() {
     var b = S.branding || {}, im = S.images || {};
     if (b.logo) document.querySelectorAll("img.lg, img[data-slot=logo], .top > img, .hbrand img").forEach(function (i) { i.src = b.logo; i.style.display = ""; });
@@ -77,13 +112,23 @@
       if (!ex) { ex = document.createElement("img"); ex.className = "theme-card-img"; ex.alt = ""; ex.loading = "lazy"; ex.style.cssText = "width:100%;height:150px;object-fit:cover;border-radius:12px;margin-bottom:14px"; card.insertBefore(ex, card.firstChild); }
       ex.src = u;
     });
+    paintContacts(S.contacts);
     window.SITE_GALLERY = (S.gallery || []).filter(function (g) { return g && g.url; });
     window.dispatchEvent(new CustomEvent("site-settings", { detail: S }));
   }
   function applyAll(v) { S = normaliseSettings(v); window.SITE = S; applyCss(S.theme); if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", paint); else paint(); }
+  function observeNewFooters() {
+    if (!document.body || !window.MutationObserver) return;
+    var observer = new MutationObserver(function (changes) {
+      var added = changes.some(function (change) { return Array.prototype.some.call(change.addedNodes, function (node) { return node.nodeType === 1 && (node.matches('.site-footer, a[href="mailto:ahconsultltd02@gmail.com"]:not([data-website-contact-email]):not([data-public-contact-entry])') || node.querySelector('.site-footer, a[href="mailto:ahconsultltd02@gmail.com"]:not([data-website-contact-email]):not([data-public-contact-entry])')); }); });
+      if (added && S.contacts) paintContacts(S.contacts);
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", observeNewFooters); else observeNewFooters();
   if (cache && cache.v) applyAll(cache.v);
   if (!cache || Date.now() - cache.t > 60000) {
-    fetch(C.SUPABASE_URL + "/rest/v1/site_settings?select=key,value&key=in.(branding,theme,images,location,gallery)", { headers: { apikey: C.SUPABASE_ANON_KEY } })
+    fetch(C.SUPABASE_URL + "/rest/v1/site_settings?select=key,value&key=in.(branding,theme,images,location,gallery,contacts)", { headers: { apikey: C.SUPABASE_ANON_KEY } })
       .then(function (r) { return r.ok ? r.json() : []; })
       .then(function (rows) { if (!rows.length && !cache) return; var v = {}; rows.forEach(function (r) { v[r.key] = r.value; }); try { localStorage.setItem(KEY, JSON.stringify({ t: Date.now(), v: v })); } catch (e) { /* storage full or blocked */ } applyAll(v); })
       .catch(function () { /* keep the built-in look */ });

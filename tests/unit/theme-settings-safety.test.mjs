@@ -21,7 +21,7 @@ window.fetch = async (url) => {
 window.eval(source);
 await new Promise((resolve) => setTimeout(resolve, 20));
 
-assert.match(requested, /key=in\.\(branding,theme,images,location,gallery\)/, 'Only public setting keys are requested.');
+assert.match(requested, /key=in\.\(branding,theme,images,location,gallery,contacts\)/, 'Only public setting keys are requested.');
 assert.equal(window.document.querySelector('img.lg').getAttribute('src'), '/original-logo.svg', 'Untrusted logo URL is ignored.');
 assert.match(window.document.querySelector('img[data-slot="hero"]').src, /^https:\/\/project\.supabase\.co\//, 'Configured Supabase media URL is accepted.');
 assert.doesNotMatch(window.document.getElementById('theme-css').textContent, /display:none|999|Roboto'\)/, 'Theme CSS is built only from allow-listed values.');

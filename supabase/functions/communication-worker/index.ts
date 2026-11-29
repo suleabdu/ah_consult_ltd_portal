@@ -189,6 +189,14 @@ Deno.serve(async (req)=>{
         await db.from("communication_outbox").update({status:"cancelled",locked_by:null,locked_at:null}).eq("id",job.id).eq("status","processing");
         continue;
       }
+      // A channel may have been paused after this batch was claimed. Fail
+      // closed if its current setting cannot be verified, and hold the job.
+      const enabled=await db.rpc("communication_channel_allowed",{p_channel:job.channel});
+      if(enabled.error||enabled.data!==true){
+        const released=await db.rpc("communication_release_paused_job",{p_id:job.id,p_worker:worker});
+        if(released.error) console.error("Communication pause release failed",job.id);
+        continue;
+      }
       let result:any;
       if(job.channel==="email") result=await sendEmail(job);
       else if(job.channel==="whatsapp") result=await sendWhatsApp(job);

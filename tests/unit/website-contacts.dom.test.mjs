@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {JSDOM} from 'jsdom';
+
+const dom=new JSDOM('<main><div id="editor"></div><section id="consult"><ul class="contact-list"><li><a href="mailto:ahconsultltd02@gmail.com">Old</a></li><li id="publicAddressRow" hidden></li></ul></section><footer class="site-footer"><div class="foot-grid"></div></footer></main>',{url:'https://example.test/',runScripts:'outside-only'}),w=dom.window;
+const saved=[];w.eval(readFileSync('frontend/js/website-contacts.js','utf8'));
+w.AHWebsiteContacts.mount({root:w.document.querySelector('#editor'),contacts:{emails:['team@example.org'],phones:['+234 800 123 4567'],addresses:['Main office']},save:async(key,value)=>saved.push([key,value]),toast(){}});
+const editor=w.document.querySelector('#editor');
+editor.querySelector('input[type="email"]').value='bad?email@example.org';editor.querySelector('input[type="email"]').dispatchEvent(new w.Event('input'));
+editor.querySelector('[data-save-contacts]').click();assert.match(editor.textContent,/valid email/i);assert.equal(saved.length,0);
+editor.querySelector('input[type="email"]').value='hello@example.org';editor.querySelector('input[type="email"]').dispatchEvent(new w.Event('input'));
+editor.querySelector('[data-save-contacts]').click();await new Promise(r=>setTimeout(r,0));assert.equal(saved[0][0],'contacts');assert.deepEqual(JSON.parse(JSON.stringify(saved[0][1])),{emails:['hello@example.org'],phones:['+234 800 123 4567'],addresses:['Main office']});
+w.APPLY_CONFIG={SUPABASE_URL:'https://project.supabase.co',SUPABASE_ANON_KEY:'public'};
+w.fetch=async()=>({ok:true,json:async()=>[{key:'contacts',value:{emails:['hello@example.org','second@example.org','javascript:alert(1)'],phones:['+234 800 123 4567','javascript:alert(1)'],addresses:['<img src=x onerror=alert(1)>']}}]});
+w.eval(readFileSync('frontend/js/theme.js','utf8'));await new Promise(r=>setTimeout(r,30));
+assert.equal(w.document.querySelector('#consult a[href="mailto:hello@example.org"]').textContent,'hello@example.org');
+assert.equal(w.document.querySelector('#consult a[href="mailto:second@example.org"]').textContent,'second@example.org');
+assert.equal(w.document.querySelector('#consult a[href="tel:+2348001234567"]').textContent,'+234 800 123 4567');
+assert.equal(w.document.querySelector('#consult img'),null,'address markup remains inert');
+assert.ok(w.document.querySelector('.site-footer [data-public-contact-details]'));assert.equal(w.document.querySelectorAll('a[href^="javascript:"]').length,0);
+const dynamic=w.document.createElement('div');dynamic.innerHTML='<footer class="site-footer"><div class="foot-grid"></div></footer>';w.document.body.append(dynamic);await new Promise(r=>setTimeout(r,0));assert.ok(dynamic.querySelector('[data-public-contact-details]'),'dynamically mounted footers receive contacts');
+const support=w.document.createElement('a');support.href='mailto:ahconsultltd02@gmail.com';support.textContent='Contact support';w.document.body.append(support);await new Promise(r=>setTimeout(r,0));assert.equal(support.getAttribute('href'),'mailto:hello@example.org','dynamically mounted support links use the published primary email');
+dom.window.close();console.log('PASS website contact editing, public display and untrusted value handling');

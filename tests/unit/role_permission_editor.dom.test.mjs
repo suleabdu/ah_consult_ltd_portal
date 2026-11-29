@@ -37,6 +37,14 @@ assert.equal(editor.value().permissions.recruitment,'none');
 assert.equal(editor.value().modules.includes('recruitment'),false);
 const health=root.querySelector('[data-role-level="governance_health"]');health.value='none';health.dispatchEvent(new w.Event('change'));
 assert.equal(editor.value().modules.includes('governance_health'),false);
+const operationsRoot=w.document.createElement('div');w.document.body.appendChild(operationsRoot);
+const operations=w.AHRolePermissionEditor.mount(operationsRoot,[['website_settings','Website settings','Website editing'],['media','Homepage gallery','Gallery']],[],{code:'operations',dashboard_modules:[]});
+operationsRoot.querySelector('[data-role-add]').click();
+assert.equal(operations.value().permissions.website_settings,'none','website editing is not granted by default');
+operationsRoot.querySelector('[data-role-include="website_settings"]').click();
+assert.equal(operations.value().permissions.website_settings,'write','explicit website editing selection grants write access');
+assert.equal(operations.value().permissions.media,'none','website editing does not grant gallery access');
+assert.ok(operations.value().modules.includes('website_settings'));
 
 const actionRoot=w.document.getElementById('actions');
 const actions=w.AHRolePermissionEditor.mountActions(actionRoot,['recruitment.vacancy.delete']);

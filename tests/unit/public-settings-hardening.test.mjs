@@ -7,7 +7,7 @@ const migration = read('../../supabase/migrations/045_public_settings_least_priv
 
 assert.match(theme, /SAFE_FONTS/, 'Public theme settings must use a fixed font allow-list.');
 assert.match(theme, /function publicUrl\(value\)/, 'Public image URLs must be validated before use.');
-assert.match(theme, /key=in\.\(branding,theme,images,location,gallery\)/, 'Browser should request only public setting keys.');
+assert.match(theme, /key=in\.\(branding,theme,images,location,gallery,contacts\)/, 'Browser should request only public setting keys.');
 assert.doesNotMatch(theme, /site_settings\?select=key,value["']/, 'Browser must not request every site-setting row.');
 assert.match(migration, /create policy ss_public_read on public\.site_settings for select to anon/, 'Anonymous setting read policy must be explicit.');
 assert.match(migration, /array\['branding', 'theme', 'images', 'location', 'gallery'\]/, 'Anonymous policy must be a public-key allow-list.');
