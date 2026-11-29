@@ -43,7 +43,7 @@
       var heading = $('.hiring-notice-heading', notice), details = $('.hiring-notice-text', notice), link = $('.hiring-notice-link', notice);
       if (heading) heading.textContent = String(job.title || 'Join the AH Consult team');
       if (details) details.textContent = [job.department,job.location,job.employment_type].filter(Boolean).join(' · ') + (rows.length > 1 ? ' · ' + (rows.length-1) + ' more position' + (rows.length===2?'':'s') : '');
-      if (link) { link.href = 'recruitment.html?job=' + encodeURIComponent(id); link.textContent = 'View details and apply'; }
+      if (link) { link.href = 'careers.html?job=' + encodeURIComponent(id); link.textContent = 'View details and apply'; }
       notice.hidden = false;
     }).catch(function () { /* Do not announce unconfirmed vacancies. */ });
   })();

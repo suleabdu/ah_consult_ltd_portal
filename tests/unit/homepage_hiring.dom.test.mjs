@@ -24,13 +24,13 @@ async function checkVacancies(response, expectedOpen) {
  assert.equal(entry.hidden, true, 'entry starts hidden while availability is unknown');
  window.eval(script);
  await tick();
- const links = [...window.document.querySelectorAll('#siteMenu .links a')].filter(a => a.getAttribute('href') === 'recruitment.html');
+ const links = [...window.document.querySelectorAll('#siteMenu .links a')].filter(a => a.getAttribute('href') === 'careers.html');
  assert.equal(entry.hidden, !expectedOpen, 'hero availability matches the open-vacancy response');
- assert.equal(links.length, 1, 'Join Us navigation is always available');
- assert.equal(links[0].textContent, 'Join Us');
+ assert.equal(links.length, 1, 'Careers navigation is always available');
+ assert.equal(links[0].textContent, 'Careers');
  assert.equal(notice.hidden, !expectedOpen, 'hiring notice only appears for open vacancies');
- if(expectedOpen){assert.equal(notice.querySelector('.hiring-notice-heading').textContent,'Architect');assert.equal(notice.querySelector('.hiring-notice-text').textContent,'Bauchi');assert.equal(notice.querySelector('a').getAttribute('href'),'recruitment.html?job=11111111-1111-4111-8111-111111111111');notice.querySelector('button').click();assert.equal(notice.hidden,true,'hiring notice can be dismissed');}
- assert.equal(entry.getAttribute('href'), 'recruitment.html');
+ if(expectedOpen){assert.equal(notice.querySelector('.hiring-notice-heading').textContent,'Architect');assert.equal(notice.querySelector('.hiring-notice-text').textContent,'Bauchi');assert.equal(notice.querySelector('a').getAttribute('href'),'careers.html?job=11111111-1111-4111-8111-111111111111');notice.querySelector('button').click();assert.equal(notice.hidden,true,'hiring notice can be dismissed');}
+ assert.equal(entry.getAttribute('href'), 'careers.html');
  const vacancyCalls = calls.filter(c => c.url.endsWith('/rpc/recruitment_featured_vacancies'));
  assert.equal(vacancyCalls.length, 1, 'one availability request controls the hiring announcement');
  assert.equal(vacancyCalls[0].options.method, 'POST');
@@ -44,4 +44,4 @@ await checkVacancies({ ok: true, body: [] }, false);
 await checkVacancies({ ok: true, body: {} }, false);
 await checkVacancies({ ok: false, body: {} }, false);
 await checkVacancies(new Error('Network unavailable'), false);
-console.log('PASS permanent Join Us navigation and conditional dismissible hiring announcement');
+console.log('PASS permanent Careers navigation and conditional dismissible hiring announcement');

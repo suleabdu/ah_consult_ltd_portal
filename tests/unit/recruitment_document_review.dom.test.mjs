@@ -26,6 +26,7 @@ assert.match(w.document.querySelector('[data-document-list]').textContent,/Passp
 assert.match(w.document.querySelector('[data-document-list]').textContent,/Portfolio/);
 w.document.querySelector('[data-document-index="0"]').click();await new Promise(r=>setTimeout(r,10));
 assert.ok(w.document.querySelector('[data-document-body] iframe'));
+assert.equal(w.document.querySelector('[data-print]'),null,'document preview does not offer a print button');
 assert.equal(downloaded[0],files[0].storage_path);
 w.document.querySelector('[data-download]').click();
 assert.equal(anchors[0].name,'SALESPERSON-Sulaiman Abdullahi-001.pdf');

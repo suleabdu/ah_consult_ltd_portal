@@ -118,7 +118,7 @@ open_fns = sorted(re.findall(r"\[functions\.([a-z-]+)\]\s*verify_jwt\s*=\s*false
 # Every JWT exception has a purpose-built trust boundary inside its handler:
 # browser administration verifies the bearer token and role; payment/webhook
 # gateways validate provider signatures or challenge secrets.
-expected_open_fns = ["admin-bulk-import", "admin-communications", "admin-register", "document-branding", "document-verify", "payment-webhook", "recruitment-apply", "recruitment-delete", "staff-invite", "upperlink-webhook", "whatsapp-webhook"]
+expected_open_fns = ["admin-bulk-import", "admin-communications", "admin-register", "document-branding", "document-verify", "payment-webhook", "recruitment-ai-evidence", "recruitment-apply", "recruitment-delete", "staff-invite", "upperlink-webhook", "whatsapp-webhook"]
 gateway_checks = (
     "userFrom(req)" in text(FUNCS / "document-branding" / "index.ts")
     and "userFrom(req)" in text(FUNCS / "admin-bulk-import" / "index.ts")
@@ -130,6 +130,8 @@ gateway_checks = (
     and "recruitment_submit_guest_application" in text(FUNCS / "recruitment-apply" / "index.ts")
     and "userFrom(req)" in text(FUNCS / "recruitment-delete" / "index.ts")
     and "recruitment_approve_deletion" in text(FUNCS / "recruitment-delete" / "index.ts")
+    and "userFrom(req)" in text(FUNCS / "recruitment-ai-evidence" / "index.ts")
+    and "recruitment_record_ai_evidence_request" in text(FUNCS / "recruitment-ai-evidence" / "index.ts")
     and "x-hub-signature-256" in text(FUNCS / "whatsapp-webhook" / "index.ts")
     and "timingSafeEqual" in text(FUNCS / "whatsapp-webhook" / "index.ts")
 )

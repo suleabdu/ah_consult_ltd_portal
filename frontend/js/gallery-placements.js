@@ -3,7 +3,7 @@
   'use strict';
   var config = window.APPLY_CONFIG || {};
   var locationName = document.body.classList.contains('service-page') ? 'services' :
-    /(?:^|\/)recruitment(?:\.html)?$/.test(window.location.pathname) ? 'recruitment' : '';
+    /(?:^|\/)(?:careers|recruitment)(?:\.html)?$/.test(window.location.pathname) ? 'recruitment' : '';
   var main = document.querySelector('main'), base = String(config.SUPABASE_URL || '').replace(/\/$/, '');
   if (!locationName || !main || !base || !config.SUPABASE_ANON_KEY) return;
   function safeImage(value) {

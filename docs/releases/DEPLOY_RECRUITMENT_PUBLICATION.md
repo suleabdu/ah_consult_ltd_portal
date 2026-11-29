@@ -1,8 +1,8 @@
-# Recruitment publication and delegated governance
+# Careers publication and delegated governance
 
 ## Staging and deployment
 
-Back up the target and apply migrations 054–057 in order after 001–053, before deploying the frontend. Migration 054 preserves visibility of positions already marked open and adds an explicit publishing action for future changes. Review the opening/closing dates, status, and selected destinations for each vacancy. A position appears on the recruitment index only when Recruitment page is selected and its scheduled window is open. Homepage and Student Hub announcements follow their own selected destinations. Closing and reopening requires an authorised person to publish again. Migration 057 preserves existing homepage and Student Hub gallery placements and enables selection of additional destinations.
+Back up the target and apply migrations 054–057 in order after 001–053, before deploying the frontend. Migration 054 preserves visibility of positions already marked open and adds an explicit publishing action for future changes. Review the opening/closing dates, status, and selected destinations for each vacancy. A position appears on the careers page only when Careers page is selected and its scheduled window is open. Homepage and Student Hub announcements follow their own selected destinations. Closing and reopening requires an authorised person to publish again. Migration 057 preserves existing homepage and Student Hub gallery placements and enables selection of additional destinations.
 
 Deploy the updated frontend and `staff-invite` Edge Function. Configure `ALLOWED_ORIGINS`, add `https://YOUR_SITE/staff-invite-accept.html` to Supabase Auth's allowed redirect URLs, and configure Auth's invitation email and SMTP. Send only a controlled invitation to a consenting synthetic test account in staging.
 

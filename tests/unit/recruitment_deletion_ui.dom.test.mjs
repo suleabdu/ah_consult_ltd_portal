@@ -6,7 +6,7 @@ const source=readFileSync('frontend/js/pages/hr-dashboard.js','utf8');
 async function run(writeAccess){
  const dom=new JSDOM('<div id="root"></div>',{url:'https://example.org/hr-dashboard.html',runScripts:'outside-only'}),w=dom.window;
  const vacancy={id:'vacancy-1',title:'Architect'},application={id:'application-1',vacancy_id:'vacancy-1',full_name:'Amina Example',email:'amina@example.org',phone:'08012345678',submitted_at:'2026-01-01'};
- const requests=[],calls=[],messages=[];
+ const requests=[],calls=[],messages=[],trackingCalls=[],aiCalls=[];
  const data={staff_roles:[{code:'hr',name:'HR',dashboard_modules:['recruitment'],is_system:true}],recruitment_vacancies:[vacancy],recruitment_questions:[],recruitment_applications:[application],recruitment_deletion_requests:requests,hr_activities:[]};
  const sb={auth:{mfa:{getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:'aal1',nextLevel:'aal1'}})}},
   from(table){const q={select(){return q},eq(){return q},in(){return q},order(){return Promise.resolve({data:data[table]||[],error:null})},maybeSingle(){return Promise.resolve({data:{role:'hr',status:'approved',full_name:'HR Person'}})},then(ok,fail){return Promise.resolve({data:data[table]||[],error:null}).then(ok,fail)}};return q;},
@@ -14,7 +14,15 @@ async function run(writeAccess){
  };
  const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  w.PC={esc,dt:x=>x,toast:x=>messages.push(x),modal(html){const node=w.document.createElement('div');node.innerHTML=html;w.document.body.appendChild(node);return node},async boot(){return {sb,user:{id:'staff-1'},signOut(){}}},shell(options){const target=w.document.createElement('main');w.document.getElementById('root').appendChild(target);const refresh=()=>{target.innerHTML=options.render('applications');options.wire('applications',target)};refresh();return {refresh}}};
+ w.AHRecruitmentFeedbackTracking={mount(options){trackingCalls.push(options);options.root.textContent='Tracking ready'}};
+ w.AHRecruitmentAIEvidence={open(options){aiCalls.push(options)}};
  w.eval(source);await new Promise(r=>setTimeout(r,30));
+ assert.equal(w.document.querySelector('a[href="admin-dashboard.html"]'),null,'HR staff do not see the admin workspace link');
+ w.document.querySelector('#openFeedbackTracking').click();assert.equal(trackingCalls.length,1,'feedback tracking opens from applications');
+ assert.match(w.document.querySelector('[data-tracking-host]').textContent,/Tracking ready/);
+ w.document.querySelector('[data-tracking-close]').click();
+ const aiButton=w.document.querySelector('#openAiEvidence');assert.equal(!!aiButton,writeAccess,'AI review requires recruitment write access');
+ if(aiButton){aiButton.click();assert.equal(aiCalls.length,1,'AI review opens from applications');}
  const button=w.document.querySelector('[data-request-application-deletion]');
  if(!writeAccess){assert.equal(button,null,'read-only staff cannot request deletion');dom.window.close();return}
  assert.ok(button);button.click();const dialog=w.document.querySelector('#recruitmentDeletionReason').closest('div');
@@ -43,7 +51,7 @@ assert.match(d.querySelector('main').textContent,/awaiting super administrator d
 assert.match(d.querySelector('main').textContent,/cleanup needs to be retried/i);
 d.querySelector('[data-confirm-recruitment-deletion="request-1"]').click();await new Promise(r=>setTimeout(r,10));assert.equal(adminCalls.length,0,'cancelled approval does not delete');
 d.querySelector('[data-reject-recruitment-deletion="request-1"]').click();await new Promise(r=>setTimeout(r,30));assert.equal(adminCalls[0][0],'recruitment_reject_deletion');assert.equal(rows[0].status,'rejected');
-allow=true;d.querySelector('[data-confirm-recruitment-deletion="request-2"]').click();await new Promise(r=>setTimeout(r,30));assert.equal(adminCalls[1][0],'recruitment-delete');assert.equal(rows[1].status,'completed');assert.match(d.querySelector('main').textContent,/No recruitment deletion requests/);
+allow=true;d.querySelector('[data-confirm-recruitment-deletion="request-2"]').click();await new Promise(r=>setTimeout(r,30));assert.equal(adminCalls[1][0],'recruitment-delete');assert.equal(rows[1].status,'completed');assert.match(d.querySelector('main').textContent,/No career application deletion requests/);
 adminDom.window.close();
 console.log('PASS HR deletion request requires a reason, keeps the application visible and respects write access');
 console.log('PASS super administrator can reject or explicitly confirm a deletion retry');

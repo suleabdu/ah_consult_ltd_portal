@@ -78,7 +78,7 @@ const $ = (d, s) => d.querySelector(s), $$ = (d, s) => [...d.querySelectorAll(s)
   const { d, calls } = boot({ 'rpc/recruitment_featured_vacancies': { body: [{ id: '11111111-1111-4111-8111-111111111111',title:'Architect',location:'Bauchi' }] } });
   await tick();
   const notice = $(d, '#hiring-notice');
-  ok('hiring notice: opens for current vacancies and links to the position', notice && !notice.hidden && $(notice, 'a[href="recruitment.html?job=11111111-1111-4111-8111-111111111111"]') && $(notice,'.hiring-notice-heading').textContent==='Architect');
+  ok('hiring notice: opens for current vacancies and links to the position', notice && !notice.hidden && $(notice, 'a[href="careers.html?job=11111111-1111-4111-8111-111111111111"]') && $(notice,'.hiring-notice-heading').textContent==='Architect');
   ok('hiring notice: checks public availability by POST', calls.some(c => c.url.endsWith('/rpc/recruitment_featured_vacancies') && c.method === 'POST'));
   $(notice, '.hiring-notice-close').click();
   ok('hiring notice: can be dismissed', notice.hidden);

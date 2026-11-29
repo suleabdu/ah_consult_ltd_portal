@@ -134,7 +134,7 @@ Deno.serve(safe(async (req: Request) => {
         cleanup=true;
         return json({ error:"Your application could not be accepted. Please check the position and try again." }, 400);
       }
-      return json({ error:"The submission status could not be confirmed. Please contact recruitment before trying again." }, 503);
+      return json({ error:"The submission status could not be confirmed. Please contact the careers team before trying again." }, 503);
     }
     if (result.data?.replayed === true) cleanup = true;
     return json(result.data, 200);

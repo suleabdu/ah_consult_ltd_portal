@@ -8,6 +8,10 @@
       "destination": "/staff-invite-accept.html"
     },
     {
+      "source": "/careers",
+      "destination": "/careers.html"
+    },
+    {
       "source": "/recruitment",
       "destination": "/recruitment.html"
     },
