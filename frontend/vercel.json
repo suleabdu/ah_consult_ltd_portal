@@ -68,6 +68,10 @@
       "destination": "/admin-register.html"
     },
     {
+      "source": "/exams",
+      "destination": "/exams.html"
+    },
+    {
       "source": "/tutor",
       "destination": "/tutor.html"
     },

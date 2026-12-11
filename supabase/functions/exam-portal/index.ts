@@ -1,0 +1,139 @@
+// Exam Portal for candidates (/exams). Candidates have no account: they sign in
+// with the email address and ID their tutor registered, and this function then
+// acts for them through service-role-only database functions (migration 075).
+//
+// JSON actions:  login {email,id} · start {email,id,exam_id} · save {session,answers}
+//                submit {session,answers,auto}
+// Multipart:     upload (fields: session, file) – the exam's required document.
+//
+// The session is a random secret returned by "start"; only its SHA-256 hash is
+// stored. The deadline is enforced on the server; the browser timer is a guide.
+import { admin, clientIp, json, safe } from "../_shared/lib.ts";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const EMAIL = /^[^@\s]{1,64}@[^@\s]+\.[^@\s]{2,}$/;
+const MAX_JSON = 512 * 1024;
+const MAX_UPLOAD = 26 * 1024 * 1024;
+const MIME: Record<string, string> = {
+  pdf: "application/pdf", doc: "application/msword", txt: "text/plain", zip: "application/zip", dwg: "application/acad",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png",
+};
+const MESSAGES: Record<string, [string, number]> = {
+  EXAM_NOT_ALLOWED: ["Those details do not match a candidate for this exam.", 403],
+  EXAM_NOT_OPEN: ["This exam has not opened yet. Please come back at the opening time.", 409],
+  EXAM_CLOSED: ["This exam is closed.", 409],
+  EXAM_ALREADY_SUBMITTED: ["You have already submitted this exam.", 409],
+  SESSION_ENDED: ["Your exam session has ended. Sign in again to see your status.", 409],
+  TIME_UP: ["Time is up for this exam.", 409],
+  DOCUMENT_REQUIRED: ["Upload the required document before you submit.", 400],
+};
+
+async function sha(value: string) {
+  return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)))).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+function randomToken() { const b = new Uint8Array(32); crypto.getRandomValues(b); return Array.from(b).map((x) => x.toString(16).padStart(2, "0")).join(""); }
+async function bounded(req: Request, max: number): Promise<Uint8Array> {
+  if (Number(req.headers.get("content-length") || "0") > max || !req.body) throw Error("too large");
+  const reader = req.body.getReader(), parts: Uint8Array[] = []; let total = 0;
+  for (;;) { const { done, value } = await reader.read(); if (done) break; total += value.length; if (total > max) { await reader.cancel(); throw Error("too large"); } parts.push(value); }
+  const all = new Uint8Array(total); let o = 0; for (const p of parts) { all.set(p, o); o += p.length; } return all;
+}
+// deno-lint-ignore no-explicit-any
+function dbError(error: any) {
+  const code = Object.keys(MESSAGES).find((k) => String(error?.message || "").includes(k));
+  const [message, status] = code ? MESSAGES[code] : ["The exam service could not complete that request. Please try again.", 500];
+  return json({ error: message, code: code || "ERROR" }, status);
+}
+function magicOk(ext: string, b: Uint8Array) {
+  const zip = b.length > 3 && b[0] === 0x50 && b[1] === 0x4b && b[2] === 0x03 && b[3] === 0x04;
+  if (ext === "pdf") return b.length > 4 && String.fromCharCode(...b.slice(0, 5)) === "%PDF-";
+  if (["docx", "xlsx", "pptx", "zip"].includes(ext)) return zip;
+  if (ext === "doc") return b.length > 7 && b[0] === 0xd0 && b[1] === 0xcf && b[2] === 0x11 && b[3] === 0xe0;
+  if (ext === "jpg" || ext === "jpeg") return b.length > 2 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
+  if (ext === "png") return b.length > 7 && [137, 80, 78, 71, 13, 10, 26, 10].every((n, i) => b[i] === n);
+  if (ext === "dwg") return b.length > 5 && String.fromCharCode(...b.slice(0, 2)) === "AC";
+  return ext === "txt";
+}
+
+Deno.serve(safe(async (req: Request) => {
+  if (req.method !== "POST") return json({ error: "Method not allowed." }, 405);
+  const db = admin();
+  const ipHash = await sha("exam:" + clientIp(req));
+  const type = (req.headers.get("content-type") || "").toLowerCase();
+
+  // ---------------- document upload ----------------
+  if (type.startsWith("multipart/form-data;")) {
+    const limit = await db.rpc("check_rate_limit", { p_key: "exam-upload:" + ipHash, p_max: 40, p_window_seconds: 3600 });
+    if (limit.error) return json({ error: "Uploads are temporarily unavailable." }, 503);
+    if (limit.data !== true) return json({ error: "Too many uploads. Please wait a few minutes." }, 429);
+    let form: FormData;
+    try { const bytes = await bounded(req, MAX_UPLOAD); form = await new Request("https://local.invalid", { method: "POST", headers: { "content-type": req.headers.get("content-type")! }, body: bytes }).formData(); }
+    catch { return json({ error: "The file is too large or could not be read." }, 400); }
+    const session = String(form.get("session") || ""), file = form.get("file");
+    if (!/^[0-9a-f]{64}$/.test(session) || !(file instanceof File)) return json({ error: "Choose a file to upload." }, 400);
+    const hash = await sha(session);
+    const info = await db.rpc("portal_exam_session_upload", { p_session_hash: hash });
+    if (info.error || !info.data) return dbError(info.error);
+    const ext = (file.name.match(/\.([a-z0-9]{2,5})$/i)?.[1] || "").toLowerCase();
+    const allowed: string[] = info.data.allowed_file_types || [];
+    if (!allowed.includes(ext) && !(ext === "jpeg" && allowed.includes("jpg"))) return json({ error: "That file type is not accepted. Allowed: " + allowed.join(", ").toUpperCase() + "." }, 400);
+    if (!file.size || file.size > Number(info.data.max_file_mb) * 1024 * 1024) return json({ error: "The file must be smaller than " + info.data.max_file_mb + " MB." }, 400);
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    if (!magicOk(ext, bytes)) return json({ error: "The file content does not match its type. Please upload a genuine ." + ext + " file." }, 400);
+    const safeName = file.name.replace(/[^\w.\- ]+/g, "_").replace(/\s+/g, "_").slice(-120);
+    const path = info.data.exam_id + "/" + info.data.attempt_id + "/" + Date.now() + "-" + safeName;
+    const up = await db.storage.from("exam-submissions").upload(path, bytes, { contentType: MIME[ext] || "application/octet-stream", upsert: false });
+    if (up.error) return json({ error: "The file could not be stored. Please try again." }, 500);
+    const saved = await db.rpc("portal_exam_set_document", { p_session_hash: hash, p_path: path, p_name: file.name.slice(0, 200), p_size: file.size });
+    if (saved.error) { await db.storage.from("exam-submissions").remove([path]); return dbError(saved.error); }
+    if (info.data.previous_path && info.data.previous_path !== path) await db.storage.from("exam-submissions").remove([info.data.previous_path]);
+    return json(saved.data);
+  }
+
+  // ---------------- JSON actions ----------------
+  let body: Record<string, unknown>;
+  try { body = JSON.parse(new TextDecoder().decode(await bounded(req, MAX_JSON))); if (!body || typeof body !== "object" || Array.isArray(body)) throw Error(); }
+  catch { return json({ error: "Invalid request." }, 400); }
+  const action = String(body.action || "");
+
+  if (action === "login" || action === "start") {
+    const email = String(body.email || "").trim().toLowerCase(), ref = String(body.id || "").trim();
+    if (!EMAIL.test(email) || email.length > 254 || ref.length < 2 || ref.length > 64) return json({ error: "Enter the email address and ID your tutor registered." }, 400);
+    const limits = await Promise.all([
+      db.rpc("check_rate_limit", { p_key: "exam-login:ip:" + ipHash, p_max: 40, p_window_seconds: 900 }),
+      db.rpc("check_rate_limit", { p_key: "exam-login:email:" + await sha(email), p_max: 20, p_window_seconds: 900 }),
+    ]);
+    if (limits.some((r) => r.error)) return json({ error: "Sign-in is temporarily unavailable. Please try again." }, 503);
+    if (limits.some((r) => r.data !== true)) return json({ error: "Too many attempts. Please wait 15 minutes and try again." }, 429);
+    if (action === "login") {
+      const r = await db.rpc("portal_exam_candidate_exams", { p_email: email, p_ref: ref });
+      if (r.error) return dbError(r.error);
+      if (!r.data) return json({ error: "We could not find an exam for that email and ID. Check them against the details your tutor gave you." }, 401);
+      return json(r.data);
+    }
+    const examId = String(body.exam_id || "");
+    if (!UUID.test(examId)) return json({ error: "Choose an exam." }, 400);
+    const token = randomToken();
+    const r = await db.rpc("portal_exam_start", { p_email: email, p_ref: ref, p_exam: examId, p_session_hash: await sha(token), p_ip_hash: ipHash, p_user_agent: (req.headers.get("user-agent") || "").slice(0, 300) });
+    if (r.error) return dbError(r.error);
+    return json({ ...r.data, session: token });
+  }
+
+  const session = String(body.session || "");
+  if (!/^[0-9a-f]{64}$/.test(session)) return json({ error: "Your exam session has ended. Sign in again.", code: "SESSION_ENDED" }, 409);
+  const hash = await sha(session);
+  if (action === "save") {
+    const limit = await db.rpc("check_rate_limit", { p_key: "exam-save:" + hash.slice(0, 32), p_max: 240, p_window_seconds: 3600 });
+    if (!limit.error && limit.data !== true) return json({ error: "Saving too often. Your answers will be saved shortly." }, 429);
+    const r = await db.rpc("portal_exam_save", { p_session_hash: hash, p_answers: body.answers ?? {} });
+    return r.error ? dbError(r.error) : json(r.data);
+  }
+  if (action === "submit") {
+    const r = await db.rpc("portal_exam_submit", { p_session_hash: hash, p_answers: body.answers ?? null, p_auto: body.auto === true });
+    return r.error ? dbError(r.error) : json(r.data);
+  }
+  return json({ error: "Unknown action." }, 400);
+}));

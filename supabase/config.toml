@@ -51,3 +51,13 @@ verify_jwt = false
 # The AI evidence handler verifies staff authorization before provider access.
 [functions.recruitment-ai-evidence]
 verify_jwt = false
+
+# AI field suggestions: the handler checks the signed-in user (or the administrator's
+# signed-out allowance) and rate limits before reading the provider key from Vault.
+[functions.ai-suggest]
+verify_jwt = false
+
+# Exam candidates have no account: the handler verifies their registered email and
+# ID, rate limits sign-in, and uses a hashed per-attempt session secret.
+[functions.exam-portal]
+verify_jwt = false

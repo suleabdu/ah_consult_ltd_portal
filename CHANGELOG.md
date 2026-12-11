@@ -1,3 +1,15 @@
+## V19.0 — Appearance, AI Suggest and Exam Portal (11 December 2026)
+
+- Added Appearance settings on every profile: light, dark or system theme; text size; high contrast; reduced motion; compact layout; accent colour; and a more readable font. Choices are saved to the account (migration 073) and applied before the page draws.
+- Added an AI **Suggest** button beside content fields and drop-downs across the site, with Undo and a "Fill empty" option. It never appears on personal, contact, identity, financial, score, search or exam-answer fields. The super admin configures the provider (OpenAI, Anthropic, Gemini or an OpenAI-compatible service), the model, the key (kept in Supabase Vault), limits and guidance in Admin → Integrations (migration 074, `ai-suggest` function).
+- Added the Exam Portal at `/exams`:
+  - Tutors create exams with instructions, requirements, time allowed, opening and closing times, marks, document-upload rules and shuffling.
+  - Tutors bulk-import questions from a downloadable Excel or CSV template, with a row-by-row preview.
+  - Tutors register candidates by name, email and ID (individually, by pasting a list, or from their enrolled students), then publish.
+  - Candidates sign in with their email address and ID, sit a timed paper with autosave and resume, upload a document, and are submitted automatically when time runs out.
+  - Tutors and the Academic Coordinator mark submissions, open uploads, and download results (migration 075, `exam-portal` function).
+- Tightened the database security posture (migration 076) and added `npm run checksums` and `npm run build:templates`.
+
 ## V18.9 — Governed enrolment, native stationery and WhatsApp operations (1 November 2026)
 
 - Grouped Student, Tutor and Admin portal navigation around related responsibilities, with keyboard-reachable collapsible headings, dropdown chevrons, active-section visibility and responsive layouts.

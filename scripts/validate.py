@@ -22,8 +22,15 @@ def check(name, ok, detail=""):
 
 def text(p): return p.read_text(encoding="utf-8", errors="replace")
 def tracked_files():
-    skip = {"node_modules", ".git"}
-    return [p for p in ROOT.rglob("*") if p.is_file() and not (skip & set(p.relative_to(ROOT).parts))]
+    # Release files = everything git would ship (tracked + new, minus .gitignore), so local
+    # state such as supabase/.temp never enters the checksum manifest. Falls back to a
+    # directory walk when git is unavailable (for example in an exported archive).
+    try:
+        out = subprocess.run(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"], cwd=ROOT, capture_output=True, check=True).stdout
+        return sorted(ROOT / f for f in out.decode("utf-8").split("\0") if f and (ROOT / f).is_file())
+    except (OSError, subprocess.CalledProcessError):
+        skip = {"node_modules", ".git", ".temp"}
+        return [p for p in ROOT.rglob("*") if p.is_file() and not (skip & set(p.relative_to(ROOT).parts))]
 
 SENSITIVE_ENV_NAME = re.compile(r"(?:SECRET|TOKEN|PRIVATE|PASSWORD|API_KEY|SERVICE_ACCOUNT|ENCRYPTION_KEY)", re.I)
 PLACEHOLDER_VALUE = re.compile(r"^(?:REPLACE(?:_WITH)?_|YOUR_|CHANGE(?:_?ME)?$|EXAMPLE(?:_|$)|PLACEHOLDER(?:_|$)|<[^>]+>$)", re.I)
@@ -118,7 +125,7 @@ open_fns = sorted(re.findall(r"\[functions\.([a-z-]+)\]\s*verify_jwt\s*=\s*false
 # Every JWT exception has a purpose-built trust boundary inside its handler:
 # browser administration verifies the bearer token and role; payment/webhook
 # gateways validate provider signatures or challenge secrets.
-expected_open_fns = ["admin-bulk-import", "admin-communications", "admin-register", "document-branding", "document-verify", "payment-webhook", "recruitment-ai-evidence", "recruitment-apply", "recruitment-delete", "staff-invite", "upperlink-webhook", "whatsapp-webhook"]
+expected_open_fns = ["admin-bulk-import", "ai-suggest", "admin-communications", "admin-register", "document-branding", "document-verify", "exam-portal", "payment-webhook", "recruitment-ai-evidence", "recruitment-apply", "recruitment-delete", "staff-invite", "upperlink-webhook", "whatsapp-webhook"]
 gateway_checks = (
     "userFrom(req)" in text(FUNCS / "document-branding" / "index.ts")
     and "userFrom(req)" in text(FUNCS / "admin-bulk-import" / "index.ts")
@@ -134,8 +141,12 @@ gateway_checks = (
     and "recruitment_record_ai_evidence_request" in text(FUNCS / "recruitment-ai-evidence" / "index.ts")
     and "x-hub-signature-256" in text(FUNCS / "whatsapp-webhook" / "index.ts")
     and "timingSafeEqual" in text(FUNCS / "whatsapp-webhook" / "index.ts")
+    and "userFrom(req)" in text(FUNCS / "ai-suggest" / "index.ts")
+    and "check_rate_limit" in text(FUNCS / "ai-suggest" / "index.ts")
+    and "check_rate_limit" in text(FUNCS / "exam-portal" / "index.ts")
+    and "portal_exam_start" in text(FUNCS / "exam-portal" / "index.ts")
 )
-check("only explicitly expected gateway JWT exceptions (all with handler-side checks)", open_fns == expected_open_fns and gateway_checks, str(open_fns))
+check("only explicitly expected gateway JWT exceptions (all with handler-side checks)", open_fns == sorted(expected_open_fns) and gateway_checks, str(open_fns))
 check("sheet-review (two-way sheet control) is gone", "sheet-review" not in fn_dirs and "sheet-review" not in cfg)
 for name in ("deploy-functions.sh", "deploy-functions.ps1", "check-setup.sh", "check-setup.ps1"):
     listed = set(re.findall(r"[a-z]+(?:-[a-z]+)+", text(ROOT / "scripts" / name)))

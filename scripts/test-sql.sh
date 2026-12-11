@@ -16,4 +16,5 @@ echo "hardening hardening_test.sql";  psql -At -f tests/sql/hardening_test.sql |
 echo "homepage  homepage_test.sql";    psql -At -f tests/sql/homepage_test.sql  | grep -E "^(PASS|FAIL)"
 echo "designer  document_designer_posture.sql"; psql -f tests/sql/document_designer_posture.sql
 echo "native   native_document_studio_posture.sql"; psql -f tests/sql/native_document_studio_posture.sql
+echo "exams    exam_portal_regression.sql"; psql -At -f tests/sql/exam_portal_regression.sql | grep -E "^(PASS|FAIL)"
 echo "ALL SQL TESTS PASSED"

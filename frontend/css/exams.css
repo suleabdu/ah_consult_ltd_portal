@@ -1,0 +1,77 @@
+/* =============================================================================
+   css/exams.css  -  AH Student Hub Exam Portal (/exams), candidate side.
+   Builds on portal.css + ah-design-system.css; dark mode comes from appearance.css.
+   ============================================================================= */
+.ex-page{min-height:100vh;display:flex;flex-direction:column}
+.ex-top-link{color:#fdba74;text-decoration:none;font-size:12.5px;font-weight:700}
+.ex-main{flex:1;width:100%;max-width:1100px;margin:0 auto;padding:28px 20px 48px}
+.ex-foot{text-align:center;color:#71717a;font-size:12px;padding:18px;border-top:1px solid #e4e4e7}
+.ex-foot a{color:inherit}
+/* sign in */
+.ex-login{display:flex;justify-content:center;padding:24px 0}
+.ex-login-card{width:min(440px,100%);padding:28px!important}
+.ex-login-card h1{font-size:1.6rem;margin:0 0 6px}
+.ex-kicker{margin:0 0 4px;color:var(--ah-orange,#ea580c);font-weight:800;font-size:12px;letter-spacing:.1em;text-transform:uppercase}
+.ex-login-card .f{display:block;margin:14px 0 6px;font-weight:600;font-size:13px}
+.ex-login-card .in{width:100%}
+.ex-pass{display:flex;gap:8px}.ex-pass .in{flex:1}
+.ex-wide{width:100%;margin-top:18px;padding:12px!important;font-size:14px!important}
+.ex-help{font-size:12.5px;color:#71717a;margin:16px 0 0}
+/* list */
+.ex-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:16px}
+.ex-head h1{margin:0}
+.ex-list{display:grid;gap:14px}
+.ex-card{padding:18px 20px!important}
+.ex-card-top{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.ex-card h2{margin:0 0 2px;font-size:1.15rem}
+.ex-state{white-space:nowrap;border-radius:999px;padding:4px 10px;font-size:12px;font-weight:700;background:#f4f4f5;color:#3f3f46}
+.ex-state.is-open{background:#dcfce7;color:#166534}.ex-state.is-progress{background:#dbeafe;color:#1e40af}
+.ex-state.is-soon{background:#fef3c7;color:#92400e}.ex-state.is-submitted,.ex-state.is-graded{background:#ede9fe;color:#5b21b6}
+.ex-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px 18px;margin:14px 0}
+.ex-facts dt{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#71717a;font-weight:700}
+.ex-facts dd{margin:2px 0 0;font-weight:600}
+.ex-req{background:#fff7ed;border:1px solid #fed7aa;border-radius:12px;padding:10px 14px;margin:10px 0}
+.ex-req p{margin:4px 0 0;white-space:pre-line}
+.ex-actions{margin-top:12px}.ex-result{font-size:15px}.ex-feedback{white-space:pre-line}
+.ex-confirm{max-width:560px}.ex-rules{margin:10px 0 14px;padding-left:20px;font-size:13.5px}
+.ex-check{display:flex;gap:10px;align-items:flex-start;margin:12px 0;font-weight:600}
+/* sitting */
+.ex-bar{position:sticky;top:55px;z-index:20;display:flex;align-items:center;gap:14px;background:#fff;border:1px solid #e4e4e7;border-radius:14px;padding:10px 14px;margin-bottom:16px;box-shadow:0 6px 20px rgba(0,0,0,.06)}
+.ex-bar-title{flex:1;min-width:0;display:flex;flex-direction:column}
+.ex-bar-title b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ex-timer{font:800 22px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;padding:8px 12px;border-radius:10px;background:#111827;color:#fff;min-width:92px;text-align:center}
+.ex-timer.is-warn{background:#b45309}.ex-timer.is-danger{background:#b91c1c;animation:ex-pulse 1s ease-in-out infinite}
+@keyframes ex-pulse{50%{opacity:.75}}
+.ex-saved{font-size:12px;color:#15803d;white-space:nowrap}.ex-saved.is-pending{color:#71717a}.ex-saved.is-bad{color:#b91c1c;font-weight:700}
+.ex-paper{display:grid;grid-template-columns:64px minmax(0,1fr);gap:16px;align-items:start}
+.ex-nav{position:sticky;top:130px;display:flex;flex-direction:column;gap:6px;max-height:calc(100vh - 150px);overflow:auto}
+.ex-nav a{display:flex;align-items:center;justify-content:center;height:36px;border-radius:10px;border:1px solid #e4e4e7;background:#fff;color:#3f3f46;text-decoration:none;font-weight:700;font-size:13px}
+.ex-nav a.is-done{background:#dcfce7;border-color:#86efac;color:#166534}
+.ex-q{padding:18px 20px!important;margin-bottom:14px;scroll-margin-top:140px}
+.ex-q-head{display:flex;justify-content:space-between;gap:10px;margin-bottom:8px}
+.ex-q-no{font-weight:800;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--ah-orange-dark,#c2410c)}
+.ex-q-marks{font-size:12px;color:#71717a;font-weight:600}
+.ex-q-text{font-size:15px;line-height:1.55;margin:0 0 12px;white-space:pre-line}
+.ex-opts{display:grid;gap:8px}
+.ex-opt{display:flex;gap:10px;align-items:flex-start;border:1px solid #e4e4e7;border-radius:10px;padding:10px 12px;cursor:pointer}
+.ex-opt:has(input:checked){border-color:var(--ah-orange,#ea580c);background:#fff7ed}
+.ex-opt input{margin-top:3px}
+.ex-hint{margin:0 0 6px}
+.ex-answer{width:100%}
+textarea.ex-answer{min-height:160px;resize:vertical}
+.ex-file-state{margin:8px 0 0}
+.ex-end{text-align:center;padding:10px 0 30px}.ex-end .btn{padding:12px 26px;font-size:14px}
+.ex-done{max-width:560px;margin:30px auto;text-align:center;padding:30px!important}
+.ex-done-icon{width:64px;height:64px;border-radius:50%;margin:0 auto 10px;display:flex;align-items:center;justify-content:center;font-size:32px;background:#dcfce7;color:#166534}
+.ex-done .row{justify-content:center}
+html[data-ah-theme="dark"] .ex-bar,html[data-ah-theme="dark"] .ex-nav a,html[data-ah-theme="dark"] .ex-opt{background:#171a21;border-color:#2c313c;color:#e6e8ec}
+html[data-ah-theme="dark"] .ex-req{background:#2a1f17!important;border-color:#4a3424!important}
+html[data-ah-theme="dark"] .ex-opt:has(input:checked){background:#2a1f17;border-color:#ea580c}
+html[data-ah-theme="dark"] .ex-nav a.is-done{background:#12301f;border-color:#1c4a2f;color:#86efac}
+html[data-ah-theme="dark"] .ex-foot{border-color:#2c313c}
+@media (max-width:760px){
+  .ex-paper{grid-template-columns:1fr}.ex-nav{position:static;flex-direction:row;flex-wrap:wrap;max-height:none}.ex-nav a{width:40px}
+  .ex-bar{top:50px;flex-wrap:wrap}.ex-bar-title{flex-basis:100%}.ex-saved{flex:1}
+  .ex-head{flex-direction:column}
+}
+@media print{.ex-bar,.ex-nav,.top,.ex-foot{display:none!important}}

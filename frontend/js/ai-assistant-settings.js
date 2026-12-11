@@ -1,0 +1,103 @@
+/* =============================================================================
+   js/ai-assistant-settings.js  -  Admin Dashboard > Communications & AI settings
+   > "AI field suggestions". The super administrator connects one AI provider
+   (OpenAI, Anthropic Claude, Google Gemini or any OpenAI-compatible service),
+   picks the model and limits, and turns on the Suggest buttons shown beside
+   form fields across the portal.
+
+   The API key is sent once to the admin_save_ai_assist_settings RPC, stored in
+   Supabase Vault and never returned to any browser. The dashboard restricts
+   this view to the super administrator; every RPC also checks it on the server.
+   ============================================================================= */
+(function () {
+  "use strict";
+  var PROVIDERS = [
+    ["openai", "OpenAI", "gpt-4o-mini", "https://platform.openai.com/api-keys"],
+    ["anthropic", "Anthropic (Claude)", "claude-haiku-5-5", "https://console.anthropic.com/settings/keys"],
+    ["gemini", "Google Gemini", "gemini-2.0-flash", "https://aistudio.google.com/app/apikey"],
+    ["openai_compatible", "Other OpenAI-compatible service", "", ""]
+  ];
+  function el(tag, attrs, text) { var n = document.createElement(tag); Object.keys(attrs || {}).forEach(function (k) { n.setAttribute(k, attrs[k]); }); if (text != null) n.textContent = text; return n; }
+
+  function mount(opts) {
+    var root = opts.root, sb = opts.sb, toast = opts.toast || function () {};
+    root.innerHTML =
+      '<section class="panel" aria-labelledby="aiAssistTitle"><h2 id="aiAssistTitle">AI field suggestions</h2>' +
+      '<p class="sub">When this is on, a <b>✦ Suggest</b> button appears beside text, long-text, date, number and drop-down fields across the portal: on the Student Portal, Tutor Portal, Admin Dashboard, HR workspace, application forms and the exam builder. Clicking it fills the field with a checked suggestion the person reviews before saving. “Fill empty” fills every empty field in the same form.</p>' +
+      '<p class="sub">Suggestions are never offered for passwords, contact details, names, IDs, bank or payment details, grades, scores or money, or for students’ exam and assignment answers, and values from those fields are not sent to the provider.</p>' +
+      '<div data-ai2-status role="status" aria-live="polite">Loading AI settings…</div>' +
+      '<fieldset data-ai2-fields disabled class="ai2-grid">' +
+      '<label class="f ai2-wide"><input type="checkbox" data-ai2="enabled"> Turn on AI Suggest buttons</label>' +
+      '<label class="f">AI provider<select class="in" data-ai2="provider"><option value="">Choose a provider…</option>' + PROVIDERS.map(function (p) { return '<option value="' + p[0] + '">' + p[1] + "</option>"; }).join("") + "</select></label>" +
+      '<label class="f">Model<input class="in" data-ai2="model" maxlength="120" autocomplete="off" spellcheck="false" placeholder="e.g. gpt-4o-mini"></label>' +
+      '<label class="f ai2-wide" data-ai2-base hidden>Service base URL (https)<input class="in" data-ai2="base_url" maxlength="300" autocomplete="off" spellcheck="false" placeholder="https://api.example.com/v1"></label>' +
+      '<label class="f ai2-wide">API key<input class="in" type="password" data-ai2="api_key" maxlength="400" autocomplete="new-password" spellcheck="false" placeholder="Paste a new key to save or replace it"><small data-ai2-keyhelp class="sub"></small></label>' +
+      '<label class="f">Daily request limit (whole portal)<input class="in" type="number" min="1" max="100000" data-ai2="daily_limit"></label>' +
+      '<label class="f">Requests per person per hour<input class="in" type="number" min="1" max="1000" data-ai2="user_hourly_limit"></label>' +
+      '<label class="f ai2-wide"><input type="checkbox" data-ai2="allow_public"> Also allow signed-out visitors on public forms (applications and careers). Limited to 15 requests per hour per visitor.</label>' +
+      '<label class="f ai2-wide">House style and guidance for suggestions (optional)<textarea class="in" rows="3" maxlength="2000" data-ai2="guidance" data-no-suggest placeholder="e.g. Use British English. Course descriptions should mention practical studio work and site visits."></textarea></label>' +
+      '<div class="row ai2-wide"><button type="button" class="btn" data-ai2-save>Save AI settings</button><button type="button" class="btn g" data-ai2-clear>Remove saved API key</button></div>' +
+      "</fieldset><p class=\"sub\" data-ai2-usage></p></section>";
+    var status = root.querySelector("[data-ai2-status]"), fields = root.querySelector("[data-ai2-fields]"), usage = root.querySelector("[data-ai2-usage]");
+    var f = {}; root.querySelectorAll("[data-ai2]").forEach(function (n) { f[n.getAttribute("data-ai2")] = n; });
+    var baseRow = root.querySelector("[data-ai2-base]"), keyHelp = root.querySelector("[data-ai2-keyhelp]");
+    var loaded = null;
+
+    function providerInfo(id) { return PROVIDERS.filter(function (p) { return p[0] === id; })[0] || null; }
+    function syncProvider() {
+      var p = providerInfo(f.provider.value); baseRow.hidden = f.provider.value !== "openai_compatible";
+      f.model.placeholder = p && p[2] ? "e.g. " + p[2] : "Model name from your provider";
+      keyHelp.textContent = "";
+      if (p && p[3]) { keyHelp.append("Create a key at "); var a = el("a", { href: p[3], target: "_blank", rel: "noopener" }, p[3].replace(/^https:\/\//, "")); keyHelp.append(a, ". "); }
+      keyHelp.append(loaded && loaded.key_set ? "A key is saved. Leave this blank to keep it." : "No key is saved yet.");
+    }
+    function show(d) {
+      loaded = d; f.enabled.checked = !!d.enabled; f.provider.value = d.provider || ""; f.model.value = d.model || ""; f.base_url.value = d.base_url || "";
+      f.api_key.value = ""; f.allow_public.checked = !!d.allow_public; f.daily_limit.value = d.daily_limit || 1000; f.user_hourly_limit.value = d.user_hourly_limit || 60; f.guidance.value = d.guidance || "";
+      fields.disabled = false; syncProvider();
+      var p = providerInfo(d.provider);
+      status.className = "notice " + (d.enabled && d.key_set ? "s" : "i");
+      status.textContent = d.enabled && d.key_set ? "AI Suggest is on: " + (p ? p[1] : d.provider) + " · " + d.model + "." : d.key_set ? "AI Suggest is off. A key is saved; turn it on when ready." : "AI Suggest is off. Choose a provider, enter the model and paste an API key to set it up.";
+      usage.textContent = "Requests today: " + Number(d.requests_today || 0) + " · last 7 days: " + Number(d.requests_week || 0) + (d.updated_at ? " · settings last changed " + new Date(d.updated_at).toLocaleString("en-GB") : "");
+      try { sessionStorage.removeItem("ahct_ai_status"); } catch (e) { /* ignore */ }
+    }
+    function payload(extra) {
+      var out = { enabled: f.enabled.checked, provider: f.provider.value, model: f.model.value.trim(), base_url: f.base_url.value.trim(), api_key: f.api_key.value.trim(),
+        allow_public: f.allow_public.checked, daily_limit: Number(f.daily_limit.value) || 1000, user_hourly_limit: Number(f.user_hourly_limit.value) || 60, guidance: f.guidance.value.trim() };
+      Object.keys(extra || {}).forEach(function (k) { out[k] = extra[k]; });
+      return out;
+    }
+    function check(p) {
+      if (p.enabled && !p.provider) return "Choose an AI provider.";
+      if (p.model && !/^[A-Za-z0-9._:\/-]{1,120}$/.test(p.model)) return "The model name can only contain letters, numbers and . _ : / -";
+      if (p.enabled && !p.model) return "Enter the model name.";
+      if (p.provider === "openai_compatible" && !/^https:\/\/\S{4,300}$/.test(p.base_url)) return "Enter the https:// base URL of the service.";
+      if (p.enabled && !p.api_key && !(loaded && loaded.key_set)) return "Paste the API key before turning suggestions on.";
+      return "";
+    }
+    async function save(extra, message) {
+      var p = payload(extra), problem = check(p); if (problem) { status.className = "notice w"; status.textContent = problem; return; }
+      fields.disabled = true; status.className = "notice i"; status.textContent = "Saving AI settings…";
+      try {
+        var r = await sb.rpc("admin_save_ai_assist_settings", { p_settings: p });
+        if (r.error || !r.data) throw new Error(r.error && r.error.message ? r.error.message : "Save failed");
+        if (root.isConnected) { show(r.data); toast(message || "AI settings saved."); if (window.AHSuggest) window.AHSuggest.refresh(); }
+      } catch (e) {
+        if (root.isConnected) { fields.disabled = false; status.className = "notice e"; status.textContent = "AI settings were not saved: " + (/vault/i.test(e.message) ? "Supabase Vault is not available on this project." : e.message); }
+      }
+    }
+    f.provider.onchange = function () { var p = providerInfo(f.provider.value); if (p && p[2] && !f.model.value.trim()) f.model.value = p[2]; syncProvider(); };
+    root.querySelector("[data-ai2-save]").onclick = function () { save(); };
+    root.querySelector("[data-ai2-clear]").onclick = function () {
+      if (!loaded || !loaded.key_set) { status.className = "notice i"; status.textContent = "No API key is saved."; return; }
+      if (!window.confirm("Remove the saved API key and turn AI suggestions off?")) return;
+      f.enabled.checked = false; f.api_key.value = ""; save({ clear_key: true, enabled: false }, "API key removed. AI suggestions are off.");
+    };
+    sb.rpc("admin_get_ai_assist_settings").then(function (r) {
+      if (!root.isConnected) return;
+      if (r.error || !r.data) { status.className = "notice e"; status.textContent = "AI settings are unavailable. Apply database migration 074 and refresh."; return; }
+      show(r.data);
+    }, function () { if (root.isConnected) status.textContent = "AI settings are unavailable. Please refresh."; });
+  }
+  window.AHAiAssistantSettings = { mount: mount };
+})();
