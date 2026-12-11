@@ -3,7 +3,8 @@
 // acts for them through service-role-only database functions (migration 075).
 //
 // JSON actions:  login {email,id} · start {email,id,exam_id} · save {session,answers}
-//                submit {session,answers,auto}
+//                submit {session,answers,auto} · proctor {session,kind,detail}
+//                results {email,id} – public result check and result slip (migration 077)
 // Multipart:     upload (fields: session, file) – the exam's required document.
 //
 // The session is a random secret returned by "start"; only its SHA-256 hash is
@@ -13,6 +14,11 @@ import { admin, clientIp, json, safe } from "../_shared/lib.ts";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMAIL = /^[^@\s]{1,64}@[^@\s]+\.[^@\s]{2,}$/;
 const MAX_JSON = 512 * 1024;
+// Exam centres and schools often put hundreds of candidates behind one public IP
+// address, so the per-IP limit is generous; the per-email limit (20 per 15 minutes)
+// is what stops ID guessing. Override with EXAM_LOGIN_IP_LIMIT (50-20000).
+const envLimit = Number(Deno.env.get("EXAM_LOGIN_IP_LIMIT"));
+const IP_LIMIT = Number.isInteger(envLimit) && envLimit >= 50 && envLimit <= 20000 ? envLimit : 1500;
 const MAX_UPLOAD = 26 * 1024 * 1024;
 const MIME: Record<string, string> = {
   pdf: "application/pdf", doc: "application/msword", txt: "text/plain", zip: "application/zip", dwg: "application/acad",
@@ -99,11 +105,34 @@ Deno.serve(safe(async (req: Request) => {
   catch { return json({ error: "Invalid request." }, 400); }
   const action = String(body.action || "");
 
+  if (action === "results") {
+    const email = String(body.email || "").trim().toLowerCase(), ref = String(body.id || "").trim();
+    if (!EMAIL.test(email) || email.length > 254 || ref.length < 2 || ref.length > 64) return json({ error: "Enter the email address and ID you used for the exam." }, 400);
+    const limits = await Promise.all([
+      db.rpc("check_rate_limit", { p_key: "exam-results:ip:" + ipHash, p_max: IP_LIMIT, p_window_seconds: 900 }),
+      db.rpc("check_rate_limit", { p_key: "exam-results:email:" + await sha(email), p_max: 20, p_window_seconds: 900 }),
+    ]);
+    if (limits.some((r) => r.error)) return json({ error: "Result checking is temporarily unavailable. Please try again." }, 503);
+    if (limits.some((r) => r.data !== true)) return json({ error: "Too many attempts. Please wait 15 minutes and try again." }, 429);
+    const [r, id] = await Promise.all([db.rpc("portal_exam_results", { p_email: email, p_ref: ref }), db.rpc("portal_exam_slip_identity")]);
+    if (r.error) return dbError(r.error);
+    if (!r.data) return json({ error: "We could not find exam records for that email and ID." }, 401);
+    // deno-lint-ignore no-explicit-any
+    const identity: any = id.data || {};
+    let logo: string | null = null;
+    if (identity.logo_path) {
+      const signed = await db.storage.from("institution-document-logos").createSignedUrl(identity.logo_path, 900);
+      logo = signed.data?.signedUrl || null;
+    }
+    delete identity.logo_path; delete identity.logo_mime;
+    return json({ ...r.data, institution: { ...identity, logo_url: logo } });
+  }
+
   if (action === "login" || action === "start") {
     const email = String(body.email || "").trim().toLowerCase(), ref = String(body.id || "").trim();
     if (!EMAIL.test(email) || email.length > 254 || ref.length < 2 || ref.length > 64) return json({ error: "Enter the email address and ID your tutor registered." }, 400);
     const limits = await Promise.all([
-      db.rpc("check_rate_limit", { p_key: "exam-login:ip:" + ipHash, p_max: 40, p_window_seconds: 900 }),
+      db.rpc("check_rate_limit", { p_key: "exam-login:ip:" + ipHash, p_max: IP_LIMIT, p_window_seconds: 900 }),
       db.rpc("check_rate_limit", { p_key: "exam-login:email:" + await sha(email), p_max: 20, p_window_seconds: 900 }),
     ]);
     if (limits.some((r) => r.error)) return json({ error: "Sign-in is temporarily unavailable. Please try again." }, 503);
@@ -128,7 +157,19 @@ Deno.serve(safe(async (req: Request) => {
   if (action === "save") {
     const limit = await db.rpc("check_rate_limit", { p_key: "exam-save:" + hash.slice(0, 32), p_max: 240, p_window_seconds: 3600 });
     if (!limit.error && limit.data !== true) return json({ error: "Saving too often. Your answers will be saved shortly." }, 429);
-    const r = await db.rpc("portal_exam_save", { p_session_hash: hash, p_answers: body.answers ?? {} });
+    const rawSeq = body.seq as number;
+    const seq = Number.isSafeInteger(rawSeq) && rawSeq > 0 ? rawSeq : null;
+    const r = await db.rpc("portal_exam_save", { p_session_hash: hash, p_answers: body.answers ?? {}, p_seq: seq });
+    return r.error ? dbError(r.error) : json(r.data);
+  }
+  if (action === "proctor") {
+    const kind = String(body.kind || "");
+    if (!/^[a-z_]{3,24}$/.test(kind)) return json({ error: "Invalid event." }, 400);
+    const limit = await db.rpc("check_rate_limit", { p_key: "exam-proctor:" + hash.slice(0, 32), p_max: 120, p_window_seconds: 3600 });
+    if (!limit.error && limit.data !== true) return json({ error: "Too many events." }, 429);
+    const detail = body.detail && typeof body.detail === "object" && !Array.isArray(body.detail) ? body.detail : {};
+    const eventId = typeof body.event_id === "string" && /^[A-Za-z0-9_-]{8,64}$/.test(body.event_id) ? body.event_id : null;
+    const r = await db.rpc("portal_exam_proctor", { p_session_hash: hash, p_kind: kind, p_detail: detail, p_event_id: eventId });
     return r.error ? dbError(r.error) : json(r.data);
   }
   if (action === "submit") {

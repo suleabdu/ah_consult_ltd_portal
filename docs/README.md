@@ -23,12 +23,12 @@ This directory is organized for technical due diligence, operational handover an
 - [Native Document Studio](NATIVE_DOCUMENT_STUDIO.md)
 - [Gallery behavior](GALLERY_COVERFLOW.md)
 - [Step-by-step setup guide](STEP_BY_STEP_SETUP_GUIDE.md)
-- [Architecture decision records](adr/)
+- [Architecture decision records](adr)
 
 ## Evidence and history
 
 - [Release history](releases/README.md)
 - [Illustrative document samples](samples/README.md)
 - [Release checksum manifest](evidence/FILE_SHA256SUMS.txt)
-- [Archived reports](archive/)
+- [Archived reports](archive)
 

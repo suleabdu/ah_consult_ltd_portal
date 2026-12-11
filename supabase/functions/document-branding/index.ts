@@ -3,7 +3,8 @@ import {admin, safe, json, corsHeaders, userFrom} from '../_shared/lib.ts';
 
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const allowedFields=['organisation_name','organisation_tagline','postal_address','phone','email','website','header_alignment','stationery_style'] as const;
-const STATIONERY_STYLES=new Set(['native','ah_consult_diagonal']);
+const STATIONERY_STYLES=new Set(['native','ah_consult_diagonal','classic_frame','modern_band','executive_sidebar','minimal_corner']);
+const ACCENTS=new Set(['brand_orange','navy','emerald','burgundy','charcoal','royal_blue']);
 const textField=(v:unknown,max:number):string=>{
  if(typeof v!=='string') throw Error('Invalid identity field');
  const str=v.trim();
@@ -13,7 +14,7 @@ const textField=(v:unknown,max:number):string=>{
 const visible=(p:any)=>({id:p.id,label:p.label,status:p.status,is_default:p.is_default,revision:p.revision,
  organisation_name:p.organisation_name,organisation_tagline:p.organisation_tagline,postal_address:p.postal_address,
  phone:p.phone,email:p.email,website:p.website,header_alignment:p.header_alignment,
- stationery_style:p.stationery_style||'ah_consult_diagonal',has_logo:!!p.logo_path,
+ stationery_style:p.stationery_style||'ah_consult_diagonal',accent_color:p.accent_color||'brand_orange',show_watermark:p.show_watermark!==false,has_logo:!!p.logo_path,
  updated_at:p.updated_at});
 const failure=(message:string,status=422)=>json({error:message},status);
 const parseId=(v:unknown)=>typeof v==='string'&&UUID.test(v)?v:null;
@@ -95,7 +96,9 @@ Deno.serve(safe(async(req)=>{
   raw.label=textField(input.label||'Document identity',100);
   if(raw.label.length<2||raw.organisation_name.length<3)return failure('Enter an identity label and official institution name.');
   if(!['left','center'].includes(raw.header_alignment))return failure('Choose left or center alignment.');
-  if(!STATIONERY_STYLES.has(raw.stationery_style))return failure('Choose an approved native stationery style.');
+  if(!STATIONERY_STYLES.has(raw.stationery_style))return failure('Choose one of the available document designs.');
+  raw.accent_color=typeof input.accent_color==='string'&&ACCENTS.has(input.accent_color)?input.accent_color:'brand_orange';
+  raw.show_watermark=input.show_watermark!==false;
   if(raw.email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(raw.email))return failure('Enter a valid email.');
   if(raw.website){let url:URL;try{url=new URL(raw.website)}catch{return failure('Enter an HTTPS website URL.');}
    if(url.protocol!=='https:')return failure('Official website must use HTTPS.');}

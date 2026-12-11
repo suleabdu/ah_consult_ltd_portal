@@ -1,0 +1,137 @@
+/* =============================================================================
+   css/portal-ui.css  -  shared visual refinement for every signed-in portal
+   (Student Portal, Tutor Portal, Admin Dashboard, HR Dashboard, Exam Portal).
+
+   Keeps the AH brand (black, orange, Roboto) and the existing markup. Adds a
+   consistent type scale, spacing, elevation, focus states, touch-sized
+   controls and a mobile layout for every screen from 320 px phones to wide
+   desktops. Loaded after the page styles and before appearance.css, so the
+   person's Appearance choices (dark mode, text size, contrast) still win.
+   ============================================================================= */
+:root{
+  --ui-radius:14px;--ui-radius-sm:10px;--ui-gap:16px;
+  --ui-line:#e7e9ee;--ui-bg:#f5f6f8;--ui-card:#fff;
+  --ui-shadow-sm:0 1px 2px rgba(16,24,40,.05),0 1px 3px rgba(16,24,40,.06);
+  --ui-shadow:0 4px 12px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.05);
+  --ui-shadow-lg:0 24px 48px -12px rgba(16,24,40,.25);
+  --ui-ring:0 0 0 3px rgba(234,88,12,.28);
+  --ui-touch:40px;
+}
+body{background:var(--ui-bg);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility}
+img,video,canvas,svg{max-width:100%}
+
+/* ---------- top bar ---------- */
+.top{min-height:58px;padding:8px clamp(12px,2.4vw,22px);background:linear-gradient(180deg,#141a24 0%,#0e131b 100%);box-shadow:0 2px 10px rgba(0,0,0,.18);border-bottom:3px solid var(--orange,#ea580c)}
+.top button{min-height:36px;border-radius:9px;transition:background .15s,transform .15s}.top button:hover{background:#2a3342}
+.top button:focus-visible{outline:none;box-shadow:var(--ui-ring)}
+.top .org{font-size:13.5px}
+
+/* ---------- side navigation ---------- */
+.shell{grid-template-columns:248px minmax(0,1fr)}
+nav{padding:16px 12px;background:#fff;border-right:1px solid var(--ui-line)}
+nav button{position:relative;min-height:40px;border-radius:10px;padding:9px 12px;transition:background .12s,color .12s}
+nav button.act{background:#fff1e6;box-shadow:inset 3px 0 0 var(--orange,#ea580c)}
+nav button:focus-visible{outline:none;box-shadow:var(--ui-ring)}
+nav .nav-group-toggle{min-height:32px}
+
+/* ---------- content area ---------- */
+main{padding:clamp(14px,2.6vw,30px);max-width:1440px;width:100%}
+main h1{font-size:clamp(1.15rem,1.05rem + .6vw,1.5rem);letter-spacing:-.005em;line-height:1.25;margin-bottom:6px}
+main h1+.sub{max-width:78ch;font-size:13.5px;line-height:1.55;margin-bottom:20px}
+main h3{font-size:12.5px;letter-spacing:.06em;color:#374151}
+.sub{line-height:1.55}
+
+/* ---------- surfaces ---------- */
+.panel{border:1px solid var(--ui-line);border-radius:var(--ui-radius);box-shadow:var(--ui-shadow-sm);padding:clamp(14px,2vw,22px)}
+.cards{gap:14px}
+.card{border:1px solid var(--ui-line);border-radius:var(--ui-radius);box-shadow:var(--ui-shadow-sm);padding:16px 18px;transition:box-shadow .2s,transform .2s;position:relative;overflow:hidden}
+.card:hover{box-shadow:var(--ui-shadow);transform:translateY(-1px)}
+.card small{display:block;font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted,#6b7280)}
+.card b{display:block;font-size:clamp(1.35rem,1.1rem + 1vw,1.75rem);line-height:1.2;margin-top:6px;font-variant-numeric:tabular-nums;color:var(--black,#111827)}
+.card.o{background:linear-gradient(135deg,#fff7ed 0%,#fff 70%);border-color:#fed7aa}
+.card.o::before{content:"";position:absolute;inset:0 auto 0 0;width:4px;background:var(--orange,#ea580c)}
+
+/* ---------- buttons ---------- */
+.btn{min-height:var(--ui-touch);display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:var(--ui-radius-sm);padding:9px 16px;font-weight:700;letter-spacing:.01em;box-shadow:0 1px 2px rgba(16,24,40,.08);transition:background .15s,box-shadow .15s,transform .05s,border-color .15s}
+.btn:hover{filter:brightness(1.04);box-shadow:0 2px 6px rgba(234,88,12,.25)}
+.btn:active{transform:translateY(1px)}
+.btn:focus-visible{outline:none;box-shadow:var(--ui-ring)}
+.btn:disabled,.btn[disabled]{opacity:.55;cursor:not-allowed;filter:none;box-shadow:none}
+.btn.s{min-height:34px;padding:6px 12px;font-size:12.5px}
+.btn.g{box-shadow:none}.btn.g:hover{box-shadow:var(--ui-shadow-sm)}
+
+/* ---------- form controls ---------- */
+.in,select.in,textarea.in,.sel{min-height:42px;border-radius:var(--ui-radius-sm);border:1px solid #d6d9e0;background:#fff;padding:9px 12px;font-size:14px;transition:border-color .15s,box-shadow .15s;max-width:100%}
+textarea.in{min-height:96px;line-height:1.5}
+.in:hover,.sel:hover{border-color:#b9bec9}
+.in:focus,.sel:focus{outline:none;border-color:var(--orange,#ea580c);box-shadow:var(--ui-ring)}
+.in::placeholder{color:#9aa1ad}
+.f{font-weight:600;font-size:13px;color:#374151}
+input[type="checkbox"],input[type="radio"]{accent-color:var(--orange,#ea580c);width:17px;height:17px}
+
+/* ---------- tables ---------- */
+.tw{border:1px solid var(--ui-line);border-radius:var(--ui-radius);background:#fff;box-shadow:var(--ui-shadow-sm);overflow:auto;-webkit-overflow-scrolling:touch;max-width:100%}
+.rt{width:100%;border-collapse:separate;border-spacing:0}
+.rt thead th{position:sticky;top:0;z-index:1;background:#f8f9fb;color:#4b5563;font-size:11.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;text-align:left;padding:11px 14px;border-bottom:1px solid var(--ui-line);white-space:nowrap}
+.rt td{padding:12px 14px;border-bottom:1px solid #f0f1f4;vertical-align:top}
+.rt tbody tr{transition:background .12s}.rt tbody tr:hover{background:#fffaf5}
+.rt tbody tr:last-child td{border-bottom:0}
+
+/* ---------- badges, notices ---------- */
+.pill{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:3px 10px;font-size:11.5px;font-weight:700;line-height:1.5;white-space:nowrap}
+.notice{border-radius:var(--ui-radius-sm);padding:12px 14px;line-height:1.5}
+
+/* ---------- dialogs and toasts ---------- */
+.mdl{background:rgba(15,20,30,.55);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);align-items:flex-start;padding:clamp(12px,5vh,56px) 12px}
+.mbox{border-radius:18px;box-shadow:var(--ui-shadow-lg);padding:clamp(18px,3vw,28px);animation:ui-pop .18s ease-out}
+.mbox h3{font-size:1.05rem;text-transform:none;letter-spacing:0;margin-bottom:10px}
+@keyframes ui-pop{from{opacity:0;transform:translateY(8px) scale(.985)}to{opacity:1;transform:none}}
+.toast{border-radius:12px!important;box-shadow:var(--ui-shadow-lg)!important;max-width:min(520px,calc(100vw - 24px))}
+
+/* ---------- mobile navigation backdrop (js/portal-ui.js) ---------- */
+.ui-scrim{position:fixed;inset:58px 0 0 0;background:rgba(15,20,30,.45);z-index:24;opacity:0;pointer-events:none;transition:opacity .2s}
+.ui-scrim.is-on{opacity:1;pointer-events:auto}
+
+/* ---------- focus for everything keyboard-reachable ---------- */
+a:focus-visible,[tabindex]:focus-visible,summary:focus-visible{outline:2px solid var(--orange,#ea580c);outline-offset:2px;border-radius:6px}
+
+/* ---------- responsive ---------- */
+@media (max-width:1100px){.shell{grid-template-columns:220px minmax(0,1fr)}}
+@media (max-width:900px){
+  .shell{grid-template-columns:1fr}
+  nav{width:min(300px,86vw)!important;top:58px!important;padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+  .two,.grid{grid-template-columns:1fr!important}
+}
+@media (max-width:720px){
+  :root{--ui-touch:44px}
+  .row{flex-wrap:wrap}
+  .row>.btn{flex:1 1 auto}
+  .cards{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px}
+  .card{padding:12px 14px}
+  .tools{flex-wrap:wrap}.tools>*{flex:1 1 160px}
+  .mdl{align-items:flex-end;padding:0}
+  .mbox{max-width:none!important;width:100%!important;border-radius:20px 20px 0 0;max-height:92vh;overflow:auto;padding-bottom:calc(20px + env(safe-area-inset-bottom))}
+  .rt thead{display:none}.rt,.rt tbody{display:block}
+  .rt tr{display:block;border-bottom:1px solid var(--ui-line);padding:8px 0}
+  .rt td{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;border:0;padding:6px 14px;text-align:right;word-break:break-word}
+  .rt td::before{content:attr(data-l);flex:0 0 38%;max-width:45%;text-align:left;font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--muted,#6b7280)}
+  .rt td:not([data-l])::before{content:none}.rt td:not([data-l]){justify-content:flex-end}
+  .rt td .btn{width:auto}
+  .toast{left:12px!important;right:12px!important;bottom:calc(12px + env(safe-area-inset-bottom))!important;max-width:none}
+}
+@media (max-width:420px){
+  .cards{grid-template-columns:1fr!important}
+  main{padding:12px}
+  .top .org{font-size:12px}
+  .btn{padding:9px 12px}
+}
+@media (prefers-reduced-motion:reduce){.card,.btn,.mbox,nav button{transition:none!important;animation:none!important}.card:hover{transform:none}}
+
+/* ---------- dark mode compatibility (appearance.css sets the colours) ---------- */
+html[data-ah-theme="dark"] .tw{background:#171a21;border-color:#2c313c}
+html[data-ah-theme="dark"] .rt thead th{background:#1d212a;color:#cbd5e1;border-color:#2c313c}
+html[data-ah-theme="dark"] .rt td{border-color:#262b35}html[data-ah-theme="dark"] .rt tbody tr:hover{background:#1f242d}
+html[data-ah-theme="dark"] .card.o{background:linear-gradient(135deg,#2a1f17 0%,#171a21 70%);border-color:#4a3424}
+html[data-ah-theme="dark"] .card b{color:#f3f4f6}html[data-ah-theme="dark"] main h3{color:#cbd5e1}
+html[data-ah-theme="dark"] nav button.act{background:#2a1f17}html[data-ah-theme="dark"] .f{color:#d1d5db}
+html[data-ah-theme="dark"] .in,html[data-ah-theme="dark"] .sel{border-color:#363c48}

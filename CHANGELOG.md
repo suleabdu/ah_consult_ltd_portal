@@ -1,3 +1,14 @@
+## V19.1 — Accounts, published result slips, exam supervision and document designs (11 December 2026)
+
+- **Accounts created by the super administrator.** Users & accounts → *Create account* makes a staff account (any role, approved at once) or a Student Hub account with a password the administrator sets, generates or copies. The administrator can require a new password at first sign-in. Self-registration is unchanged. Each account created is audit logged; passwords are never logged (`admin-create-user` function).
+- **Results published by tutors.** Marked results stay hidden until a tutor or the Academic Coordinator presses *Publish results*. Candidates open `/exams`, choose *Check results*, and enter their email and ID to see the exam status and open a printable result slip, without signing in. The slip uses the logo, name, address, contact details, design and accent set in Document Designer (migration 077).
+- **Exam supervision.** Before a supervised exam, candidates allow the camera and microphone and run a camera, microphone, background-noise and speaker check, then accept the rules: the exam cannot be stopped or paused. During the exam the portal warns on tab switching, leaving full screen, looking away, another face, no face, talking and noise. After the set number of warnings (default 2) the next incident submits the exam automatically. Tutors see the warning count, reason and event log when marking. The camera and microphone are allowed only on the exam page.
+- **Document designs.** Document Designer offers six designs (AH Consult diagonal, Classic frame, Modern band, Executive sidebar, Minimal corner, Clean), six accent colours and an optional watermark, with a live preview that uses the saved logo, name and address. The published design is used on every issued PDF and on exam result slips.
+- **Interface.** A shared refinement layer for every signed-in portal: clearer type scale, cards, tables, buttons and focus states; stacked tables, bottom-sheet dialogs and a closable menu backdrop on phones; dark-mode support.
+- **AI setup guide.** Communications & AI settings now opens with a step-by-step guide to creating a provider key, choosing a model, setting limits, testing, and fixing common errors.
+- **Concurrency and idempotency (migration 078).** Exam autosaves carry a sequence number, so a late or retried older save never overwrites newer answers. Supervision events carry an id, so a retried request never counts a warning twice or submits an exam early. Requests time out after 20 seconds and supervision events retry once. Exam sign-in allows up to 1,500 attempts per IP every 15 minutes (configurable with `EXAM_LOGIN_IP_LIMIT`), so exam centres on one network are not locked out; the per-email limit still stops ID guessing. Rate-limit clean-up no longer blocks requests, and update-heavy tables use fillfactor for HOT updates. Added `tests/load/exam-5000-concurrency.js` (staging only) and `docs/PERFORMANCE_AND_CONCURRENCY.md`.
+- **Assessment follow-up.** Admin navigation is regrouped into Admissions, Finance, Teaching & exams, Documents & communication, Website, Users & access and Reports & governance, with clearer names. The leftover `*-inline-N.css` files are consolidated into one stylesheet per page. AI Suggest is no longer loaded on content-only pages. Recruitment AI can use the OpenAI key saved in Integrations, so there is one key to manage. Older V18.6/V18.7 release notes moved to `docs/archive/releases/`.
+
 ## V19.0 — Appearance, AI Suggest and Exam Portal (11 December 2026)
 
 - Added Appearance settings on every profile: light, dark or system theme; text size; high contrast; reduced motion; compact layout; accent colour; and a more readable font. Choices are saved to the account (migration 073) and applied before the page draws.
@@ -44,7 +55,7 @@
 - Explicit administrator-approved Full Package eligibility per published course; preservation of historical course codes.
 - Delegated gallery permissions using the existing image manager.
 - 1240px centered responsive homepage content, with full-bleed section backgrounds.
-- See [the V18.7.3 deployment guide](docs/releases/DEPLOY_V18_7_3.md) for instructions, safeguards and testing limitations.
+- See [the V18.7.3 deployment guide](docs/archive/releases/DEPLOY_V18_7_3.md) for instructions, safeguards and testing limitations.
 
 ## V18.7.1 — Institutional identities, login/CORS repair, versioned style copies
 
@@ -123,7 +134,7 @@
 - Removed a credential-bearing example and Supabase local artifacts from the source distribution; existing exposed credentials still require revocation.
 - Extracted embedded JS and styles, introduced page assets and strict script CSP, and corrected the current homepage entry links and metadata.
 - Added UUID schema validation, structured error correlation, case-study documentation, ADRs, secret-scanning CI and a pre-commit hook.
-- Kept all previously applied SQL migrations and core payment/RLS contracts unchanged. Follow [the V18.6.1 release guide](docs/releases/RELEASE_V18_6_1.md) for unverified gates.
+- Kept all previously applied SQL migrations and core payment/RLS contracts unchanged. Follow [the V18.6.1 release guide](docs/archive/releases/RELEASE_V18_6_1.md) for unverified gates.
 
 ## V18.5 — Institutional Document Integrity Source Patch (2026-10-28)
 

@@ -8,7 +8,7 @@ This complete project contains all earlier V18.6.1–V18.6.5 changes plus V18.6.
 - Frontend changes: `js/pages/apply.js`, `js/official-documents.js`, `js/pages/admin-dashboard.js`.
 - Edge Functions changed: `student-document`, `document-branding`.
 - Bundled all 16 Edge Functions, original templates, tests and documentation; no production data, `.git`, `.temp` or environment secrets.
-- See [the V18.6.6 release guide](../releases/RELEASE_V18_6_6.md) and [the capacity assessment](../CAPACITY_REVIEW_100K_RPS.md) for explicit caveats and staged verification.
+- See [the V18.6.6 release guide](releases/RELEASE_V18_6_6.md) and [the capacity assessment](../CAPACITY_REVIEW_100K_RPS.md) for explicit caveats and staged verification.
 - No live production changes and no actual 100k/s load test were performed.
 
 ## Latest V18.6.6 rollout

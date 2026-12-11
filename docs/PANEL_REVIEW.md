@@ -17,7 +17,7 @@ This package is a source-review candidate for AH Consult Ltd V18.9. It is intend
 | Official-document governance | [Document issuance policy](DOCUMENT_ISSUANCE_POLICY.md), [Native Document Studio](NATIVE_DOCUMENT_STUDIO.md) and [synthetic previews](samples/README.md) |
 | WhatsApp consent, campaigns and chatbot controls | [WhatsApp operations runbook](WHATSAPP_OPERATIONS.md), migrations `048`–`049` and the signed `whatsapp-webhook` Edge Function |
 | Current staging/deployment scope | [V18.9 deployment guide](releases/DEPLOY_V18_9.md) |
-| Earlier decisions and release history | [Release history](releases/README.md) and [archived reports](archive/) |
+| Earlier decisions and release history | [Release history](releases/README.md) and [archived reports](archive) |
 
 ## Reproducible checks
 

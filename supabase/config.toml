@@ -61,3 +61,7 @@ verify_jwt = false
 # ID, rate limits sign-in, and uses a hashed per-attempt session secret.
 [functions.exam-portal]
 verify_jwt = false
+
+# Super administrator account creation; the handler verifies is_admin() with the caller's JWT.
+[functions.admin-create-user]
+verify_jwt = false

@@ -33,7 +33,11 @@ Deno.serve(safe(async(req:Request)=>{
  let body:Record<string,unknown>;try{body=await requestBody(req);}catch{return json({error:"Invalid request."},400);}
  const applicationId=String(body?.application_id||"");
  if(!UUID.test(applicationId)||body?.acknowledge_external_processing!==true)return json({error:"Select an application and acknowledge external processing."},400);
- const key=Deno.env.get("OPENAI_API_KEY"),defaultModel=Deno.env.get("RECRUITMENT_AI_MODEL");
+ // One AI key for the whole portal: use the super administrator's OpenAI key from
+ // Integrations → AI Suggest (Supabase Vault). OPENAI_API_KEY remains a fallback.
+ let key=Deno.env.get("OPENAI_API_KEY")||"";const defaultModel=Deno.env.get("RECRUITMENT_AI_MODEL");
+ if(!key){const shared=await admin().rpc("ai_assist_runtime").then((r:any)=>r.data,()=>null);
+  if(shared?.provider==="openai"&&typeof shared.api_key==="string"&&shared.api_key)key=shared.api_key;}
  if(Deno.env.get("RECRUITMENT_AI_REVIEW_ENABLED")!=="true"||!key||!defaultModel||!/^[a-zA-Z0-9._:-]{1,80}$/.test(defaultModel))return json({error:"AI evidence review is not configured. Contact an administrator."},503);
  const sb=createClient(Deno.env.get("SUPABASE_URL")!,Deno.env.get("SUPABASE_ANON_KEY")!,{global:{headers:{Authorization:req.headers.get("Authorization")||""}},auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
  const [permission,action]=await Promise.all([sb.rpc("can_write",{m:"recruitment"}),sb.rpc("action_allowed",{p_action:"recruitment.ai_review"})]);

@@ -125,7 +125,7 @@ open_fns = sorted(re.findall(r"\[functions\.([a-z-]+)\]\s*verify_jwt\s*=\s*false
 # Every JWT exception has a purpose-built trust boundary inside its handler:
 # browser administration verifies the bearer token and role; payment/webhook
 # gateways validate provider signatures or challenge secrets.
-expected_open_fns = ["admin-bulk-import", "ai-suggest", "admin-communications", "admin-register", "document-branding", "document-verify", "exam-portal", "payment-webhook", "recruitment-ai-evidence", "recruitment-apply", "recruitment-delete", "staff-invite", "upperlink-webhook", "whatsapp-webhook"]
+expected_open_fns = ["admin-bulk-import", "admin-create-user", "ai-suggest", "admin-communications", "admin-register", "document-branding", "document-verify", "exam-portal", "payment-webhook", "recruitment-ai-evidence", "recruitment-apply", "recruitment-delete", "staff-invite", "upperlink-webhook", "whatsapp-webhook"]
 gateway_checks = (
     "userFrom(req)" in text(FUNCS / "document-branding" / "index.ts")
     and "userFrom(req)" in text(FUNCS / "admin-bulk-import" / "index.ts")
@@ -145,6 +145,9 @@ gateway_checks = (
     and "check_rate_limit" in text(FUNCS / "ai-suggest" / "index.ts")
     and "check_rate_limit" in text(FUNCS / "exam-portal" / "index.ts")
     and "portal_exam_start" in text(FUNCS / "exam-portal" / "index.ts")
+    and "userFrom(req)" in text(FUNCS / "admin-create-user" / "index.ts")
+    and 'rpc("is_admin")' in text(FUNCS / "admin-create-user" / "index.ts")
+    and "check_rate_limit" in text(FUNCS / "admin-create-user" / "index.ts")
 )
 check("only explicitly expected gateway JWT exceptions (all with handler-side checks)", open_fns == sorted(expected_open_fns) and gateway_checks, str(open_fns))
 check("sheet-review (two-way sheet control) is gone", "sheet-review" not in fn_dirs and "sheet-review" not in cfg)

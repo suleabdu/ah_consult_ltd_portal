@@ -30,7 +30,7 @@ const begin=renderer.indexOf('function makeDraw('),end=renderer.indexOf('\nDeno.
 const jsSrc=stripTypeScriptTypes(renderer.slice(begin,end),{mode:'strip'});
 class Page{constructor(){this.commands=[]}drawText(text,o){this.commands.push({text,...o})}drawLine(){}drawRectangle(){}drawImage(){this.images=(this.images||0)+1}}
 const font={widthOfTextAtSize:(s,size)=>String(s).length*size*.48};
-const ctx={rgb:()=>({}),PDFDocument:{},textSafe:v=>String(v??'-').normalize('NFKD').replace(/[^\x20-\x7E]/g,' ').replace(/\s+/g,' ').trim()||'-',ORANGE:{},INK:{},MUTED:{},LINE:{},PAPER:{}};
+const ctx={rgb:()=>({}),PDFDocument:{},textSafe:v=>String(v??'-').normalize('NFKD').replace(/[^\x20-\x7E]/g,' ').replace(/\s+/g,' ').trim()||'-',ORANGE:{},ACCENT_RGB:{brand_orange:{}},INK:{},MUTED:{},LINE:{},PAPER:{}};
 vm.createContext(ctx);vm.runInContext(jsSrc+'\nthis.makeDraw=makeDraw;',ctx);
 const identity={organisation_name:'AH Consult Ltd',organisation_tagline:'Academic & Professional Development',postal_address:'Official corporate address',phone:'+234 000000',email:'info@example.org',website:'https://example.org',header_alignment:'left',revision:1};
 const factory=()=>{const pages=[];return {pages,pdf:{addPage:()=>{const p=new Page();pages.push(p);return p},getPages:()=>pages}}};

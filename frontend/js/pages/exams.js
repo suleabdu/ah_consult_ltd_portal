@@ -12,7 +12,7 @@
   "use strict";
   var C = window.APPLY_CONFIG, root = document.getElementById("exRoot"), who = document.getElementById("exWho"), signOutBtn = document.getElementById("so");
   var CREDS = "ahct_exam_creds", PAPER = "ahct_exam_paper";
-  var creds = null, list = null, paper = null, answers = {}, skew = 0, timer = null, saveTimer = null, dirty = false, saving = false, submitting = false, lastSaved = null;
+  var proctor = null, supervised = null, creds = null, list = null, paper = null, answers = {}, skew = 0, timer = null, saveTimer = null, dirty = false, saving = false, submitting = false, lastSaved = null;
 
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
   var when = function (x) { return x ? new Date(x).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : ""; };
@@ -25,8 +25,16 @@
 
   if (!C || !C.SUPABASE_URL || !C.SUPABASE_ANON_KEY) { root.innerHTML = '<div class="gate">The exam portal is not configured yet. Please contact AH Student Hub.</div>'; return; }
   var FN = C.SUPABASE_URL + "/functions/v1/exam-portal";
+  // Every request has a time limit so a stalled connection never blocks autosave.
+  // Saves carry an increasing sequence number and supervision events an id, so the
+  // server ignores late or repeated copies (migration 078).
+  var saveSeq = 0;
+  function nextSeq() { saveSeq = Math.max(Date.now(), saveSeq + 1); return saveSeq; }
+  function eventId() { return (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2, 12); }
   function call(body) {
-    return fetch(FN, { method: "POST", headers: { apikey: C.SUPABASE_ANON_KEY, Authorization: "Bearer " + C.SUPABASE_ANON_KEY, "Content-Type": "application/json" }, body: JSON.stringify(body) })
+    var ctl = window.AbortController ? new AbortController() : null, t = ctl ? setTimeout(function () { ctl.abort(); }, 20000) : 0;
+    return fetch(FN, { method: "POST", signal: ctl ? ctl.signal : undefined, headers: { apikey: C.SUPABASE_ANON_KEY, Authorization: "Bearer " + C.SUPABASE_ANON_KEY, "Content-Type": "application/json" }, body: JSON.stringify(body) })
+      .finally(function () { clearTimeout(t); })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) { var e = new Error(j.error || "Something went wrong. Please try again."); e.code = j.code; e.status = r.status; throw e; } return j; }); });
   }
   function upload(file) {
@@ -36,25 +44,27 @@
   }
 
   // ---------------- sign in ----------------
-  function showLogin(message) {
+  function showLogin(message, mode) {
     stopTimers(); paper = null; who.textContent = ""; signOutBtn.hidden = true;
     root.innerHTML = '<section class="ex-login"><div class="ex-login-card panel"><p class="ex-kicker">AH Student Hub</p><h1>Exam Portal</h1>' +
-      '<p class="sub">Sign in with the <b>email address</b> and <b>ID</b> your tutor registered for you. Your ID is your password.</p>' +
+      '<div class="ex-tabs" role="tablist"><button type="button" role="tab" aria-selected="' + (mode !== "results") + '" data-mode="sit">Sit an exam</button><button type="button" role="tab" aria-selected="' + (mode === "results") + '" data-mode="results">Check results</button></div>' +
+      '<p class="sub">' + (mode === "results" ? "Enter the <b>email address</b> and <b>ID</b> you used for the exam to see its status and print your result slip. No account is needed." : "Sign in with the <b>email address</b> and <b>ID</b> your tutor registered for you. Your ID is your password.") + '</p>' +
       (message ? '<div class="notice e" role="alert">' + esc(message) + "</div>" : "") +
       '<form id="exLogin" novalidate><label class="f" for="exEmail">Email address</label><input class="in" id="exEmail" type="email" autocomplete="email" inputmode="email" required maxlength="254" value="' + esc(creds && creds.email || "") + '">' +
       '<label class="f" for="exId">Candidate ID (password)</label><div class="ex-pass"><input class="in" id="exId" type="password" autocomplete="current-password" required maxlength="64" spellcheck="false"><button type="button" class="btn g s" id="exShow" aria-pressed="false">Show</button></div>' +
-      '<button class="btn ex-wide" type="submit" id="exGo">Sign in</button></form>' +
+      '<button class="btn ex-wide" type="submit" id="exGo">' + (mode === "results" ? "Check results" : "Sign in") + '</button></form>' +
       '<p class="ex-help">Having trouble? Check the email and ID with your tutor. Use one browser tab only while you sit an exam.</p></div></section>';
     var form = document.getElementById("exLogin"), id = document.getElementById("exId");
+    root.querySelectorAll("[data-mode]").forEach(function (b) { b.onclick = function () { showLogin(null, b.dataset.mode); }; });
     document.getElementById("exShow").onclick = function () { var on = id.type === "password"; id.type = on ? "text" : "password"; this.textContent = on ? "Hide" : "Show"; this.setAttribute("aria-pressed", String(on)); };
     form.onsubmit = function (e) {
       e.preventDefault();
       var email = document.getElementById("exEmail").value.trim(), ref = id.value.trim();
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email)) return toast("Enter a valid email address.", true);
       if (ref.length < 2) return toast("Enter your candidate ID.", true);
-      var btn = document.getElementById("exGo"); btn.disabled = true; btn.textContent = "Signing in…";
-      call({ action: "login", email: email, id: ref }).then(function (data) { creds = { email: email, id: ref }; store(CREDS, creds); showList(data); })
-        .catch(function (err) { btn.disabled = false; btn.textContent = "Sign in"; toast(err.message, true); });
+      var btn = document.getElementById("exGo"), label = btn.textContent; btn.disabled = true; btn.textContent = mode === "results" ? "Checking…" : "Signing in…";
+      call({ action: mode === "results" ? "results" : "login", email: email, id: ref }).then(function (data) { creds = { email: email, id: ref }; store(CREDS, creds); if (mode === "results") showResults(data); else showList(data); })
+        .catch(function (err) { btn.disabled = false; btn.textContent = label; toast(err.message, true); });
     };
     (creds && creds.email ? id : document.getElementById("exEmail")).focus();
   }
@@ -64,7 +74,7 @@
   // ---------------- exam list ----------------
   function stateOf(x) {
     var t = now(), opens = x.opens_at ? Date.parse(x.opens_at) : null, closes = x.closes_at ? Date.parse(x.closes_at) : null;
-    if (x.attempt_status === "graded") return ["graded", "Marked"];
+    if (x.attempt_status === "graded") return x.result_ready ? ["graded", "Result published"] : ["submitted", "Being marked"];
     if (x.attempt_status === "submitted") return ["submitted", "Submitted"];
     if (x.attempt_status === "in_progress") return x.deadline_at && Date.parse(x.deadline_at) < t ? ["submitted", "Time ended"] : ["progress", "In progress"];
     if (x.status !== "published" || (closes && closes <= t)) return ["closed", "Closed"];
@@ -78,8 +88,8 @@
     root.innerHTML = '<div class="ex-head"><div><h1>Welcome, ' + esc((data.name || "").split(" ")[0] || "candidate") + '</h1><p class="sub">These are the exams you are registered for. Read the requirements before you start: the timer begins as soon as you press Start.</p></div><button class="btn g s" id="exRefresh" type="button">Refresh</button></div>' +
       (exams.length ? '<div class="ex-list">' + exams.map(function (x) {
         var st = stateOf(x), action = st[0] === "open" ? '<button class="btn" data-start="' + esc(x.id) + '">Start exam</button>' : st[0] === "progress" ? '<button class="btn" data-start="' + esc(x.id) + '">Resume exam</button>' : "";
-        var result = x.attempt_status === "graded" && x.graded_score != null ? '<p class="ex-result"><b>Result:</b> ' + esc(x.graded_score) + " / " + esc(x.total_marks) + "</p>" + (x.feedback ? '<p class="ex-feedback"><b>Feedback:</b> ' + esc(x.feedback) + "</p>" : "")
-          : x.score != null ? '<p class="ex-result"><b>Score:</b> ' + esc(x.score) + " / " + esc(x.total_marks) + "</p>" : x.attempt_status ? '<p class="sub">Submitted ' + esc(when(x.submitted_at)) + ". Your tutor will release the result.</p>" : "";
+        var result = x.result_ready ? '<p class="ex-result"><b>Result:</b> ' + esc(x.graded_score) + " / " + esc(x.total_marks) + '</p><button class="btn g s" type="button" data-results>View and print result slip</button>'
+          : x.score != null ? '<p class="ex-result"><b>Score:</b> ' + esc(x.score) + " / " + esc(x.total_marks) + "</p>" : x.attempt_status && x.attempt_status !== "in_progress" ? '<p class="sub">Submitted ' + esc(when(x.submitted_at)) + ". Your result will appear under <b>Check results</b> once your tutor publishes it.</p>" : "";
         return '<article class="ex-card panel"><div class="ex-card-top"><div><h2>' + esc(x.title) + "</h2>" + (x.course_name || x.course_code ? '<p class="sub">' + esc(x.course_name || x.course_code) + "</p>" : "") + '</div><span class="ex-state is-' + st[0] + '">' + esc(st[1]) + "</span></div>" +
           '<dl class="ex-facts"><div><dt>Time allowed</dt><dd>' + esc(mins(x.duration_minutes)) + "</dd></div><div><dt>Questions</dt><dd>" + esc(x.question_count) + " · " + esc(marks(x.total_marks)) + "</dd></div>" +
           (x.opens_at ? "<div><dt>Opens</dt><dd>" + esc(when(x.opens_at)) + "</dd></div>" : "") + (x.closes_at ? "<div><dt>Closes</dt><dd>" + esc(when(x.closes_at)) + "</dd></div>" : "") +
@@ -87,6 +97,7 @@
           (x.requirements ? '<div class="ex-req"><b>Requirements</b><p>' + esc(x.requirements) + "</p></div>" : "") + result + (action ? '<div class="ex-actions">' + action + "</div>" : "") + "</article>";
       }).join("") + "</div>" : '<div class="notice i">You are not registered for any published exam yet. If you expected one, contact your tutor.</div>');
     document.getElementById("exRefresh").onclick = function () { refreshList(); };
+    root.querySelectorAll("[data-results]").forEach(function (b) { b.onclick = loadResults; });
     root.querySelectorAll("[data-start]").forEach(function (b) { b.onclick = function () { confirmStart(exams.filter(function (x) { return x.id === b.dataset.start; })[0]); }; });
   }
   function refreshList() {
@@ -96,6 +107,13 @@
   }
   function confirmStart(x) {
     if (!x) return;
+    if (x.proctoring_enabled && x.require_camera !== false && window.AHExamProctor) {
+      window.AHExamProctor.check(document.body, x).then(function (r) {
+        supervised = r; root.innerHTML = '<div class="gate">Opening your exam…</div>';
+        return start(x.id).then(function () { call({ action: "proctor", session: paper.session, kind: "device_check", detail: r.report }).catch(function () {}); });
+      }).catch(function (e) { if (supervised && supervised.stream) supervised.stream.getTracks().forEach(function (t) { t.stop(); }); supervised = null; if (e && e.message && e.message !== "cancelled") { toast(e.message, true); refreshList(); } });
+      return;
+    }
     var resuming = x.attempt_status === "in_progress";
     var m = document.createElement("div"); m.className = "mdl";
     m.innerHTML = '<div class="mbox ex-confirm" role="dialog" aria-modal="true" aria-labelledby="exConfirmTitle"><h3 id="exConfirmTitle">' + (resuming ? "Resume " : "Start ") + esc(x.title) + "?</h3>" +
@@ -136,7 +154,7 @@
   function renderPaper() {
     var e = paper.exam, qs = paper.questions || [];
     who.textContent = paper.candidate_name || who.textContent; signOutBtn.hidden = false;
-    root.innerHTML = '<div class="ex-bar" role="region" aria-label="Exam status"><div class="ex-bar-title"><b>' + esc(e.title) + '</b><span id="exProgress" class="sub"></span></div><span id="exSaved" class="ex-saved" aria-live="polite"></span><div class="ex-timer" id="exTimer" role="timer" aria-live="off" title="Time remaining">--:--</div><button class="btn" id="exSubmitTop" type="button">Submit</button></div>' +
+    root.innerHTML = '<div class="ex-bar" role="region" aria-label="Exam status"><div class="ex-bar-title"><b>' + esc(e.title) + '</b><span id="exProgress" class="sub"></span></div><span id="exSaved" class="ex-saved" aria-live="polite"></span><span class="ex-warnings" id="exWarn" hidden></span><div class="ex-timer" id="exTimer" role="timer" aria-live="off" title="Time remaining">--:--</div><button class="btn" id="exSubmitTop" type="button">Submit</button></div>' +
       '<div class="ex-paper"><nav class="ex-nav" aria-label="Questions">' + qs.map(function (q, i) { return '<a href="#qq' + i + '" data-nav="' + q.id + '">' + (i + 1) + "</a>"; }).join("") + "</nav><div class=\"ex-sheet\">" +
       (e.instructions ? '<div class="ex-req panel"><b>Instructions</b><p>' + esc(e.instructions) + "</p></div>" : "") +
       qs.map(qHtml).join("") +
@@ -146,8 +164,24 @@
     document.getElementById("exSubmit").onclick = confirmSubmit; document.getElementById("exSubmitTop").onclick = confirmSubmit;
     var file = document.getElementById("exFile"); if (file) file.onchange = onFile;
     progress(); tick(); timer = setInterval(tick, 1000); saveTimer = setInterval(function () { if (dirty) save(); }, 20000);
+    if (supervised && window.AHExamProctor && !proctor) proctor = window.AHExamProctor.watch({ stream: supervised.stream, baseline: supervised.baseline, onEvent: onProctor });
+    setWarnings(paper.warnings || 0);
     window.scrollTo(0, 0);
     if (paper.resumed) toast("Welcome back. Your saved answers have been restored.");
+  }
+  function setWarnings(n) {
+    var el = document.getElementById("exWarn"), max = paper && paper.exam ? paper.exam.max_warnings : 0; if (!el || !paper || !paper.exam.proctoring_enabled) return;
+    el.hidden = false; el.textContent = "Warnings " + n + "/" + max; el.className = "ex-warnings" + (n ? " is-on" : "");
+  }
+  function onProctor(kind) {
+    if (!paper || submitting) return;
+    var id = eventId(), send = function () { return call({ action: "proctor", session: paper.session, kind: kind, event_id: id }); };
+    // One retry with the same id after a network failure; the server counts it once.
+    send().catch(function (e) { if (e && e.status) throw e; return new Promise(function (ok) { setTimeout(ok, 1500); }).then(function () { if (!paper) throw e; return send(); }); }).then(function (r) {
+      if (!paper) return;
+      if (r.submitted) { submitting = true; stopTimers(); var d = r.result || {}; d.reason = "after " + r.warnings + " supervision warnings (last: " + String(r.label || "suspicious activity").toLowerCase() + ")"; done(d, true); return; }
+      setWarnings(r.warnings); if (window.AHExamProctor) window.AHExamProctor.warn(r);
+    }).catch(function (e) { if (e.code === "SESSION_ENDED") finishLocally("Your exam has been submitted."); });
   }
   function onAnswer(ev) {
     var t = ev.target; if (!paper || !t) return;
@@ -169,7 +203,7 @@
   function save() {
     if (!paper || saving || submitting || !dirty) return Promise.resolve();
     saving = true; dirty = false; setSaved("Saving…", "pending");
-    return call({ action: "save", session: paper.session, answers: answers }).then(function (r) {
+    return call({ action: "save", session: paper.session, answers: answers, seq: nextSeq() }).then(function (r) {
       lastSaved = new Date(); setSaved("Saved " + lastSaved.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }));
       if (r.server_now) skew = Date.parse(r.server_now) - Date.now();
     }).catch(function (e) {
@@ -219,21 +253,74 @@
     })();
   }
   function done(r, auto) {
-    var e = paper.exam; store(PAPER, null); paper = null;
-    root.innerHTML = '<section class="ex-done panel"><div class="ex-done-icon" aria-hidden="true">✓</div><h1>Exam submitted</h1><p><b>' + esc(e.title) + "</b> was submitted " + esc(when(r.submitted_at)) + (auto || r.auto_submitted ? " automatically when time ran out" : "") + ".</p>" +
-      (r.score != null ? '<p class="ex-result">Score: <b>' + esc(r.score) + " / " + esc(r.max_score) + "</b></p>" : '<p class="sub">Your tutor will review your answers and release the result.</p>') +
+    var e = paper.exam; store(PAPER, null); paper = null; endSupervision(); var w = document.querySelector(".px-warn"); if (w) w.remove();
+    root.innerHTML = '<section class="ex-done panel"><div class="ex-done-icon" aria-hidden="true">✓</div><h1>Exam submitted</h1><p><b>' + esc(e.title) + "</b> was submitted " + esc(when(r.submitted_at)) + (r.reason ? " automatically " + esc(r.reason) : auto || r.auto_submitted ? " automatically when time ran out" : "") + ".</p>" +
+      (r.score != null ? '<p class="ex-result">Score: <b>' + esc(r.score) + " / " + esc(r.max_score) + "</b></p>" : '<p class="sub">Your tutor will review your answers and publish the result. Check it any time under <b>Check results</b> with your email and ID.</p>') +
       '<div class="row"><button class="btn" id="exBack" type="button">Back to my exams</button><button class="btn g" id="exOut" type="button">Sign out</button></div></section>';
     document.getElementById("exBack").onclick = refreshList; document.getElementById("exOut").onclick = signOut;
   }
-  function finishLocally(message) { stopTimers(); store(PAPER, null); paper = null; submitting = false; toast(message, true); refreshList(); }
+  function endSupervision() { if (proctor) proctor.stop(); proctor = null; if (supervised && supervised.stream) supervised.stream.getTracks().forEach(function (t) { t.stop(); }); supervised = null; }
+  function finishLocally(message) { endSupervision(); stopTimers(); store(PAPER, null); paper = null; submitting = false; toast(message, true); refreshList(); }
   function stopTimers() { clearInterval(timer); clearInterval(saveTimer); timer = saveTimer = null; }
   window.addEventListener("beforeunload", function (e) { if (paper && !submitting) { if (dirty) { try { navigator.sendBeacon && save(); } catch (_) { /* best effort */ } } e.preventDefault(); e.returnValue = ""; } });
   document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden" && paper && dirty) save(); });
 
+  // ---------------- results and result slip ----------------
+  function loadResults() {
+    if (!creds) return showLogin(null, "results");
+    root.innerHTML = '<div class="gate">Loading your results…</div>';
+    call({ action: "results", email: creds.email, id: creds.id }).then(showResults).catch(function (e) { showLogin(e.message, "results"); });
+  }
+  var STATE = { not_started: ["closed", "Not taken"], in_progress: ["progress", "In progress"], being_marked: ["submitted", "Being marked"], published: ["graded", "Result published"] };
+  function showResults(data) {
+    stopTimers(); paper = null; who.textContent = data.name || ""; signOutBtn.hidden = false; results = data;
+    var exams = data.exams || [];
+    root.innerHTML = '<div class="ex-head"><div><h1>Exam results</h1><p class="sub">Results appear here once your tutor has marked and published them. Select a published result to view and print your result slip.</p></div><div class="row"><button class="btn g s" type="button" id="exToList">My exams</button><button class="btn g s" type="button" id="exReload">Refresh</button></div></div>' +
+      (exams.length ? '<div class="ex-list">' + exams.map(function (x, i) {
+        var st = STATE[x.state] || ["closed", x.state], r = x.result;
+        return '<article class="ex-card panel"><div class="ex-card-top"><div><h2>' + esc(x.title) + "</h2>" + (x.course_name || x.course_code ? '<p class="sub">' + esc(x.course_name || x.course_code) + "</p>" : "") + '</div><span class="ex-state is-' + st[0] + '">' + esc(st[1]) + "</span></div>" +
+          (r ? '<dl class="ex-facts"><div><dt>Score</dt><dd>' + esc(r.score) + " / " + esc(r.max_score) + "</dd></div><div><dt>Percentage</dt><dd>" + esc(r.percent != null ? r.percent + "%" : "—") + "</dd></div>" + (r.passed != null ? "<div><dt>Outcome</dt><dd>" + (r.passed ? "Pass" : "Below pass mark") + "</dd></div>" : "") + "<div><dt>Published</dt><dd>" + esc(when(r.published_at)) + '</dd></div></dl><div class="ex-actions"><button class="btn" type="button" data-slip="' + i + '">View and print result slip</button></div>'
+            : x.state === "being_marked" ? '<p class="sub">Submitted ' + esc(when(x.submitted_at)) + ". Your answers are being marked. Check again later.</p>" : x.state === "in_progress" ? '<p class="sub">You have started this exam. Sign in under <b>Sit an exam</b> to continue before time runs out.</p>' : '<p class="sub">You have not taken this exam.</p>') + "</article>";
+      }).join("") + "</div>" : '<div class="notice i">No exam records were found for these details.</div>');
+    document.getElementById("exToList").onclick = refreshList; document.getElementById("exReload").onclick = loadResults;
+    root.querySelectorAll("[data-slip]").forEach(function (b) { b.onclick = function () { showSlip(exams[Number(b.dataset.slip)], data); }; });
+  }
+  var KIND = { single: "Multiple choice", multiple: "Multiple answer", true_false: "True / False", short: "Short answer", essay: "Essay" };
+  function showSlip(x, data) {
+    var r = x.result, inst = data.institution || {}, design = inst.stationery_style || "ah_consult_diagonal";
+    root.innerHTML = '<div class="ex-slip-tools"><button class="btn g s" type="button" id="exSlipBack">← Back to results</button><button class="btn" type="button" id="exPrint">Print or save as PDF</button></div>' +
+      '<article class="ex-slip design-' + esc(design) + " accent-" + esc(inst.accent_color || "brand_orange") + (inst.show_watermark === false ? "" : " has-watermark") + '" aria-label="Result slip">' +
+      '<header class="ex-slip-head">' + (inst.logo_url ? '<img src="' + esc(inst.logo_url) + '" alt="" class="ex-slip-logo">' : '<span class="ex-slip-mark" aria-hidden="true">AH</span>') +
+      '<div><h2>' + esc(inst.organisation_name || "AH Consult Ltd") + "</h2>" + (inst.organisation_tagline ? '<p class="ex-slip-tag">' + esc(inst.organisation_tagline) + "</p>" : "") +
+      '<p class="ex-slip-contact">' + esc([inst.postal_address, inst.phone, inst.email, inst.website].filter(function (v) { return v && String(v).trim(); }).join(" · ")) + "</p></div></header>" +
+      '<h1 class="ex-slip-title">Examination Result Slip</h1>' +
+      '<dl class="ex-slip-grid"><div><dt>Candidate</dt><dd>' + esc(data.name) + "</dd></div><div><dt>Candidate ID</dt><dd>" + esc(data.candidate_ref) + "</dd></div>" +
+      "<div><dt>Examination</dt><dd>" + esc(x.title) + "</dd></div><div><dt>Course</dt><dd>" + esc(x.course_name || x.course_code || "—") + "</dd></div>" +
+      "<div><dt>Date sat</dt><dd>" + esc(when(x.submitted_at)) + "</dd></div><div><dt>Slip reference</dt><dd>" + esc(r.slip_ref) + "</dd></div></dl>" +
+      '<table class="ex-slip-table"><thead><tr><th>Section</th><th>Questions</th><th>Marks available</th><th>Marks scored</th></tr></thead><tbody>' +
+      (r.sections || []).map(function (s) { return "<tr><td>" + esc(KIND[s.kind] || s.kind) + "</td><td>" + esc(s.questions) + "</td><td>" + esc(s.marks) + "</td><td>" + esc(Math.round(Number(s.score) * 100) / 100) + "</td></tr>"; }).join("") +
+      '</tbody><tfoot><tr><th colspan="2">Total</th><th>' + esc(r.max_score) + "</th><th>" + esc(r.score) + "</th></tr></tfoot></table>" +
+      '<div class="ex-slip-summary"><div><span>Percentage</span><b>' + esc(r.percent != null ? r.percent + "%" : "—") + "</b></div>" + (r.pass_mark != null ? "<div><span>Pass mark</span><b>" + esc(r.pass_mark) + "</b></div><div><span>Outcome</span><b class=\"" + (r.passed ? "is-pass" : "is-fail") + "\">" + (r.passed ? "PASS" : "BELOW PASS MARK") + "</b></div>" : "") + "</div>" +
+      (r.feedback ? '<div class="ex-slip-feedback"><b>Examiner\'s comments</b><p>' + esc(r.feedback) + "</p></div>" : "") +
+      '<footer class="ex-slip-foot"><div><span>Marked by</span><b>' + esc(r.marked_by || "Examiner") + "</b></div><div><span>Published</span><b>" + esc(when(r.published_at)) + "</b></div><div><span>Printed</span><b>" + esc(when(new Date().toISOString())) + '</b></div><p>This result slip was produced by the AH Student Hub Exam Portal. Check its authenticity with the institution using the slip reference.</p></footer></article>';
+    document.getElementById("exSlipBack").onclick = function () { showResults(data); };
+    document.getElementById("exPrint").onclick = function () { window.print(); };
+    window.scrollTo(0, 0);
+  }
+  var results = null;
+
   // ---------------- boot ----------------
   creds = load(CREDS);
   var pending = load(PAPER);
-  if (creds && pending && pending.exam) { root.innerHTML = '<div class="gate">Restoring your exam…</div>'; start(pending.exam).catch(function () { store(PAPER, null); refreshList(); }); }
+  if (creds && pending && pending.exam) {
+    root.innerHTML = '<div class="gate">Restoring your exam…</div>';
+    call({ action: "login", email: creds.email, id: creds.id }).then(function (data) {
+      showList(data); var x = (data.exams || []).filter(function (e) { return e.id === pending.exam && e.attempt_status === "in_progress"; })[0];
+      if (!x) { store(PAPER, null); return; }
+      if (x.proctoring_enabled && x.require_camera !== false) { toast("Your exam is still running. Turn your camera back on to continue.", true); confirmStart(x); }
+      else start(x.id).catch(function () { store(PAPER, null); refreshList(); });
+    }).catch(function (e) { showLogin(e.message); });
+  }
   else if (creds) refreshList();
   else showLogin();
 })();

@@ -17,11 +17,12 @@ assert.ok(!migration.includes('institution-letterheads'),'native stationery must
 
 assert.match(branding,/STATIONERY_STYLES/);
 assert.match(branding,/stationery_style:p\.stationery_style\|\|'ah_consult_diagonal'/);
-assert.match(branding,/Choose an approved native stationery style/);
+assert.match(branding,/Choose one of the available document designs/);
 assert.match(admin,/id="nativeStationery"/);
 assert.match(admin,/AH Consult diagonal stationery/);
 
-assert.match(renderer,/const useAhConsultStationery = identity\.stationery_style !== "native"/);
+assert.match(renderer,/const design = identity\.stationery_style \|\| "ah_consult_diagonal"/);
+assert.match(renderer,/const useAhConsultStationery = design === "ah_consult_diagonal"/);
 assert.match(renderer,/drawStationery\(target\)/);
 assert.match(renderer,/scanned letterhead into an ungoverned document background/);
 assert.match(renderer,/const isAdmissionUpdate=doc\.document_type==="admission_letter"/);

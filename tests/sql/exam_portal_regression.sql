@@ -1,4 +1,5 @@
--- Exam Portal, AI suggestion settings and appearance preferences (migrations 073-075).
+-- Exam Portal (results, supervision), document designs, AI suggestion settings and
+-- appearance preferences (migrations 073-077).
 -- Runs on a database where every migration has been applied (scripts/test-sql.sh).
 -- Everything happens inside one transaction that is rolled back.
 \set ON_ERROR_STOP on
@@ -115,9 +116,72 @@ do $$ begin
     insert into r select 'exams with attempts cannot be deleted', exists (select 1 from public.portal_exams where id = (select v from ids where k='exam'));
   exception when others then insert into r values ('exams with attempts cannot be deleted', true); end;
 end $$;
+-- ---------- results are published deliberately (migration 077) ----------
+update public.portal_exams set results_published_at = now() where id = (select v from ids where k='exam');
+insert into r select 'results cannot be published by a direct update', results_published_at is null from public.portal_exams where id = (select v from ids where k='exam');
 reset role;
-insert into r select 'candidate sees the released result', (x->>'graded_score')::numeric = 9 and x->>'feedback' = 'Good answer.'
+insert into r select 'marked results stay hidden until published', x->>'graded_score' is null and x->>'feedback' is null
   from jsonb_array_elements(public.portal_exam_candidate_exams('ada@example.test','AHS-001')->'exams') x;
+insert into r select 'result check shows being marked before publishing', x->>'state' = 'being_marked' and jsonb_typeof(x->'result') = 'null'
+  from jsonb_array_elements(public.portal_exam_results('ada@example.test','AHS-001')->'exams') x;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000e2',true);
+do $$ begin
+  begin perform public.portal_exam_publish_results((select v from ids where k='exam'), true); insert into r values ('other tutors cannot publish results', false);
+  exception when others then insert into r values ('other tutors cannot publish results', sqlerrm like '%not yours%'); end;
+end $$;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000e1',true);
+select public.portal_exam_publish_results((select v from ids where k='exam'), true);
+reset role;
+insert into r select 'publishing is audit logged', exists (select 1 from public.audit_log where action = 'portal_exam_results_published');
+insert into r select 'candidate sees the released result', (x->>'graded_score')::numeric = 9 and x->>'feedback' = 'Good answer.' and (x->>'result_ready')::boolean
+  from jsonb_array_elements(public.portal_exam_candidate_exams('ada@example.test','AHS-001')->'exams') x;
+insert into r select 'result slip has score, percentage, reference and sections',
+  x->>'state' = 'published' and (x#>>'{result,score}')::numeric = 9 and (x#>>'{result,percent}')::numeric = 90
+  and x#>>'{result,slip_ref}' like 'AHX-%' and jsonb_array_length(x#>'{result,sections}') = 3
+  from jsonb_array_elements(public.portal_exam_results('ada@example.test','AHS-001')->'exams') x;
+insert into r select 'result slip never includes answers or keys', public.portal_exam_results('ada@example.test','AHS-001')::text not like '%Personal Protective%'
+  and public.portal_exam_results('ada@example.test','AHS-001')::text not like '%"answers"%';
+insert into r select 'wrong ID cannot check results', public.portal_exam_results('ada@example.test','WRONG') is null;
+insert into r values ('result and supervision functions are service-role only',
+  not has_function_privilege('anon','public.portal_exam_results(text,text)','execute') and not has_function_privilege('authenticated','public.portal_exam_results(text,text)','execute')
+  and not has_function_privilege('anon','public.portal_exam_proctor(text,text,jsonb,text)','execute') and not has_function_privilege('authenticated','public.portal_exam_proctor(text,text,jsonb,text)','execute'));
+
+-- ---------- supervision: warnings, then automatic submission ----------
+insert into public.portal_exam_candidates(exam_id, full_name, email, candidate_ref) values ((select v from ids where k='exam'), 'Ben Ude', 'ben@example.test', 'AHS-002');
+do $$ declare p jsonb; w jsonb; begin
+  p := public.portal_exam_start('ben@example.test','AHS-002',(select v from ids where k='exam'), repeat('d',64), null, null);
+  insert into r values ('paper carries the supervision rules', (p#>>'{exam,proctoring_enabled}')::boolean and (p#>>'{exam,max_warnings}')::int = 2);
+  perform public.portal_exam_proctor(repeat('d',64), 'device_check', '{"camera":true,"noise_db":-52}');
+  -- Saves are ordered: a late, older save never replaces newer answers (migration 078).
+  perform public.portal_exam_save(repeat('d',64), jsonb_build_object((select v from ids where k='q2')::text, 'newer'), 200);
+  w := public.portal_exam_save(repeat('d',64), jsonb_build_object((select v from ids where k='q2')::text, 'older'), 100);
+  insert into r select 'late older saves are ignored', (w->>'stale')::boolean and a.answers->>(select v from ids where k='q2')::text = 'newer'
+    from public.portal_exam_attempts a where a.session_hash = repeat('d',64);
+  w := public.portal_exam_proctor(repeat('d',64), 'tab_hidden', '{}', 'evt-0000001');
+  insert into r values ('first incident is a warning', (w->>'warnings')::int = 1 and not (w->>'submitted')::boolean);
+  w := public.portal_exam_proctor(repeat('d',64), 'tab_hidden', '{}', 'evt-0000001');
+  insert into r values ('a retried supervision event is counted once', (w->>'warnings')::int = 1 and (w->>'duplicate')::boolean);
+  begin perform public.portal_exam_proctor(repeat('d',64), 'tab_hidden', '{}', 'bad id!'); insert into r values ('malformed event ids are rejected', false);
+  exception when others then insert into r values ('malformed event ids are rejected', true); end;
+  begin perform public.portal_exam_proctor(repeat('d',64), 'nonsense', '{}'); insert into r values ('unknown supervision events are rejected', false);
+  exception when others then insert into r values ('unknown supervision events are rejected', true); end;
+  w := public.portal_exam_proctor(repeat('d',64), 'looking_away', '{}');
+  insert into r values ('second incident is the final warning', (w->>'warnings')::int = 2 and not (w->>'submitted')::boolean);
+  w := public.portal_exam_proctor(repeat('d',64), 'talking', '{}');
+  insert into r values ('more than two warnings submits the exam', (w->>'submitted')::boolean);
+end $$;
+insert into r select 'automatic submission is recorded with its reason and log',
+  a.status = 'submitted' and a.auto_submitted and a.auto_submit_reason like 'Submitted automatically after 3%' and jsonb_array_length(a.proctor_events) = 3 and (a.device_check->>'noise_db')::int = -52
+  from public.portal_exam_attempts a join public.portal_exam_candidates c on c.id = a.candidate_id where c.email = 'ben@example.test';
+
+-- ---------- document designs ----------
+update public.institution_document_identity set stationery_style = 'modern_band', accent_color = 'navy', show_watermark = false where id;
+insert into r select 'new document designs and accents can be selected', public.portal_exam_slip_identity()->>'stationery_style' = 'modern_band' and public.portal_exam_slip_identity()->>'accent_color' = 'navy';
+do $$ begin
+  begin update public.institution_document_identity set stationery_style = 'scanned_letterhead' where id; insert into r values ('unknown document designs are refused', false);
+  exception when check_violation then insert into r values ('unknown document designs are refused', true); end;
+end $$;
 
 -- ---------- AI suggestion settings ----------
 insert into r values ('AI runtime config is service-role only', not has_function_privilege('authenticated','public.ai_assist_runtime()','execute') and not has_function_privilege('anon','public.ai_assist_runtime()','execute'));

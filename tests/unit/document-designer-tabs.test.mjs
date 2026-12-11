@@ -4,7 +4,7 @@ const read=p=>readFileSync(new URL('../../'+p,import.meta.url),'utf8');
 const src=read('frontend/js/pages/admin-dashboard.js');
 const sql=read('supabase/migrations/035_document_designer_tabs_safe_deletion.sql');
 const pdf=read('supabase/functions/student-document/index.ts');
-const styles=read('frontend/css/admin-dashboard-inline-1.css');
+const styles=read('frontend/css/admin-dashboard.css');
 const types=[['admission_letter','Admission letter'],['deferment_letter','Deferment letter'],['payment_receipt','Payment receipt'],['academic_transcript','Transcript'],['result_statement','Result statement'],['certificate','Certificate']];
 const esc=s=>String(s??'').replace(/[&<>\"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const viewSource=src.slice(src.indexOf(' V.docTemplates=()=>'),src.indexOf(' V.intelligence=()=>'));

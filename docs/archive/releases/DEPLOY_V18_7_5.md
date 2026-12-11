@@ -36,7 +36,7 @@
 - Paper source references are globally unique; email collisions fail validation; matching phones are displayed as warnings because legitimate relatives can share phone numbers.
 - The source document is sensitive: restrict access, encrypt backups and apply AHCT's written retention policy. The provided `ahct_cleanup_manual_import_staging()` service-only maintenance function can purge **completed** staging rows after 30 days and abandoned previews after 14 days. Schedule it using an authorized server job after approving retention policy; it is not scheduled automatically in the migration.
 - Auth invitation delivery is subject to Supabase Auth email and rate limits. Configure a dedicated email provider for large legitimate cohorts. A high-volume import should be scheduled outside live peak traffic.
-- Regenerate the [release checksum manifest](../evidence/FILE_SHA256SUMS.txt) with the consolidated release. No Supabase secrets or staff personal data belong in these archives.
+- Regenerate the [release checksum manifest](../../evidence/FILE_SHA256SUMS.txt) with the consolidated release. No Supabase secrets or staff personal data belong in these archives.
 
 ## Validation boundaries
 

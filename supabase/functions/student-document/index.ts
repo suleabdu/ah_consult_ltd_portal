@@ -1,7 +1,12 @@
 import { PDFDocument, StandardFonts, rgb } from "npm:pdf-lib@1.17.1";
 import { admin, corsHeaders, json, safe, userFrom } from "../_shared/lib.ts";
 
-const ORANGE = rgb(0.78, 0.24, 0.05);
+// Accent colour chosen by the super administrator in Document Designer (migration 077).
+const ACCENT_RGB: Record<string, ReturnType<typeof rgb>> = {
+  brand_orange: rgb(0.78, 0.24, 0.05), navy: rgb(0.12, 0.23, 0.54), emerald: rgb(0.02, 0.47, 0.34),
+  burgundy: rgb(0.53, 0.07, 0.22), charcoal: rgb(0.22, 0.25, 0.32), royal_blue: rgb(0.11, 0.31, 0.85),
+};
+let ORANGE = ACCENT_RGB.brand_orange;
 const INK = rgb(0.10, 0.12, 0.16);
 const MUTED = rgb(0.39, 0.42, 0.47);
 const LINE = rgb(0.88, 0.89, 0.91);
@@ -28,7 +33,8 @@ type Draw = {
 type InstitutionIdentity = {
   organisation_name: string; organisation_tagline: string; postal_address: string;
   phone: string; email: string; website: string; header_alignment: "left" | "center";
-  stationery_style?: "native" | "ah_consult_diagonal";
+  stationery_style?: "native" | "ah_consult_diagonal" | "classic_frame" | "modern_band" | "executive_sidebar" | "minimal_corner";
+  accent_color?: string; show_watermark?: boolean;
   revision: number; logo_path?: string | null; logo_mime?: string | null;
 };
 function makeDraw(pdf: PDFDocument, regular: any, bold: any, identity: InstitutionIdentity, logo: any = null): Draw {
@@ -42,8 +48,43 @@ function makeDraw(pdf: PDFDocument, regular: any, bold: any, identity: Instituti
   // AH Consult's approved stationery is intentionally vector-native: it scales
   // cleanly, remains accessible to the renderer, and does not turn a full-page
   // scanned letterhead into an ungoverned document background.
-  const useAhConsultStationery = identity.stationery_style !== "native";
+  ORANGE = ACCENT_RGB[identity.accent_color || "brand_orange"] || ACCENT_RGB.brand_orange;
+  const design = identity.stationery_style || "ah_consult_diagonal";
+  const useAhConsultStationery = design === "ah_consult_diagonal";
+  const drawWatermark = (target: any) => {
+    if (identity.show_watermark === false || design === "native") return;
+    if (logo) {
+      const ratio = Math.min(170 / logo.width, 170 / logo.height);
+      const w = logo.width * ratio, h = logo.height * ratio;
+      target.drawImage(logo, { x: (width - w) / 2, y: (height - h) / 2 - 22, width: w, height: h, opacity: 0.035 });
+    } else {
+      const mark = "AH", size = 132;
+      target.drawText(mark, { x: (width - bold.widthOfTextAtSize(mark, size)) / 2, y: height / 2 - 38, size, font: bold, color: INK, opacity: 0.035 });
+    }
+  };
   const drawStationery = (target: any) => {
+    // Alternative vector-native designs. None enters the logo or content-safe areas.
+    if (design === "classic_frame") {
+      target.drawRectangle({ x: 16, y: 16, width: width - 32, height: height - 32, borderColor: ORANGE, borderWidth: 1.6 });
+      target.drawRectangle({ x: 21, y: 21, width: width - 42, height: height - 42, borderColor: INK, borderWidth: 0.5 });
+      drawWatermark(target); return;
+    }
+    if (design === "modern_band") {
+      target.drawRectangle({ x: 0, y: height - 12, width, height: 12, color: ORANGE });
+      target.drawRectangle({ x: 0, y: height - 15, width, height: 3, color: INK });
+      target.drawRectangle({ x: 0, y: 0, width, height: 7, color: ORANGE });
+      drawWatermark(target); return;
+    }
+    if (design === "executive_sidebar") {
+      target.drawRectangle({ x: 0, y: 0, width: 14, height, color: ORANGE });
+      target.drawRectangle({ x: 14, y: 0, width: 3, height, color: INK });
+      drawWatermark(target); return;
+    }
+    if (design === "minimal_corner") {
+      target.drawSvgPath("M 0 0 L 96 0 L 96 96 Z", { x: width - 96, y: height, color: ORANGE });
+      target.drawSvgPath("M 0 0 L 0 -60 L 60 0 Z", { x: 0, y: 0, color: INK, opacity: 0.9 });
+      drawWatermark(target); return;
+    }
     if (!useAhConsultStationery) return;
     // The two restrained diagonal bands echo the approved stationery without
     // entering the logo or content-safe areas. Lines are clipped by the A4 page.
@@ -53,14 +94,8 @@ function makeDraw(pdf: PDFDocument, regular: any, bold: any, identity: Instituti
     target.drawLine({ start: { x: -8, y: -4 }, end: { x: 115, y: -65 }, thickness: 8, color: ORANGE });
     // A deliberately faint watermark sits beneath document content. It carries
     // no data, so it never obscures grades, amounts, or issued-document text.
-    if (logo) {
-      const ratio = Math.min(170 / logo.width, 170 / logo.height);
-      const w = logo.width * ratio, h = logo.height * ratio;
-      target.drawImage(logo, { x: (width - w) / 2, y: (height - h) / 2 - 22, width: w, height: h, opacity: 0.035 });
-    } else {
-      const mark = "AH", size = 132;
-      target.drawText(mark, { x: (width - bold.widthOfTextAtSize(mark, size)) / 2, y: height / 2 - 38, size, font: bold, color: INK, opacity: 0.035 });
-    }
+    drawWatermark(target);
+    if (identity.show_watermark === false) return;
     const watermark = "AH CONSULT";
     target.drawText(watermark, { x: (width - regular.widthOfTextAtSize(watermark, 18)) / 2, y: height / 2 - 77, size: 18, font: regular, color: INK, opacity: 0.028 });
   };

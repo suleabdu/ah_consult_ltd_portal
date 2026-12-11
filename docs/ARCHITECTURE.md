@@ -48,7 +48,7 @@ Shared code lives in `_shared/`: `lib.ts` (CORS, auth, safe wrapper), `guards.ts
 
 ## V18.5 receipt architecture
 
-The `033` migration queues a pending canonical receipt per **verified payment ID**. Payment verification schedules the internal receipt worker, which uses `student-document` to archive a single private PDF and its SHA-256 fingerprint before reporting it issued. Students and administrators use a common PDF endpoint. Administrators save drafts and explicitly publish template revisions; history of previously issued PDFs is immutable; a missing institutional identity blocks new official receipts. See [the release guide](releases/RELEASE_V18_6_1.md) for deployment constraints, testing and rollback.
+The `033` migration queues a pending canonical receipt per **verified payment ID**. Payment verification schedules the internal receipt worker, which uses `student-document` to archive a single private PDF and its SHA-256 fingerprint before reporting it issued. Students and administrators use a common PDF endpoint. Administrators save drafts and explicitly publish template revisions; history of previously issued PDFs is immutable; a missing institutional identity blocks new official receipts. See [the release guide](archive/releases/RELEASE_V18_6_1.md) for deployment constraints, testing and rollback.
 
 ## Architecture decision records
 

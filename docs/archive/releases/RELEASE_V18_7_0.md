@@ -23,7 +23,7 @@
 
 Restore the backed-up deployment in staging if tests fail. Do not modify or erase previously issued PDFs. Migration 040 is additive; legacy image records are retained for history, but the V18.7 user interface removes all full-page stationery management. Do not use an older renderer with new native-only profile settings without planning the rollback.
 
-See [Native Studio architecture](../NATIVE_DOCUMENT_STUDIO.md) and [Document issuance policy](../DOCUMENT_ISSUANCE_POLICY.md).
+See [Native Studio architecture](../../NATIVE_DOCUMENT_STUDIO.md) and [Document issuance policy](../../DOCUMENT_ISSUANCE_POLICY.md).
 
 
 ## QA performed in the source workspace
