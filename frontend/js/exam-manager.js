@@ -463,12 +463,13 @@
       var allowedFor = function (c) { return 1 + Number(current.retakes_allowed || 0) + Number(c.extra_attempts || 0); };
       var rosterFor = (CROSTER || roster).filter(function (r) { return r.email && (!current.course_code || r.course_code === current.course_code) && (!current.intake_id || !r.intake_label || r.intake_label === iname(current.intake_id)) && !CAND.some(function (x) { return x.email === String(r.email).toLowerCase(); }); });
       body.innerHTML = '<div class="panel"><h3>Add a candidate</h3><p class="sub">Candidates sign in at the Exam Portal with this <b>email address</b> and <b>ID</b> (their password). Enter the <b>student ID</b>: the system checks the email and ID against student records, links existing students, and creates a student record with that ID in this exam\'s intake when none exists.</p>' +
-        '<form class="xm-grid xm-cand" data-cand novalidate><label class="f">Full name<input class="in" name="name" maxlength="160" autocomplete="off" required></label><label class="f">Email address<input class="in" name="email" type="email" maxlength="254" autocomplete="off" required></label><label class="f">Student ID<input class="in" name="ref" maxlength="64" autocomplete="off" required></label><div class="f"><span>&nbsp;</span><button class="btn" type="submit">Add</button></div></form>' +
+        '<div class="xm-find"><label class="f">Find a registered student or past candidate<input class="in" type="search" data-find maxlength="80" autocomplete="off" placeholder="Type a name, email or student ID"></label><div class="xm-find-list" data-findlist aria-live="polite"></div></div>' +
+        '<p class="sub xm-or">Or enter a new candidate:</p>' + '<form class="xm-grid xm-cand" data-cand novalidate><label class="f">Full name<input class="in" name="name" maxlength="160" autocomplete="off" required></label><label class="f">Email address<input class="in" name="email" type="email" maxlength="254" autocomplete="off" required></label><label class="f">Student ID<input class="in" name="ref" maxlength="64" autocomplete="off" required></label><div class="f"><span>&nbsp;</span><button class="btn" type="submit">Add</button></div></form>' +
         '<details class="xm-bulk"><summary>Add many at once</summary><p class="sub">Paste one candidate per line as <b>Name, Email, ID</b> (or copy three columns from a spreadsheet).</p><textarea class="in" rows="5" data-bulk placeholder="Ada Obi, ada@example.com, AHS-001"></textarea><div class="row"><button class="btn g" type="button" data-bulkgo>Add candidates</button>' +
         (rosterFor.length ? '<button class="btn g" type="button" data-roster>Add ' + rosterFor.length + " enrolled student" + (rosterFor.length > 1 ? "s" : "") + (current.course_code ? " on " + esc(cname(current.course_code)) : "") + "</button>" : "") + "</div></details></div>" +
         (CAND.length ? '<div class="row xm-toolbar"><span class="sub">' + CAND.length + ' registered.</span><button class="btn g s" type="button" data-copyall>Copy sign-in details for all</button></div><div class="tw"><table class="rt"><thead><tr><th>Name</th><th>Email</th><th>ID</th><th>Student record</th><th>Status</th><th></th></tr></thead><tbody>' + CAND.map(function (c) {
           var a = started[c.id], used = tries[c.id] || 0, allow = allowedFor(c), st = !a ? '<span class="pill none">Not started</span>' : a.status === "in_progress" ? '<span class="pill info">Sitting now</span>' : a.status === "graded" ? '<span class="pill ok">Marked</span>' : '<span class="pill wait">Submitted</span>';
-          return '<tr><td data-l="Name">' + esc(c.full_name) + '</td><td data-l="Email">' + esc(c.email) + '</td><td data-l="ID"><code>' + esc(c.candidate_ref) + '</code></td><td data-l="Student record">' + enrolBadge(c) + '</td><td data-l="Status">' + st + (used ? '<br><small class="sub">Attempt ' + used + " of " + allow + "</small>" : "") + "</td><td>" + (a && a.status !== "in_progress" && current.document_required && !a.document_path ? '<span class="pill bad">Document missing</span> ' : "") + retakeCell(c, a, used, allow) + (a ? "" : '<button class="btn r s" type="button" data-rmc="' + c.id + '">Remove</button>') + "</td></tr>";
+          return '<tr><td data-l="Name">' + esc(c.full_name) + '</td><td data-l="Email">' + esc(c.email) + '</td><td data-l="ID"><code>' + esc(c.candidate_ref) + '</code></td><td data-l="Student record">' + enrolBadge(c) + '</td><td data-l="Status">' + st + (used ? '<br><small class="sub">Attempt ' + used + " of " + allow + "</small>" : "") + "</td><td>" + (a && a.status !== "in_progress" && current.document_required && !a.document_path ? '<span class="pill bad">Document missing</span> ' : "") + retakeCell(c, a, used, allow) + ((!a && current.status === "draft") || (o.isAdmin && !(a && a.status === "in_progress")) ? '<button class="btn r s" type="button" data-rmc="' + c.id + '" data-rmc-started="' + (a ? 1 : 0) + '">Remove</button>' : "") + "</td></tr>";
         }).join("") + "</tbody></table></div>" : '<div class="notice i">No candidates yet. The exam can be published once at least one candidate is registered.</div>');
       var add = async function (list) {
         var rows = [], bad = 0, seen = {};
@@ -503,6 +504,25 @@
       body.querySelector("[data-bulkgo]").onclick = function () {
         add(body.querySelector("[data-bulk]").value.split(/\n/).map(function (l) { var p = l.split(/\t|,|;/).map(function (s) { return s.trim(); }); if (p.length < 3) return {}; var e = p.findIndex(function (x) { return x.indexOf("@") > 0; }); if (e < 0) return {}; var rest = p.filter(function (_, i) { return i !== e; }); return { name: rest[0], email: p[e], ref: rest[1] }; }));
       };
+      // Search on the server: fast however many students, candidates and exams there are.
+      var fi = body.querySelector("[data-find]"), fl = body.querySelector("[data-findlist]"), ft = 0, fseq = 0;
+      if (fi) fi.oninput = function () {
+        clearTimeout(ft); var q = fi.value.trim();
+        if (q.length < 2) { fl.innerHTML = ""; return; }
+        ft = setTimeout(async function () {
+          var my = ++fseq; fl.innerHTML = '<p class="sub">Searching…</p>';
+          var r = await sb.rpc("portal_exam_candidate_search", { p_exam: current.id, p_query: q, p_limit: 20 });
+          if (my !== fseq) return;
+          if (r.error) { fl.innerHTML = '<p class="sub">' + esc(r.error.message) + "</p>"; return; }
+          var hits = r.data || [];
+          fl.innerHTML = hits.length ? '<ul class="xm-find-ul">' + hits.map(function (h, k) {
+            return '<li><div class="xm-find-who"><b>' + esc(h.name || h.email) + "</b><small>" + esc(h.email) + (h.ref ? " · <code>" + esc(h.ref) + "</code>" : "") + "</small><small>" +
+              (h.source === "student" ? "Registered student" + (h.on_course ? " on this course" : "") + (h.detail ? " (" + esc(h.detail) + ")" : "") : "Past candidate: " + esc(h.detail || "")) +
+              '</small></div><button class="btn g s" type="button" data-pick="' + k + '"' + (h.ref ? "" : " disabled") + ">" + (h.ref ? "Add" : "No ID") + "</button></li>";
+          }).join("") + "</ul>" + (hits.length >= 20 ? '<p class="sub">Showing the first 20. Type more to narrow the search.</p>' : "") : '<p class="sub">No registered student or past candidate matches. Enter the candidate below.</p>';
+          fl.querySelectorAll("[data-pick]").forEach(function (pb) { pb.onclick = function () { var h = hits[Number(pb.dataset.pick)]; pb.disabled = true; add([{ name: h.name, email: h.email, ref: h.ref }]); }; });
+        }, 250);
+      };
       var rb = body.querySelector("[data-roster]"); if (rb) rb.onclick = function () { add(rosterFor.map(function (r) { return { name: r.name, email: r.email, ref: r.student_id || "" }; })); };
       // Sign-in details for every candidate, with the exam's start and finish times.
       var ca = body.querySelector("[data-copyall]"); if (ca) ca.onclick = function () { copy(signInText(), "Sign-in details for " + CAND.length + " candidate" + (CAND.length === 1 ? "" : "s") + " copied, with the exam start and finish times."); };
@@ -517,7 +537,21 @@
         if (why === null) return; if (why.trim().length < 5) return toast("Give a short reason (at least 5 characters).", 1);
         var r = await sb.rpc("portal_exam_grant_retake", { p_candidate: b.dataset.override, p_extra: Number(b.dataset.extra), p_reason: why.trim() }); if (fail(r)) return;
         toast("Retake granted and recorded (" + r.data.attempts_used + " of " + r.data.attempts_allowed + " attempts used)." + (r.data.window_open ? "" : " The exam is not open: set a later closing time and publish it so the retake can start.")); open(current.id, "candidates"); }; });
-      body.querySelectorAll("[data-rmc]").forEach(function (b) { b.onclick = async function () { if (!window.confirm("Remove this candidate?")) return; var r = await sb.from("portal_exam_candidates").delete().eq("id", b.dataset.rmc); if (!fail(r)) open(current.id, "candidates"); }; });
+      body.querySelectorAll("[data-rmc]").forEach(function (b) { b.onclick = async function () {
+        var started = b.dataset.rmcStarted === "1", reason = null;
+        if (started) {
+          reason = window.prompt("This candidate has sat the exam. Removing them deletes their attempts, answers, marks and uploaded files for this exam, and they can no longer sign in to it. This cannot be undone.\n\nReason for removing (required):", "");
+          if (reason === null) return;
+          if (reason.trim().length < 5) { toast("Give a reason of at least 5 characters.", 1); return; }
+        } else if (!window.confirm("Remove this candidate from the exam? They will no longer be able to sign in to it.")) return;
+        b.disabled = true;
+        var r = await sb.rpc("portal_exam_remove_candidate", { p_candidate: b.dataset.rmc, p_reason: reason });
+        if (fail(r)) { b.disabled = false; return; }
+        var docs = (r.data && r.data.documents) || [];
+        if (docs.length) { var sr = await sb.storage.from("exam-submissions").remove(docs); if (sr.error) toast("Candidate removed. Their uploaded files could not all be deleted: " + sr.error.message, 1); }
+        toast("Candidate removed" + (r.data && r.data.attempts_removed ? " with " + r.data.attempts_removed + " attempt" + (r.data.attempts_removed > 1 ? "s" : "") : "") + (r.data && r.data.student_record_removed ? ". The student record created only for this exam was removed too." : "."));
+        open(current.id, "candidates");
+      }; });
     }
 
     // ---------------- administrator controls (retakes and time) ----------------

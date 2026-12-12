@@ -188,8 +188,17 @@
     exams.forEach(function (x) { var k = stateOf(x)[0]; (x.can_retake || k === "open" || k === "progress" ? now_ : k === "soon" ? soon : done).push(x); });
     // One exam at a time: while one is running, the others cannot be started (migration 085).
     var running = exams.filter(function (x) { return stateOf(x)[0] === "progress"; })[0], busy = running ? running.id : null;
+    // Many exams (a student may have dozens): each group is sorted, shows the first few cards and
+    // a "Show more" button; a filter box appears once the list is long.
+    var t = function (v, d) { var n = Date.parse(v || ""); return isNaN(n) ? d : n; };
+    now_.sort(function (a, b) { return (stateOf(b)[0] === "progress") - (stateOf(a)[0] === "progress") || t(a.closes_at, 9e15) - t(b.closes_at, 9e15); });
+    soon.sort(function (a, b) { return t(a.opens_at, 9e15) - t(b.opens_at, 9e15); });
+    done.sort(function (a, b) { return t(b.submitted_at || b.closes_at, 0) - t(a.submitted_at || a.closes_at, 0); });
+    var LIMIT = { "is-now": 50, "is-soon": 5, "is-done": 5 };
     var group = function (title, items, empty, cls) {
-      return '<section class="ex-group ' + cls + '"><h2>' + title + ' <span class="ex-count">' + items.length + "</span></h2>" + (items.length ? '<div class="ex-list">' + items.map(function (x) { return examCard(x, busy); }).join("") + "</div>" : '<p class="sub ex-empty">' + empty + "</p>") + "</section>";
+      var lim = LIMIT[cls] || 5, more = items.length - lim;
+      return '<section class="ex-group ' + cls + '"><h2>' + title + ' <span class="ex-count">' + items.length + "</span></h2>" + (items.length ? '<div class="ex-list">' + items.map(function (x, k) { return examCard(x, busy).replace("<article ", "<article " + (k >= lim ? "hidden data-extra " : "") + 'data-find="' + esc(((x.title || "") + " " + (x.course_name || "")).toLowerCase()) + '" '); }).join("") + "</div>" +
+        (more > 0 ? '<button class="btn g s ex-more" type="button" data-more>Show ' + more + " more</button>" : "") : '<p class="sub ex-empty">' + empty + "</p>") + "</section>";
     };
     var side = candidateHtml(data.name) +
       '<dl class="ex-side-sum"><div><dt>Available now</dt><dd>' + now_.length + "</dd></div><div><dt>Upcoming</dt><dd>" + soon.length + "</dd></div><div><dt>Completed</dt><dd>" + done.length + "</dd></div></dl>" +
@@ -197,10 +206,22 @@
       '<div class="ex-side-actions"><button class="btn g s" id="exRefresh" type="button">Refresh</button><button class="btn g s" type="button" data-results>Results and slips</button></div>';
     var main = '<div class="ex-head"><div><h1>Welcome, ' + esc((data.name || "").split(" ")[0] || "candidate") + '</h1><p class="sub">All your registered exams are below. You can only start an exam between its opening and closing times, and one exam at a time. The timer begins as soon as you press Start.</p></div></div>' +
       (notice ? '<div class="notice s" role="status">' + esc(notice) + "</div>" : "") +
+      (exams.length > 8 ? '<label class="ex-filter"><input class="in" type="search" id="exFilter" aria-label="Find an exam" placeholder="Find an exam by title or course" autocomplete="off"></label>' : "") +
       (exams.length ? group("Available now", now_, "No exam is open for you right now.", "is-now") + group("Upcoming", soon, "No upcoming exams.", "is-soon") + group("Completed and closed", done, "Nothing completed yet.", "is-done")
         : '<div class="notice i">You are not registered for any published exam yet. If you expected one, contact your tutor.</div>');
     root.innerHTML = frame("list", side, main);
     document.getElementById("exRefresh").onclick = function () { refreshList(); };
+    root.querySelectorAll("[data-more]").forEach(function (b) { b.onclick = function () { b.closest(".ex-group").querySelectorAll("[data-extra]").forEach(function (c) { c.hidden = false; }); b.remove(); }; });
+    var fx = document.getElementById("exFilter");
+    if (fx) fx.oninput = function () {
+      var q = fx.value.trim().toLowerCase();
+      root.querySelectorAll(".ex-group").forEach(function (g) {
+        var shown = 0;
+        g.querySelectorAll("article[data-find]").forEach(function (c) { var hit = !q || c.dataset.find.indexOf(q) >= 0; c.hidden = q ? !hit : c.hasAttribute("data-extra") && !!g.querySelector("[data-more]"); if (!c.hidden) shown++; });
+        var m = g.querySelector("[data-more]"); if (m) m.hidden = !!q;
+        g.hidden = !!q && !shown;
+      });
+    };
     root.querySelectorAll("[data-results]").forEach(function (b) { b.onclick = loadResults; });
     root.querySelectorAll("[data-slipfor]").forEach(function (b) { b.onclick = function () { var x = exams.filter(function (e) { return e.id === b.dataset.slipfor; })[0], res = x && resultFor(x); if (res && results) showSlip(res, results); else loadResults(); }; });
     root.querySelectorAll("[data-start]").forEach(function (b) { b.onclick = function () { confirmStart(exams.filter(function (x) { return x.id === b.dataset.start; })[0]); }; });

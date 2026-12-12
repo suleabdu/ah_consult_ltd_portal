@@ -359,6 +359,42 @@ do $$ declare x jsonb; begin
   insert into r values ('the next exam starts once the first is submitted', exists (select 1 from public.portal_exam_attempts where exam_id = '00000000-0000-0000-0000-00000000aa02' and status = 'in_progress'));
 end $$;
 
+-- ---------- complete candidate removal and candidate search (migration 086) ----------
+insert into public.portal_exams(id, title, duration_minutes, created_by) values
+  ('00000000-0000-0000-0000-00000000aa04', 'Draft for removal', 30, '00000000-0000-0000-0000-0000000000e1');
+insert into public.portal_exam_candidates(exam_id, full_name, email, candidate_ref) values
+  ('00000000-0000-0000-0000-00000000aa04', 'Draft Person', 'draftp@example.test', 'AHS-DRAFTP');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000e1',true) \g /dev/null
+do $$ declare x jsonb; begin
+  x := public.portal_exam_candidate_search('00000000-0000-0000-0000-00000000aa04', 'twin');
+  insert into r values ('search finds past candidates to add', exists (select 1 from jsonb_array_elements(x) e where e->>'email' = 'twin@example.test'));
+  x := public.portal_exam_candidate_search('00000000-0000-0000-0000-00000000aa04', 'draftp');
+  insert into r values ('search leaves out people already on the exam', jsonb_array_length(x) = 0);
+  insert into r values ('search needs at least 2 characters', jsonb_array_length(public.portal_exam_candidate_search('00000000-0000-0000-0000-00000000aa04', 't')) = 0);
+  x := public.portal_exam_remove_candidate((select id from public.portal_exam_candidates where email = 'draftp@example.test'));
+  insert into r values ('a tutor can remove a candidate before publishing', (x->>'removed')::boolean and not exists (select 1 from public.portal_exam_candidates where email = 'draftp@example.test'));
+  begin perform public.portal_exam_remove_candidate((select id from public.portal_exam_candidates where exam_id = '00000000-0000-0000-0000-00000000aa01'), 'Registered by mistake');
+    insert into r values ('a tutor cannot remove a candidate after publishing', false);
+  exception when others then insert into r values ('a tutor cannot remove a candidate after publishing', sqlerrm like '%Only an administrator%'); end;
+end $$;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000e4',true) \g /dev/null
+do $$ declare x jsonb; cid uuid := (select id from public.portal_exam_candidates where exam_id = '00000000-0000-0000-0000-00000000aa01'); begin
+  begin perform public.portal_exam_remove_candidate(cid, null); insert into r values ('removing a candidate who started needs a reason', false);
+  exception when others then insert into r values ('removing a candidate who started needs a reason', sqlerrm like '%reason%'); end;
+  begin perform public.portal_exam_remove_candidate((select id from public.portal_exam_candidates where exam_id = '00000000-0000-0000-0000-00000000aa02'), 'Registered by mistake');
+    insert into r values ('a candidate cannot be removed while sitting the exam', false);
+  exception when others then insert into r values ('a candidate cannot be removed while sitting the exam', sqlerrm like '%sitting the exam right now%'); end;
+  x := public.portal_exam_remove_candidate(cid, 'Registered by mistake');
+  insert into r values ('an administrator can remove a candidate and their attempts', (x->>'attempts_removed')::int = 1
+    and not exists (select 1 from public.portal_exam_attempts where exam_id = '00000000-0000-0000-0000-00000000aa01'));
+end $$;
+reset role; select set_config('request.jwt.claim.sub','',true) \g /dev/null
+insert into r select 'a removed candidate no longer sees that exam at sign-in',
+  not exists (select 1 from jsonb_array_elements(public.portal_exam_candidate_exams('twin@example.test', 'AHS-TWIN')->'exams') e where e->>'title' = 'Parallel A');
+insert into r select 'the removal audit entry holds no email or name',
+  exists (select 1 from public.audit_log where action = 'exam_candidate.removed') and not exists (select 1 from public.audit_log where action = 'exam_candidate.removed' and (note ilike '%twin%' or note ilike '%@%'));
+
 -- ---------- published exams are administrator-only (migration 084) ----------
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000e1',true) \g /dev/null

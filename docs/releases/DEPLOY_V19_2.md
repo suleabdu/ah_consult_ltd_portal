@@ -15,6 +15,7 @@ Apply in order on staging, then production:
 | `083_exam_admin_time_extension.sql` | Administrator-only `portal_exam_extend_time` (closing time, extra minutes for candidates sitting now, longer time allowed after the start) with a required, audited reason; the exam guard allows the time allowed to increase only through it. |
 | `084_published_exams_admin_only.sql` | After an exam is published or closed, only an administrator can change its settings, status, questions or candidates, or delete it (marking and results publishing are unaffected; automatic student links keep updating). |
 | `085_exam_one_at_a_time.sql` | A candidate (by email) cannot start a second exam while another attempt is still running; resuming the running exam is unaffected. |
+| `086_exam_candidate_remove_and_search.sql` | Complete, governed candidate removal (attempts, files and an exam-only student record go too; administrators only after publishing, with a reason) and server-side search for adding registered students or past candidates. |
 
 ```bash
 npx supabase db push --linked

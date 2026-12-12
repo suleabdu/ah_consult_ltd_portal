@@ -222,3 +222,20 @@ console.log('v19.2 exam operations: all checks passed');
   console.log('v19.2 exam portal layout, single sign-in and one exam at a time: all checks passed');
 }
 
+// ---- complete candidate removal, add from registered students, many exams per student (086) ----
+{
+  const fsm = await import('node:fs');
+  const read = f => fsm.readFileSync(new URL('../../' + f, import.meta.url), 'utf8');
+  const m = read('supabase/migrations/086_exam_candidate_remove_and_search.sql'), mgr = read('frontend/js/exam-manager.js'), ex = read('frontend/js/pages/exams.js');
+  assert.match(m, /function public\.portal_exam_remove_candidate\(p_candidate uuid, p_reason text default null\)/);
+  assert.match(m, /Only an administrator can remove the candidate/); assert.match(m, /sitting the exam right now/);
+  assert.match(m, /'documents', docs/, 'returns uploaded files so they are deleted too');
+  assert.match(m, /function public\.portal_exam_candidate_search\(p_exam uuid, p_query text, p_limit integer default 20\)/);
+  assert.match(m, /least\(greatest\(coalesce\(p_limit, 20\), 1\), 50\)/, 'search results are capped');
+  assert.ok(!/from\("portal_exam_candidates"\)\.delete\(\)/.test(mgr), 'removal goes through the governed function');
+  assert.match(mgr, /sb\.rpc\("portal_exam_remove_candidate"/); assert.match(mgr, /storage\.from\("exam-submissions"\)\.remove\(docs\)/);
+  assert.match(mgr, /sb\.rpc\("portal_exam_candidate_search"/); assert.match(mgr, /Find a registered student or past candidate/);
+  assert.match(ex, /data-more>Show ' \+ more \+ " more/); assert.match(ex, /id="exFilter"/);
+  console.log('v19.2 candidate removal, candidate search and many-exam board: all checks passed');
+}
+
