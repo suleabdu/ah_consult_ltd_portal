@@ -600,7 +600,7 @@ Deno.serve(safe(async (req) => {
     d.write("PAYMENT DETAILS", 10, { bold: true, color: ORANGE }); d.y -= 7;
     receiptRow("Receipt type", manualReceipt ? "Manual bank payment - Finance approved" : "Online payment - Provider verified");
     receiptRow("Payer / applicant", name); receiptRow("Student / application ID", studentId);
-    receiptRow("Payment reference", payment.reference || app.pay_reference || reference);
+    receiptRow("Payment reference", payment.reference || (app as { pay_reference?: string }).pay_reference || reference);
     receiptRow("Amount received", money(payment.paid_ngn)); receiptRow("Expected amount", money(payment.expected_ngn));
     receiptRow("Payment date", date(payment.paid_at || payment.verified_at));
     receiptRow("Verified date", date(payment.verified_at));
@@ -679,7 +679,7 @@ Deno.serve(safe(async (req) => {
       page.drawText('SAMPLE PREVIEW - NOT VALID FOR OFFICIAL USE', {x:50,y:38,size:10,font:bold,color:ORANGE,maxWidth:width-100});
     }
     const bytes=await pdf.save();
-    return new Response(bytes,{headers:{...corsHeaders(req),'Content-Type':'application/pdf','Content-Disposition':'inline; filename="AHCT-sample-preview.pdf"','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
+    return new Response(bytes as unknown as BodyInit,{headers:{...corsHeaders(req),'Content-Type':'application/pdf','Content-Disposition':'inline; filename="AHCT-sample-preview.pdf"','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
   }
   // Audit only after the official PDF is stored and its registry is reconciled.
   // Sample preview never writes a document issuance event.
@@ -689,7 +689,7 @@ Deno.serve(safe(async (req) => {
   };
   const bytes = await pdf.save();
   // Cache the exact issued bytes in PRIVATE storage; do not regenerate on every download.
-  const h=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
+  const h=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes as unknown as BufferSource));
   const fingerprint=[...h].map(x=>x.toString(16).padStart(2,'0')).join('');
   if(currentStyle){
     // Never mutate metadata.pdf_path, metadata.sha256, issue date or the original PDF.
@@ -707,7 +707,7 @@ Deno.serve(safe(async (req) => {
     if(registryError)return json({error:'Updated-style PDF saved but registration failed; contact the records office.'},503);
     await db.from('audit_log').insert({actor:internal?null:user?.id,action:'official_document_style_copy_issued',
       target:String(doc.id),note:`Identity revision ${restyleIdentityRevision}; original hash ${String(doc.metadata.sha256).slice(0,16)}`});
-    return new Response(bytes,{headers:{...corsHeaders(req),'Content-Type':'application/pdf',
+    return new Response(bytes as unknown as BodyInit,{headers:{...corsHeaders(req),'Content-Type':'application/pdf',
       'Content-Disposition':`attachment; filename="AHCT-updated-style-${escFile(key)}.pdf"`,
       'Cache-Control':'private,no-store','X-Document-SHA256':fingerprint,
       'X-Identity-Revision':String(restyleIdentityRevision)}});
@@ -731,5 +731,5 @@ Deno.serve(safe(async (req) => {
   if(markError){console.error('PDF stored but metadata update failed',doc.id,markError.message);return json({error:'Official PDF saved but issuance registry update failed; contact administrator before retrying'},503)}
   await auditOfficial(internal?'receipt_pdf_issued':'document_pdf_issued');
   const filename = `AHCT-${escFile(key)}-${escFile(app.student_id || String(app.id).slice(0, 8))}.pdf`;
-  return new Response(bytes, { status: 200, headers: { ...corsHeaders(req), "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="${filename}"`, "Cache-Control": "private, no-store, max-age=0", "X-Content-Type-Options": "nosniff", "X-Document-SHA256": fingerprint } });
+  return new Response(bytes as unknown as BodyInit, { status: 200, headers: { ...corsHeaders(req), "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="${filename}"`, "Cache-Control": "private, no-store, max-age=0", "X-Content-Type-Options": "nosniff", "X-Document-SHA256": fingerprint } });
 }));

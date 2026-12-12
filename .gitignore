@@ -71,3 +71,6 @@ supabase/.temp/
 **/*service-account*.env
 **/secrets.env
 **/*credentials*.zip
+
+# Local Claude Code workspace settings (never part of a release)
+.claude/

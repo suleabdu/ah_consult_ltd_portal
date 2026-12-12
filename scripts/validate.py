@@ -62,6 +62,10 @@ check("no caches, archives, keys or .env files", not bad, ", ".join(bad[:5]))
 check("no legacy Flask backend or duplicate root js/css", not any((ROOT / d).exists() for d in ("backend", "js", "css", "apps-script")))
 
 print("Release integrity")
+# Line-ending neutral hashing, the same as scripts/update-checksums.mjs: text files are
+# hashed with CRLF turned into LF, binary files (a NUL byte in the first 8 KB) as they are.
+def _normalised(data):
+    return data if b"\x00" in data[:8192] else data.replace(b"\r\n", b"\n")
 manifest_path = ROOT / "docs" / "evidence" / "FILE_SHA256SUMS.txt"
 manifest, malformed = {}, []
 if manifest_path.exists():
@@ -79,7 +83,7 @@ for p in tracked_files():
 expected = {p.relative_to(ROOT).as_posix(): p for p in integrity_files}
 missing_manifest = sorted(set(expected) - set(manifest))
 stale_manifest = sorted(set(manifest) - set(expected))
-wrong_hashes = [relative for relative, p in expected.items() if relative in manifest and hashlib.sha256(p.read_bytes()).hexdigest() != manifest[relative]]
+wrong_hashes = [relative for relative, p in expected.items() if relative in manifest and hashlib.sha256(_normalised(p.read_bytes())).hexdigest() != manifest[relative]]
 check("release checksum manifest is complete and current", not (malformed or missing_manifest or stale_manifest or wrong_hashes), "; ".join(((["malformed: " + ", ".join(malformed[:2])] if malformed else []) + (["missing: " + ", ".join(missing_manifest[:2])] if missing_manifest else []) + (["stale: " + ", ".join(stale_manifest[:2])] if stale_manifest else []) + (["changed: " + ", ".join(wrong_hashes[:2])] if wrong_hashes else []))))
 
 print("Secrets")

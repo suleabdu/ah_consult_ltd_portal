@@ -20,6 +20,10 @@ const files = execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--
   .filter((f) => f !== MANIFEST && !f.split("/").some((part) => SKIP.has(part)))
   .filter((f) => { try { return statSync(join(ROOT, f)).isFile(); } catch { return false; } })
   .sort();
-const lines = files.map((f) => createHash("sha256").update(readFileSync(join(ROOT, f))).digest("hex") + "  " + f);
+// Line-ending neutral: text files are hashed with CRLF turned into LF (as git stores them),
+// so a Windows working copy and a Linux CI checkout give the same checksums. Binary files
+// (any NUL byte in the first 8 KB) are hashed as they are. Must match scripts/validate.py.
+const normalised = (buf) => (buf.subarray(0, 8192).includes(0) ? buf : Buffer.from(buf.toString("latin1").replace(/\r\n/g, "\n"), "latin1"));
+const lines = files.map((f) => createHash("sha256").update(normalised(readFileSync(join(ROOT, f)))).digest("hex") + "  " + f);
 writeFileSync(join(ROOT, MANIFEST), lines.join("\n") + "\n");
 console.log(`Wrote ${files.length} checksums to ${MANIFEST}`);

@@ -50,7 +50,7 @@ Deno.serve(safe(async (req: Request) => {
   let data: FormData;
   try {
     const bytes = await boundedBody(req);
-    data = await new Request("https://local.invalid", { method:"POST", headers:{"content-type":req.headers.get("content-type")!}, body:bytes }).formData();
+    data = await new Request("https://local.invalid", { method:"POST", headers:{"content-type":req.headers.get("content-type")!}, body:bytes as unknown as BodyInit }).formData();
   } catch (e) { return json({ error:e instanceof Error && e.message.includes("25 MB") ? e.message : "The application form could not be read." }, 400); }
   let input: Record<string, unknown>;
   try {
@@ -76,8 +76,9 @@ Deno.serve(safe(async (req: Request) => {
   if (!input.answers || typeof input.answers !== "object" || Array.isArray(input.answers)) return json({ error:"Invalid answers." }, 400);
   const answers = { ...(input.answers as Record<string, unknown>) };
   const questions = Array.isArray(vacancy.questions) ? vacancy.questions : [];
-  const questionMap = new Map(questions.map((q: { id:string; kind:string; required:boolean; options?:string[] })=>[q.id,q]));
-  if (Object.keys(answers).some(key=>!questionMap.has(key) || questionMap.get(key).kind === "file" || typeof answers[key] !== "string"))
+  type Question = { id:string; kind:string; required:boolean; options?:string[] };
+  const questionMap = new Map<string, Question>(questions.map((q: Question)=>[q.id,q] as [string, Question]));
+  if (Object.keys(answers).some(key=>!questionMap.has(key) || questionMap.get(key)!.kind === "file" || typeof answers[key] !== "string"))
     return json({ error:"The questions changed. Please reload and try again." }, 400);
 
   const files: Array<{ key:string; file:File; ext:string; bytes:Uint8Array }> = [];
@@ -86,7 +87,7 @@ Deno.serve(safe(async (req: Request) => {
     if (!(value instanceof File) || (key !== "cv" && key !== "passport" && !/^question:[0-9a-f-]{36}$/i.test(key)) || data.getAll(key).length !== 1)
       return json({ error:"Invalid attachment." }, 400);
     const qid = key.startsWith("question:") ? key.slice(9) : "";
-    if (qid && (!questionMap.has(qid) || questionMap.get(qid).kind !== "file")) return json({ error:"The questions changed. Please reload and try again." }, 400);
+    if (qid && (!questionMap.has(qid) || questionMap.get(qid)!.kind !== "file")) return json({ error:"The questions changed. Please reload and try again." }, 400);
     const ext = value.name.split(".").pop()?.toLowerCase() || "";
     if (!TYPES[ext] || (key === "cv" && !["pdf","docx"].includes(ext)) || (key === "passport" && !["jpg","jpeg","png"].includes(ext)))
       return json({ error:"Use a supported PDF, DOCX, JPG or PNG file." }, 400);
