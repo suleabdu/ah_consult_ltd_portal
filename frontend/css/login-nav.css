@@ -18,3 +18,13 @@
 .ln-panel a.ln-primary{background:#ea580c;border-color:#ea580c;color:#fff}
 @media (prefers-reduced-motion:reduce){.ln-ico,.ln-ico:before,.ln-ico:after{transition:none}}
 html[data-ah-theme="dark"] .ln-panel a{border-color:#2c313c}
+
+/* Same list style as the site menu on narrow screens. */
+.ln .ln-home{text-transform:none!important;letter-spacing:0!important;font-size:13px!important}
+.ln .ln-btn{text-transform:none!important;letter-spacing:0!important;font-weight:600!important}
+.ln-panel ul{display:block!important;columns:2;column-gap:20px;margin-top:6px!important}
+.ln-panel li{break-inside:avoid}
+.ln-panel a{display:flex!important;align-items:center;justify-content:space-between;min-height:44px;padding:10px 2px!important;border:0!important;border-bottom:1px solid var(--line,#e4e4e7)!important;border-radius:0!important;font-size:14px!important}
+.ln-panel a:not(.ln-primary)::after{content:"\203A";color:#a1a1aa;font-size:17px;line-height:1;margin-left:10px}
+.ln-panel a.ln-primary{justify-content:center;margin-top:10px;border-radius:6px!important;border:0!important}
+@media (max-width:420px){.ln-panel ul{columns:1}}

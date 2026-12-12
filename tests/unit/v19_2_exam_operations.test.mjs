@@ -263,7 +263,7 @@ console.log('v19.2 exam operations: all checks passed');
   assert.match(ln, /removeChild\(header\)/); assert.match(ln, /setAttribute\("role", "navigation"\)/);
   for (const page of ['staff-login', 'admin-register', 'forgot-password', 'staff-invite-accept', 'exams']) {
     const h = read('frontend/' + page + '.html');
-    assert.match(h, /js\/login-nav\.js\?v=1/, page + ' loads the built-in menu'); assert.match(h, /css\/login-nav\.css\?v=1/);
+    assert.match(h, /js\/login-nav\.js\?v=1/, page + ' loads the built-in menu'); assert.match(h, /css\/login-nav\.css\?v=\d+/);
   }
   assert.match(m88, /cron\.schedule\('exam-auto-close'/); assert.match(m88, /function public\.portal_exam_open\(p_exam uuid, p_closes timestamptz/);
   assert.match(m88, /Only an administrator can close an exam before its closing time/);
@@ -301,5 +301,22 @@ console.log('v19.2 exam operations: all checks passed');
   const careers = fsh.readFileSync(new URL('careers.html', dir), 'utf8');
   assert.match(careers, /id="menuBtn"/); assert.doesNotMatch(careers, /career-nav/);
   console.log('v19.2 header flow: all checks passed');
+}
+
+// ---- one professional header system: public list menu, dashboard account menu ----
+{
+  const fsx = await import('node:fs');
+  const dir = new URL('../../frontend/', import.meta.url);
+  const css = fsx.readFileSync(new URL('css/header-flow.css', dir), 'utf8');
+  const ta = fsx.readFileSync(new URL('js/top-account.js', dir), 'utf8');
+  assert.match(css, /text-transform:none!important/, 'public links are sentence case');
+  assert.match(css, /\.site-header \.menu-btn::before/, 'the Menu button has an icon and a label');
+  assert.match(css, /html body header\.top\{[^}]*height:auto!important/, 'the dashboard bar grows to hold its menu');
+  assert.match(css, /\.ta-panel\{order:99;flex:0 0 100%/, 'the account menu opens inside the bar');
+  assert.match(ta, /items\.appendChild\(so\)/, 'Sign out is moved, not copied, so its handler keeps working');
+  assert.doesNotMatch(ta, /cloneNode/);
+  for (const f of ['admin-dashboard.html', 'tutor.html', 'portal.html', 'hr-dashboard.html'])
+    assert.match(fsx.readFileSync(new URL(f, dir), 'utf8'), /js\/top-account\.js/, f + ' loads the account menu');
+  console.log('v19.2 header system: all checks passed');
 }
 
