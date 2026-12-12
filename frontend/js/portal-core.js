@@ -99,7 +99,32 @@
     window.PCgo = go; paintNav(true); main.innerHTML = o.render(cur); o.wire(cur, main);
     // Academic calendar strip between the header and the workspace (js/academic-calendar.js).
     if (o.calendar && window.AHCalendar) window.AHCalendar.banner({ sb: o.calendar.sb, role: o.calendar.role, before: root.querySelector(".shell"), href: o.calendar.view ? "#calendar" : "", onOpen: o.calendar.view ? function () { go(o.calendar.view); } : null });
-    return { go: go, refresh: function () { go(cur); } };
+    // quiet(): repaint the current view in place after a background refresh (no scroll jump,
+    // open sections kept). Used by autoRefresh below.
+    function quiet() {
+      var paint = function () { paintNav(false); main.innerHTML = o.render(cur); o.wire(cur, main); };
+      if (window.AHRefresh) window.AHRefresh.preserve(main, paint); else paint();
+    }
+    return { go: go, refresh: function () { go(cur); }, quiet: quiet, current: function () { return cur; }, main: main };
   }
-  window.PC = { esc: esc, naira: naira, day: day, dt: dt, toast: toast, modal: modal, boot: boot, shell: shell, band: BANDS, bandPill: bandPill };
+
+  // Background refresh for a dashboard: reloads its data every couple of minutes (and when the
+  // tab comes back into view), and repaints the open view only if the data changed and the
+  // person is not busy. Views that manage their own live data (e.g. the Exam Portal) are skipped.
+  function autoRefresh(o) {
+    if (!window.AHRefresh || !o || !o.ui) return null;
+    return window.AHRefresh.watch({
+      name: o.name || "dashboard", every: o.every || 120000, minGap: o.minGap || 30000,
+      root: function () { return o.ui.main; },
+      run: async function () {
+        var before = window.AHRefresh.fingerprint(o.snapshot());
+        await o.load();
+        if (window.AHRefresh.fingerprint(o.snapshot()) === before) return false;
+        if ((o.skip || []).indexOf(o.ui.current()) > -1) return false;
+        if (!window.AHRefresh.idle(o.ui.main)) return false;
+        o.ui.quiet(); return true;
+      }
+    });
+  }
+  window.PC = { esc: esc, naira: naira, day: day, dt: dt, toast: toast, modal: modal, boot: boot, shell: shell, autoRefresh: autoRefresh, band: BANDS, bandPill: bandPill };
 })();

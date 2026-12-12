@@ -183,4 +183,6 @@
  }
  try { await load(); } catch (e) { root.innerHTML = '<div class="gate"><b>We could not load your portal.</b><br>' + esc(e.message) + '<br><br><button class="btn" onclick="location.reload()">Try again</button></div>'; return; }
  ui = PC.shell({ cap: 'Student portal', who: fullName(), footer: 'Student Portal', calendar: { sb, role: 'student', view: admitted() ? 'calendar' : '' }, nav: NAV, start: 'home', render: id => V[id](), wire, signOut: ctx.signOut });
+ // Quiet background refresh (js/ah-refresh.js). The application the student is looking at stays selected.
+ if (PC.autoRefresh) PC.autoRefresh({ name: 'student', ui, skip: ['calendar'], snapshot: () => D, load: async () => { const keep = cur && cur.id; await load(); const again = keep && (D.applications || []).find(a => a.id === keep); if (again) cur = again; } });
 })();

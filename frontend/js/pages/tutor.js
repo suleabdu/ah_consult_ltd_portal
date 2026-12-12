@@ -87,4 +87,6 @@
  try { await load(); } catch (e) { root.innerHTML = '<div class="gate"><b>We could not load your portal.</b><br>' + esc(e.message) + '<br><br><button class="btn" onclick="location.reload()">Try again</button></div>'; return; }
  if (!L) { root.innerHTML = '<div class="gate"><b>Your tutor profile is not linked yet.</b><br>Ask an Administrator to approve your account again in Admin Dashboard, Team &amp; Access.<br><br><button class="btn" id="so2">Sign out</button></div>'; document.getElementById('so2').onclick = () => ctx.signOut(); return; }
  ui = PC.shell({ cap: 'Tutor portal', who: staff.full_name, footer: 'Tutor Portal', calendar: { sb, role: 'tutor', view: 'calendar' }, nav: NAV, start: 'dash', render: id => V[id](), wire, signOut: ctx.signOut });
+ // Quiet background refresh (js/ah-refresh.js): data stays current without loading messages.
+ if (PC.autoRefresh) PC.autoRefresh({ name: 'tutor', ui, load, skip: ['xportal', 'calendar'], snapshot: () => [L, courses, taught, intakes, roster, lectures, assigns, exams, fb, xstats] });
 })();

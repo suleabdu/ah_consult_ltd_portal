@@ -131,3 +131,29 @@ assert.ok(existsSync('frontend/templates/AHCT_Bulk_Exam_Setup_Template.xlsx'));
   assert.equal(B._when('not a date'), undefined);
 }
 console.log('v19.2 exam operations: all checks passed');
+
+// ---- background refresh, loader on every page, admin time and retake controls ----
+{
+  const fsm = await import('node:fs');
+  const read = f => fsm.readFileSync(new URL('../../' + f, import.meta.url), 'utf8');
+  const refresh = read('frontend/js/ah-refresh.js');
+  for (const needle of ['document.hidden', 'data-ah-edited', 'function preserve', 'visibilitychange', 'fingerprint']) assert.ok(refresh.includes(needle), 'ah-refresh: ' + needle);
+  const core = read('frontend/js/portal-core.js');
+  assert.match(core, /function autoRefresh\(o\)/); assert.match(core, /quiet: quiet/);
+  for (const [f, name] of [['frontend/js/pages/tutor.js', "'tutor'"], ['frontend/js/pages/portal.js', "'student'"], ['frontend/js/pages/hr-dashboard.js', "'hr'"]]) assert.ok(read(f).includes('PC.autoRefresh') && read(f).includes(name), f + ' refreshes quietly');
+  const admin = read('frontend/js/pages/admin-dashboard.js');
+  assert.match(admin, /AHRefresh\.watch\(\{name:'admin'/); assert.match(admin, /isAdmin:me\.role==='administrator'/);
+  const exams = read('frontend/js/pages/exams.js');
+  assert.match(exams, /schedData \? scheduleHtml\(schedData\)/, 'the schedule is shown from cache when switching tabs');
+  assert.match(exams, /Your time has been extended/);
+  assert.doesNotMatch(exams, /<p class="sub">Checking which exams are open…<\/p><\/aside><\/section>';\n    loadSchedule\(\);/);
+  const xm = read('frontend/js/exam-manager.js');
+  for (const needle of ['data-admin-retake', 'Enable retake', 'portal_exam_extend_time', 'Administrator controls', 'data-row-open', 'isAdmin ? "details"']) assert.ok(xm.includes(needle), 'exam manager: ' + needle);
+  const m83 = read('supabase/migrations/083_exam_admin_time_extension.sql');
+  assert.match(m83, /Only an administrator can extend exam time/); assert.match(m83, /portal_exam_time_extended/);
+  const pages = fsm.readdirSync(new URL('../../frontend/', import.meta.url)).filter(f => f.endsWith('.html'));
+  for (const f of pages) { const h = read('frontend/' + f); assert.ok(h.includes('id="ahLoader"') && h.includes('dashboard-loader.js?v=2') && h.includes('dashboard-loader.css?v=2'), f + ' has the loading screen'); }
+  assert.match(read('frontend/exams.html'), /data-kind="page" data-ready="#exRoot"/);
+  for (const f of ['admin-dashboard.html', 'tutor.html', 'portal.html', 'hr-dashboard.html', 'exams.html']) assert.ok(read('frontend/' + f).includes('js/ah-refresh.js'), f + ' loads ah-refresh.js');
+  console.log('v19.2 refresh, loader and admin controls: all checks passed');
+}

@@ -243,3 +243,12 @@ html[data-ah-theme="dark"] .gal-chip:has(input:checked){background:#2a1f17;color
 .xm-docview iframe{width:100%;height:min(75vh,720px);border:1px solid #e5e7eb;border-radius:10px;background:#fff}
 .xm-docview img{max-width:100%;height:auto;border-radius:10px;border:1px solid #e5e7eb}
 @media (max-width:640px){.xm-events li{grid-template-columns:1fr auto}.xm-events li span:nth-child(2),.xm-events li span:nth-child(3){grid-column:1/-1}.xm-docview iframe{height:60vh}}
+/* V19.2: admin exam controls and clickable exam rows */
+.xm-rowlink{cursor:pointer}
+.xm-rowlink:hover td{background:rgba(234,88,12,.05)}
+.xm-rowlink:focus-visible{outline:2px solid #ea580c;outline-offset:-2px}
+.xm-adminbar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;border-left:4px solid #ea580c;margin-bottom:12px}
+.xm-adminbar h3{margin:0 0 4px}.xm-adminbar .sub{margin:2px 0}
+.xm-actions{white-space:nowrap}.xm-actions .btn+.btn{margin-left:6px}
+.xm-extend{max-width:520px}.xm-extend .f{display:block;margin:10px 0}
+@media (max-width:600px){.xm-adminbar .row{width:100%}.xm-adminbar .row .btn{flex:1 1 100%}.xm-actions{white-space:normal}.xm-actions .btn{margin:4px 4px 0 0}.xm-actions .btn+.btn{margin-left:0}}

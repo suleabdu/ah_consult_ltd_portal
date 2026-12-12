@@ -45,17 +45,20 @@
 
   // ---------------- sign in ----------------
   function showLogin(message, mode) {
+    var typed = document.getElementById("exEmail"); typed = typed ? typed.value.trim() : "";
     stopTimers(); paper = null; who.textContent = ""; signOutBtn.hidden = true;
     root.innerHTML = '<section class="ex-login"><div class="ex-login-card panel"><h2 class="ex-login-title">' + (mode === "results" ? "Check your results" : "Sign in to your exam") + '</h2>' +
       '<div class="ex-tabs" role="tablist"><button type="button" role="tab" aria-selected="' + (mode !== "results") + '" data-mode="sit">Sit an exam</button><button type="button" role="tab" aria-selected="' + (mode === "results") + '" data-mode="results">Check results</button></div>' +
       '<p class="sub">' + (mode === "results" ? "Enter the <b>email address</b> and <b>ID</b> you used for the exam to see its status and print your result slip. No account is needed." : "Sign in with the <b>email address</b> and <b>ID</b> your tutor registered for you. Your ID is your password.") + '</p>' +
       (message ? '<div class="notice e" role="alert">' + esc(message) + "</div>" : "") +
-      '<form id="exLogin" novalidate><label class="f" for="exEmail">Email address</label><input class="in" id="exEmail" type="email" autocomplete="email" inputmode="email" required maxlength="254" value="' + esc(creds && creds.email || "") + '">' +
+      '<form id="exLogin" novalidate><label class="f" for="exEmail">Email address</label><input class="in" id="exEmail" type="email" autocomplete="email" inputmode="email" required maxlength="254" value="' + esc(typed || creds && creds.email || "") + '">' +
       '<label class="f" for="exId">Candidate ID (password)</label><div class="ex-pass"><input class="in" id="exId" type="password" autocomplete="current-password" required maxlength="64" spellcheck="false"><button type="button" class="btn g s" id="exShow" aria-pressed="false">Show</button></div>' +
       '<button class="btn ex-wide" type="submit" id="exGo">' + (mode === "results" ? "Check results" : "Sign in") + '</button></form>' +
       '<p class="ex-help">Having trouble? Check the email and ID with your tutor. Use one browser tab only while you sit an exam.</p></div>' +
-      '<aside class="ex-schedule panel" id="exSchedule" aria-live="polite" aria-labelledby="exSchedTitle"><h2 id="exSchedTitle">Exam schedule</h2><p class="sub">Checking which exams are open…</p></aside></section>';
-    loadSchedule();
+      '<aside class="ex-schedule panel" id="exSchedule" aria-live="polite" aria-labelledby="exSchedTitle">' + (schedData ? scheduleHtml(schedData) : '<h2 id="exSchedTitle">Exam schedule</h2><p class="sub">Checking which exams are open…</p>') + "</aside></section>";
+    // The schedule is cached: switching between "Sit an exam" and "Check results" shows it at
+    // once, and it refreshes quietly in the background (only when it is more than a minute old).
+    if (!schedData || Date.now() - schedAt > 60000) loadSchedule(); else armSchedule();
     var form = document.getElementById("exLogin"), id = document.getElementById("exId");
     root.querySelectorAll("[data-mode]").forEach(function (b) { b.onclick = function () { showLogin(null, b.dataset.mode); }; });
     document.getElementById("exShow").onclick = function () { var on = id.type === "password"; id.type = on ? "text" : "password"; this.textContent = on ? "Hide" : "Show"; this.setAttribute("aria-pressed", String(on)); };
@@ -68,32 +71,46 @@
       call({ action: mode === "results" ? "results" : "login", email: email, id: ref }).then(function (data) { creds = { email: email, id: ref }; store(CREDS, creds); if (mode === "results") showResults(data); else listOrStatus(data); })
         .catch(function (err) { btn.disabled = false; btn.textContent = label; toast(err.message, true); });
     };
-    (creds && creds.email ? id : document.getElementById("exEmail")).focus();
+    (typed || creds && creds.email ? id : document.getElementById("exEmail")).focus();
   }
   // Public schedule: what is open now and what is coming up, or a clear notice that no exam is
   // open (nothing published yet, or every closing time has passed). Refreshes every minute.
-  var schedTimer = null;
+  var schedTimer = null, schedData = null, schedAt = 0, schedKey = "";
+  function armSchedule() {
+    clearTimeout(schedTimer);
+    schedTimer = setTimeout(function () { if (document.getElementById("exSchedule")) { if (document.hidden) armSchedule(); else loadSchedule(); } }, 60000);
+  }
   function loadSchedule() {
     clearTimeout(schedTimer);
-    call({ action: "schedule" }).then(renderSchedule).catch(function () {
-      var box = document.getElementById("exSchedule"); if (box) box.querySelector(".sub").textContent = "The exam schedule could not be loaded. Registered candidates can still sign in.";
+    call({ action: "schedule" }).then(function (d) {
+      if (d.server_now) skew = Date.parse(d.server_now) - Date.now();
+      schedAt = Date.now();
+      var key = JSON.stringify([d.open, d.upcoming, d.last_closed_at]);
+      // Repaint only when something actually changed, so a background refresh is invisible.
+      if (key !== schedKey || !document.querySelector("#exSchedule .ex-sched-state")) { schedKey = key; schedData = d; renderSchedule(d); }
+      armSchedule();
+    }).catch(function () {
+      var box = document.getElementById("exSchedule");
+      if (box && !schedData) { var sub = box.querySelector(".sub"); if (sub) sub.textContent = "The exam schedule could not be loaded. Registered candidates can still sign in."; }
+      armSchedule();
     });
   }
-  function renderSchedule(d) {
-    var box = document.getElementById("exSchedule"); if (!box) return;
-    if (d.server_now) skew = Date.parse(d.server_now) - Date.now();
+  function scheduleHtml(d) {
     var open = d.open || [], soon = d.upcoming || [];
     var item = function (x, isOpen) {
       return '<li><b>' + esc(x.title) + "</b>" + (x.course ? '<span class="sub"> · ' + esc(x.course) + "</span>" : "") + "<br><small>" +
         (isOpen ? (x.closes_at ? "Open until " + esc(when(x.closes_at)) : "Open now") : "Opens " + esc(when(x.opens_at)) + (x.closes_at ? " · closes " + esc(when(x.closes_at)) : "")) +
         " · " + esc(mins(x.duration_minutes)) + "</small></li>";
     };
-    box.innerHTML = '<h2 id="exSchedTitle">Exam schedule</h2>' +
+    return '<h2 id="exSchedTitle">Exam schedule</h2>' +
       (open.length ? '<p class="ex-sched-state is-open"><span aria-hidden="true">●</span> ' + open.length + " exam" + (open.length > 1 ? "s are" : " is") + " open now</p><ul class=\"ex-sched\">" + open.map(function (x) { return item(x, true); }).join("") + "</ul>" : "") +
       (soon.length ? '<h3>Coming up</h3><ul class="ex-sched">' + soon.map(function (x) { return item(x, false); }).join("") + "</ul>" : "") +
       (!open.length && !soon.length ? '<div class="ex-sched-none"><p class="ex-sched-state is-none">No exam is open at the moment.</p><p class="sub">' + (d.last_closed_at ? "The most recent exam closed on " + esc(when(d.last_closed_at)) + ". " : "") + "No exam is scheduled yet. Your tutor will give you the date, time and your sign-in details before the next exam. Check back here at the opening time.</p></div>" : "") +
       '<p class="ex-help">Only registered candidates can sit an exam. Times are shown in your device&rsquo;s time zone.</p>';
-    schedTimer = setTimeout(function () { if (document.getElementById("exSchedule")) loadSchedule(); }, 60000);
+  }
+  function renderSchedule(d) {
+    var box = document.getElementById("exSchedule"); if (!box) return;
+    box.innerHTML = scheduleHtml(d);
   }
   function signOut() { store(CREDS, null); store(PAPER, null); creds = null; showLogin(); }
   signOutBtn.onclick = function () { if (paper && !confirm("You are in the middle of an exam. Your answers are saved, and you can sign in again to continue before time runs out. Sign out?")) return; signOut(); };
@@ -121,7 +138,7 @@
     stopTimers(); paper = null; list = data; if (data.server_now) skew = Date.parse(data.server_now) - Date.now();
     who.textContent = data.name || ""; signOutBtn.hidden = false;
     var exams = data.exams || [];
-    root.innerHTML = '<div class="ex-head"><div><h1>Welcome, ' + esc((data.name || "").split(" ")[0] || "candidate") + '</h1><p class="sub">These are the exams you are registered for. Read the requirements before you start: the timer begins as soon as you press Start.</p></div><button class="btn g s" id="exRefresh" type="button">Refresh</button></div>' +
+    root.innerHTML = '<div class="ex-head" data-view="list"><div><h1>Welcome, ' + esc((data.name || "").split(" ")[0] || "candidate") + '</h1><p class="sub">These are the exams you are registered for. Read the requirements before you start: the timer begins as soon as you press Start.</p></div><button class="btn g s" id="exRefresh" type="button">Refresh</button></div>' +
       (exams.length ? '<div class="ex-list">' + exams.map(function (x) {
         var st = stateOf(x), retake = x.can_retake ? '<button class="btn" data-start="' + esc(x.id) + '">Start retake (attempt ' + (Number(x.attempts_used) + 1) + " of " + esc(x.attempts_allowed) + ")</button>" : "",
           action = retake || (st[0] === "open" ? '<button class="btn" data-start="' + esc(x.id) + '">Start exam</button>' : st[0] === "progress" ? '<button class="btn" data-start="' + esc(x.id) + '">Resume exam</button>' : "");
@@ -153,11 +170,22 @@
     }
     showList(data);
   }
-  function refreshList() {
+  // Refreshing the exam list keeps the current list on screen and repaints only if something
+  // changed (quiet = background refresh: no messages at all, even on errors).
+  function refreshList(quiet) {
     if (!creds) return showLogin();
-    root.innerHTML = '<div class="gate">Loading your exams…</div>';
-    call({ action: "login", email: creds.email, id: creds.id }).then(showList).catch(function (e) { showLogin(e.message); });
+    var showing = !!root.querySelector('[data-view="list"]');
+    if (!showing && quiet) return;
+    if (!showing) root.innerHTML = '<div class="gate">Loading your exams…</div>';
+    return call({ action: "login", email: creds.email, id: creds.id }).then(function (d) {
+      if (quiet && (paper || !root.querySelector('[data-view="list"]'))) return;
+      var R = window.AHRefresh;
+      if (showing && R && R.fingerprint(d.exams) === R.fingerprint(list && list.exams)) { list = d; if (d.server_now) skew = Date.parse(d.server_now) - Date.now(); if (!quiet) toast("Your exams are up to date."); return; }
+      if (showing && R) R.preserve(document.documentElement, function () { showList(d); }); else showList(d);
+    }).catch(function (e) { if (!quiet) showLogin(e.message); });
   }
+  if (window.AHRefresh) window.AHRefresh.watch({ name: "exam-list", every: 60000, root: root,
+    active: function () { return !paper && !!root.querySelector('[data-view="list"]'); }, run: function () { return refreshList(true); } });
   // Before anything else: a short briefing in plain British English, then (for supervised
   // exams) the equipment check, then the exam. Resuming shows a shorter version.
   function confirmStart(x) {
@@ -265,7 +293,7 @@
     root.addEventListener("input", onAnswer); root.addEventListener("change", onAnswer);
     document.getElementById("exSubmit").onclick = confirmSubmit; document.getElementById("exSubmitTop").onclick = confirmSubmit;
     var file = document.getElementById("exFile"); if (file) file.onchange = onFile;
-    progress(); tick(); timer = setInterval(tick, 1000); saveTimer = setInterval(function () { if (dirty) save(); }, 20000);
+    progress(); tick(); timer = setInterval(tick, 1000); saveTimer = setInterval(function () { if (dirty) save(); else if (Date.now() - lastSync > 60000) save(true); }, 20000);
     if (supervised && window.AHExamProctor && !proctor) proctor = window.AHExamProctor.watch({ stream: supervised.stream, baseline: supervised.baseline, onEvent: onProctor });
     setWarnings(paper.warnings || 0);
     window.scrollTo(0, 0);
@@ -307,12 +335,20 @@
     qs.forEach(function (q) { var a = root.querySelector('[data-nav="' + q.id + '"]'); if (a) a.classList.toggle("is-done", answered(q)); });
   }
   function setSaved(text, kind) { var s = document.getElementById("exSaved"); if (s) { s.textContent = text; s.className = "ex-saved is-" + (kind || "ok"); } }
-  function save() {
-    if (!paper || saving || submitting || !dirty) return Promise.resolve();
-    saving = true; dirty = false; setSaved("Saving…", "pending");
+  // save(true) also syncs when nothing changed: a quiet check that picks up a new finishing
+  // time when an administrator extends the exam (no "Saving…" message for that check).
+  var lastSync = Date.now();
+  function save(force) {
+    if (!paper || saving || submitting || (!dirty && !force)) return Promise.resolve();
+    var quiet = !dirty; saving = true; dirty = false; if (!quiet) setSaved("Saving…", "pending");
     return call({ action: "save", session: paper.session, answers: answers, seq: nextSeq() }).then(function (r) {
-      lastSaved = new Date(); setSaved("Saved " + lastSaved.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }));
+      lastSync = Date.now();
+      if (!quiet) { lastSaved = new Date(); setSaved("Saved " + lastSaved.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })); }
       if (r.server_now) skew = Date.parse(r.server_now) - Date.now();
+      if (paper && r.deadline_at && Date.parse(r.deadline_at) > Date.parse(paper.deadline_at) + 1000) {
+        paper.deadline_at = r.deadline_at;
+        toast("Your time has been extended. You now have until " + new Date(Date.parse(r.deadline_at) - skew).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) + ".");
+      }
     }).catch(function (e) {
       dirty = true;
       if (e.code === "TIME_UP" || e.code === "SESSION_ENDED") { finishLocally(e.message); return; }
@@ -327,6 +363,7 @@
       .catch(function (e) { state.textContent = paper.document_name ? "Uploaded: " + paper.document_name : "No document uploaded yet."; toast(e.message, true); if (e.code === "TIME_UP" || e.code === "SESSION_ENDED") finishLocally(e.message); })
       .then(function () { ev.target.disabled = false; ev.target.value = ""; });
   }
+  var finalCheck = false;
   function tick() {
     if (!paper) return;
     var left = Math.max(0, Math.floor((Date.parse(paper.deadline_at) - now()) / 1000)), el = document.getElementById("exTimer"); if (!el) return;
@@ -335,7 +372,11 @@
     el.classList.toggle("is-warn", left <= 300 && left > 60); el.classList.toggle("is-danger", left <= 60);
     if (left === 300) toast("5 minutes left.");
     if (left === 60) toast("1 minute left. Your answers will be submitted automatically.");
-    if (left <= 0 && !submitting) submit(true);
+    // At zero, check once with the server first in case the time was extended.
+    if (left <= 0 && !submitting && !finalCheck) {
+      finalCheck = true;
+      save(true).then(function () { finalCheck = false; if (paper && !submitting && Date.parse(paper.deadline_at) - now() <= 0) submit(true); });
+    }
   }
   function confirmSubmit() {
     var qs = paper.questions || [], missing = qs.filter(function (q) { return !answered(q); }).length, needDoc = paper.exam.document_required && !paper.document_name;

@@ -12,6 +12,7 @@ Apply in order on staging, then production:
 | `080_academic_calendar.sql` | Academic calendars and periods, publish function, published-calendar reader (public periods only for visitors), optional enforcement triggers on exams, lectures and intakes. |
 | `081_exam_candidate_student_link.sql` | Candidates linked to student records by email and student ID (enrolment status, conflict checks), exams linked to an intake (required to publish), staff precheck and service-role student registration, analytics with enrolled/not-enrolled counts, `student_portal_exams()`. Existing candidates and exams are linked during the migration. |
 | `082_exam_retakes_warnings_history.sql` | Retakes (after automatic or voided attempts, or an administrator override with a reason), retake mode, required questions, flag-or-submit warnings, essential-only warning counting (one per 10 s), integrity decisions with score adjustment, attempt history, time-up sweep scheduled every minute with `pg_cron` (`exam-auto-submit`). |
+| `083_exam_admin_time_extension.sql` | Administrator-only `portal_exam_extend_time` (closing time, extra minutes for candidates sitting now, longer time allowed after the start) with a required, audited reason; the exam guard allows the time allowed to increase only through it. |
 
 ```bash
 npx supabase db push --linked
@@ -35,7 +36,8 @@ npx supabase functions deploy exam-portal --no-verify-jwt
 3. **Exams:** set an exam for a course as the administrator and confirm the course tutor sees it, with candidates, under Exam Portal. Confirm another tutor does not.
 5. **Candidates and retakes:** add a candidate with an existing student's email and ID (shows *Enrolled student*), then a new email and ID (creates a *Registered student*). Set an exam to 1 retake and confirm a candidate whose time ran out can retake while the exam is open, but one who submitted themselves cannot; then, as an administrator, grant that candidate a retake with a reason.
 6. **Bulk exam setup:** Exam Portal → *Bulk exam setup* → download the template, upload it unchanged and check the preview.
-7. **Loading screen:** sign in to each dashboard and confirm the loading card gives way to the dashboard.
+7. **Loading screen and refresh:** open public pages and each dashboard and confirm the loading card gives way to the page. Leave a dashboard open for a few minutes while changing data in another tab: it should update without any loading message.
+8. **Administrator time controls:** as an administrator, open an exam from the Exam Portal list (it opens on Details), press *Extend time*, and check that a candidate sitting the exam sees the new finishing time within a minute.
 4. **/exams:** with no published exam, the sign-in screen should say no exam is open; publish one and refresh to see it listed.
 
 ## Rollback

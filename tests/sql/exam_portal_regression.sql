@@ -322,6 +322,38 @@ reset role;
 insert into r select 'status reports AI as on once configured', (public.ai_suggest_status()->>'enabled')::boolean;
 insert into r select 'runtime reads the key from the vault', public.ai_assist_runtime()->>'api_key' = 'sk-test-123456789';
 
+-- ---------- administrator time extensions (migration 083) ----------
+with e as (insert into public.portal_exams(title, duration_minutes) values ('Time Extension Test', 30) returning id) insert into ids select 'tx_exam', id from e;
+with c as (insert into public.portal_exam_candidates(exam_id, full_name, email, candidate_ref) values ((select v from ids where k='tx_exam'), 'Tim Extra', 'tim.extra@example.test', 'AHS-TX1') returning id) insert into ids select 'tx_cand', id from c;
+with a as (insert into public.portal_exam_attempts(exam_id, candidate_id, deadline_at, session_expires_at)
+  values ((select v from ids where k='tx_exam'), (select v from ids where k='tx_cand'), now() + interval '10 minutes', now() + interval '20 minutes') returning id) insert into ids select 'tx_att', id from a;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000e3',true);
+do $$ begin perform public.portal_exam_extend_time((select v from ids where k='tx_exam'), null, 15, null, null, 'Power cut in the hall');
+  insert into r values ('only an administrator can extend exam time', false);
+exception when others then insert into r values ('only an administrator can extend exam time', sqlerrm like 'Only an administrator%'); end $$;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000e4',true);
+do $$ begin perform public.portal_exam_extend_time((select v from ids where k='tx_exam'), null, 15, null, null, '');
+  insert into r values ('a time extension needs a reason', false);
+exception when others then insert into r values ('a time extension needs a reason', sqlerrm like 'Give a reason%'); end $$;
+do $$ declare x jsonb; begin
+  x := public.portal_exam_extend_time((select v from ids where k='tx_exam'), now() + interval '2 days', 15, (select v from ids where k='tx_att'), 45, 'Power cut in the hall');
+  insert into r values ('an administrator can add minutes, move the closing time and lengthen the time allowed after candidates start',
+    (x->>'extended_attempts')::int = 1 and (x->>'duration_minutes')::int = 45 and (x->>'closes_at')::timestamptz > now() + interval '1 day');
+end $$;
+do $$ begin perform public.portal_exam_extend_time((select v from ids where k='tx_exam'), null, 0, null, 20, 'Shorter please');
+  insert into r values ('the time allowed can only increase', false);
+exception when others then insert into r values ('the time allowed can only increase', sqlerrm like 'The new time allowed must be between%'); end $$;
+reset role;
+insert into r select 'extra minutes move the running deadline and keep the session alive',
+  deadline_at > now() + interval '24 minutes' and session_expires_at >= deadline_at + interval '10 minutes'
+  from public.portal_exam_attempts where id = (select v from ids where k='tx_att');
+insert into r select 'time extensions are audited', exists (select 1 from public.audit_log where action = 'portal_exam_time_extended' and note like '%Power cut in the hall%');
+do $$ begin update public.portal_exams set duration_minutes = 60 where id = (select v from ids where k='tx_exam');
+  insert into r values ('the time allowed stays locked outside an administrator extension', false);
+exception when others then insert into r values ('the time allowed stays locked outside an administrator extension', sqlerrm like 'The time allowed%'); end $$;
+insert into r select 'time extensions are not open to anonymous callers', not has_function_privilege('anon','public.portal_exam_extend_time(uuid,timestamptz,integer,uuid,integer,text)','execute');
+
 -- ---------- appearance ----------
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000e1',true);

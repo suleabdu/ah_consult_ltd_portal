@@ -47,9 +47,21 @@
     });
   }
   function mount(o) {
-    var root = o.root, sb = o.sb, toast = o.toast || function (m) { window.alert(m); }, mode = o.mode || "tutor";
+    var root = o.root, mountId = String(Date.now()) + Math.random(), sb = o.sb, toast = o.toast || function (m) { window.alert(m); }, mode = o.mode || "tutor";
     var esc = o.esc || function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
     var courses = o.courses || [], roster = o.roster || [], isAdmin = !!o.isAdmin;
+    var screen = "", listShown = false; root.setAttribute("data-xm-id", mountId);
+    var fp = function (v) { return window.AHRefresh ? window.AHRefresh.fingerprint(v) : String(Math.random()); };
+    var keep = function (fn) { return window.AHRefresh ? window.AHRefresh.preserve(root, fn) : fn(); };
+    // Quiet background refresh of the list, candidates and submissions while they are open.
+    if (window.AHRefresh) {
+      var watcher = window.AHRefresh.watch({ name: "exam-portal", every: 45000, minGap: 15000, root: root,
+        active: function () { if (!root.isConnected || root.getAttribute("data-xm-id") !== mountId) { watcher.stop(); return false; } return true; },
+        run: function () {
+          if (screen === "list") return loadList(true);
+          if (screen === "exam" && current && (tab === "candidates" || tab === "submissions") && !root.querySelector("[data-markform]")) return open(current.id, tab, true);
+        } });
+    }
     // Retake controls for one candidate. Attempts submitted automatically or voided can be
     // retaken; a candidate who submitted themselves needs an administrator, with a reason.
     var retakeCell = function (c, a, used, allow) {
@@ -80,11 +92,17 @@
     var fail = function (r, fallback) { if (r && r.error) { toast((r.error.message || fallback || "That did not work.").replace(/^.*?:\s*(?=[A-Z])/, ""), 1); return true; } return false; };
 
     // ---------------- list ----------------
-    async function loadList() {
-      root.innerHTML = '<p class="sub">Loading exams…</p>';
+    // quiet = background refresh: keep what is on screen and repaint only if the data changed.
+    async function loadList(quiet) {
+      if (quiet !== true) {
+        // Coming back to the list shows the last list at once, then refreshes it quietly.
+        if (exams.length || listShown) { screen = "list"; renderList(); return loadList(true); }
+        root.innerHTML = '<p class="sub">Loading exams…</p>';
+      }
+      var beforeList = fp([exams, stats]);
       var r = await sb.from("portal_exams").select("*").order("created_at", { ascending: false });
       if (r.error) { root.innerHTML = '<div class="notice e">The Exam Portal is not available yet. Apply database migration 075 and refresh. (' + esc(r.error.message) + ")</div>"; return; }
-      exams = r.data || []; counts = {}; stats = null;
+      exams = r.data || []; counts = {}; stats = null; listShown = true;
       // Intakes for the exam form. The current intake is the default for new exams (migration 081).
       if (!intakes.length) {
         var ir = await sb.from("intakes").select("id,label,year,month,is_active").order("year", { ascending: false }).order("month", { ascending: false });
@@ -98,6 +116,7 @@
         stats = a.data.exams;
         stats.forEach(function (x) { counts[x.id] = { cand: x.candidates, started: x.started, sub: x.submitted, mark: x.to_mark, x: x }; });
       }
+      if (quiet === true) { if (screen !== "list" || fp([exams, stats]) === beforeList) return; return keep(renderList); }
       renderList();
     }
     function pct(v) { return v == null ? "–" : num(v) + "%"; }
@@ -124,6 +143,7 @@
     }
     function card(label, value, note, cls) { return '<div class="card' + (cls ? " " + cls : "") + '"><small>' + esc(label) + "</small><b>" + value + "</b>" + (note ? '<span class="xm-note">' + note + "</span>" : "") + "</div>"; }
     function renderList() {
+      screen = "list";
       current = null;
       var codes = {}, cats = {};
       exams.forEach(function (e) { if (e.course_code) { codes[e.course_code] = 1; var c = catOf(e.course_code); if (c) cats[c] = 1; } });
@@ -158,9 +178,9 @@
           shown.map(function (e) {
             var k = counts[e.id] || { cand: 0, sub: 0, mark: 0 }, x = k.x || {};
             var who = e.created_by === userId ? "You" : esc(e.created_by_name || "");
-            return '<tr><td data-l="Exam"><b>' + esc(e.title) + "</b>" + (e.course_code ? "<br><small>" + esc(cname(e.course_code)) + (catOf(e.course_code) ? " · " + esc(catOf(e.course_code)) : "") + "</small>" : "") + "</td>" + (setBy ? '<td data-l="Set by">' + who + "</td>" : "") +
+            return '<tr class="xm-rowlink" data-row-open="' + e.id + '" tabindex="0" title="' + (isAdmin ? "Open settings and details" : "Open exam") + '"><td data-l="Exam"><b>' + esc(e.title) + "</b>" + (e.course_code ? "<br><small>" + esc(cname(e.course_code)) + (catOf(e.course_code) ? " · " + esc(catOf(e.course_code)) : "") + "</small>" : "") + "</td>" + (setBy ? '<td data-l="Set by">' + who + "</td>" : "") +
               '<td data-l="Window"><small>' + (e.opens_at ? "From " + esc(fmt(e.opens_at)) : "Opens when published") + "<br>" + (e.closes_at ? "Until " + esc(fmt(e.closes_at)) : "No closing time") + "</small></td>" +
-              '<td data-l="Candidates">' + k.cand + '</td><td data-l="Submitted">' + k.sub + '</td><td data-l="To mark">' + (k.mark ? '<span class="pill wait">' + k.mark + "</span>" : "0") + '</td><td data-l="Average">' + pct(x.avg_pct) + (x.pass_den ? "<br><small>" + x.passed + "/" + x.pass_den + " passed</small>" : "") + '</td><td data-l="Status">' + pill(e.status) + (e.results_published_at ? '<br><span class="pill ok">Results out</span>' : "") + '</td><td><button class="btn s" type="button" data-open="' + e.id + '">' + (k.mark ? "Mark" : "Open") + "</button></td></tr>";
+              '<td data-l="Candidates">' + k.cand + '</td><td data-l="Submitted">' + k.sub + '</td><td data-l="To mark">' + (k.mark ? '<span class="pill wait">' + k.mark + "</span>" : "0") + '</td><td data-l="Average">' + pct(x.avg_pct) + (x.pass_den ? "<br><small>" + x.passed + "/" + x.pass_den + " passed</small>" : "") + '</td><td data-l="Status">' + pill(e.status) + (e.results_published_at ? '<br><span class="pill ok">Results out</span>' : "") + '</td><td><button class="btn s" type="button" data-open="' + e.id + '">' + (isAdmin ? "Settings" : k.mark ? "Mark" : "Open") + "</button></td></tr>";
           }).join("") + "</tbody></table></div>" : '<div class="notice i">' + (exams.length ? "No exams match these filters." : mode === "coordinator" ? "No exam has been created yet. Press <b>New exam</b> to set one for a course." : "No exams for your courses yet. Press <b>New exam</b>, or ask the Academic Coordinator to set one for your course.") + "</div>");
       root.querySelector("[data-copy-link]").onclick = function () { copy(portalUrl, "Exam Portal link copied."); };
       var nb = root.querySelector("[data-new]"); if (nb) nb.onclick = newExam;
@@ -171,7 +191,13 @@
       var fc = root.querySelector("[data-fcourse]"), fk = root.querySelector("[data-fcat]");
       if (fc) fc.onchange = function () { filt.course = fc.value; renderList(); };
       if (fk) fk.onchange = function () { filt.cat = fk.value; filt.course = ""; renderList(); };
-      root.querySelectorAll("[data-open]").forEach(function (b) { b.onclick = function () { open(b.dataset.open, counts[b.dataset.open] && counts[b.dataset.open].mark ? "submissions" : "details"); }; });
+      // Administrators always land on Details (settings, time and retakes); others go to marking first.
+      var openExam = function (id) { open(id, isAdmin ? "details" : counts[id] && counts[id].mark ? "submissions" : "details"); };
+      root.querySelectorAll("[data-open]").forEach(function (b) { b.onclick = function (ev) { ev.stopPropagation(); openExam(b.dataset.open); }; });
+      root.querySelectorAll("[data-row-open]").forEach(function (tr) {
+        tr.onclick = function (ev) { if (ev.target.closest("a,button,input,select,textarea")) return; openExam(tr.dataset.rowOpen); };
+        tr.onkeydown = function (ev) { if ((ev.key === "Enter" || ev.key === " ") && ev.target === tr) { ev.preventDefault(); openExam(tr.dataset.rowOpen); } };
+      });
     }
     function copy(text, msg) { if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { toast(msg); }, function () { window.prompt("Copy this:", text); }); else window.prompt("Copy this:", text); }
     async function newExam() {
@@ -181,8 +207,12 @@
     }
 
     // ---------------- one exam ----------------
-    async function open(id, which) {
-      tab = which || tab || "details"; root.innerHTML = '<p class="sub">Loading exam…</p>';
+    async function open(id, which, quiet) {
+      var same = current && current.id === id && screen === "exam";
+      tab = which || tab || "details";
+      // Same exam (tab change, after an action, background refresh): keep it on screen.
+      if (!same && !quiet) root.innerHTML = '<p class="sub">Loading exam…</p>';
+      var beforeExam = same ? fp([current, Q, CAND, ATT]) : "";
       await sb.rpc("portal_exam_close_expired", { p_exam: id });
       var res = await Promise.all([
         sb.from("portal_exams").select("*").eq("id", id).single(),
@@ -190,16 +220,20 @@
         sb.from("portal_exam_candidates").select("*").eq("exam_id", id).order("full_name"),
         sb.from("portal_exam_attempts").select("*").eq("exam_id", id)
       ]);
-      if (res.some(function (x) { return x.error; })) { toast("Could not load the exam.", 1); return loadList(); }
+      if (res.some(function (x) { return x.error; })) { if (quiet) return; toast("Could not load the exam.", 1); return loadList(); }
+      if (quiet && (screen !== "exam" || !current || current.id !== id)) return;
       current = res[0].data; Q = res[1].data || []; CAND = res[2].data || []; ATT = res[3].data || [];
       // Students enrolled on the exam's course (approved, not deferred), for one-click registration.
       CROSTER = null;
       if (current.course_code) { var cr = await sb.rpc("portal_exam_course_roster", { p_course: current.course_code }); if (!cr.error && Array.isArray(cr.data)) CROSTER = cr.data; }
+      if (quiet && fp([current, Q, CAND, ATT]) === beforeExam) return;
+      if (same) return keep(renderExam);
       renderExam();
     }
     function locked() { return ATT.length > 0; }
     function totalMarks() { return num(Q.reduce(function (n, q) { return n + Number(q.marks || 0); }, 0)); }
     function renderExam() {
+      screen = "exam";
       var e = current, toMark = ATT.filter(function (a) { return a.status === "submitted" || (a.status !== "in_progress" && a.needs_marking); }).length;
       var tabs = [["details", "Details"], ["questions", "Questions (" + Q.length + ")"], ["candidates", "Candidates (" + CAND.length + ")"], ["submissions", "Submissions (" + ATT.filter(function (a) { return a.status !== "in_progress"; }).length + ")" + (toMark ? " · " + toMark + " to mark" : "")]];
       root.innerHTML = '<button class="btn g s" type="button" data-back>← All exams</button>' +
@@ -207,16 +241,18 @@
         '<div class="row">' + (e.status === "draft" ? '<button class="btn" type="button" data-status="published">Publish exam</button>' : "") +
         (e.status === "published" ? '<button class="btn g" type="button" data-status="closed">Close exam</button><button class="btn g s" type="button" data-copy-link>Copy portal link</button>' : "") +
         (e.status === "closed" ? '<button class="btn g" type="button" data-status="published">Reopen</button>' : "") +
+        (isAdmin && e.status !== "draft" ? '<button class="btn g" type="button" data-extend>Extend time</button>' : "") +
         (e.status !== "draft" && !ATT.length ? '<button class="btn g s" type="button" data-status="draft">Back to draft</button>' : "") +
         (!ATT.length && (mode === "coordinator" || e.created_by === userId) ? '<button class="btn r s" type="button" data-delete>Delete</button>' : "") + "</div></div>" +
         (e.status === "published" ? '<div class="notice s">Published. Registered candidates can sit this exam at <b>' + esc(portalUrl.replace(/^https?:\/\//, "")) + "</b> with their email address and ID" + (e.opens_at ? " from " + esc(fmt(e.opens_at)) : "") + (e.closes_at ? " until " + esc(fmt(e.closes_at)) : "") + ".</div>" : "") +
-        (locked() ? '<div class="notice w">Candidates have started this exam, so questions and the time allowed are locked. You can still update instructions and the closing time, add candidates and mark submissions.</div>' : "") +
+        (locked() ? '<div class="notice w">Candidates have started this exam, so questions and the time allowed are locked. You can still update instructions and the closing time, add candidates and mark submissions.' + (isAdmin ? " As an administrator you can also use <b>Extend time</b>." : "") + '</div>' : "") +
         '<div class="xm-tabs" role="tablist">' + tabs.map(function (t) { return '<button type="button" role="tab" aria-selected="' + (t[0] === tab) + '" data-tab="' + t[0] + '">' + esc(t[1]) + "</button>"; }).join("") + '</div><div class="xm-body" role="tabpanel"></div>';
       root.querySelector("[data-back]").onclick = loadList;
       root.querySelectorAll("[data-tab]").forEach(function (b) { b.onclick = function () { tab = b.dataset.tab; renderExam(); }; });
       root.querySelectorAll("[data-status]").forEach(function (b) { b.onclick = function () { setStatus(b.dataset.status); }; });
       var cl = root.querySelector("[data-copy-link]"); if (cl) cl.onclick = function () { copy(portalUrl, "Exam Portal link copied."); };
       var del = root.querySelector("[data-delete]"); if (del) del.onclick = removeExam;
+      var ext = root.querySelector("[data-extend]"); if (ext) ext.onclick = function () { extendDialog(null, null); };
       var body = root.querySelector(".xm-body");
       ({ details: details, questions: questions, candidates: candidates, submissions: submissions })[tab](body);
     }
@@ -228,14 +264,19 @@
     }
     async function removeExam() {
       if (!window.confirm("Delete “" + current.title + "” with its questions and candidates? This cannot be undone.")) return;
-      var r = await sb.from("portal_exams").delete().eq("id", current.id); if (fail(r)) return; toast("Exam deleted."); loadList();
+      var r = await sb.from("portal_exams").delete().eq("id", current.id); if (fail(r)) return; toast("Exam deleted."); var gone = current.id; exams = exams.filter(function (x) { return x.id !== gone; }); loadList();
     }
 
     // ---------------- details ----------------
     function details(body) {
       var e = current, types = e.allowed_file_types || [];
       var courseOpts = '<option value="">Not linked to a course</option>' + courses.map(function (c) { return '<option value="' + esc(c.code) + '"' + (c.code === e.course_code ? " selected" : "") + ">" + esc(c.name) + " (" + esc(c.code) + ")</option>"; }).join("");
-      body.innerHTML = '<form class="panel xm-form" data-details novalidate><div class="xm-grid">' +
+      var sitting = ATT.filter(function (a) { return a.status === "in_progress"; }).length, selfDone = ATT.filter(function (a) { return a.status !== "in_progress" && !a.auto_submitted && a.integrity_decision !== "void"; }).length;
+      var adminBar = isAdmin ? '<section class="panel xm-adminbar" aria-label="Administrator controls"><div><h3>Administrator controls</h3><p class="sub">' +
+        (e.closes_at ? "Closes " + esc(fmt(e.closes_at)) : "No closing time") + " · " + esc(e.duration_minutes) + " minutes allowed · " + sitting + " sitting now · retakes allowed: " + esc(e.retakes_allowed || 0) +
+        '</p><p class="sub">Update any setting below and press Save. Use <b>Extend time</b> to move the closing time, add minutes for candidates sitting now, or lengthen the time allowed after candidates have started. Retakes for individual candidates are under <b>Submissions</b> → <b>Enable retake</b>' + (selfDone ? " (candidates who submitted themselves need a recorded reason)" : "") + '.</p></div>' +
+        '<div class="row"><button class="btn" type="button" data-extend-admin>Extend time</button><button class="btn g" type="button" data-goto-subs>Submissions and retakes</button></div></section>' : "";
+      body.innerHTML = adminBar + '<form class="panel xm-form" data-details novalidate><div class="xm-grid">' +
         '<label class="f xm-wide">Exam title<input class="in" name="title" required maxlength="200" value="' + esc(e.title) + '"></label>' +
         '<label class="f">Course<select class="in" name="course_code">' + courseOpts + "</select></label>" +
         '<label class="f">Intake<select class="in" name="intake_id" required><option value="">Choose the intake</option>' + intakes.map(function (i) { return '<option value="' + esc(i.id) + '"' + (i.id === (e.intake_id || "") ? " selected" : "") + ">" + esc(i.label) + (i.id === curIntake ? " (current)" : "") + "</option>"; }).join("") + '</select><small class="sub">Candidates, results and new student records are linked to this intake.</small></label>' +
@@ -264,6 +305,8 @@
         '<p class="sub">Retakes are available when an attempt was submitted automatically (time ran out or supervision) or voided in a marking decision. If a candidate submits the exam themselves, only an administrator can grant a retake, with a recorded reason. Retakes can only be started between the opening and closing times. To reopen an exam, set a later closing time and publish it again; you can also allow one candidate an extra attempt from the Candidates tab. Every attempt submits automatically when its time runs out, even if the candidate closes the page. If an attempt was submitted without the required document, the retake always keeps the earlier answers so the candidate only needs to upload the document.</p></fieldset>' +
         '<label class="xm-check xm-wide"><input type="checkbox" name="all_required"' + (e.all_required ? " checked" : "") + '> Every question must be answered before the candidate can submit (otherwise only questions marked <b>Required</b>). Automatic submissions still go through.</label>' +
         '</div><div class="row"><button class="btn" type="submit">Save details</button></div></form>';
+      var xa = body.querySelector("[data-extend-admin]"); if (xa) xa.onclick = function () { extendDialog(null, null); };
+      var gs = body.querySelector("[data-goto-subs]"); if (gs) gs.onclick = function () { tab = "submissions"; renderExam(); };
       body.querySelector("[data-details]").onsubmit = async function (ev) {
         ev.preventDefault(); var f = ev.target, g = function (n) { return f.elements[n]; };
         var title = g("title").value.trim(); if (title.length < 3) return toast("Enter an exam title of at least 3 characters.", 1);
@@ -452,9 +495,63 @@
       body.querySelectorAll("[data-rmc]").forEach(function (b) { b.onclick = async function () { if (!window.confirm("Remove this candidate?")) return; var r = await sb.from("portal_exam_candidates").delete().eq("id", b.dataset.rmc); if (!fail(r)) open(current.id, "candidates"); }; });
     }
 
+    // ---------------- administrator controls (retakes and time) ----------------
+    // Enable a retake from Submissions. After an automatic or voided attempt this is a normal
+    // retake; after the candidate submitted themselves it is an administrator override and the
+    // reason is recorded (portal_exam_grant_retake, migration 082).
+    async function adminRetake(c, self) {
+      if (!c) return;
+      var extra = Number(c.extra_attempts || 0) + 1;
+      if (extra > 5) return toast("A candidate can have at most 5 extra attempts.", 1);
+      var why = null;
+      if (self) {
+        why = window.prompt(c.full_name + " submitted this exam themselves. Enabling a retake is an administrator decision and is recorded.\n\nGive the reason (for example: submitted by mistake, confirmed with the student):", "");
+        if (why === null) return; if (why.trim().length < 5) return toast("Give a short reason (at least 5 characters).", 1);
+      } else if (!window.confirm("Enable a retake for " + c.full_name + "? They can start it while the exam is open.")) return;
+      var r = await sb.rpc("portal_exam_grant_retake", { p_candidate: c.id, p_extra: extra, p_reason: why ? why.trim() : null }); if (fail(r)) return;
+      var d = r.data || {};
+      toast("Retake enabled for " + c.full_name + (d.attempts_allowed ? " (" + d.attempts_used + " of " + d.attempts_allowed + " attempts used)" : "") + "." + (d.window_open === false ? " The exam is not open: extend the closing time so the retake can start." : ""));
+      open(current.id, tab);
+    }
+    // Extend time (administrators): move the closing time, add minutes for candidates sitting
+    // now (everyone, or one candidate), or lengthen the time allowed for those who have not
+    // started. Calls portal_exam_extend_time (migration 083), which records the reason.
+    function extendDialog(c, attempt) {
+      var live = ATT.filter(function (a) { return a.status === "in_progress" && Date.parse(a.deadline_at) > Date.now() - 30000; });
+      var m = document.createElement("div"); m.className = "mdl";
+      m.innerHTML = '<div class="mbox xm-extend" role="dialog" aria-modal="true" aria-labelledby="xmExtTitle"><h3 id="xmExtTitle">Extend time' + (c ? " for " + esc(c.full_name) : "") + '</h3><p class="sub">' + esc(current.title) + (c ? "" : " · " + live.length + " candidate" + (live.length === 1 ? "" : "s") + " sitting now") + "</p>" +
+        '<form data-extend novalidate>' +
+        (attempt ? '<p>Finishing time now: <b>' + esc(fmt(attempt.deadline_at)) + "</b></p>" :
+          '<label class="f">New closing time<input class="in" type="datetime-local" name="closes_at" value="' + esc(local(current.closes_at)) + '"><small class="sub">' + (current.closes_at ? "Currently " + esc(fmt(current.closes_at)) + "." : "No closing time is set.") + " Leave unchanged to keep it.</small></label>" +
+          '<label class="f">Time allowed for candidates who have not started (minutes)<input class="in" type="number" name="duration" min="' + esc(current.duration_minutes) + '" max="600" value="' + esc(current.duration_minutes) + '"><small class="sub">Currently ' + esc(current.duration_minutes) + " minutes. It can only go up.</small></label>") +
+        '<label class="f">Extra minutes for ' + (attempt ? "this candidate" : "everyone sitting now") + '<input class="in" type="number" name="extra" min="0" max="240" value="' + (attempt ? "10" : "0") + '"' + (!attempt && !live.length ? " disabled" : "") + '><small class="sub">' + (!attempt && !live.length ? "No one is sitting this exam now." : "Their timer updates within a minute.") + "</small></label>" +
+        '<label class="f">Reason (recorded)<textarea class="in" name="reason" rows="2" maxlength="500" required placeholder="e.g. Power cut in the exam hall from 10:05 to 10:20."></textarea></label>' +
+        '<div class="row"><button class="btn" type="submit">Extend time</button><button class="btn g" type="button" data-x>Cancel</button></div></form></div>';
+      document.body.appendChild(m);
+      var f = m.querySelector("[data-extend]"), close = function () { m.remove(); };
+      m.querySelector("[data-x]").onclick = close; m.addEventListener("click", function (e) { if (e.target === m) close(); });
+      f.onsubmit = async function (e) {
+        e.preventDefault();
+        var v = function (n) { var el = f.elements[n]; return el && !el.disabled ? el.value.trim() : ""; };
+        var closes = v("closes_at"), dur = Number(v("duration") || current.duration_minutes), extra = Number(v("extra") || 0), reason = v("reason");
+        var closesIso = closes ? new Date(closes).toISOString() : null;
+        if (closesIso && current.closes_at && Math.abs(Date.parse(closesIso) - Date.parse(current.closes_at)) < 60000) closesIso = null;
+        if (!closesIso && !(extra > 0) && !(dur > Number(current.duration_minutes))) return toast("Choose a later closing time, extra minutes or a longer time allowed.", 1);
+        if (reason.length < 5) return toast("Give the reason for the extension.", 1);
+        var btn = f.querySelector("[type=submit]"); btn.disabled = true;
+        var r = await sb.rpc("portal_exam_extend_time", { p_exam: current.id, p_closes_at: closesIso, p_extra_minutes: extra > 0 ? extra : 0, p_attempt: attempt ? attempt.id : null, p_new_duration: dur > Number(current.duration_minutes) ? dur : null, p_reason: reason });
+        btn.disabled = false; if (fail(r)) return;
+        var d = r.data || {};
+        close(); toast("Time extended." + (d.extended_attempts ? " " + d.extended_attempts + " candidate" + (d.extended_attempts === 1 ? "'s" : "s'") + " finishing time moved." : ""));
+        open(current.id, tab);
+      };
+      (f.elements.closes_at || f.elements.extra).focus();
+    }
+
     // ---------------- submissions & marking ----------------
     function submissions(body) {
       var byId = {}; CAND.forEach(function (c) { byId[c.id] = c; });
+      var latestNo = {}; ATT.forEach(function (a) { latestNo[a.candidate_id] = Math.max(latestNo[a.candidate_id] || 0, a.attempt_no || 1); });
       var done = ATT.filter(function (a) { return a.status !== "in_progress"; }).sort(function (a, b) { return String(b.submitted_at).localeCompare(String(a.submitted_at)); }), live = ATT.filter(function (a) { return a.status === "in_progress"; });
       var marked = done.filter(function (a) { return a.status === "graded" && !a.needs_marking; }), avg = marked.length ? num(marked.reduce(function (n, a) { return n + Number(a.final_score || 0); }, 0) / marked.length) : "-";
       body.innerHTML = '<div class="cards"><div class="card o"><small>Candidates submitted</small><b>' + Object.keys(done.reduce(function (m, a) { m[a.candidate_id] = 1; return m; }, {})).length + " / " + CAND.length + '</b>' + (done.some(function (a) { return (a.attempt_no || 1) > 1; }) ? '<span class="xm-note">' + done.length + " attempts incl. retakes</span>" : "") + '</div><div class="card"><small>Sitting now</small><b>' + live.length + '</b></div><div class="card"><small>To mark</small><b>' + done.filter(function (a) { return a.status === "submitted" || a.needs_marking; }).length + '</b></div><div class="card"><small>Average (marked)</small><b>' + avg + (marked.length ? " / " + totalMarks() : "") + "</b></div></div>" +
@@ -467,7 +564,8 @@
             var st = a.status === "in_progress" ? '<span class="pill info">Sitting · until ' + esc(fmt(a.deadline_at)) + "</span>" : a.status === "graded" && !a.needs_marking ? '<span class="pill ok">Marked</span>' : '<span class="pill wait">To mark</span>';
             return '<tr' + (a.proctor_warnings > Number(current.max_warnings == null ? 2 : current.max_warnings) ? ' class="xm-flagged"' : "") + '><td data-l="Candidate"><b>' + esc(c.full_name || "") + "</b>" + ((a.attempt_no || 1) > 1 || Number(current.retakes_allowed || 0) > 0 ? ' <span class="pill info">Attempt ' + (a.attempt_no || 1) + "</span>" : "") + (a.proctor_warnings > Number(current.max_warnings == null ? 2 : current.max_warnings) ? ' <span class="pill bad">Flagged: ' + a.proctor_warnings + " warnings</span>" : "") + "<br><small>" + esc(c.email || "") + " · " + esc(c.candidate_ref || "") + '</small></td><td data-l="Submitted">' + (a.submitted_at ? esc(fmt(a.submitted_at)) + (a.auto_submit_reason ? '<br><small class="pill bad">Auto-submitted: supervision</small>' : a.auto_submitted ? '<br><small class="pill none">Time ran out</small>' : "") : "-") + (a.proctor_warnings ? '<br><small class="pill wait">' + a.proctor_warnings + " warning" + (a.proctor_warnings > 1 ? "s" : "") + "</small>" : "") +
               '</td><td data-l="Document">' + (a.document_path ? '<button class="btn g s" type="button" data-doc="' + esc(a.document_path) + '" title="Open ' + esc(a.document_name || "document") + '">' + esc((a.document_name || "Document").slice(0, 28)) + '</button> <button class="btn g s" type="button" data-docdl="' + esc(a.document_path) + '" data-name="' + esc(a.document_name || "document") + '" aria-label="Download">↓</button>' : current.document_required && a.status !== "in_progress" ? '<span class="pill bad">Missing</span>' : "-") +
-              '</td><td data-l="Score">' + (a.status === "in_progress" ? "-" : "<b>" + num(a.final_score) + "</b> / " + num(a.max_score) + (a.integrity_decision && DECISIONS[a.integrity_decision] ? '<br><span class="pill ' + DECISIONS[a.integrity_decision][1] + '">' + DECISIONS[a.integrity_decision][0] + "</span>" : "") + (a.needs_marking ? '<br><small>Automatic part only</small>' : "") + pass) + '</td><td data-l="Status">' + st + "</td><td>" + (a.status === "in_progress" ? "" : '<button class="btn s" type="button" data-mark="' + a.id + '">' + (a.status === "graded" ? "View / edit" : "Mark") + "</button>") + "</td></tr>";
+              '</td><td data-l="Score">' + (a.status === "in_progress" ? "-" : "<b>" + num(a.final_score) + "</b> / " + num(a.max_score) + (a.integrity_decision && DECISIONS[a.integrity_decision] ? '<br><span class="pill ' + DECISIONS[a.integrity_decision][1] + '">' + DECISIONS[a.integrity_decision][0] + "</span>" : "") + (a.needs_marking ? '<br><small>Automatic part only</small>' : "") + pass) + '</td><td data-l="Status">' + st + "</td><td class=\"xm-actions\">" + (a.status === "in_progress" ? (isAdmin ? '<button class="btn g s" type="button" data-extend-one="' + a.id + '">Extend time</button>' : "") : '<button class="btn s" type="button" data-mark="' + a.id + '">' + (a.status === "graded" ? "View / edit" : "Mark") + "</button>" +
+              (isAdmin && latestNo[a.candidate_id] === (a.attempt_no || 1) ? '<button class="btn g s" type="button" data-admin-retake="' + a.candidate_id + '" data-self="' + (a.auto_submitted || a.integrity_decision === "void" ? "0" : "1") + '">Enable retake</button>' : "")) + "</td></tr>";
           }).join("") + "</tbody></table></div>" : '<div class="notice i">No one has started this exam yet.</div>') + '<div data-marker></div>';
       body.querySelector("[data-refresh]").onclick = function () { open(current.id, "submissions"); };
       var pub = body.querySelector("[data-publish]"); if (pub) pub.onclick = async function () {
@@ -479,6 +577,8 @@
       var csv = body.querySelector("[data-csv]"); if (csv) csv.onclick = function () { downloadCsv(done, byId); };
       body.querySelectorAll("[data-doc]").forEach(function (b) { b.onclick = function () { openDoc(b.dataset.doc); }; });
       body.querySelectorAll("[data-docdl]").forEach(function (b) { b.onclick = async function () { var url = await signed(b.dataset.docdl, b.dataset.name); if (url) { var l = document.createElement("a"); l.href = url; l.rel = "noopener"; document.body.appendChild(l); l.click(); l.remove(); } }; });
+      body.querySelectorAll("[data-admin-retake]").forEach(function (b) { b.onclick = function () { adminRetake(byId[b.dataset.adminRetake], b.dataset.self === "1"); }; });
+      body.querySelectorAll("[data-extend-one]").forEach(function (b) { b.onclick = function () { var a = ATT.filter(function (x) { return x.id === b.dataset.extendOne; })[0]; extendDialog(a ? byId[a.candidate_id] : null, a); }; });
       body.querySelectorAll("[data-mark]").forEach(function (b) { b.onclick = function () { marker(body.querySelector("[data-marker]"), ATT.filter(function (a) { return a.id === b.dataset.mark; })[0], byId); }; });
     }
     async function openDoc(path) {
