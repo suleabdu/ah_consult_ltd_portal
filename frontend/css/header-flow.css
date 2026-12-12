@@ -8,7 +8,14 @@
 /* ---------- public pages ---------- */
 /* The header scrolls away with the page. Logo left, readable sentence-case links, one
    primary action right. */
-.site-header{position:relative!important;top:auto!important}
+.site-header{position:sticky!important;top:0!important;z-index:60!important}
+/* Smart header (js/header-nav.js): slides away while reading down, back as soon as you scroll up. */
+.site-header,html body header.top{transition:transform .22s ease,box-shadow .22s ease;will-change:transform}
+.site-header.hf-hidden,html body header.top.hf-hidden{transform:translateY(-100%)}
+.site-header.hf-raised{box-shadow:0 4px 18px rgba(0,0,0,.07)}
+html body header.top.hf-raised{box-shadow:0 4px 18px rgba(0,0,0,.25)}
+html{scroll-padding-top:88px}
+@media (prefers-reduced-motion:reduce){.site-header,html body header.top{transition:none}}
 .site-header .bar{min-height:72px}
 .site-header .links{gap:1.35rem!important}
 .site-header .links a,.site-header .acct a:not(.btn),.site-header .acct .ph-link{text-transform:none!important;letter-spacing:0!important;
@@ -38,16 +45,17 @@
   .site-header .menu.open a[aria-current="page"]{color:#b8501f;box-shadow:inset 3px 0 0 currentColor;padding-left:.75rem!important}
   .site-header .menu.open .btn{display:flex!important;width:100%;margin:1rem 0 0!important;break-inside:avoid;min-height:46px}
   .site-header .menu.open .ph-who{display:block;padding:.8rem 0 0!important}
+  .site-header .menu.open{max-height:calc(100vh - 80px)!important;overflow-y:auto!important}
 }
 @media (max-width:640px){.site-header .menu.open{columns:1}.site-header .bar{min-height:64px}.site-header .brand img{height:38px!important}}
 @media (max-width:420px){.site-header .bar>.btn{padding:.62rem .8rem!important;font-size:.8125rem!important}.site-header .menu-btn{min-width:0!important;padding:0 .75rem!important}}
 html[data-ah-theme="dark"] .site-header .links a,html[data-ah-theme="dark"] .site-header .menu.open a:not(.btn){color:#e5e7eb}
 
 /* ---------- dashboards and the application portal ---------- */
-.top{position:relative!important;top:auto!important}
+html body header.top{position:sticky!important;top:0!important;z-index:60!important}
 /* Wide screens: the side menu is its own column; it stays in view without covering anything. */
 @media (min-width:901px){
-  html .shell>nav#nav,html .shell>nav{position:sticky!important;top:0!important;align-self:start;max-height:100vh;overflow-y:auto}
+  html .shell>nav#nav,html .shell>nav{position:sticky!important;top:var(--hf-top,0px)!important;align-self:start;max-height:calc(100vh - var(--hf-top,0px));overflow-y:auto;transition:top .22s ease,max-height .22s ease}
 }
 /* Narrow screens: the side menu opens in place under the top bar and pushes the page down. */
 @media (max-width:900px){
@@ -70,9 +78,9 @@ html[data-ah-theme="dark"] .site-header .links a,html[data-ah-theme="dark"] .sit
 .top .menu{position:static!important;order:99;flex:0 0 100%;width:100%;min-width:0!important;max-width:none;margin:6px 0 2px;box-shadow:none!important;right:auto!important;left:auto!important;top:auto!important}
 
 /* Sticky helpers that assumed a sticky header above them. */
-.website-settings-index{top:12px!important}
+.website-settings-index{top:calc(var(--hf-top,0px) + 12px)!important}
 @media (max-width:900px){.website-settings-index{top:0!important}}
-.dd-preview{top:16px!important}
+.dd-preview{top:calc(var(--hf-top,0px) + 16px)!important}
 /* The exam timer bar stays in view during a sitting; there is no header above it any more. */
 .ex-bar{top:8px!important}
 
@@ -110,3 +118,5 @@ html body header.top .ta-items>#so{border:1px solid #fdba74!important;color:#fdb
 }
 html body header.top .ta-items .ah-ap-btn-text{display:inline!important}
 @media print{.ta-btn,.ta-panel{display:none!important}}
+/* overflow-x:hidden on body stops sticky headers; clip hides sideways spill the same way without that. */
+html body{overflow-x:clip}

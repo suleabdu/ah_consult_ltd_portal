@@ -288,8 +288,8 @@ console.log('v19.2 exam operations: all checks passed');
   const fsh = await import('node:fs');
   const dir = new URL('../../frontend/', import.meta.url);
   const css = fsh.readFileSync(new URL('css/header-flow.css', dir), 'utf8');
-  assert.match(css, /\.site-header\{position:relative!important/);
-  assert.match(css, /\.top\{position:relative!important/);
+  assert.match(css, /\.site-header\{position:sticky!important;top:0!important/);
+  assert.match(css, /html body header\.top\{position:sticky!important;top:0!important/);
   assert.match(css, /\.site-header \.menu\{display:none!important;position:static!important/);
   assert.match(css, /html \.shell>nav#nav,html \.shell>nav\{position:static!important/);
   for (const f of fsh.readdirSync(dir).filter((n) => n.endsWith('.html'))) {
@@ -318,5 +318,22 @@ console.log('v19.2 exam operations: all checks passed');
   for (const f of ['admin-dashboard.html', 'tutor.html', 'portal.html', 'hr-dashboard.html'])
     assert.match(fsx.readFileSync(new URL(f, dir), 'utf8'), /js\/top-account\.js/, f + ' loads the account menu');
   console.log('v19.2 header system: all checks passed');
+}
+
+// ---- smart header: slides away while reading down, back on any scroll up ----
+{
+  const fsn = await import('node:fs');
+  const dir = new URL('../../frontend/', import.meta.url);
+  const js = fsn.readFileSync(new URL('js/header-nav.js', dir), 'utf8');
+  const css = fsn.readFileSync(new URL('css/header-flow.css', dir), 'utf8');
+  assert.match(js, /if \(dy >= STEP\) apply\(h, true\)/); assert.match(js, /else if \(dy <= -STEP\) apply\(h, false\)/);
+  assert.match(js, /isOpen\(h\)\) return apply\(h, false\)/, 'never hides while a menu is open');
+  assert.match(js, /addEventListener\("focusin"/, 'keyboard focus brings it back');
+  assert.match(css, /\.hf-hidden[^{]*\{transform:translateY\(-100%\)\}/);
+  assert.match(css, /top:var\(--hf-top,0px\)!important/, 'the dashboard side menu sits under the bar');
+  assert.match(css, /html body\{overflow-x:clip\}/, 'sticky is not broken by overflow-x:hidden');
+  for (const f of fsn.readdirSync(dir).filter((n) => n.endsWith('.html')))
+    assert.match(fsn.readFileSync(new URL(f, dir), 'utf8'), /js\/header-nav\.js/, f + ' loads the smart header');
+  console.log('v19.2 smart header: all checks passed');
 }
 
