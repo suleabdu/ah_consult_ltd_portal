@@ -152,7 +152,7 @@ console.log('v19.2 exam operations: all checks passed');
   const m83 = read('supabase/migrations/083_exam_admin_time_extension.sql');
   assert.match(m83, /Only an administrator can extend exam time/); assert.match(m83, /portal_exam_time_extended/);
   const pages = fsm.readdirSync(new URL('../../frontend/', import.meta.url)).filter(f => f.endsWith('.html'));
-  for (const f of pages) { const h = read('frontend/' + f); assert.ok(h.includes('id="ahLoader"') && h.includes('dashboard-loader.js?v=4') && h.includes('dashboard-loader.css?v=4'), f + ' has the loading screen'); }
+  for (const f of pages) { const h = read('frontend/' + f); assert.ok(h.includes('id="ahLoader"') && h.includes('dashboard-loader.js?v=4') && h.includes('dashboard-loader.css?v=5'), f + ' has the loading screen'); }
   assert.match(read('frontend/exams.html'), /data-kind="page" data-ready="#exRoot"/);
   for (const f of ['admin-dashboard.html', 'tutor.html', 'portal.html', 'hr-dashboard.html', 'exams.html']) assert.ok(read('frontend/' + f).includes('js/ah-refresh.js'), f + ' loads ah-refresh.js');
   console.log('v19.2 refresh, loader and admin controls: all checks passed');
@@ -199,6 +199,9 @@ console.log('v19.2 exam operations: all checks passed');
     const h = read('frontend/' + f); assert.ok(h.indexOf('js/offline-cache.js') > h.indexOf('vendor/supabase.min.js') && h.indexOf('js/offline-cache.js') < h.indexOf('js/config.js'), f + ' loads offline-cache.js before the client');
   }
   assert.match(read('frontend/js/exam-manager.js'), /var MEMO = \{\}/);
+  assert.match(oc, /NOTICE_MS = 5000/, 'the notice closes itself after 5 seconds'); assert.match(oc, /ah-offline-close/, 'the notice can be closed');
+  assert.match(oc, /if \(episode \|\| notice/, 'shown once per connection problem, not on every tab switch');
+  assert.match(read('frontend/css/dashboard-loader.css'), /\.ah-offline-note\{position:fixed;right:16px;bottom:16px/, 'bottom right');
   console.log('v19.2 offline-safe dashboard tabs: all checks passed');
 }
 

@@ -26,8 +26,13 @@ html[data-ah-theme="dark"] .ah-loader-card{background:#171a21;border-color:#2c31
 html[data-ah-theme="dark"] .ah-loader h2{color:#f3f4f6}html[data-ah-theme="dark"] .ah-loader-stages li.is-now{color:#f3f4f6}
 html[data-ah-theme="dark"] .ah-loader-stages li::before{background:#171a21;border-color:#3a404c}
 @media print{.ah-loader{display:none!important}}
-/* Offline notice (js/offline-cache.js) */
-.ah-offline-note{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:2147482000;display:flex;align-items:center;gap:10px;max-width:calc(100% - 24px);padding:10px 16px;border-radius:999px;background:#1f2937;color:#fff;font:600 .85rem/1.35 'Open Sans',Arial,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.2)}
+/* Offline notice (js/offline-cache.js): bottom right, closes itself after 5 seconds */
+.ah-offline-note{position:fixed;right:16px;bottom:16px;z-index:2147482000;display:flex;align-items:center;gap:10px;width:max-content;max-width:min(380px,calc(100% - 32px));padding:10px 8px 10px 14px;border-radius:12px;background:#1f2937;color:#fff;font:600 .84rem/1.4 'Open Sans',Arial,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.22);opacity:0;transform:translateY(8px);transition:opacity .2s ease,transform .2s ease}
+.ah-offline-note.is-shown{opacity:1;transform:none}
+.ah-offline-note.is-leaving{opacity:0;transform:translateY(8px);pointer-events:none}
 .ah-offline-dot{flex:0 0 auto;width:9px;height:9px;border-radius:50%;background:#f59e0b}
-.ah-offline-note{width:max-content;max-width:min(560px,calc(100% - 24px))}
-@media (max-width:600px){.ah-offline-note{left:12px;right:12px;bottom:12px;width:auto;max-width:none;transform:none;border-radius:14px;font-size:.82rem}}
+.ah-offline-text{flex:1 1 auto}
+.ah-offline-close{flex:0 0 auto;width:32px;height:32px;border:0;border-radius:8px;background:transparent;color:#d1d5db;font-size:1.3rem;line-height:1;cursor:pointer}
+.ah-offline-close:hover,.ah-offline-close:focus-visible{background:rgba(255,255,255,.12);color:#fff;outline:2px solid transparent}
+@media (max-width:480px){.ah-offline-note{right:12px;bottom:12px;max-width:calc(100% - 24px);font-size:.8rem}}
+@media (prefers-reduced-motion:reduce){.ah-offline-note{transition:none}}

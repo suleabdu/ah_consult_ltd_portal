@@ -62,14 +62,29 @@
     showNotice(why);
     return new Response(v.b, { status: v.s, statusText: "OK", headers: h });
   }
+  // The notice appears once per connection problem (not on every tab switch), bottom right,
+  // closes itself after 5 seconds and has a close button. It can appear again only after the
+  // connection has worked again and at least a minute has passed.
+  var NOTICE_MS = 5000, QUIET_MS = 60000, episode = false, lastShown = 0, noticeTimer = 0;
   function showNotice(why) {
-    if (notice || !document.body) return;
-    notice = document.createElement("div"); notice.className = "ah-offline-note"; notice.setAttribute("role", "status");
-    notice.innerHTML = '<span class="ah-offline-dot" aria-hidden="true"></span><span>' + (navigator.onLine === false ? "You are offline." : why === "slow" ? "The connection is slow." : "The connection was lost.") + " Showing information saved earlier. Changes need a connection.</span>";
+    if (episode || notice || !document.body || Date.now() - lastShown < QUIET_MS) return;
+    episode = true; lastShown = Date.now();
+    notice = document.createElement("div"); notice.className = "ah-offline-note"; notice.setAttribute("role", "status"); notice.setAttribute("aria-live", "polite");
+    var msg = navigator.onLine === false ? "You are offline." : why === "slow" ? "The connection is slow." : "The connection was lost.";
+    notice.innerHTML = '<span class="ah-offline-dot" aria-hidden="true"></span><span class="ah-offline-text">' + msg + ' Showing information saved earlier. Changes need a connection.</span><button type="button" class="ah-offline-close" aria-label="Close this message">&times;</button>';
+    notice.querySelector("button").addEventListener("click", hideNotice);
     document.body.appendChild(notice);
+    requestAnimationFrame(function () { if (notice) notice.classList.add("is-shown"); });
+    noticeTimer = setTimeout(hideNotice, NOTICE_MS);
   }
-  function hideNotice() { if (notice) { notice.remove(); notice = null; } }
-  window.addEventListener("online", hideNotice);
+  function hideNotice() {
+    clearTimeout(noticeTimer); if (!notice) return;
+    var n = notice; notice = null; n.classList.remove("is-shown"); n.classList.add("is-leaving");
+    setTimeout(function () { n.remove(); }, 220);
+  }
+  // The connection works again: close the notice and allow it for the next problem.
+  function recovered() { episode = false; hideNotice(); }
+  window.addEventListener("online", recovered);
 
   window.fetch = function (input, init) {
     var url = typeof input === "string" ? input : input && input.url;
@@ -85,7 +100,7 @@
           var h = {}; ["content-type", "content-range", "preference-applied"].forEach(function (n) { var x = res.headers.get(n); if (x) h[n] = x; });
           save(d.key, { s: res.status, h: h, b: b, t: Date.now() });
         }).catch(function () {});
-        if (navigator.onLine !== false && !res.headers.get("x-ah-saved-copy")) hideNotice();
+        if (navigator.onLine !== false) recovered();
       }
       return res;
     });
