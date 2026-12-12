@@ -10,7 +10,7 @@
    ============================================================================= */
 (function () {
   "use strict";
-  var C = window.APPLY_CONFIG, root = document.getElementById("exRoot"), who = document.getElementById("exWho"), signOutBtn = document.getElementById("so");
+  var C = window.APPLY_CONFIG, root = document.getElementById("exRoot"), who = document.getElementById("exWho") || document.createElement("span"), signOutBtn = document.getElementById("so") || document.createElement("button");
   var CREDS = "ahct_exam_creds", PAPER = "ahct_exam_paper";
   var proctor = null, supervised = null, creds = null, list = null, paper = null, answers = {}, skew = 0, timer = null, saveTimer = null, dirty = false, saving = false, submitting = false, lastSaved = null;
 
@@ -31,7 +31,7 @@
   }
   function frame(view, sideHtml, mainHtml) {
     document.body.classList.add("ex-signed");
-    return '<div class="ex-frame" data-view="' + view + '"><aside class="ex-side panel" aria-label="Candidate panel">' + sideHtml +
+    return '<div class="ex-frame" data-view="' + view + '"><aside class="ex-side panel" aria-label="Candidate panel"' + (view === "paper" ? "" : " data-ln") + ">" + sideHtml +
       '<button type="button" class="btn g ex-logout" data-logout>Log out</button></aside><section class="ex-work" aria-label="' + (view === "paper" ? "Exam questions" : "Your exams") + '">' + mainHtml + "</section></div>";
   }
   root.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest("[data-logout]"); if (b) logout(); });
@@ -73,7 +73,7 @@
   function showLogin(message) {
     var typed = document.getElementById("exEmail"); typed = typed ? typed.value.trim() : "";
     stopTimers(); paper = null; who.textContent = ""; signOutBtn.hidden = true; document.body.classList.remove("ex-signed");
-    root.innerHTML = '<section class="ex-login"><div class="ex-login-card panel"><h2 class="ex-login-title">Enter your details</h2>' +
+    root.innerHTML = '<section class="ex-login"><div class="ex-login-card panel" data-ln><h2 class="ex-login-title">Enter your details</h2>' +
       '<p class="sub">Use the <b>email address</b> and <b>candidate ID</b> your tutor gave you to <b>start an exam</b> or <b>check its status and result</b>. Your ID is your password; no account is needed.</p>' +
       (message ? '<div class="notice e" role="alert">' + esc(message) + "</div>" : "") +
       '<form id="exLogin" novalidate><label class="f" for="exEmail">Email address</label><input class="in" id="exEmail" type="email" autocomplete="email" inputmode="email" required maxlength="254" value="' + esc(typed || creds && creds.email || "") + '">' +

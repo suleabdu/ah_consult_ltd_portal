@@ -149,7 +149,86 @@
       return t;
     }
     function card(label, value, note, cls) { return '<div class="card' + (cls ? " " + cls : "") + '"><small>' + esc(label) + "</small><b>" + value + "</b>" + (note ? '<span class="xm-note">' + note + "</span>" : "") + "</div>"; }
+    // Two views: all exams, and "Open and close" (migration 088).
+    function viewTabs(on) {
+      return '<div class="xm-tabs" role="tablist" aria-label="Exam views">' + [["list", "All exams"], ["control", "Open and close"]].map(function (t) {
+        return '<button type="button" role="tab" class="xm-tab' + (t[0] === on ? " is-on" : "") + '" aria-selected="' + (t[0] === on) + '" data-xmview="' + t[0] + '">' + t[1] + "</button>"; }).join("") + "</div>";
+    }
+    function bindViewTabs() {
+      root.querySelectorAll("[data-xmview]").forEach(function (b) { b.onclick = function () { if (b.dataset.xmview === "control") renderControl(); else renderList(); }; });
+    }
+    var ctlTimer = 0;
+    function localInput(d) { var x = new Date(d); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0, 16); }
+    function until(ms) { var m = Math.round(ms / 60000); if (m < 60) return m + " min"; var h = Math.floor(m / 60); if (h < 48) return h + " h " + (m % 60) + " min"; return Math.round(h / 24) + " days"; }
+    async function renderControl(quiet) {
+      screen = "control"; current = null; clearTimeout(ctlTimer);
+      if (!quiet) { root.innerHTML = '<div class="xm-head"><div><h1>Exam Portal</h1><p class="sub">Open exams for candidates and close them. An open exam stays open for all its candidates until its closing time, then closes by itself.</p></div></div>' + viewTabs("control") + '<p class="sub" data-ctl>Loading exams…</p>'; bindViewTabs(); }
+      var r = await sb.rpc("portal_exam_control_list");
+      if (screen !== "control" || !root.isConnected) return;
+      var host = root.querySelector("[data-ctl]"); if (!host) return;
+      if (r.error) { host.outerHTML = '<div class="notice e" data-ctl>' + esc(r.error.message) + "</div>"; return; }
+      var d = r.data || {}, admin = !!d.is_admin, now = Date.parse(d.server_now) || Date.now(), list = d.exams || [];
+      var G = { open: ["Open now", "ok", "Candidates can start these exams now."], scheduled: ["Scheduled", "info", "Published, opening at the time shown."], draft: ["Draft", "none", "Not yet open to candidates."], closed: ["Closed", "wait", "The closing time has passed or the exam was closed."] };
+      var row = function (e) {
+        var acts = [], o = e.opens_at ? Date.parse(e.opens_at) : null, c = e.closes_at ? Date.parse(e.closes_at) : null;
+        if (e.state === "draft") acts.push('<button class="btn s" type="button" data-ctl-open="' + e.id + '"' + (e.questions && e.candidates ? "" : ' disabled title="Add questions and candidates first"') + ">Open exam</button>");
+        else if (admin && e.state === "closed") acts.push('<button class="btn g s" type="button" data-ctl-open="' + e.id + '">Reopen</button>');
+        else if (admin) { acts.push('<button class="btn g s" type="button" data-ctl-open="' + e.id + '">' + (e.state === "scheduled" ? "Open now or change times" : "Change closing time") + "</button>"); acts.push('<button class="btn r s" type="button" data-ctl-close="' + e.id + '">Close now</button>'); }
+        else if (e.state !== "closed") acts.push('<small class="sub">Only an administrator can change an open exam.</small>');
+        var when = e.state === "open" ? (c ? "Closes in " + until(c - now) + " (" + esc(fmt(e.closes_at)) + ")" : "No closing time") :
+          e.state === "scheduled" ? "Opens in " + until(o - now) + " (" + esc(fmt(e.opens_at)) + ")" + (c ? "<br>Closes " + esc(fmt(e.closes_at)) : "") :
+          e.state === "closed" ? (c ? "Closed " + esc(fmt(e.closes_at)) : "Closed") : (e.opens_at || e.closes_at ? "Planned: " + (e.opens_at ? esc(fmt(e.opens_at)) : "on opening") + " to " + (e.closes_at ? esc(fmt(e.closes_at)) : "?") : "No times set");
+        return '<tr><td data-l="Exam"><b>' + esc(e.title) + "</b>" + (e.course_name || e.course_code ? "<br><small>" + esc(e.course_name || e.course_code) + "</small>" : "") + "</td>" +
+          '<td data-l="Window"><small>' + when + "</small></td>" +
+          '<td data-l="Time allowed">' + esc(e.duration_minutes) + " min</td>" +
+          '<td data-l="Candidates">' + e.candidates + (e.sitting ? '<br><small><span class="pill info">' + e.sitting + " sitting now</span></small>" : "") + (e.submitted ? "<br><small>" + e.submitted + " submitted</small>" : "") + "</td>" +
+          '<td data-l="Actions"><div class="row xm-ctl-act">' + acts.join("") + "</div></td></tr>";
+      };
+      var html = ["open", "scheduled", "draft", "closed"].map(function (k) {
+        var items = list.filter(function (e) { return e.state === k; }); if (!items.length) return "";
+        return '<section class="xm-ctl-group"><h3><span class="pill ' + G[k][1] + '">' + G[k][0] + "</span> " + items.length + ' <small class="sub">' + G[k][2] + "</small></h3>" +
+          '<div class="tw"><table class="rt"><thead><tr><th>Exam</th><th>Window</th><th>Time allowed</th><th>Candidates</th><th></th></tr></thead><tbody>' + items.map(row).join("") + "</tbody></table></div></section>";
+      }).join("");
+      host.outerHTML = '<div data-ctl><div class="notice i">Each candidate gets the exam\'s <b>time allowed</b> from the moment they press Start, never past the closing time. Their exam screen counts down and submits automatically when the time runs out; the server enforces the same limit.</div>' +
+        (html || '<div class="notice i">No exams yet.</div>') + "</div>";
+      root.querySelectorAll("[data-ctl-open]").forEach(function (b) { b.onclick = function () { openDialog(list.filter(function (e) { return e.id === b.dataset.ctlOpen; })[0], now); }; });
+      root.querySelectorAll("[data-ctl-close]").forEach(function (b) { b.onclick = async function () {
+        var e = list.filter(function (x) { return x.id === b.dataset.ctlClose; })[0];
+        var reason = window.prompt("Close \"" + e.title + "\" now? Candidates can no longer start it" + (e.sitting ? ", and the " + e.sitting + " candidate" + (e.sitting > 1 ? "s" : "") + " sitting it now will be submitted automatically" : "") + ".\n\nReason (required):", "");
+        if (reason === null) return; if (reason.trim().length < 5) return toast("Give a reason of at least 5 characters.", 1);
+        b.disabled = true; var rr = await sb.rpc("portal_exam_close_now", { p_exam: e.id, p_reason: reason });
+        if (fail(rr)) { b.disabled = false; return; }
+        toast("Exam closed" + (rr.data && rr.data.attempts_ended ? "; " + rr.data.attempts_ended + " attempt" + (rr.data.attempts_ended > 1 ? "s" : "") + " submitted automatically." : ".")); renderControl(true);
+      }; });
+      // Keep the countdowns and states current while this view is open.
+      ctlTimer = setTimeout(function () { if (screen === "control" && root.isConnected) renderControl(true); }, 60000);
+    }
+    function openDialog(e, now) {
+      var c = e.closes_at && Date.parse(e.closes_at) > now ? Date.parse(e.closes_at) : now + Math.max(2 * 3600000, (Number(e.duration_minutes) + 30) * 60000);
+      var future = e.opens_at && Date.parse(e.opens_at) > now;
+      var m = document.createElement("div"); m.className = "mdl";
+      m.innerHTML = '<form class="mbox" role="dialog" aria-modal="true" aria-labelledby="xmOpenTitle" novalidate><h3 id="xmOpenTitle">' + (e.state === "closed" ? "Reopen" : "Open") + " " + esc(e.title) + "</h3>" +
+        '<p class="sub">Once open, the exam stays open for all its candidates until the closing time, then closes by itself. Time allowed: <b>' + esc(e.duration_minutes) + " minutes</b> per candidate.</p>" +
+        '<fieldset class="xm-step"><legend>Opens</legend><label class="xm-check"><input type="radio" name="when" value="now"' + (future ? "" : " checked") + "> Now</label>" +
+        '<label class="xm-check"><input type="radio" name="when" value="at"' + (future ? " checked" : "") + '> At <input class="in" type="datetime-local" name="opens" value="' + localInput(future ? Date.parse(e.opens_at) : now + 3600000) + '"></label></fieldset>' +
+        '<label class="f">Closes<input class="in" type="datetime-local" name="closes" required value="' + localInput(c) + '"></label>' +
+        '<p class="acc-err" role="alert" hidden></p><div class="row"><button class="btn" type="submit">' + (e.state === "draft" ? "Publish and open" : "Save") + '</button><button class="btn g" type="button" data-x>Cancel</button></div></form>';
+      document.body.appendChild(m);
+      var f = m.querySelector("form"), err = m.querySelector(".acc-err");
+      m.querySelector("[data-x]").onclick = function () { m.remove(); };
+      f.onsubmit = async function (ev) {
+        ev.preventDefault(); err.hidden = true;
+        var at = f.elements.when.value === "at", opens = at ? new Date(f.elements.opens.value) : null, closes = new Date(f.elements.closes.value);
+        if (isNaN(closes)) { err.textContent = "Choose when the exam closes."; err.hidden = false; return; }
+        if (at && isNaN(opens)) { err.textContent = "Choose when the exam opens."; err.hidden = false; return; }
+        var btn = f.querySelector('[type="submit"]'); btn.disabled = true;
+        var r = await sb.rpc("portal_exam_open", { p_exam: e.id, p_closes: closes.toISOString(), p_opens: opens ? opens.toISOString() : null });
+        if (r.error) { btn.disabled = false; err.textContent = r.error.message.replace(/^.*?:\s*(?=[A-Z])/, ""); err.hidden = false; return; }
+        m.remove(); toast(at ? "Exam scheduled." : "Exam is open until " + fmt(closes.toISOString()) + "."); renderControl(true);
+      };
+    }
     function renderList() {
+      clearTimeout(ctlTimer);
       screen = "list";
       current = null;
       var codes = {}, cats = {};
@@ -168,7 +247,7 @@
       var setBy = mode === "coordinator" || exams.some(function (e) { return userId && e.created_by !== userId; });
       root.innerHTML = '<div class="xm-head"><div><h1>Exam Portal</h1><p class="sub">' + (mode === "coordinator" ? "Every exam, for every course and tutor, with submissions to mark and results to publish." : "Exams for your courses, including those set for you by the administrator or Academic Coordinator.") +
         ' Candidates sit published exams at <a href="' + esc(portalUrl) + '" target="_blank" rel="noopener">' + esc(portalUrl.replace(/^https?:\/\//, "")) + "</a> using their email address and ID.</p></div>" +
-        '<div class="row"><button class="btn g s" type="button" data-copy-link>Copy portal link</button>' + (mode === "tutor" || o.canCreate ? '<button class="btn g" type="button" data-bulk-setup>Bulk exam setup</button><button class="btn" type="button" data-new>New exam</button>' : "") + "</div></div>" + filters +
+        '<div class="row"><button class="btn g s" type="button" data-copy-link>Copy portal link</button>' + (mode === "tutor" || o.canCreate ? '<button class="btn g" type="button" data-bulk-setup>Bulk exam setup</button><button class="btn" type="button" data-new>New exam</button>' : "") + "</div></div>" + viewTabs("list") + filters +
         '<section class="xm-analytics" aria-label="Exam analytics"><div class="cards">' +
           card("Exams", t.exams, t.published + " published · " + t.draft + " draft · " + (t.closed || 0) + " closed", "o") +
           card("Candidates linked", t.cand, (t.enr || 0) + " enrolled students · " + (t.ext || 0) + " not enrolled on the course" + (t.subRate == null ? "" : " · " + pct(t.subRate) + " submitted")) +
@@ -190,6 +269,7 @@
               '<td data-l="Candidates">' + k.cand + '</td><td data-l="Submitted">' + k.sub + '</td><td data-l="To mark">' + (k.mark ? '<span class="pill wait">' + k.mark + "</span>" : "0") + '</td><td data-l="Average">' + pct(x.avg_pct) + (x.pass_den ? "<br><small>" + x.passed + "/" + x.pass_den + " passed</small>" : "") + '</td><td data-l="Status">' + pill(e.status) + (e.results_published_at ? '<br><span class="pill ok">Results out</span>' : "") + '</td><td><button class="btn s" type="button" data-open="' + e.id + '">' + (isAdmin ? "Settings" : k.mark ? "Mark" : "Open") + "</button></td></tr>";
           }).join("") + "</tbody></table></div>" : '<div class="notice i">' + (exams.length ? "No exams match these filters." : mode === "coordinator" ? "No exam has been created yet. Press <b>New exam</b> to set one for a course." : "No exams for your courses yet. Press <b>New exam</b>, or ask the Academic Coordinator to set one for your course.") + "</div>");
       root.querySelector("[data-copy-link]").onclick = function () { copy(portalUrl, "Exam Portal link copied."); };
+      bindViewTabs();
       var nb = root.querySelector("[data-new]"); if (nb) nb.onclick = newExam;
       var bs = root.querySelector("[data-bulk-setup]"); if (bs) bs.onclick = function () {
         if (!window.AHExamBulk) return toast("Bulk exam setup did not load. Refresh the page.", 1);
@@ -429,6 +509,52 @@
       var keys = (grid[0] || []).map(function (h) { return String(h == null ? "" : h).trim().toLowerCase(); });
       return grid.slice(1).map(function (a) { var r = {}; keys.forEach(function (k, i) { r[k] = a[i] == null ? "" : String(a[i]).trim(); }); return r; });
     }
+    // Register a person as a student from the exam manager: category, then courses, then intake.
+    // The application goes to Applications for admission review; approval issues the student ID,
+    // the admission letter and the sign-in for the Exam Portal and the Student Portal (migration 087).
+    var REGOPT = null;
+    async function registerStudent(p) {
+      if (!REGOPT) { var o2 = await sb.rpc("internal_registration_options"); if (fail(o2)) return; REGOPT = o2.data || { courses: [], intakes: [] }; }
+      var cats = []; REGOPT.courses.forEach(function (c) { if (cats.indexOf(c.category) < 0) cats.push(c.category); });
+      var examCourse = REGOPT.courses.filter(function (c) { return c.code === current.course_code; })[0], cat = examCourse ? examCourse.category : cats[0] || "";
+      var m = document.createElement("div"); m.className = "mdl";
+      m.innerHTML = '<form class="mbox xm-reg" role="dialog" aria-modal="true" aria-labelledby="xmRegTitle" novalidate><h3 id="xmRegTitle">Register student</h3>' +
+        '<p class="sub">The registration goes to <b>Applications</b> for a coordinator, registrar or administrator to approve. On approval the student receives their student ID and admission letter; the ID then signs them in to the Exam Portal and (first time) the Student Portal.</p>' +
+        '<ol class="xm-steps"><li><b>1</b> Category</li><li><b>2</b> Courses</li><li><b>3</b> Intake and details</li></ol>' +
+        '<fieldset class="xm-step"><legend>1. Category</legend><div class="xm-chips" data-cats>' + cats.map(function (c) { return '<button type="button" class="xm-chip' + (c === cat ? " is-on" : "") + '" data-cat="' + esc(c) + '" aria-pressed="' + (c === cat) + '">' + esc(c) + "</button>"; }).join("") + "</div></fieldset>" +
+        '<fieldset class="xm-step"><legend>2. Courses</legend><div class="xm-reg-courses" data-courses></div></fieldset>' +
+        '<fieldset class="xm-step"><legend>3. Intake and details</legend><div class="xm-grid"><label class="f">Intake<select class="in" name="intake" required>' +
+          REGOPT.intakes.map(function (i) { return '<option value="' + esc(i.id) + '"' + (i.id === current.intake_id ? " selected" : "") + ">" + esc(i.label) + "</option>"; }).join("") + "</select></label>" +
+          '<label class="f">Full name<input class="in" name="name" maxlength="160" required value="' + esc(p.name || "") + '"></label>' +
+          '<label class="f">Email address<input class="in" name="email" type="email" maxlength="254" required value="' + esc(p.email || "") + '"></label>' +
+          '<label class="f">Phone (optional)<input class="in" name="phone" type="tel" maxlength="30"></label></div></fieldset>' +
+        '<p class="acc-err" role="alert" hidden></p><div class="row"><button class="btn" type="submit">Register and send for approval</button><button class="btn g" type="button" data-x>Cancel</button></div></form>';
+      document.body.appendChild(m);
+      var f = m.querySelector("form"), err = m.querySelector(".acc-err");
+      var drawCourses = function () {
+        var list = REGOPT.courses.filter(function (c) { return c.category === cat; });
+        m.querySelector("[data-courses]").innerHTML = list.length ? list.map(function (c) {
+          return '<label class="xm-check"><input type="checkbox" name="course" value="' + esc(c.code) + '"' + (c.code === current.course_code ? " checked" : "") + "> " + esc(c.name) + (c.fee_ngn ? ' <small class="sub">₦' + Number(c.fee_ngn).toLocaleString() + "</small>" : "") + "</label>";
+        }).join("") : '<p class="sub">No active courses in this category.</p>';
+      };
+      drawCourses();
+      m.querySelectorAll("[data-cat]").forEach(function (b) { b.onclick = function () { cat = b.dataset.cat; m.querySelectorAll("[data-cat]").forEach(function (x) { x.classList.toggle("is-on", x === b); x.setAttribute("aria-pressed", x === b ? "true" : "false"); }); drawCourses(); }; });
+      m.querySelector("[data-x]").onclick = function () { m.remove(); };
+      f.onsubmit = async function (ev) {
+        ev.preventDefault(); err.hidden = true;
+        var courses = [].slice.call(f.querySelectorAll('[name="course"]:checked')).map(function (x) { return x.value; });
+        var say = function (t) { err.textContent = t; err.hidden = false; };
+        if (!courses.length) return say("Choose at least one course.");
+        if (f.elements.name.value.trim().length < 2 || !/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(f.elements.email.value.trim())) return say("Enter the full name and a valid email address.");
+        if (!f.elements.intake.value) return say("Choose the intake.");
+        var btn = f.querySelector('[type="submit"]'); btn.disabled = true; btn.textContent = "Registering…";
+        var r = await sb.functions.invoke("exam-portal", { body: { action: "register_student", exam_id: current.id, name: f.elements.name.value, email: f.elements.email.value, phone: f.elements.phone.value, category: cat, courses: courses, intake_id: f.elements.intake.value } });
+        var msg = r.error ? ((r.data && r.data.error) || (r.error.context && await r.error.context.json().then(function (j) { return j.error; }).catch(function () { return ""; })) || r.error.message) : "";
+        if (msg) { btn.disabled = false; btn.textContent = "Register and send for approval"; return say(msg); }
+        m.remove(); toast("Registered. The application is now in Applications for admission approval.");
+        open(current.id, "candidates");
+      };
+    }
     async function importQuestions(file) {
       var rows; try { rows = await readRows(file); } catch (e) { return toast(e.message || "Could not read that file.", 1); }
       if (!rows.length) return toast("The file has no question rows under the heading row.", 1);
@@ -463,13 +589,16 @@
       var allowedFor = function (c) { return 1 + Number(current.retakes_allowed || 0) + Number(c.extra_attempts || 0); };
       var rosterFor = (CROSTER || roster).filter(function (r) { return r.email && (!current.course_code || r.course_code === current.course_code) && (!current.intake_id || !r.intake_label || r.intake_label === iname(current.intake_id)) && !CAND.some(function (x) { return x.email === String(r.email).toLowerCase(); }); });
       body.innerHTML = '<div class="panel"><h3>Add a candidate</h3><p class="sub">Candidates sign in at the Exam Portal with this <b>email address</b> and <b>ID</b> (their password). Enter the <b>student ID</b>: the system checks the email and ID against student records, links existing students, and creates a student record with that ID in this exam\'s intake when none exists.</p>' +
-        '<div class="xm-find"><label class="f">Find a registered student or past candidate<input class="in" type="search" data-find maxlength="80" autocomplete="off" placeholder="Type a name, email or student ID"></label><div class="xm-find-list" data-findlist aria-live="polite"></div></div>' +
+        '<div class="xm-find"><label class="f">Find a person in Student Hub records<input class="in" type="search" data-find maxlength="80" autocomplete="off" placeholder="Name, email or student ID (searches every exam, application and student)"></label>' +
+        '<div class="xm-chips" role="group" aria-label="Filter people">' + [["all", "All"], ["students", "Registered students"], ["on_course", "On this course"], ["applicants", "Applicants"], ["not_registered", "Not registered"], ["on_exam", "Already on this exam"]].map(function (f, k) {
+          return '<button type="button" class="xm-chip' + (k ? "" : " is-on") + '" data-filter="' + f[0] + '" aria-pressed="' + (k ? "false" : "true") + '">' + f[1] + ' <span data-fcount="' + f[0] + '"></span></button>'; }).join("") + "</div>" +
+        '<div class="xm-find-list" data-findlist aria-live="polite"></div></div>' +
         '<p class="sub xm-or">Or enter a new candidate:</p>' + '<form class="xm-grid xm-cand" data-cand novalidate><label class="f">Full name<input class="in" name="name" maxlength="160" autocomplete="off" required></label><label class="f">Email address<input class="in" name="email" type="email" maxlength="254" autocomplete="off" required></label><label class="f">Student ID<input class="in" name="ref" maxlength="64" autocomplete="off" required></label><div class="f"><span>&nbsp;</span><button class="btn" type="submit">Add</button></div></form>' +
         '<details class="xm-bulk"><summary>Add many at once</summary><p class="sub">Paste one candidate per line as <b>Name, Email, ID</b> (or copy three columns from a spreadsheet).</p><textarea class="in" rows="5" data-bulk placeholder="Ada Obi, ada@example.com, AHS-001"></textarea><div class="row"><button class="btn g" type="button" data-bulkgo>Add candidates</button>' +
         (rosterFor.length ? '<button class="btn g" type="button" data-roster>Add ' + rosterFor.length + " enrolled student" + (rosterFor.length > 1 ? "s" : "") + (current.course_code ? " on " + esc(cname(current.course_code)) : "") + "</button>" : "") + "</div></details></div>" +
         (CAND.length ? '<div class="row xm-toolbar"><span class="sub">' + CAND.length + ' registered.</span><button class="btn g s" type="button" data-copyall>Copy sign-in details for all</button></div><div class="tw"><table class="rt"><thead><tr><th>Name</th><th>Email</th><th>ID</th><th>Student record</th><th>Status</th><th></th></tr></thead><tbody>' + CAND.map(function (c) {
           var a = started[c.id], used = tries[c.id] || 0, allow = allowedFor(c), st = !a ? '<span class="pill none">Not started</span>' : a.status === "in_progress" ? '<span class="pill info">Sitting now</span>' : a.status === "graded" ? '<span class="pill ok">Marked</span>' : '<span class="pill wait">Submitted</span>';
-          return '<tr><td data-l="Name">' + esc(c.full_name) + '</td><td data-l="Email">' + esc(c.email) + '</td><td data-l="ID"><code>' + esc(c.candidate_ref) + '</code></td><td data-l="Student record">' + enrolBadge(c) + '</td><td data-l="Status">' + st + (used ? '<br><small class="sub">Attempt ' + used + " of " + allow + "</small>" : "") + "</td><td>" + (a && a.status !== "in_progress" && current.document_required && !a.document_path ? '<span class="pill bad">Document missing</span> ' : "") + retakeCell(c, a, used, allow) + ((!a && current.status === "draft") || (o.isAdmin && !(a && a.status === "in_progress")) ? '<button class="btn r s" type="button" data-rmc="' + c.id + '" data-rmc-started="' + (a ? 1 : 0) + '">Remove</button>' : "") + "</td></tr>";
+          return '<tr><td data-l="Name">' + esc(c.full_name) + '</td><td data-l="Email">' + esc(c.email) + '</td><td data-l="ID"><code>' + esc(c.candidate_ref) + '</code></td><td data-l="Student record">' + enrolBadge(c) + '</td><td data-l="Status">' + st + (used ? '<br><small class="sub">Attempt ' + used + " of " + allow + "</small>" : "") + "</td><td>" + (a && a.status !== "in_progress" && current.document_required && !a.document_path ? '<span class="pill bad">Document missing</span> ' : "") + retakeCell(c, a, used, allow) + ((c.enrolment || "external") === "external" ? '<button class="btn s" type="button" data-regc="' + c.id + '">Register student</button> ' : "") + ((!a && current.status === "draft") || (o.isAdmin && !(a && a.status === "in_progress")) ? '<button class="btn r s" type="button" data-rmc="' + c.id + '" data-rmc-started="' + (a ? 1 : 0) + '">Remove</button>' : "") + "</td></tr>";
         }).join("") + "</tbody></table></div>" : '<div class="notice i">No candidates yet. The exam can be published once at least one candidate is registered.</div>');
       var add = async function (list) {
         var rows = [], bad = 0, seen = {};
@@ -504,25 +633,43 @@
       body.querySelector("[data-bulkgo]").onclick = function () {
         add(body.querySelector("[data-bulk]").value.split(/\n/).map(function (l) { var p = l.split(/\t|,|;/).map(function (s) { return s.trim(); }); if (p.length < 3) return {}; var e = p.findIndex(function (x) { return x.indexOf("@") > 0; }); if (e < 0) return {}; var rest = p.filter(function (_, i) { return i !== e; }); return { name: rest[0], email: p[e], ref: rest[1] }; }));
       };
-      // Search on the server: fast however many students, candidates and exams there are.
-      var fi = body.querySelector("[data-find]"), fl = body.querySelector("[data-findlist]"), ft = 0, fseq = 0;
-      if (fi) fi.oninput = function () {
-        clearTimeout(ft); var q = fi.value.trim();
-        if (q.length < 2) { fl.innerHTML = ""; return; }
-        ft = setTimeout(async function () {
-          var my = ++fseq; fl.innerHTML = '<p class="sub">Searching…</p>';
-          var r = await sb.rpc("portal_exam_candidate_search", { p_exam: current.id, p_query: q, p_limit: 20 });
-          if (my !== fseq) return;
-          if (r.error) { fl.innerHTML = '<p class="sub">' + esc(r.error.message) + "</p>"; return; }
-          var hits = r.data || [];
-          fl.innerHTML = hits.length ? '<ul class="xm-find-ul">' + hits.map(function (h, k) {
-            return '<li><div class="xm-find-who"><b>' + esc(h.name || h.email) + "</b><small>" + esc(h.email) + (h.ref ? " · <code>" + esc(h.ref) + "</code>" : "") + "</small><small>" +
-              (h.source === "student" ? "Registered student" + (h.on_course ? " on this course" : "") + (h.detail ? " (" + esc(h.detail) + ")" : "") : "Past candidate: " + esc(h.detail || "")) +
-              '</small></div><button class="btn g s" type="button" data-pick="' + k + '"' + (h.ref ? "" : " disabled") + ">" + (h.ref ? "Add" : "No ID") + "</button></li>";
-          }).join("") + "</ul>" + (hits.length >= 20 ? '<p class="sub">Showing the first 20. Type more to narrow the search.</p>' : "") : '<p class="sub">No registered student or past candidate matches. Enter the candidate below.</p>';
-          fl.querySelectorAll("[data-pick]").forEach(function (pb) { pb.onclick = function () { var h = hits[Number(pb.dataset.pick)]; pb.disabled = true; add([{ name: h.name, email: h.email, ref: h.ref }]); }; });
-        }, 250);
+      // Search every Student Hub record on the server (all exams, applications and students).
+      // Filter buttons narrow the list at once; the search box narrows it further.
+      var fi = body.querySelector("[data-find]"), fl = body.querySelector("[data-findlist]"), ft = 0, fseq = 0, ffilter = "all";
+      var KIND = { student: ["ok", "Registered student"], pending_registration: ["info", "Registered, awaiting admission approval"], applicant: ["wait", "Applicant, not admitted"], not_registered: ["none", "Not registered"] };
+      var runFind = async function () {
+        var my = ++fseq, q = fi.value.trim();
+        if (ffilter === "all" && q.length < 2) { fl.innerHTML = '<p class="sub">Type at least 2 characters, or choose a filter.</p>'; body.querySelectorAll("[data-fcount]").forEach(function (x) { x.textContent = ""; }); return; }
+        fl.innerHTML = '<p class="sub">Searching…</p>';
+        var r = await sb.rpc("portal_exam_candidate_search", { p_exam: current.id, p_query: q, p_filter: ffilter, p_limit: 30 });
+        if (my !== fseq) return;
+        if (r.error) { fl.innerHTML = '<p class="sub">' + esc(r.error.message) + "</p>"; return; }
+        var d = r.data || {}, hits = d.rows || [], counts = d.counts || {};
+        body.querySelectorAll("[data-fcount]").forEach(function (x) { var n = counts[x.dataset.fcount]; x.textContent = n == null ? "" : "(" + n + ")"; });
+        fl.innerHTML = hits.length ? '<ul class="xm-find-ul">' + hits.map(function (h, k) {
+          var kd = KIND[h.kind] || KIND.not_registered, act;
+          if (h.on_exam) act = '<span class="pill ok">On this exam</span>';
+          else if (h.kind === "pending_registration") act = '<span class="sub">Waiting for approval</span>';
+          else act = (h.ref ? '<button class="btn g s" type="button" data-pick="' + k + '">Add</button>' : "") +
+            (h.kind === "not_registered" ? '<button class="btn s" type="button" data-register="' + k + '">Register student</button>' : "");
+          return '<li><div class="xm-find-who"><b>' + esc(h.name || h.email) + "</b><small>" + esc(h.email) + (h.ref ? " · <code>" + esc(h.ref) + "</code>" : "") + "</small><small>" +
+            '<span class="pill ' + kd[0] + '">' + kd[1] + "</span>" + (h.on_course ? ' <span class="pill ok">On this course</span>' : "") + (h.detail ? " " + esc(h.detail) : "") +
+            '</small></div><div class="xm-find-act">' + act + "</div></li>";
+        }).join("") + "</ul>" + (d.total > hits.length ? '<p class="sub">Showing ' + hits.length + " of " + d.total + ". Type more to narrow the list.</p>" : "")
+          : '<p class="sub">Nobody matches.' + (q ? ' <button class="btn s" type="button" data-register-new>Register "' + esc(q) + '" as a new student</button>' : "") + "</p>";
+        fl.querySelectorAll("[data-pick]").forEach(function (pb) { pb.onclick = function () { var h = hits[Number(pb.dataset.pick)]; pb.disabled = true; add([{ name: h.name, email: h.email, ref: h.ref }]); }; });
+        fl.querySelectorAll("[data-register]").forEach(function (pb) { pb.onclick = function () { var h = hits[Number(pb.dataset.register)]; registerStudent({ name: h.name, email: h.email }); }; });
+        var rn = fl.querySelector("[data-register-new]"); if (rn) rn.onclick = function () { registerStudent(/@/.test(q) ? { email: q } : { name: q }); };
       };
+      if (fi) {
+        fi.oninput = function () { clearTimeout(ft); ft = setTimeout(runFind, 250); };
+        body.querySelectorAll("[data-filter]").forEach(function (b) { b.onclick = function () {
+          ffilter = b.dataset.filter;
+          body.querySelectorAll("[data-filter]").forEach(function (x) { x.classList.toggle("is-on", x === b); x.setAttribute("aria-pressed", x === b ? "true" : "false"); });
+          runFind();
+        }; });
+      }
+      body.querySelectorAll("[data-regc]").forEach(function (b) { b.onclick = function () { var c = CAND.filter(function (x) { return x.id === b.dataset.regc; })[0]; if (c) registerStudent({ name: c.full_name, email: c.email }); }; });
       var rb = body.querySelector("[data-roster]"); if (rb) rb.onclick = function () { add(rosterFor.map(function (r) { return { name: r.name, email: r.email, ref: r.student_id || "" }; })); };
       // Sign-in details for every candidate, with the exam's start and finish times.
       var ca = body.querySelector("[data-copyall]"); if (ca) ca.onclick = function () { copy(signInText(), "Sign-in details for " + CAND.length + " candidate" + (CAND.length === 1 ? "" : "s") + " copied, with the exam start and finish times."); };
@@ -663,12 +810,12 @@
               return '<li class="' + (x === r.counted ? "is-counted" : "") + '"><b>Attempt ' + (x.attempt_no || 1) + "</b>" + (x === r.counted ? ' <span class="pill ok">Counts</span>' : "") + " · " + (x.submitted_at ? esc(fmt(x.submitted_at)) : "started " + esc(fmt(x.started_at))) + " · " + howSubmitted(x) +
                 (x.status === "in_progress" ? "" : " · <b>" + num(x.final_score) + "</b> / " + num(x.max_score) + " " + markState(x)) + (x.integrity_decision && DECISIONS[x.integrity_decision] ? ' <span class="pill ' + DECISIONS[x.integrity_decision][1] + '">' + DECISIONS[x.integrity_decision][0] + "</span>" : "") +
                 (x.proctor_warnings ? ' <span class="pill ' + (x.proctor_warnings > maxW ? "bad" : "wait") + '">' + x.proctor_warnings + " warning" + (x.proctor_warnings > 1 ? "s" : "") + "</span>" : "") +
-                (x.document_path ? ' <button class="btn g s" type="button" data-doc="' + esc(x.document_path) + '">' + esc((x.document_name || "Document").slice(0, 24)) + "</button>" : "") +
+                (x.document_path ? ' <button class="xm-doclink" type="button" data-doc="' + esc(x.document_path) + '" data-name="' + esc(x.document_name || "") + '" data-size="' + esc(x.document_size || "") + '" title="Preview">' + esc((x.document_name || "Document").slice(0, 24)) + "</button>" : "") +
                 (x.status === "in_progress" ? "" : ' <button class="btn g s" type="button" data-mark="' + x.id + '">' + (x.status === "graded" && !x.needs_marking ? "View" : "Mark") + "</button>") + "</li>";
             }).join("") + "</ol></details></td></tr>" : "";
             return '<tr class="xm-rec' + (flagged ? " xm-flagged" : "") + (r.list.length > 1 ? " has-history" : "") + '"><td data-l="Candidate"><b>' + esc(c.full_name || "") + "</b> " + retakeTag + (flagged ? ' <span class="pill bad">Flagged</span>' : "") + "<br><small>" + esc(c.email || "") + " · " + esc(c.candidate_ref || "") + "</small></td>" +
               '<td data-l="Submitted">' + (a && a.submitted_at ? esc(fmt(a.submitted_at)) + "<br>" + howSubmitted(a) : "-") + (a && a.proctor_warnings ? '<br><small class="pill wait">' + a.proctor_warnings + " warning" + (a.proctor_warnings > 1 ? "s" : "") + "</small>" : "") + "</td>" +
-              '<td data-l="Document">' + (a && a.document_path ? '<button class="btn g s" type="button" data-doc="' + esc(a.document_path) + '" title="Open ' + esc(a.document_name || "document") + '">' + esc((a.document_name || "Document").slice(0, 28)) + '</button> <button class="btn g s" type="button" data-docdl="' + esc(a.document_path) + '" data-name="' + esc(a.document_name || "document") + '" aria-label="Download">↓</button>' : current.document_required && r.counted ? '<span class="pill bad">Missing</span>' : "-") + "</td>" +
+              '<td data-l="Document">' + (a && a.document_path ? '<button class="xm-doclink" type="button" data-doc="' + esc(a.document_path) + '" data-name="' + esc(a.document_name || "") + '" data-size="' + esc(a.document_size || "") + '" title="Preview ' + esc(a.document_name || "document") + '"><span aria-hidden="true">📄</span> ' + esc((a.document_name || "Document").slice(0, 28)) + "</button>" : current.document_required && r.counted ? '<span class="pill bad">Missing</span>' : "-") + "</td>" +
               '<td data-l="Score">' + (r.counted ? "<b>" + num(r.counted.final_score) + "</b> / " + num(r.counted.max_score) + (r.counted.integrity_decision && DECISIONS[r.counted.integrity_decision] ? '<br><span class="pill ' + DECISIONS[r.counted.integrity_decision][1] + '">' + DECISIONS[r.counted.integrity_decision][0] + "</span>" : "") + (r.counted.needs_marking ? "<br><small>Automatic part only</small>" : "") + pass : "-") + "</td>" +
               '<td data-l="Status">' + status + "</td>" +
               '<td class="xm-actions">' + (r.live && isAdmin ? '<button class="btn g s" type="button" data-extend-one="' + r.live.id + '">Extend time</button>' : "") +
@@ -685,16 +832,48 @@
         toast(on ? "Results published." : "Results withdrawn."); open(current.id, "submissions");
       };
       var csv = body.querySelector("[data-csv]"); if (csv) csv.onclick = function () { downloadCsv(R, byId); };
-      body.querySelectorAll("[data-doc]").forEach(function (b) { b.onclick = function () { openDoc(b.dataset.doc); }; });
+      body.querySelectorAll("[data-doc]").forEach(function (b) { b.onclick = function () { openDoc(b.dataset.doc, b.dataset.name, Number(b.dataset.size) || 0); }; });
       body.querySelectorAll("[data-docdl]").forEach(function (b) { b.onclick = async function () { var url = await signed(b.dataset.docdl, b.dataset.name); if (url) { var l = document.createElement("a"); l.href = url; l.rel = "noopener"; document.body.appendChild(l); l.click(); l.remove(); } }; });
       body.querySelectorAll("[data-admin-retake]").forEach(function (b) { b.onclick = function () { adminRetake(byId[b.dataset.adminRetake], b.dataset.self === "1"); }; });
       body.querySelectorAll("[data-extend-one]").forEach(function (b) { b.onclick = function () { var a = ATT.filter(function (x) { return x.id === b.dataset.extendOne; })[0]; extendDialog(a ? byId[a.candidate_id] : null, a); }; });
       body.querySelectorAll("[data-mark]").forEach(function (b) { b.onclick = function () { marker(body.querySelector("[data-marker]"), ATT.filter(function (a) { return a.id === b.dataset.mark; })[0], byId); }; });
     }
-    async function openDoc(path) {
-      var r = await sb.storage.from("exam-submissions").createSignedUrl(path, 600);
-      if (r.error || !r.data) return toast("Could not open the document.", 1);
-      window.open(r.data.signedUrl, "_blank", "noopener");
+    // Submitted documents open in a preview window first; the marker then chooses Download,
+    // Print or Close. The file is shown from a local copy (blob:), so the page's security
+    // policy never has to allow framing the storage server.
+    var DOC_TYPES = { pdf: "application/pdf", txt: "text/plain", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp" };
+    async function openDoc(path, name, size) {
+      name = name || String(path).split("/").pop().replace(/^\d+-/, "") || "Document";
+      var ext = ((String(name).match(/\.([a-z0-9]+)$/i) || String(path).match(/\.([a-z0-9]+)$/i) || [])[1] || "").toLowerCase();
+      var canShow = !!DOC_TYPES[ext], kb = size ? Math.round(size / 1024) : 0, blobUrl = "";
+      var m = document.createElement("div"); m.className = "mdl xm-docmodal";
+      m.innerHTML = '<div class="mbox" role="dialog" aria-modal="true" aria-labelledby="xmDocTitle"><div class="xm-doc-top"><div><h3 id="xmDocTitle">' + esc(name) + '</h3><p class="sub">Submitted document' + (ext ? " · ." + esc(ext) : "") + (kb ? " · " + (kb > 1024 ? (kb / 1024).toFixed(1) + " MB" : kb + " KB") : "") + "</p></div>" +
+        '<div class="row xm-doc-acts"><button class="btn s" type="button" data-dl>Download</button><button class="btn g s" type="button" data-print' + (canShow ? "" : " disabled") + '>Print</button><button class="btn g s" type="button" data-close>Close</button></div></div>' +
+        '<div class="xm-doc-body" data-body><p class="sub">Loading preview…</p></div></div>';
+      document.body.appendChild(m);
+      var body = m.querySelector("[data-body]"), closeBtn = m.querySelector("[data-close]");
+      var close = function () { if (blobUrl) URL.revokeObjectURL(blobUrl); document.removeEventListener("keydown", onKey); m.remove(); };
+      var onKey = function (e) { if (e.key === "Escape") close(); };
+      document.addEventListener("keydown", onKey);
+      closeBtn.onclick = close; m.addEventListener("click", function (e) { if (e.target === m) close(); });
+      closeBtn.focus();
+      m.querySelector("[data-dl]").onclick = async function () { var url = await signed(path, name); if (url) { var l = document.createElement("a"); l.href = url; l.rel = "noopener"; document.body.appendChild(l); l.click(); l.remove(); } };
+      m.querySelector("[data-print]").onclick = function () {
+        var f = body.querySelector("iframe");
+        try { f.contentWindow.focus(); f.contentWindow.print(); } catch (_) { toast("Printing is not available for this file here. Download it and print from your computer.", 1); }
+      };
+      if (!canShow) {
+        body.innerHTML = '<div class="notice i">A preview is not available for .' + esc(ext || "?") + " files in the browser. Use <b>Download</b> and open it in the right program (for example AutoCAD for .dwg, Word for .docx).</div>";
+        return;
+      }
+      var url = await signed(path); if (!url) { body.innerHTML = '<div class="notice e">The document could not be opened. Try again, or use Download.</div>'; return; }
+      try {
+        var res = await fetch(url); if (!res.ok) throw new Error();
+        blobUrl = URL.createObjectURL(new Blob([await res.blob()], { type: DOC_TYPES[ext] }));
+      } catch (_) { body.innerHTML = '<div class="notice e">The preview could not be loaded. Use Download instead.</div>'; return; }
+      if (!m.isConnected) { URL.revokeObjectURL(blobUrl); return; }
+      // Images also go in a frame, so Print prints just the document.
+      body.innerHTML = '<iframe title="Preview of ' + esc(name) + '" src="' + esc(blobUrl) + '"></iframe>';
     }
     function answerText(q, a) {
       if (a === undefined || a === null || (typeof a === "string" && !a.trim())) return '<em class="sub">No answer</em>';
@@ -729,29 +908,15 @@
     function docHtml(a) {
       if (!a.document_path) return current.document_required ? '<div class="notice w">No document was uploaded.</div>' : "";
       var ext = (String(a.document_name || a.document_path).match(/\.([a-z0-9]+)$/i) || [])[1] || "", kb = a.document_size ? Math.round(a.document_size / 1024) : 0;
-      return '<section class="panel xm-doc"><div class="xm-head"><div><h4>Submitted document</h4><p class="sub">' + esc(a.document_name || "Document") + (kb ? " · " + (kb > 1024 ? (kb / 1024).toFixed(1) + " MB" : kb + " KB") : "") + "</p></div>" +
-        '<div class="row"><button class="btn g s" type="button" data-docview="' + esc(a.document_path) + '" data-ext="' + esc(ext.toLowerCase()) + '">Preview</button><button class="btn g s" type="button" data-docdl="' + esc(a.document_path) + '" data-name="' + esc(a.document_name || "document") + '">Download</button></div></div><div class="xm-docview" data-docframe hidden></div></section>';
+      return '<section class="panel xm-doc"><div class="xm-head"><div><h4>Submitted document</h4><p class="sub"><button class="xm-doclink" type="button" data-docview="' + esc(a.document_path) + '" data-name="' + esc(a.document_name || "") + '" data-size="' + esc(a.document_size || "") + '">' + esc(a.document_name || "Document") + "</button>" + (kb ? " · " + (kb > 1024 ? (kb / 1024).toFixed(1) + " MB" : kb + " KB") : "") + "</p></div>" +
+        '<div class="row"><button class="btn g s" type="button" data-docview="' + esc(a.document_path) + '" data-name="' + esc(a.document_name || "") + '" data-size="' + esc(a.document_size || "") + '">Preview</button><button class="btn g s" type="button" data-docdl="' + esc(a.document_path) + '" data-name="' + esc(a.document_name || "document") + '">Download</button></div></div></section>';
     }
     async function signed(path, name) {
       var r = await sb.storage.from("exam-submissions").createSignedUrl(path, 600, name ? { download: name } : undefined);
       if (r.error || !r.data) { toast("Could not open the document.", 1); return null; } return r.data.signedUrl;
     }
     function wireReview(root, a) {
-      root.querySelectorAll("[data-docview]").forEach(function (b) { b.onclick = async function () {
-        var box = root.querySelector("[data-docframe]"), ext = b.dataset.ext, url = await signed(b.dataset.docview); if (!url || !box) return;
-        box.hidden = false;
-        if (["pdf", "jpg", "jpeg", "png", "txt"].indexOf(ext) >= 0) {
-          // Shown from a local copy (blob:) so the page's security policy never has to allow framing storage.
-          box.innerHTML = '<p class="sub">Loading preview…</p>';
-          try { var res = await fetch(url); if (!res.ok) throw new Error(); var raw = await res.blob();
-            if (box.dataset.blob) URL.revokeObjectURL(box.dataset.blob);
-            url = URL.createObjectURL(new Blob([raw], { type: { pdf: "application/pdf", txt: "text/plain", png: "image/png" }[ext] || "image/jpeg" })); box.dataset.blob = url;
-          } catch (_) { box.innerHTML = '<div class="notice e">The preview could not be loaded. Use Download instead.</div>'; return; }
-        }
-        box.innerHTML = ext === "pdf" ? '<iframe title="Submitted document" src="' + esc(url) + '"></iframe>' : ["jpg", "jpeg", "png"].indexOf(ext) >= 0 ? '<img alt="Submitted document" src="' + esc(url) + '">' : ext === "txt" ? '<iframe title="Submitted document" src="' + esc(url) + '"></iframe>' :
-          '<div class="notice i">A preview is not available for .' + esc(ext) + ' files in the browser. Use <b>Download</b> and open it in the right program (for example AutoCAD for .dwg, Word for .docx).</div>';
-        box.scrollIntoView({ behavior: "smooth", block: "nearest" });
-      }; });
+      root.querySelectorAll("[data-docview]").forEach(function (b) { b.onclick = function () { openDoc(b.dataset.docview, b.dataset.name, Number(b.dataset.size) || 0); }; });
       root.querySelectorAll("[data-docdl]").forEach(function (b) { b.onclick = async function () { var url = await signed(b.dataset.docdl, b.dataset.name); if (url) { var l = document.createElement("a"); l.href = url; l.rel = "noopener"; document.body.appendChild(l); l.click(); l.remove(); } }; });
       var d = root.querySelector("[data-decide]"); if (!d) return;
       var sel = d.querySelector('[name="decision"]'), sync = function () { d.querySelector("[data-pen]").hidden = sel.value !== "penalty"; d.querySelector("[data-rt]").hidden = sel.value !== "void"; };

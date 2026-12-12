@@ -64,7 +64,14 @@ assert.match(m82, /missing_doc := e\.document_required and prev\.document_path i
 const fn = read('supabase/functions/exam-portal/index.ts');
 assert.match(fn, /action === "add_candidates"/);
 assert.match(fn, /createUser\(\{ email, email_confirm: false/, 'no password and no email for created students');
-assert.doesNotMatch(fn, /password:/, 'never sets a password');
+{
+  // Adding candidates never sets a password; the only password the function sets is the issued
+  // student ID after an admission approval, with a forced change at first sign-in (migration 087).
+  const addBlock = fn.slice(fn.indexOf('if (action === "add_candidates")'), fn.indexOf('if (action === "register_student")'));
+  assert.doesNotMatch(addBlock, /password/, 'adding candidates never sets a password');
+  assert.equal((fn.match(/[{,] password:/g) || []).length, 1, 'one place sets a password');
+  assert.match(fn, /password: row\.student_id, email_confirm: true,\s*user_metadata: \{ \.\.\.\(u\.data\.user\.user_metadata \|\| \{\}\), must_change_password: true \}/);
+}
 assert.match(fn, /portal_exam_candidate_precheck/);
 
 // ---------- exam manager: intake, retakes, warning mode, review ----------
@@ -230,12 +237,49 @@ console.log('v19.2 exam operations: all checks passed');
   assert.match(m, /function public\.portal_exam_remove_candidate\(p_candidate uuid, p_reason text default null\)/);
   assert.match(m, /Only an administrator can remove the candidate/); assert.match(m, /sitting the exam right now/);
   assert.match(m, /'documents', docs/, 'returns uploaded files so they are deleted too');
-  assert.match(m, /function public\.portal_exam_candidate_search\(p_exam uuid, p_query text, p_limit integer default 20\)/);
-  assert.match(m, /least\(greatest\(coalesce\(p_limit, 20\), 1\), 50\)/, 'search results are capped');
-  assert.ok(!/from\("portal_exam_candidates"\)\.delete\(\)/.test(mgr), 'removal goes through the governed function');
+    assert.ok(!/from\("portal_exam_candidates"\)\.delete\(\)/.test(mgr), 'removal goes through the governed function');
   assert.match(mgr, /sb\.rpc\("portal_exam_remove_candidate"/); assert.match(mgr, /storage\.from\("exam-submissions"\)\.remove\(docs\)/);
-  assert.match(mgr, /sb\.rpc\("portal_exam_candidate_search"/); assert.match(mgr, /Find a registered student or past candidate/);
+  assert.match(mgr, /sb\.rpc\("portal_exam_candidate_search"/); assert.match(mgr, /Find a person in Student Hub records/);
   assert.match(ex, /data-more>Show ' \+ more \+ " more/); assert.match(ex, /id="exFilter"/);
   console.log('v19.2 candidate removal, candidate search and many-exam board: all checks passed');
+}
+
+// ---- internal registration, search across records, sign-in menus, open and close (087, 088) ----
+{
+  const fsm = await import('node:fs');
+  const read = f => fsm.readFileSync(new URL('../../' + f, import.meta.url), 'utf8');
+  const m87 = read('supabase/migrations/087_internal_student_registration.sql'), m88 = read('supabase/migrations/088_exam_open_close_control.sql');
+  const mgr = read('frontend/js/exam-manager.js'), fn = read('supabase/functions/exam-portal/index.ts'), adm = read('frontend/js/pages/admin-dashboard.js');
+  assert.match(m87, /portal_exam_candidate_search\(p_exam uuid, p_query text default '', p_filter text default 'all', p_limit integer default 30\)/);
+  assert.match(m87, /'not_registered'/); assert.match(m87, /new\.student_id := public\.next_student_id\(new\.intake_id\)/, 'approval issues the student ID');
+  assert.match(m87, /'admission_letter'/); assert.match(m87, /ahct\.portal_exam_relink/);
+  assert.match(fn, /action === "register_student"/); assert.match(fn, /action === "activate_students"/); assert.match(fn, /must_change_password: true/);
+  assert.match(fn, /last_sign_in_at/, 'never overwrites a password the person already uses');
+  assert.match(mgr, /data-filter="' \+ f\[0\]/); assert.match(mgr, /Register student/); assert.match(mgr, /"register_student"/);
+  assert.match(adm, /Internally registered/); assert.match(adm, /activate_students/);
+  // the candidate panel keeps its manual form (regression: a missing "+" once dropped it)
+  assert.match(mgr, /data-findlist aria-live="polite"><\/div><\/div>' \+\n/);
+  const ln = read('frontend/js/login-nav.js');
+  assert.match(ln, /removeChild\(header\)/); assert.match(ln, /setAttribute\("role", "navigation"\)/);
+  for (const page of ['staff-login', 'admin-register', 'forgot-password', 'staff-invite-accept', 'exams']) {
+    const h = read('frontend/' + page + '.html');
+    assert.match(h, /js\/login-nav\.js\?v=1/, page + ' loads the built-in menu'); assert.match(h, /css\/login-nav\.css\?v=1/);
+  }
+  assert.match(m88, /cron\.schedule\('exam-auto-close'/); assert.match(m88, /function public\.portal_exam_open\(p_exam uuid, p_closes timestamptz/);
+  assert.match(m88, /Only an administrator can close an exam before its closing time/);
+  assert.match(mgr, /"Open and close"/); assert.match(mgr, /sb\.rpc\("portal_exam_control_list"\)/);
+  console.log('v19.2 internal registration, sign-in menus and open/close control: all checks passed');
+}
+
+// ---- submitted documents: preview first, then Download, Print or Close ----
+{
+  const fsm = await import('node:fs');
+  const mgr = fsm.readFileSync(new URL('../../frontend/js/exam-manager.js', import.meta.url), 'utf8');
+  assert.match(mgr, /async function openDoc\(path, name, size\)/);
+  assert.match(mgr, /data-dl>Download<\/button>/); assert.match(mgr, /data-print[^>]*>Print<\/button>/); assert.match(mgr, /data-close>Close<\/button>/);
+  assert.doesNotMatch(mgr, /window\.open\(r\.data\.signedUrl/, 'no pop-up after an await (browsers block it)');
+  assert.doesNotMatch(mgr, /aria-label="Download">↓/, 'no tiny download arrow');
+  assert.match(mgr, /URL\.revokeObjectURL\(blobUrl\)/, 'the local copy is released on close');
+  console.log('v19.2 document preview: all checks passed');
 }
 

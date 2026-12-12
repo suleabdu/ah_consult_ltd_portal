@@ -69,7 +69,9 @@ async function start(){
  const name=a=>a.form_data?.surname?`${a.form_data.firstName} ${a.form_data.surname}`:(a.profiles?.full_name||'-');
  const stat=a=>{if(a.status==='expired')return['none','Expired'];if(a.status==='pending_payment')return a.payment_review==='rejected'?['bad','Payment queried']:a.payment_claimed_at?['wait','Verify payment']:['none','Awaiting payment'];
   if(a.status==='paid')return['info','Paid, form pending'];return a.admission_decision==='approved'?['ok','Admitted']:a.admission_decision==='rejected'?['bad','Not admitted']:a.admission_decision==='under_review'?['wait','Under review']:['info','Submitted']};
- const pill=a=>{const s=stat(a);return`<span class="pill ${s[0]}">${s[1]}</span>`};
+ const pill=a=>{const s=stat(a);return`<span class="pill ${s[0]}">${s[1]}</span>`+(a.form_data?.source==='internal_registration'?' <span class="pill info" title="Registered by staff from the exam manager; approve to issue the student ID and admission letter">Internally registered</span>':'')};
+ // After an admission approval: internally registered students get their student ID as their first Student Portal password (migration 087).
+ const activateStudents=()=>sb.functions.invoke('exam-portal',{body:{action:'activate_students'}}).catch(()=>null);
  const live=()=>D.apps.filter(a=>a.status!=='expired'&&!a.admin_archived_at),submitted=a=>['submitted','under_review','approved'].includes(a.status),verify=()=>D.apps.filter(a=>!a.admin_archived_at&&a.status==='pending_payment'&&a.payment_claimed_at&&a.payment_review==='pending');
  const tbl=(h,rows,cls='')=>`<div class="tw"><table class="rt ${cls}"><thead><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.length?rows.join(''):`<tr><td colspan="${h.length}" style="text-align:center;color:#9ca3af;padding:24px">Nothing to show yet.</td></tr>`}</tbody></table></div>`;
  const trow=(h,cells,attr='')=>`<tr ${attr}>${cells.map((c,i)=>`<td data-l="${h[i]}">${c}</td>`).join('')}</tr>`;
@@ -167,7 +169,7 @@ async function start(){
   m.querySelectorAll('[data-x]').forEach(b=>b.onclick=async()=>{const note=(m.querySelector('#nt')?.value||'').trim(),d=b.dataset.d;
    if((d==='rejected'||d==='query')&&!note)return toast('Please write a note explaining the decision.',1);b.disabled=true;
    const r=b.dataset.x==='pay'?await sb.rpc('admin_review_payment',{p_app:id,p_decision:d,p_note:note||null}):await sb.rpc('admin_set_admission',{p_app:id,p_decision:d,p_note:note||null});
-   if(r.error){b.disabled=false;return toast(r.error.message,1)}toast('Saved.');m.remove();await load();render()})}
+   if(r.error){b.disabled=false;return toast(r.error.message,1)}if(b.dataset.x!=='pay'&&d==='approved')await activateStudents();toast('Saved.');m.remove();await load();render()})}
  function csv(){const rows=[['Student ID','Name','Phone','Email','Courses','Intake','Total','Status','Occupation','Education','Laptop','Battery','Skills','Started']].concat(filtered().map(a=>{const f=a.form_data||{};return[a.student_id||'',name(a),f.phone||a.profiles?.phone||'',a.profiles?.email||'',a.application_courses.map(x=>x.course_code).join(' '),a.intakes?.label||'',a.total_ngn,stat(a)[1],f.occupation||'',f.education||'',f.laptop||'',f.battery||'',f.skills||'',a.created_at]}));
   const b=new Blob([rows.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(',')).join('\n')],{type:'text/csv'}),u=document.createElement('a');u.href=URL.createObjectURL(b);u.download='applications.csv';u.click()}
  const dateIso=(d,end)=>d?new Date(d+(end?'T23:59:59':'T00:00:00')).toISOString():null;
@@ -901,6 +903,7 @@ async function start(){
     ok++;
    }catch(err){failures.push((a.student_id||a.pay_reference||String(a.id).slice(0,8))+': '+(err.message||'Failed'))}
   }
+  if(ok&&action==='approved')await activateStudents();
   if(ok)selectedApps.clear();await load();render(true);
   toast(ok+' completed, '+failures.length+' unsuccessful'+(failures.length?'. Open details for reasons.':''),!!failures.length);
   if(failures.length){const m=modal('<h3>Batch action report</h3><p>'+ok+' succeeded; '+failures.length+' failed.</p><ul class="act">'+failures.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul><button class="btn g" id="closeReport">Close</button>');m.querySelector('#closeReport').onclick=()=>m.remove();}

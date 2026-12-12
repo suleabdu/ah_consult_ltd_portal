@@ -1,0 +1,20 @@
+/* css/login-nav.css  -  site menu built into sign-in screens (js/login-nav.js). */
+/* Without the script the shared header still shows; keep its bar a plain row on these pages. */
+.site-header .wrap.bar{display:flex!important;grid-template-columns:none!important;min-height:0!important;align-items:center}
+.site-header .menu-btn{width:auto!important;flex:none}
+.ln{position:static!important;transform:none!important;width:auto!important;height:auto!important;box-shadow:none!important;overflow:visible!important;display:block!important;background:none!important;margin:0 0 16px;border-bottom:1px solid var(--line,#e4e4e7);padding-bottom:10px}
+.ln-row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:36px}
+.ln .ln-home{font:700 12px/1.3 inherit;letter-spacing:.04em;text-transform:uppercase;color:inherit;text-decoration:none;opacity:.8}
+.ln .ln-home:hover{opacity:1;text-decoration:underline}
+.ln .ln-btn{display:inline-flex!important;align-items:center;gap:8px;width:auto!important;margin:0!important;padding:7px 12px!important;border:1px solid var(--line,#d4d4d8)!important;border-radius:6px!important;background:transparent!important;color:inherit!important;font:700 12px/1 inherit!important;letter-spacing:.05em;text-transform:uppercase;cursor:pointer;box-shadow:none!important;min-height:36px}
+.ln .ln-btn:hover{border-color:currentColor!important}
+.ln .ln-btn:focus-visible,.ln a:focus-visible{outline:2px solid #ea580c;outline-offset:2px}
+.ln-ico,.ln-ico:before,.ln-ico:after{display:block;width:14px;height:2px;background:currentColor;border-radius:2px;transition:transform .15s}
+.ln-ico{position:relative}.ln-ico:before,.ln-ico:after{content:"";position:absolute;left:0}.ln-ico:before{top:-5px}.ln-ico:after{top:5px}
+.ln.is-open .ln-ico{background:transparent}.ln.is-open .ln-ico:before{transform:translateY(5px) rotate(45deg)}.ln.is-open .ln-ico:after{transform:translateY(-5px) rotate(-45deg)}
+.ln-panel ul{list-style:none;margin:8px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
+.ln-panel a{display:block;padding:9px 10px;border:1px solid var(--line,#e4e4e7);border-radius:6px;color:inherit;text-decoration:none;font-size:13px;font-weight:600;line-height:1.3}
+.ln-panel a:hover{border-color:#ea580c;color:#c2410c}
+.ln-panel a.ln-primary{background:#ea580c;border-color:#ea580c;color:#fff}
+@media (prefers-reduced-motion:reduce){.ln-ico,.ln-ico:before,.ln-ico:after{transition:none}}
+html[data-ah-theme="dark"] .ln-panel a{border-color:#2c313c}

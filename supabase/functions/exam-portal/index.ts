@@ -9,6 +9,12 @@
 //                  Each candidate is checked on email AND student ID (migration 081). Existing
 //                  students are linked; when no record exists a student account and record are
 //                  created with that ID (no password and no email is sent).
+//                register_student {exam_id,name,email,phone,category,courses[],intake_id} – staff only.
+//                  Creates (or reuses) the Student Hub account and a submitted application marked
+//                  internal_registration for admission review (migration 087). No ID yet.
+//                activate_students {} – staff who decide admissions. For approved internal
+//                  registrations, sets the issued student ID as the Student Portal password on
+//                  accounts that have never signed in, with a forced change at first sign-in.
 // Multipart:     upload (fields: session, file) – the exam's required document.
 //
 // The session is a random secret returned by "start"; only its SHA-256 hash is
@@ -152,6 +158,56 @@ Deno.serve(safe(async (req: Request) => {
       results.push(out);
     }
     return json({ results });
+  }
+
+  if (action === "register_student") {
+    const staff = await userFrom(req);
+    if (!staff) return json({ error: "Please sign in again." }, 401);
+    const clean = (v: unknown, n: number) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, n);
+    const examId = String(body.exam_id || ""), intake = String(body.intake_id || "");
+    const name = clean(body.name, 160), email = clean(body.email, 254).toLowerCase(), phone = clean(body.phone, 30), category = clean(body.category, 80);
+    const courses = (Array.isArray(body.courses) ? body.courses : []).map((c) => clean(c, 40)).filter(Boolean).slice(0, 20);
+    if (!UUID.test(examId) || !UUID.test(intake)) return json({ error: "Choose the intake." }, 400);
+    if (name.length < 2 || !EMAIL.test(email)) return json({ error: "Enter the student's full name and a valid email address." }, 400);
+    if (!courses.length) return json({ error: "Choose at least one course." }, 400);
+    const limit = await db.rpc("check_rate_limit", { p_key: "student-register:" + staff.id, p_max: 200, p_window_seconds: 3600 });
+    if (!limit.error && limit.data !== true) return json({ error: "Too many registrations in the last hour. Please wait." }, 429);
+    const me = userClient(req);
+    const pre = await me.rpc("internal_registration_precheck", { p_exam: examId, p_email: email });
+    if (pre.error) return json({ error: pre.error.message.replace(/^.*?ERROR:\s*/, "") }, 400);
+    let uid: string | null = null, made = false;
+    const found = await db.from("profiles").select("id").ilike("email", email).maybeSingle();
+    if (found.data?.id) uid = found.data.id;
+    else {
+      const c = await db.auth.admin.createUser({ email, email_confirm: true, user_metadata: { full_name: name, created_from: "internal_registration" } });
+      if (c.error || !c.data.user) return json({ error: "A Student Hub account could not be created for this email." }, 400);
+      uid = c.data.user.id; made = true;
+    }
+    const reg = await db.rpc("internal_register_student", { p_actor: staff.id, p_exam: examId, p_user: uid, p_name: name, p_email: email,
+      p_phone: phone || null, p_category: category || null, p_courses: courses, p_intake: intake });
+    if (reg.error) { if (made && uid) await db.auth.admin.deleteUser(uid); return json({ error: reg.error.message.replace(/^.*?ERROR:\s*/, "") }, 400); }
+    return json({ ok: true, application_id: reg.data?.application_id });
+  }
+
+  if (action === "activate_students") {
+    const staff = await userFrom(req);
+    if (!staff) return json({ error: "Please sign in again." }, 401);
+    const todo = await db.rpc("student_activation_claim", { p_actor: staff.id });
+    if (todo.error) return json({ error: todo.error.message.replace(/^.*?ERROR:\s*/, "") }, 403);
+    let activated = 0, kept = 0;
+    for (const row of (todo.data || []) as { user_id: string; student_id: string }[]) {
+      const u = await db.auth.admin.getUserById(row.user_id);
+      if (u.error || !u.data.user) { await db.rpc("student_activation_done", { p_user: row.user_id, p_outcome: "account not found" }); continue; }
+      if (u.data.user.last_sign_in_at) {
+        // The person already uses their own password: keep it.
+        await db.rpc("student_activation_done", { p_user: row.user_id, p_outcome: "kept existing password" }); kept++; continue;
+      }
+      const upd = await db.auth.admin.updateUserById(row.user_id, { password: row.student_id, email_confirm: true,
+        user_metadata: { ...(u.data.user.user_metadata || {}), must_change_password: true } });
+      await db.rpc("student_activation_done", { p_user: row.user_id, p_outcome: upd.error ? "failed: " + upd.error.message : "student ID set as first password" });
+      if (!upd.error) activated++;
+    }
+    return json({ activated, kept });
   }
 
   if (action === "schedule") {

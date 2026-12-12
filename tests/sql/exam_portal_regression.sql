@@ -368,10 +368,11 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000e1',true) \g /dev/null
 do $$ declare x jsonb; begin
   x := public.portal_exam_candidate_search('00000000-0000-0000-0000-00000000aa04', 'twin');
-  insert into r values ('search finds past candidates to add', exists (select 1 from jsonb_array_elements(x) e where e->>'email' = 'twin@example.test'));
-  x := public.portal_exam_candidate_search('00000000-0000-0000-0000-00000000aa04', 'draftp');
-  insert into r values ('search leaves out people already on the exam', jsonb_array_length(x) = 0);
-  insert into r values ('search needs at least 2 characters', jsonb_array_length(public.portal_exam_candidate_search('00000000-0000-0000-0000-00000000aa04', 't')) = 0);
+  insert into r values ('search finds candidates of every exam', exists (select 1 from jsonb_array_elements(x->'rows') e where e->>'email' = 'twin@example.test' and e->>'kind' = 'not_registered'));
+  x := public.portal_exam_candidate_search('00000000-0000-0000-0000-00000000aa04', 'draftp', 'on_exam');
+  insert into r values ('search marks people already on the exam', (x->'rows'->0->>'on_exam')::boolean and (x->'counts'->>'on_exam')::int = 1);
+  x := public.portal_exam_candidate_search('00000000-0000-0000-0000-00000000aa04', '', 'not_registered');
+  insert into r values ('a filter lists people without typing', (x->>'total')::int >= 2 and not exists (select 1 from jsonb_array_elements(x->'rows') e where e->>'kind' <> 'not_registered'));
   x := public.portal_exam_remove_candidate((select id from public.portal_exam_candidates where email = 'draftp@example.test'));
   insert into r values ('a tutor can remove a candidate before publishing', (x->>'removed')::boolean and not exists (select 1 from public.portal_exam_candidates where email = 'draftp@example.test'));
   begin perform public.portal_exam_remove_candidate((select id from public.portal_exam_candidates where exam_id = '00000000-0000-0000-0000-00000000aa01'), 'Registered by mistake');
@@ -394,6 +395,75 @@ insert into r select 'a removed candidate no longer sees that exam at sign-in',
   not exists (select 1 from jsonb_array_elements(public.portal_exam_candidate_exams('twin@example.test', 'AHS-TWIN')->'exams') e where e->>'title' = 'Parallel A');
 insert into r select 'the removal audit entry holds no email or name',
   exists (select 1 from public.audit_log where action = 'exam_candidate.removed') and not exists (select 1 from public.audit_log where action = 'exam_candidate.removed' and (note ilike '%twin%' or note ilike '%@%'));
+
+-- ---------- internal registration and approval (migration 087) ----------
+insert into auth.users(id, email) values ('00000000-0000-0000-0000-0000000000b7', 'newbie@example.test');
+insert into public.profiles(id, email, full_name) values ('00000000-0000-0000-0000-0000000000b7', 'newbie@example.test', 'New Bie')
+  on conflict (id) do update set email = excluded.email;
+insert into public.portal_exam_candidates(exam_id, full_name, email, candidate_ref) values
+  ('00000000-0000-0000-0000-00000000aa04', 'New Bie', 'newbie@example.test', 'TEMP-NB1');
+do $$ declare x jsonb; app uuid; v_course text := (select code from public.courses limit 1); v_intake uuid := (select id from public.intakes limit 1); begin
+  x := public.internal_register_student('00000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-00000000aa04', '00000000-0000-0000-0000-0000000000b7',
+    'New Bie', 'newbie@example.test', null, (select category from public.courses where code = v_course), array[v_course], v_intake);
+  app := (x->>'application_id')::uuid;
+  insert into r values ('internal registration creates a submitted application with no ID yet',
+    exists (select 1 from public.applications where id = app and status = 'submitted' and student_id is null and form_data->>'source' = 'internal_registration'));
+  begin perform public.internal_register_student('00000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-00000000aa04', '00000000-0000-0000-0000-0000000000b7',
+    'New Bie', 'newbie@example.test', null, null, array[v_course], v_intake);
+    insert into r values ('a person cannot be registered twice', false);
+  exception when others then insert into r values ('a person cannot be registered twice', sqlerrm like '%waiting for admission approval%'); end;
+  perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000e1', true);
+  x := public.portal_exam_candidate_search('00000000-0000-0000-0000-00000000aa04', 'newbie');
+  insert into r values ('search shows the registration as awaiting approval', x->'rows'->0->>'kind' = 'pending_registration');
+  perform set_config('request.jwt.claim.sub', '', true);
+  update public.applications set admission_decision = 'approved', status = 'approved', reviewed_at = now() where id = app;
+  insert into r values ('approval issues the student ID', exists (select 1 from public.applications where id = app and student_id like 'AHCT%'));
+  insert into r values ('approval makes the admission letter available',
+    exists (select 1 from public.student_documents where application_id = app and document_key = 'admission_letter' and status = 'available'));
+  insert into r values ('approval queues the portal account activation',
+    exists (select 1 from public.student_account_activations where user_id = '00000000-0000-0000-0000-0000000000b7' and done_at is null));
+  insert into r values ('the new student ID becomes the exam sign-in',
+    exists (select 1 from public.portal_exam_candidates c join public.applications a on a.id = app where c.email = 'newbie@example.test' and c.candidate_ref = a.student_id));
+end $$;
+insert into r select 'the new student ID signs in to the Exam Portal',
+  (select count(*) from public.portal_exam_candidates c join public.applications a on a.form_data->>'source' = 'internal_registration' and a.user_id = '00000000-0000-0000-0000-0000000000b7'
+    where c.email = 'newbie@example.test' and c.candidate_ref = a.student_id) = 1;
+
+-- ---------- open and close control (migration 088) ----------
+insert into public.portal_exams(id, title, duration_minutes, created_by) values
+  ('00000000-0000-0000-0000-00000000aa05', 'Control test', 60, '00000000-0000-0000-0000-0000000000e1');
+insert into public.portal_exam_questions(exam_id, kind, prompt, marks, position) values ('00000000-0000-0000-0000-00000000aa05', 'essay', 'Explain.', 5, 1);
+insert into public.portal_exam_candidates(exam_id, full_name, email, candidate_ref) values
+  ('00000000-0000-0000-0000-00000000aa05', 'Ctl Person', 'ctl@example.test', 'AHS-CTL');
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000e1',true) \g /dev/null
+do $$ declare x jsonb; begin
+  begin perform public.portal_exam_open('00000000-0000-0000-0000-00000000aa05', now() + interval '30 minutes');
+    insert into r values ('opening needs at least the time allowed before closing', false);
+  exception when others then insert into r values ('opening needs at least the time allowed before closing', sqlerrm like '%time allowed%'); end;
+  x := public.portal_exam_open('00000000-0000-0000-0000-00000000aa05', now() + interval '3 hours');
+  insert into r values ('a tutor can open a draft exam: published and open now',
+    exists (select 1 from public.portal_exams where id = '00000000-0000-0000-0000-00000000aa05' and status = 'published' and opens_at <= now() and closes_at > now()));
+  x := public.portal_exam_control_list();
+  insert into r values ('the control list shows the exam as open',
+    exists (select 1 from jsonb_array_elements(x->'exams') e where e->>'id' = '00000000-0000-0000-0000-00000000aa05' and e->>'state' = 'open'));
+  begin perform public.portal_exam_close_now('00000000-0000-0000-0000-00000000aa05', 'Wrong date set');
+    insert into r values ('only an administrator can close an exam early', false);
+  exception when others then insert into r values ('only an administrator can close an exam early', sqlerrm like '%Only an administrator%'); end;
+end $$;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000e4',true) \g /dev/null
+do $$ declare x jsonb; begin
+  begin perform public.portal_exam_close_now('00000000-0000-0000-0000-00000000aa05', 'no');
+    insert into r values ('closing early needs a reason', false);
+  exception when others then insert into r values ('closing early needs a reason', sqlerrm like '%reason%'); end;
+  x := public.portal_exam_close_now('00000000-0000-0000-0000-00000000aa05', 'Wrong date set');
+  insert into r values ('an administrator can close an exam early',
+    exists (select 1 from public.portal_exams where id = '00000000-0000-0000-0000-00000000aa05' and status = 'closed' and closes_at <= now()));
+end $$;
+select set_config('request.jwt.claim.sub','',true) \g /dev/null
+update public.portal_exams set opens_at = now() - interval '3 hours', closes_at = now() - interval '1 minute' where id = '00000000-0000-0000-0000-00000000aa03';
+select public.portal_exam_close_elapsed() \g /dev/null
+insert into r select 'an exam closes by itself when its closing time passes',
+  exists (select 1 from public.portal_exams where id = '00000000-0000-0000-0000-00000000aa03' and status = 'closed');
 
 -- ---------- published exams are administrator-only (migration 084) ----------
 set local role authenticated;

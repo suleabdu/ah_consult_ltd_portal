@@ -16,6 +16,8 @@ Apply in order on staging, then production:
 | `084_published_exams_admin_only.sql` | After an exam is published or closed, only an administrator can change its settings, status, questions or candidates, or delete it (marking and results publishing are unaffected; automatic student links keep updating). |
 | `085_exam_one_at_a_time.sql` | A candidate (by email) cannot start a second exam while another attempt is still running; resuming the running exam is unaffected. |
 | `086_exam_candidate_remove_and_search.sql` | Complete, governed candidate removal (attempts, files and an exam-only student record go too; administrators only after publishing, with a reason) and server-side search for adding registered students or past candidates. |
+| `087_internal_student_registration.sql` | Search across all records with filters; internal registration to Applications; approval issues the student ID, admission letter, exam sign-in and queues the first portal password. Deploy `exam-portal` with it. |
+| `088_exam_open_close_control.sql` | Open and close control, automatic closing every minute (pg_cron job `exam-auto-close`), administrator early close with a reason. |
 
 ```bash
 npx supabase db push --linked
