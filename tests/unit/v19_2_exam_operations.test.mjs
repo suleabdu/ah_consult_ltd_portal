@@ -283,3 +283,23 @@ console.log('v19.2 exam operations: all checks passed');
   console.log('v19.2 document preview: all checks passed');
 }
 
+// ---- headers never cover page content; menus open in place on every page ----
+{
+  const fsh = await import('node:fs');
+  const dir = new URL('../../frontend/', import.meta.url);
+  const css = fsh.readFileSync(new URL('css/header-flow.css', dir), 'utf8');
+  assert.match(css, /\.site-header\{position:relative!important/);
+  assert.match(css, /\.top\{position:relative!important/);
+  assert.match(css, /\.site-header \.menu\{display:none!important;position:static!important/);
+  assert.match(css, /html \.shell>nav#nav,html \.shell>nav\{position:static!important/);
+  for (const f of fsh.readdirSync(dir).filter((n) => n.endsWith('.html'))) {
+    const html = fsh.readFileSync(new URL(f, dir), 'utf8');
+    if (!html.includes('</head>')) continue;
+    const sheets = [...html.matchAll(/<link[^>]*rel="stylesheet"[^>]*href="([^"]+)"/g)].map((m) => m[1]);
+    assert.match(sheets.at(-1) || '', /^css\/header-flow\.css/, f + ' loads header-flow.css last');
+  }
+  const careers = fsh.readFileSync(new URL('careers.html', dir), 'utf8');
+  assert.match(careers, /id="menuBtn"/); assert.doesNotMatch(careers, /career-nav/);
+  console.log('v19.2 header flow: all checks passed');
+}
+
