@@ -128,7 +128,7 @@
   // Attempts so far, which one counts, and how many remain (migration 082).
   function historyHtml(x) {
     var h = x.history || [], allowed = Number(x.attempts_allowed) || 1, used = Number(x.attempts_used) || h.length;
-    return '<div class="ex-history"><b>Attempts: ' + used + " of " + allowed + " used</b>" + (allowed > 1 ? ' <span class="sub">(' + (x.retake_policy === "latest" ? "your latest attempt counts" : "your highest marked attempt counts") + "; a retake is offered only if an attempt was submitted automatically, and only while the exam is open)</span>" : "") +
+    return '<div class="ex-history"><b>Attempts: ' + used + " of " + allowed + " used</b>" + (used > 1 ? ' <span class="pill info">Retaken ' + (used - 1) + " time" + (used - 1 === 1 ? "" : "s") + "</span>" : "") + (allowed > 1 ? ' <span class="sub">(' + (x.retake_policy === "latest" ? "your latest attempt counts" : "your highest marked attempt counts") + "; a retake is offered only if an attempt was submitted automatically, and only while the exam is open)</span>" : "") +
       (h.length ? '<ol class="ex-attempts">' + h.map(function (a) {
         var s = a.status === "in_progress" ? "In progress" : a.score != null ? "Score " + a.score + " / " + a.max_score : a.status === "graded" ? "Marked, result not published" : "Submitted, being marked";
         return "<li><span>Attempt " + esc(a.attempt_no) + "</span><span>" + esc(a.submitted_at ? when(a.submitted_at) : when(a.started_at)) + "</span><span>" + esc(s) + (a.auto_submitted ? " · submitted automatically" : "") + "</span>" + (a.counts && h.length > 1 ? '<span class="ex-counts">Counts</span>' : "") + "</li>";

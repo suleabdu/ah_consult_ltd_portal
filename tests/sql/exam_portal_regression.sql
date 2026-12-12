@@ -58,7 +58,7 @@ insert into r select 'other tutors cannot see answer keys', count(*) = 0 from pu
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000e3',true);
 insert into r select 'coordinator sees every exam', count(*) = 1 from public.portal_exams where id = (select v from ids where k='exam');
 -- ---------- signed-out visitors and candidate functions ----------
-reset role;
+reset role; select set_config('request.jwt.claim.sub','',true) \g /dev/null
 insert into r values ('anon cannot read exams', not has_table_privilege('anon','public.portal_exams','select'));
 insert into r values ('anon cannot read questions', not has_table_privilege('anon','public.portal_exam_questions','select'));
 insert into r values ('candidate functions are service-role only',
@@ -124,7 +124,7 @@ end $$;
 -- ---------- results are published deliberately (migration 077) ----------
 update public.portal_exams set results_published_at = now() where id = (select v from ids where k='exam');
 insert into r select 'results cannot be published by a direct update', results_published_at is null from public.portal_exams where id = (select v from ids where k='exam');
-reset role;
+reset role; select set_config('request.jwt.claim.sub','',true) \g /dev/null
 insert into r select 'marked results stay hidden until published', x->>'graded_score' is null and x->>'feedback' is null
   from jsonb_array_elements(public.portal_exam_candidate_exams('ada@example.test','AHS-001')->'exams') x;
 insert into r select 'result check shows being marked before publishing', x->>'state' = 'being_marked' and jsonb_typeof(x->'result') = 'null'
@@ -137,7 +137,7 @@ do $$ begin
 end $$;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000e1',true);
 select public.portal_exam_publish_results((select v from ids where k='exam'), true);
-reset role;
+reset role; select set_config('request.jwt.claim.sub','',true) \g /dev/null
 insert into r select 'publishing is audit logged', exists (select 1 from public.audit_log where action = 'portal_exam_results_published');
 insert into r select 'candidate sees the released result', (x->>'graded_score')::numeric = 9 and x->>'feedback' = 'Good answer.' and (x->>'result_ready')::boolean
   from jsonb_array_elements(public.portal_exam_candidate_exams('ada@example.test','AHS-001')->'exams') x;
@@ -208,7 +208,7 @@ do $$ begin perform public.portal_exam_grant_retake((select id from public.porta
   insert into r values ('an administrator override needs a reason', false);
 exception when others then insert into r values ('an administrator override needs a reason', sqlerrm like '%Give a reason%'); end $$;
 select public.portal_exam_grant_retake((select id from public.portal_exam_candidates where email = 'ada@example.test' and exam_id = (select v from ids where k='exam')), 1, 'Submitted by mistake, confirmed by email');
-reset role;
+reset role; select set_config('request.jwt.claim.sub','',true) \g /dev/null
 do $$ declare x jsonb; begin
   x := public.portal_exam_candidate_exams('ada@example.test','AHS-001');
   insert into r values ('an administrator can grant a retake after a self-submission, with the reason recorded', (x#>>'{exams,0,can_retake}')::boolean
@@ -240,9 +240,9 @@ end $$;
 insert into r select 'time-up submission records its reason', auto_submitted and auto_submit_reason like '%time ran out%' and attempt_no = 2
   from public.portal_exam_attempts a join public.portal_exam_candidates c on c.id = a.candidate_id where c.email = 'ada@example.test' and a.attempt_no = 2;
 set local role authenticated;
-select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000e1',true);
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000e4',true);
 select public.portal_exam_grant_retake((select id from public.portal_exam_candidates where email = 'ada@example.test' and exam_id = (select v from ids where k='exam')), 1);
-reset role;
+reset role; select set_config('request.jwt.claim.sub','',true) \g /dev/null
 update public.portal_exams set closes_at = now() - interval '1 minute' where id = (select v from ids where k='exam');
 do $$ begin perform public.portal_exam_start('ada@example.test','AHS-001',(select v from ids where k='exam'), repeat('f',64), null, null);
   insert into r values ('retakes only start inside the opening and closing times', false);
@@ -261,12 +261,15 @@ do $$ declare a uuid; before numeric; x jsonb; begin
   exception when others then insert into r values ('a penalty needs a note', sqlerrm like '%note%'); end;
   x := public.portal_exam_integrity_decision(a, 'penalty', 1, 'Looked at notes during the exam.');
   insert into r values ('a penalty deducts marks and is recorded', (x->>'final_score')::numeric = greatest(0, before - 1) and x->>'integrity_by_name' = 'Tutor One');
-  x := public.portal_exam_integrity_decision(a, 'void', null, 'Someone else answered the questions.', true);
+  begin perform public.portal_exam_integrity_decision(a, 'void', null, 'Someone else answered the questions.', true);
+    insert into r values ('only an administrator can void with a retake once the exam is published', false);
+  exception when others then insert into r values ('only an administrator can void with a retake once the exam is published', sqlerrm like '%Only an administrator%'); end;
+  x := public.portal_exam_integrity_decision(a, 'void', null, 'Someone else answered the questions.', false);
   insert into r values ('voiding an attempt scores it 0', (x->>'final_score')::numeric = 0);
   x := public.portal_exam_integrity_decision(a, 'cleared', null, null);
   insert into r values ('clearing restores the marked score', (x->>'final_score')::numeric = before);
 end $$;
-reset role;
+reset role; select set_config('request.jwt.claim.sub','',true) \g /dev/null
 insert into r values ('integrity decisions are audited', exists (select 1 from public.audit_log where action = 'portal_exam_integrity_decision'));
 -- ---------- required answers and retakes after a missing document ----------
 update public.portal_exams set all_required = true where id = (select v from ids where k='exam');
@@ -281,9 +284,9 @@ do $$ declare p jsonb; x jsonb; begin
 end $$;
 update public.portal_exams set document_required = true, retake_mode = 'fresh' where id = (select v from ids where k='exam');
 set local role authenticated;
-select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000e1',true);
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000e4',true);
 select public.portal_exam_grant_retake((select id from public.portal_exam_candidates where email = 'ada@example.test' and exam_id = (select v from ids where k='exam')), 3);
-reset role;
+reset role; select set_config('request.jwt.claim.sub','',true) \g /dev/null
 do $$ declare p jsonb; begin
   p := public.portal_exam_start('ada@example.test','AHS-001',(select v from ids where k='exam'), repeat('9',64), null, null);
   insert into r values ('a retake after a missing document keeps the earlier answers', (p->>'carried_over')::boolean and (p->>'document_missing_before')::boolean
@@ -318,11 +321,34 @@ do $$ declare s jsonb; begin
   s := public.admin_save_ai_assist_settings('{"enabled":true,"provider":"openai","model":"gpt-4o-mini","api_key":"sk-test-123456789"}');
   insert into r values ('admin view never returns the key', (s->>'key_set')::boolean and s::text not like '%sk-test%');
 end $$;
-reset role;
+reset role; select set_config('request.jwt.claim.sub','',true) \g /dev/null
 insert into r select 'status reports AI as on once configured', (public.ai_suggest_status()->>'enabled')::boolean;
 insert into r select 'runtime reads the key from the vault', public.ai_assist_runtime()->>'api_key' = 'sk-test-123456789';
 
+-- ---------- published exams are administrator-only (migration 084) ----------
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000e1',true) \g /dev/null
+do $$ declare ex uuid := (select v from ids where k='exam'); begin
+  begin update public.portal_exams set instructions = 'Changed by the tutor' where id = ex; insert into r values ('a tutor cannot change a published exam', false);
+  exception when others then insert into r values ('a tutor cannot change a published exam', sqlerrm like '%Only an administrator can change its settings%'); end;
+  begin insert into public.portal_exam_candidates(exam_id, full_name, email, candidate_ref) values (ex, 'Late Comer', 'late@example.test', 'AHS-LATE');
+    insert into r values ('a tutor cannot add candidates to a published exam', false);
+  exception when others then insert into r values ('a tutor cannot add candidates to a published exam', sqlerrm like '%Only an administrator can change its candidates%'); end;
+  begin insert into public.portal_exam_questions(exam_id, kind, prompt, marks) values (ex, 'essay', 'Extra question', 5);
+    insert into r values ('a tutor cannot add questions to a published exam', false);
+  exception when others then insert into r values ('a tutor cannot add questions to a published exam', true); end;
+  begin perform public.portal_exam_set_status(ex, 'draft'); insert into r values ('a tutor cannot unpublish an exam', false);
+  exception when others then insert into r values ('a tutor cannot unpublish an exam', true); end;
+  begin delete from public.portal_exams where id = ex; exception when others then null; end;
+end $$;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000e4',true) \g /dev/null
+update public.portal_exams set instructions = 'Corrected by the administrator' where id = (select v from ids where k='exam');
+reset role; select set_config('request.jwt.claim.sub','',true) \g /dev/null
+insert into r select 'a tutor cannot delete a published exam', exists (select 1 from public.portal_exams where id = (select v from ids where k='exam'));
+insert into r select 'an administrator can correct a published exam', instructions = 'Corrected by the administrator' from public.portal_exams where id = (select v from ids where k='exam');
+
 -- ---------- administrator time extensions (migration 083) ----------
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000e1',true) \g /dev/null
 with e as (insert into public.portal_exams(title, duration_minutes) values ('Time Extension Test', 30) returning id) insert into ids select 'tx_exam', id from e;
 with c as (insert into public.portal_exam_candidates(exam_id, full_name, email, candidate_ref) values ((select v from ids where k='tx_exam'), 'Tim Extra', 'tim.extra@example.test', 'AHS-TX1') returning id) insert into ids select 'tx_cand', id from c;
 with a as (insert into public.portal_exam_attempts(exam_id, candidate_id, deadline_at, session_expires_at)
@@ -344,7 +370,7 @@ end $$;
 do $$ begin perform public.portal_exam_extend_time((select v from ids where k='tx_exam'), null, 0, null, 20, 'Shorter please');
   insert into r values ('the time allowed can only increase', false);
 exception when others then insert into r values ('the time allowed can only increase', sqlerrm like 'The new time allowed must be between%'); end $$;
-reset role;
+reset role; select set_config('request.jwt.claim.sub','',true) \g /dev/null
 insert into r select 'extra minutes move the running deadline and keep the session alive',
   deadline_at > now() + interval '24 minutes' and session_expires_at >= deadline_at + interval '10 minutes'
   from public.portal_exam_attempts where id = (select v from ids where k='tx_att');
@@ -361,7 +387,7 @@ select public.save_my_appearance('{"theme":"dark","text":"lg","accent":"<script>
 insert into r select 'appearance keeps only known values', public.my_appearance() = '{"text":"lg","theme":"dark"}'::jsonb;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000e2',true);
 insert into r select 'appearance is private to each person', public.my_appearance() = '{}'::jsonb;
-reset role;
+reset role; select set_config('request.jwt.claim.sub','',true) \g /dev/null
 
 select case when ok then 'PASS  ' else 'FAIL  ' end || name from r order by ok, name;
 do $$ begin if exists (select 1 from r where not ok) then raise exception 'exam portal regression failed'; end if; end $$;

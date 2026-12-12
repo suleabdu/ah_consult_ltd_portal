@@ -10,6 +10,54 @@
      AHLoader.fail()      remove the card so an error message underneath can be read
    Safety nets: removed automatically when the page shell or an error gate appears, and after
    25 seconds it offers Reload instead of spinning for ever. */
+// Tab loading card: when a dashboard tab is opened (side navigation, overview shortcuts, the
+// exam manager's tabs) a small loading card covers the content area until the tab has drawn
+// its content. It stays at least 300 ms so it never flickers, waits while the tab still shows
+// a "Loading…" placeholder, and never stays more than 8 seconds. Background refreshes do not
+// show it (only a click on a tab does).
+(function () {
+  "use strict";
+  var TRIGGERS = "#nav [data-v], [data-go], .xm-tabs [role=tab], [data-ovx]";
+  var card = null, timers = [], obs = null, started = 0;
+  function host(btn) { return btn.closest(".xm-tabs") ? btn.closest("[data-xm-id]") || document.getElementById("main") : document.getElementById("main"); }
+  function clear() { timers.forEach(clearTimeout); timers = []; if (obs) { obs.disconnect(); obs = null; } }
+  function hide() {
+    clear(); if (!card) return; var c = card; card = null;
+    c.classList.add("is-leaving"); setTimeout(function () { if (c.parentNode) c.parentNode.removeChild(c); var h = document.querySelector(".ah-tab-host"); if (h && !h.querySelector(".ah-tabload")) h.classList.remove("ah-tab-host"); }, 200);
+  }
+  function busy(box) {
+    var t = (box.innerText || "").slice(0, 4000);
+    return /(^|\n)\s*(Loading|Checking|Fetching)[^\n]{0,40}(…|\.\.\.)\s*(\n|$)/i.test(t) || !!box.querySelector(".gate");
+  }
+  function show(btn) {
+    var box = host(btn); if (!box || document.documentElement.classList.contains("ah-loading")) return;
+    var label = (btn.getAttribute("aria-label") || btn.textContent || "").replace(/\(\d+\)|·.*$/g, "").replace(/\s+/g, " ").trim().slice(0, 40);
+    hide(); started = Date.now();
+    card = document.createElement("div"); card.className = "ah-tabload"; card.setAttribute("role", "status"); card.setAttribute("aria-live", "polite");
+    card.innerHTML = '<div class="ah-tabload-card"><span class="ah-tabload-spin" aria-hidden="true"></span><span>Loading' + (label ? " " + label.replace(/[<>&"]/g, "") : "") + "…</span></div>";
+    box.classList.add("ah-tab-host"); box.appendChild(card);
+    var quiet = function () {
+      clearTimeout(timers.q);
+      timers.q = setTimeout(function () {
+        if (!card) return;
+        if (busy(box)) { if (!box.contains(card)) { box.classList.add("ah-tab-host"); box.appendChild(card); } return; }  // placeholder still showing: keep the card up
+        var wait = Math.max(0, 300 - (Date.now() - started)); timers.push(setTimeout(hide, wait));
+      }, 220);
+      timers.push(timers.q);
+    };
+    if (window.MutationObserver) { obs = new MutationObserver(function (m) { if (m.every(function (x) { return x.target === card || card && card.contains(x.target); })) return; quiet(); }); obs.observe(box, { childList: true, subtree: true, characterData: true }); }
+    quiet(); timers.push(setTimeout(hide, 8000));
+  }
+  document.addEventListener("click", function (e) {
+    var btn = e.target.closest && e.target.closest(TRIGGERS); if (!btn || btn.disabled) return;
+    if (btn.getAttribute("aria-selected") === "true" || btn.getAttribute("aria-current") === "page") return;
+    // Let the page's own handler run first (it may refuse, e.g. no permission), then show.
+    var errs = document.querySelectorAll(".toast.e").length;
+    setTimeout(function () { if (document.querySelectorAll(".toast.e").length <= errs) show(btn); }, 0);
+  }, true);
+  window.AHTabLoader = { show: show, hide: hide };
+})();
+
 (function () {
   "use strict";
   var el = document.getElementById("ahLoader");

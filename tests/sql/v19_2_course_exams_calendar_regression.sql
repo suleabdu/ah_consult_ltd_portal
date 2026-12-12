@@ -44,7 +44,7 @@ insert into r select 'course tutor sees its candidates', count(*) = 1 from publi
 update public.portal_exams set instructions = 'Bring your own mouse.' where id = (select v from ids where k='exam');
 insert into r select 'course tutor can update it', instructions = 'Bring your own mouse.' from public.portal_exams where id = (select v from ids where k='exam');
 delete from public.portal_exams where id = (select v from ids where k='exam');
-reset role;
+reset role; select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000f4',true) \g /dev/null
 insert into r select 'course tutor cannot delete an exam set by the admin', count(*) = 1 from public.portal_exams where id = (select v from ids where k='exam');
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000f1',true);
@@ -61,7 +61,7 @@ end $$;
 -- ---------- lecture planned by the admin records the planner ----------
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000f4',true);
 with l as (insert into public.lectures(lecturer_id, course_code, title, held_at) values ((select id from lect where email = 'ct1@example.test'),'V192-CAD','Layers and blocks', now() + interval '2 days') returning id) insert into ids select 'lecture', id from l;
-reset role;
+reset role; select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000f4',true) \g /dev/null
 insert into r select 'lecture records who planned it', planned_by_name = 'Super Admin' from public.lectures where id = (select v from ids where k='lecture');
 
 -- ---------- public exam schedule ----------
@@ -119,16 +119,16 @@ do $$ begin
   exception when others then insert into r values ('exam outside an exam period cannot be published', sqlerrm like '%exam or continuous assessment%'); end;
 end $$;
 
-reset role;
+reset role; select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000f4',true) \g /dev/null
 insert into r values ('signed-out visitors can read the published calendar', has_function_privilege('anon','public.academic_calendar_published()','execute'));
 insert into r values ('signed-out visitors cannot publish', not has_function_privilege('anon','public.academic_calendar_set_status(uuid,text)','execute'));
 select set_config('request.jwt.claim.sub','',true);
 set local role anon;
 insert into r select 'visitors see public periods only', jsonb_array_length(public.academic_calendar_published()->'periods') = 2;
-reset role;
+reset role; select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000f4',true) \g /dev/null
 
 -- ---------- exam candidates are matched to student records (migration 081) ----------
-reset role;
+reset role; select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000f4',true) \g /dev/null
 insert into auth.users(id, email) values ('00000000-0000-0000-0000-0000000000c1','stu@example.test'), ('00000000-0000-0000-0000-0000000000c2','other@example.test'), ('00000000-0000-0000-0000-0000000000c3','appl@example.test');
 insert into public.profiles(id, full_name, email) values ('00000000-0000-0000-0000-0000000000c1','Enrolled Student','stu@example.test'),
   ('00000000-0000-0000-0000-0000000000c2','Other Course Student','other@example.test'), ('00000000-0000-0000-0000-0000000000c3','Applicant','appl@example.test')
@@ -160,7 +160,7 @@ select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000c1'
 insert into r select 'the student sees their Exam Portal exams once published', jsonb_array_length(public.student_portal_exams()) = (select count(*) from public.portal_exams where id = (select v from ids where k='exam') and status in ('published','closed'));
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000c3',true);
 insert into r select 'students never see questions or answers in their exam list', not (public.student_portal_exams()::text like '%correct%');
-reset role;
+reset role; select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000f4',true) \g /dev/null
 insert into r values ('signed-out visitors cannot list student exams', not has_function_privilege('anon','public.student_portal_exams()','execute'));
 
 -- ---------- intake and email + student ID checks (migration 081) ----------
@@ -175,12 +175,12 @@ select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000f4'
 set local role authenticated;
 insert into r select 'precheck: unknown email and ID will create a student', public.portal_exam_candidate_precheck((select v from ids where k='exam'), 'newbie@example.test', 'AHS-NEW-1')->>'action' = 'create';
 insert into r select 'precheck: an existing student is linked', public.portal_exam_candidate_precheck((select v from ids where k='exam'), 'stu@example.test', 'AHS-V192-1')->>'action' = 'link';
-reset role;
+reset role; select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000f4',true) \g /dev/null
 insert into auth.users(id, email) values ('00000000-0000-0000-0000-0000000000c9','newbie@example.test');
 insert into public.profiles(id, email) values ('00000000-0000-0000-0000-0000000000c9','newbie@example.test') on conflict (id) do update set email = excluded.email;
 set local role service_role;
 select public.portal_exam_register_student('00000000-0000-0000-0000-0000000000f4', (select v from ids where k='exam'), '00000000-0000-0000-0000-0000000000c9', 'New Student', 'newbie@example.test', 'AHS-NEW-1');
-reset role;
+reset role; select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000f4',true) \g /dev/null
 insert into r select 'the new student record has the ID, intake and course', exists (select 1 from public.applications ap join public.application_courses ac on ac.application_id = ap.id
   where ap.user_id = '00000000-0000-0000-0000-0000000000c9' and ap.student_id = 'AHS-NEW-1' and ap.admission_decision = 'pending' and ac.course_code = 'V192-CAD'
   and ap.intake_id = (select intake_id from public.portal_exams where id = (select v from ids where k='exam')));

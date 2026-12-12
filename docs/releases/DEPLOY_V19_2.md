@@ -13,6 +13,7 @@ Apply in order on staging, then production:
 | `081_exam_candidate_student_link.sql` | Candidates linked to student records by email and student ID (enrolment status, conflict checks), exams linked to an intake (required to publish), staff precheck and service-role student registration, analytics with enrolled/not-enrolled counts, `student_portal_exams()`. Existing candidates and exams are linked during the migration. |
 | `082_exam_retakes_warnings_history.sql` | Retakes (after automatic or voided attempts, or an administrator override with a reason), retake mode, required questions, flag-or-submit warnings, essential-only warning counting (one per 10 s), integrity decisions with score adjustment, attempt history, time-up sweep scheduled every minute with `pg_cron` (`exam-auto-submit`). |
 | `083_exam_admin_time_extension.sql` | Administrator-only `portal_exam_extend_time` (closing time, extra minutes for candidates sitting now, longer time allowed after the start) with a required, audited reason; the exam guard allows the time allowed to increase only through it. |
+| `084_published_exams_admin_only.sql` | After an exam is published or closed, only an administrator can change its settings, status, questions or candidates, or delete it (marking and results publishing are unaffected; automatic student links keep updating). |
 
 ```bash
 npx supabase db push --linked

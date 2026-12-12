@@ -252,3 +252,16 @@ html[data-ah-theme="dark"] .gal-chip:has(input:checked){background:#2a1f17;color
 .xm-actions{white-space:nowrap}.xm-actions .btn+.btn{margin-left:6px}
 .xm-extend{max-width:520px}.xm-extend .f{display:block;margin:10px 0}
 @media (max-width:600px){.xm-adminbar .row{width:100%}.xm-adminbar .row .btn{flex:1 1 100%}.xm-actions{white-space:normal}.xm-actions .btn{margin:4px 4px 0 0}.xm-actions .btn+.btn{margin-left:0}}
+/* V19.2: one submission record per candidate, with retakes and attempt history */
+.xm-retaken{font-weight:700}
+.xm-subs tr.has-history td{border-bottom:0}
+.xm-hist-row td{padding-top:0}
+.xm-history{margin:0 0 6px;font-size:.86rem}
+.xm-history summary{cursor:pointer;color:#c2410c;font-weight:600;padding:4px 0}
+.xm-history ol{margin:6px 0 0;padding-left:20px;display:grid;gap:6px}
+.xm-history li{line-height:1.6}
+.xm-history li.is-counted{font-weight:500}
+@media (max-width:760px){.xm-hist-row td{display:block;padding:0 12px 10px}.xm-hist-row td::before{content:none!important}}
+.xm-cell{min-width:0}
+@media (max-width:760px){.xm-subs td[data-l] .xm-cell{flex:1 1 auto;text-align:right}.xm-subs td[data-l]::before{flex:0 0 32%}}
+.xm-hist-row td,.xm-history{text-align:left!important}

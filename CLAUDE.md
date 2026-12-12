@@ -10,7 +10,7 @@ AH Consult Ltd combines a professional-services website with a distinct Student 
 - A corporate public website for architecture, construction, interior design and consultancy.
 - A separate public Student Hub for course discovery, training applications, student access and staff access.
 - A governed Supabase platform for admissions, payments, academic records, student documents, role-based administration and a read-only Google Sheets reporting mirror.
-- Twenty-six Supabase Edge Functions and eighty-three ordered database migrations.
+- Twenty-six Supabase Edge Functions and eighty-four ordered database migrations.
 - Unit, browser, SQL, security-posture and load-test starter coverage, with CI checks for secrets, static quality, Deno functions, SQL migrations and vendored assets.
 
 ## Repository guide

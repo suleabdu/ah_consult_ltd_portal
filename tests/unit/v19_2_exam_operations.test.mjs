@@ -152,8 +152,49 @@ console.log('v19.2 exam operations: all checks passed');
   const m83 = read('supabase/migrations/083_exam_admin_time_extension.sql');
   assert.match(m83, /Only an administrator can extend exam time/); assert.match(m83, /portal_exam_time_extended/);
   const pages = fsm.readdirSync(new URL('../../frontend/', import.meta.url)).filter(f => f.endsWith('.html'));
-  for (const f of pages) { const h = read('frontend/' + f); assert.ok(h.includes('id="ahLoader"') && h.includes('dashboard-loader.js?v=2') && h.includes('dashboard-loader.css?v=2'), f + ' has the loading screen'); }
+  for (const f of pages) { const h = read('frontend/' + f); assert.ok(h.includes('id="ahLoader"') && h.includes('dashboard-loader.js?v=3') && h.includes('dashboard-loader.css?v=3'), f + ' has the loading screen'); }
   assert.match(read('frontend/exams.html'), /data-kind="page" data-ready="#exRoot"/);
   for (const f of ['admin-dashboard.html', 'tutor.html', 'portal.html', 'hr-dashboard.html', 'exams.html']) assert.ok(read('frontend/' + f).includes('js/ah-refresh.js'), f + ' loads ah-refresh.js');
   console.log('v19.2 refresh, loader and admin controls: all checks passed');
 }
+
+// ---- published exams are administrator-only; sign-in details include exam times ----
+{
+  const fsm = await import('node:fs');
+  const read = f => fsm.readFileSync(new URL('../../' + f, import.meta.url), 'utf8');
+  const m84 = read('supabase/migrations/084_published_exams_admin_only.sql');
+  assert.match(m84, /Only an administrator can change its settings now/);
+  assert.match(m84, /create trigger portal_exam_candidates_published/); assert.match(m84, /create trigger portal_exam_questions_published/);
+  assert.match(m84, /create trigger portal_exams_published_delete/);
+  const xm = read('frontend/js/exam-manager.js');
+  assert.match(xm, /function adminOnly\(\) \{ return !isAdmin && current && current.status !== "draft"; \}/);
+  assert.match(xm, /t\[0\] !== "details" && t\[0\] !== "candidates"/, 'tutors lose Details and Candidates after publishing');
+  assert.match(xm, /contact an administrator/);
+  assert.match(xm, /function signInText\(\)/); assert.match(xm, /"\\nStarts: "/); assert.match(xm, /Finishes \(closing time\)/);
+  console.log('v19.2 published-exam lock and sign-in times: all checks passed');
+}
+
+// ---- one submission record per candidate; retakes stated and kept as history ----
+{
+  const fsm = await import('node:fs');
+  const xm = fsm.readFileSync(new URL('../../frontend/js/exam-manager.js', import.meta.url), 'utf8');
+  assert.match(xm, /function records\(\)/); assert.match(xm, /function countedAttempt\(list\)/);
+  assert.match(xm, /Retaken ' \+ r\.retakes \+ " time"/, 'the record states how many times it was retaken');
+  assert.match(xm, /Attempt history · /); assert.match(xm, /"Retaken \(times\)", "Counted attempt"/, 'CSV is one row per candidate');
+  const ex = fsm.readFileSync(new URL('../../frontend/js/pages/exams.js', import.meta.url), 'utf8');
+  assert.match(ex, /Retaken ' \+ \(used - 1\)/);
+  console.log('v19.2 single submission record with retakes: all checks passed');
+}
+
+// ---- tab loading card for dashboard tabs that load on switching ----
+{
+  const fsm = await import('node:fs');
+  const dl = fsm.readFileSync(new URL('../../frontend/js/dashboard-loader.js', import.meta.url), 'utf8');
+  assert.match(dl, /window\.AHTabLoader = \{ show: show, hide: hide \}/);
+  assert.match(dl, /#nav \[data-v\], \[data-go\], \.xm-tabs \[role=tab\]/, 'every dashboard side navigation and exam manager tab');
+  assert.match(dl, /setTimeout\(hide, 8000\)/, 'never stays more than 8 seconds');
+  const css = fsm.readFileSync(new URL('../../frontend/css/dashboard-loader.css', import.meta.url), 'utf8');
+  assert.match(css, /\.ah-tabload\{/);
+  console.log('v19.2 tab loading card: all checks passed');
+}
+
