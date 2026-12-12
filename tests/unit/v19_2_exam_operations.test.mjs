@@ -152,7 +152,7 @@ console.log('v19.2 exam operations: all checks passed');
   const m83 = read('supabase/migrations/083_exam_admin_time_extension.sql');
   assert.match(m83, /Only an administrator can extend exam time/); assert.match(m83, /portal_exam_time_extended/);
   const pages = fsm.readdirSync(new URL('../../frontend/', import.meta.url)).filter(f => f.endsWith('.html'));
-  for (const f of pages) { const h = read('frontend/' + f); assert.ok(h.includes('id="ahLoader"') && h.includes('dashboard-loader.js?v=3') && h.includes('dashboard-loader.css?v=3'), f + ' has the loading screen'); }
+  for (const f of pages) { const h = read('frontend/' + f); assert.ok(h.includes('id="ahLoader"') && h.includes('dashboard-loader.js?v=4') && h.includes('dashboard-loader.css?v=4'), f + ' has the loading screen'); }
   assert.match(read('frontend/exams.html'), /data-kind="page" data-ready="#exRoot"/);
   for (const f of ['admin-dashboard.html', 'tutor.html', 'portal.html', 'hr-dashboard.html', 'exams.html']) assert.ok(read('frontend/' + f).includes('js/ah-refresh.js'), f + ' loads ah-refresh.js');
   console.log('v19.2 refresh, loader and admin controls: all checks passed');
@@ -186,15 +186,19 @@ console.log('v19.2 exam operations: all checks passed');
   console.log('v19.2 single submission record with retakes: all checks passed');
 }
 
-// ---- tab loading card for dashboard tabs that load on switching ----
+// ---- fast, offline-safe dashboard tabs (no tab loading card) ----
 {
   const fsm = await import('node:fs');
-  const dl = fsm.readFileSync(new URL('../../frontend/js/dashboard-loader.js', import.meta.url), 'utf8');
-  assert.match(dl, /window\.AHTabLoader = \{ show: show, hide: hide \}/);
-  assert.match(dl, /#nav \[data-v\], \[data-go\], \.xm-tabs \[role=tab\]/, 'every dashboard side navigation and exam manager tab');
-  assert.match(dl, /setTimeout\(hide, 8000\)/, 'never stays more than 8 seconds');
-  const css = fsm.readFileSync(new URL('../../frontend/css/dashboard-loader.css', import.meta.url), 'utf8');
-  assert.match(css, /\.ah-tabload\{/);
-  console.log('v19.2 tab loading card: all checks passed');
+  const read = f => fsm.readFileSync(new URL('../../' + f, import.meta.url), 'utf8');
+  assert.ok(!/AHTabLoader|ah-tabload/.test(read('frontend/js/dashboard-loader.js') + read('frontend/css/dashboard-loader.css')), 'the tab loading card is removed');
+  const oc = read('frontend/js/offline-cache.js');
+  assert.match(oc, /if \(method === "GET"\)/); assert.match(oc, /READS\.indexOf\(m\[1\]\) >= 0/, 'only reads and read-only functions use the saved copy');
+  assert.ok(!/portal_exam_grade|tutor_save_result|admin_set_/.test(oc.split('var PREFIX')[0]), 'no write function is treated as a read');
+  assert.match(oc, /auth\\\/v1\\\/logout/, 'cleared on sign-out'); assert.match(oc, /sessionStorage/);
+  for (const f of ['admin-dashboard.html', 'tutor.html', 'portal.html', 'hr-dashboard.html']) {
+    const h = read('frontend/' + f); assert.ok(h.indexOf('js/offline-cache.js') > h.indexOf('vendor/supabase.min.js') && h.indexOf('js/offline-cache.js') < h.indexOf('js/config.js'), f + ' loads offline-cache.js before the client');
+  }
+  assert.match(read('frontend/js/exam-manager.js'), /var MEMO = \{\}/);
+  console.log('v19.2 offline-safe dashboard tabs: all checks passed');
 }
 

@@ -89,19 +89,26 @@
       }).join("");
   }
 
+  // Last calendar drawn, per role, so reopening the Calendar tab shows it at once and refreshes
+  // quietly (also when the connection has dropped).
+  var LAST = {};
   function view(o) {
     var root = o.root, sb = o.sb, toast = o.toast || function (m) { alert(m); }, role = o.role || "staff";
     var cals = [], periods = [], sel = null, intakes = [];
+    var lastKey = role + "|" + (o.canEdit ? 1 : 0);
     function refresh() {
-      root.innerHTML = '<p class="sub">Loading the academic calendar…</p>';
+      var shown = !o.canEdit && LAST[lastKey];
+      if (shown) root.innerHTML = LAST[lastKey]; else if (!root.querySelector(".cal-panel")) root.innerHTML = '<p class="sub">Loading the academic calendar…</p>';
       var tasks = [load(sb)];
       if (o.canEdit) tasks.push(sb.from("academic_calendars").select("*").order("starts_on", { ascending: false }), sb.from("intakes").select("id,label").order("year", { ascending: false }).limit(60));
       Promise.all(tasks).then(function (r) {
         var pub = r[0];
         if (o.canEdit) { cals = (r[1].data || []); intakes = (r[2] && r[2].data) || []; }
-        root.innerHTML = '<div class="panel cal-panel">' + timeline(pub, role) + "</div>" + (o.canEdit ? editor() : "");
+        var html = '<div class="panel cal-panel">' + timeline(pub, role) + "</div>" + (o.canEdit ? editor() : "");
+        if (!o.canEdit) { LAST[lastKey] = html; if (shown === html) return; }
+        root.innerHTML = html;
         if (o.canEdit) wire();
-      }).catch(function (e) { root.innerHTML = '<div class="notice e">The academic calendar could not be loaded: ' + esc(e.message || e) + "</div>"; });
+      }).catch(function (e) { if (shown) return; root.innerHTML = '<div class="notice e">The academic calendar could not be loaded: ' + esc(e.message || e) + "</div>"; });
     }
     function editor() {
       return '<div class="panel"><div class="cal-ed-head"><h3>Manage calendars</h3><button class="btn s" type="button" data-cal="new">New calendar</button></div>' +

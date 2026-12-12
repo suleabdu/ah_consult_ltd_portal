@@ -46,6 +46,9 @@
       return { line: n + 2, problem: problem, row: { kind: kind, prompt: prompt, options: choice ? options : [], correct: correct, marks: marks, required: ["yes", "y", "true", "1"].indexOf(req) >= 0 } };
     });
   }
+  // Last exam list per signed-in person and role, so reopening the Exam Portal tab shows it at
+  // once and refreshes quietly (no "Loading exams…" on every tab switch).
+  var MEMO = {};
   function mount(o) {
     var root = o.root, mountId = String(Date.now()) + Math.random(), sb = o.sb, toast = o.toast || function (m) { window.alert(m); }, mode = o.mode || "tutor";
     var esc = o.esc || function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
@@ -77,9 +80,10 @@
       }
       return h;
     };
-    var intakes = [], curIntake = null;
+    var intakes = (MEMO[(o.userId || "") + "|" + (o.mode || "tutor") + "|" + (o.isAdmin ? 1 : 0)] || {}).intakes || [], curIntake = (MEMO[(o.userId || "") + "|" + (o.mode || "tutor") + "|" + (o.isAdmin ? 1 : 0)] || {}).curIntake || null;
     var iname = function (id) { var i = intakes.find(function (x) { return x.id === id; }); return i ? i.label : ""; };
-    var exams = [], counts = {}, stats = null, filt = { course: "", cat: "" }, current = null, tab = "details", Q = [], CAND = [], ATT = [], CROSTER = null;
+    var memoKey = (o.userId || "") + "|" + (o.mode || "tutor") + "|" + (o.isAdmin ? 1 : 0), memo = MEMO[memoKey] || {};
+    var exams = memo.exams || [], counts = memo.counts || {}, stats = memo.stats || null, filt = { course: "", cat: "" }, current = null, tab = "details", Q = [], CAND = [], ATT = [], CROSTER = null;
     var userId = o.userId || null;
     var portalUrl = location.origin + "/exams";
 
@@ -101,6 +105,8 @@
       }
       var beforeList = fp([exams, stats]);
       var r = await sb.from("portal_exams").select("*").order("created_at", { ascending: false });
+      if (r.error && (quiet === true || exams.length)) return;  // keep what is on screen; the next refresh tries again
+      if (r.error && (navigator.onLine === false || /fetch|network/i.test(r.error.message || ""))) { root.innerHTML = '<div class="notice w">You are offline and the exams have not been opened in this tab yet. They will appear when the connection returns.</div>'; return; }
       if (r.error) { root.innerHTML = '<div class="notice e">The Exam Portal is not available yet. Apply database migration 075 and refresh. (' + esc(r.error.message) + ")</div>"; return; }
       exams = r.data || []; counts = {}; stats = null; listShown = true;
       // Intakes for the exam form. The current intake is the default for new exams (migration 081).
@@ -116,6 +122,7 @@
         stats = a.data.exams;
         stats.forEach(function (x) { counts[x.id] = { cand: x.candidates, started: x.started, sub: x.submitted, mark: x.to_mark, x: x }; });
       }
+      MEMO[memoKey] = { exams: exams, counts: counts, stats: stats, intakes: intakes, curIntake: curIntake };
       if (quiet === true) { if (screen !== "list" || fp([exams, stats]) === beforeList) return; return keep(renderList); }
       renderList();
     }
