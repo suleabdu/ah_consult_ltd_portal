@@ -210,3 +210,82 @@ html[data-ah-theme="dark"] .ex-page .ex-main .btn.g{background:transparent!impor
 html[data-ah-theme="dark"] .ex-allow{background:#052e16;border-color:#166534}html[data-ah-theme="dark"] .ex-flag{background:#450a0a;border-color:#991b1b}html[data-ah-theme="dark"] .ex-allow h4,html[data-ah-theme="dark"] .ex-flag h4,html[data-ah-theme="dark"] .ex-flag-marks{color:inherit}
 .ex-submit-box{margin:6px 0 10px}.ex-submit-box p{margin:0;font-size:.92rem}
 .ex-submit-warn .row{justify-content:flex-end}
+
+/* ---------- signed-in layout (V19.2): candidate panel 1/3, work area 2/3 ---------- */
+body.ex-signed .ex-main{max-width:1280px}
+.ex-frame{display:grid;grid-template-columns:minmax(250px,1fr) minmax(0,2fr);gap:22px;align-items:start}
+.ex-side{position:sticky;top:16px;display:flex;flex-direction:column;gap:14px;margin:0;padding:18px!important;max-height:calc(100vh - 32px);overflow:auto}
+.ex-work{min-width:0}
+.ex-work .ex-head{margin-bottom:12px}
+.ex-cand{display:flex;flex-direction:column;gap:3px;min-width:0}
+.ex-cand-label{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#6b7280}
+.ex-cand-name{font-size:1.12rem;line-height:1.3;overflow-wrap:anywhere}
+.ex-cand-line{font-size:.88rem;color:#4b5563;overflow-wrap:anywhere}
+.ex-side-sum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0}
+.ex-side-sum div{border:1px solid var(--xb-line,#e4e4e7);border-radius:4px;padding:8px;text-align:center;background:#fafaf9}
+.ex-side-sum dt{font-size:11px;color:#6b7280;line-height:1.2}.ex-side-sum dd{margin:2px 0 0;font:800 1.2rem/1 var(--xb-head,inherit)}
+.ex-side-note{padding:10px 12px;border-radius:4px;background:#eff6ff;border:1px solid #bfdbfe;font-size:.88rem;line-height:1.45}
+.ex-side-note .btn{margin-top:8px}
+.ex-side-actions{display:flex;flex-wrap:wrap;gap:8px}.ex-side-actions .btn{flex:1 1 auto}
+.ex-page .ex-main .ex-logout{width:100%;justify-content:center;margin-top:auto;border-color:#b91c1c!important;color:#b91c1c!important}
+.ex-page .ex-main .ex-logout:hover{background:#b91c1c!important;color:#fff!important}
+/* the board: available now, upcoming, completed */
+.ex-group{margin:0 0 22px}
+.ex-group h2{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:1.05rem}
+.ex-count{display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 7px;border-radius:999px;background:#e7e5e4;font-size:12px}
+.ex-group.is-now .ex-count{background:#dcfce7;color:#166534}.ex-group.is-soon .ex-count{background:#fef3c7;color:#92400e}
+.ex-empty{margin:0;padding:12px 14px;border:1px dashed var(--xb-line,#e4e4e7);border-radius:4px;background:#fff}
+.ex-card h3{margin:0;font-size:1.1rem}
+.ex-card.is-soon,.ex-card.is-closed{opacity:.92}
+.ex-retake-note{margin:10px 0;padding:10px 12px;border-radius:4px;background:#fff7ed;border:1px solid #fdba74;color:#7c2d12;font-size:.9rem;line-height:1.5}
+.ex-actions .btn:disabled{opacity:.7;cursor:not-allowed}
+/* while sitting an exam */
+.ex-side-exam{display:flex;flex-direction:column;gap:2px;min-width:0}
+.ex-side-title{font-size:1.05rem;line-height:1.3;overflow-wrap:anywhere}
+.ex-side-clock{display:flex;align-items:center;gap:10px}
+.ex-side-clock .ex-timer{flex:1 1 auto;font-size:26px;padding:10px 12px}
+.ex-side-clock .btn{flex:0 0 auto}
+.ex-side-status{display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-height:18px}
+.ex-side-more{border-top:1px solid var(--xb-line,#e4e4e7);padding-top:10px}
+.ex-side-more summary{cursor:pointer;font-weight:700;font-size:.9rem;list-style:revert}
+.ex-side-more[open] summary{margin-bottom:10px}
+.ex-side-more .ex-cand{margin-bottom:12px}
+.ex-side .ex-nav{position:static;flex-direction:row;flex-wrap:wrap;max-height:none;overflow:visible;margin-top:6px;gap:6px}
+.ex-side .ex-nav a{width:38px;height:38px}
+.ex-frame[data-view="paper"] .ex-sheet{min-width:0}
+body.ex-sitting .ex-side{top:12px;max-height:calc(100vh - 24px)}
+@media (min-width:901px){.ex-side-more summary{display:none}}
+@media (max-width:900px){
+  .ex-frame{grid-template-columns:1fr;gap:14px}
+  .ex-side{position:static;max-height:none}
+  .ex-side-sum dd{font-size:1.05rem}
+  /* sitting on a phone or tablet: the panel stays pinned with the title, timer, Submit and Log out */
+  .ex-frame[data-view="paper"] .ex-side{position:sticky;top:0;z-index:30;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 10px;padding:10px 12px!important;border-radius:0 0 6px 6px!important;box-shadow:0 8px 18px rgba(0,0,0,.08)!important;max-height:70vh}
+  .ex-frame[data-view="paper"] .ex-side-exam{grid-column:1/-1}
+  .ex-frame[data-view="paper"] .ex-side-exam .ex-cand-label{display:none}
+  .ex-frame[data-view="paper"] .ex-side-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ex-frame[data-view="paper"] .ex-side-clock{grid-column:1/-1}
+  .ex-frame[data-view="paper"] .ex-side-clock .ex-timer{font-size:22px;padding:8px 10px}
+  .ex-frame[data-view="paper"] .ex-side-status{grid-column:1/2}
+  .ex-frame[data-view="paper"] .ex-side-more{grid-column:1/-1;order:5}
+  .ex-frame[data-view="paper"] .ex-logout{grid-column:2/3;grid-row:3;width:auto;margin:0;padding:.55rem .8rem!important}
+  .ex-frame[data-view="paper"] .ex-q{scroll-margin-top:190px}
+}
+@media (max-width:420px){.ex-side-clock .btn{padding:.7rem .7rem!important}.ex-side-sum{gap:6px}}
+html[data-ah-theme="dark"] .ex-side-sum div,html[data-ah-theme="dark"] .ex-empty{background:#171a21;border-color:#2c313c}
+html[data-ah-theme="dark"] .ex-retake-note{background:#2a1f17;border-color:#7c4a1e;color:#fed7aa}
+html[data-ah-theme="dark"] .ex-side-note{background:#172033;border-color:#1e3a8a}
+html[data-ah-theme="dark"] .ex-cand-line{color:#cbd5e1}
+@media print{.ex-side{display:none!important}.ex-frame{display:block}}
+
+/* ---------- simple header on the Exam Portal: brand and a Menu button at every width ---------- */
+body.ex-page .site-header #exWho,body.ex-page .site-header #so{display:none!important}
+body.ex-page .site-header .bar{position:relative}
+body.ex-page .site-header .menu-btn{display:inline-flex;align-items:center;justify-content:center;flex:none;min-width:84px;margin-left:auto}
+body.ex-page .site-header .menu{display:none;position:absolute;left:auto;right:0;top:100%;width:min(340px,100vw);flex-direction:column;align-items:stretch;background:#fff;border:1px solid var(--ph-line,#e4e4e7);border-top:0;padding:.5rem 1.25rem 1.25rem;gap:.5rem;box-shadow:0 14px 24px rgba(0,0,0,.1);max-height:calc(100vh - 80px);overflow-y:auto;z-index:50}
+body.ex-page .site-header .menu.open{display:flex}
+body.ex-page .site-header .links,body.ex-page .site-header .acct{flex-direction:column;align-items:stretch;gap:0;margin:0}
+body.ex-page .site-header .links a,body.ex-page .site-header .acct a:not(.btn){display:block;text-align:left;padding:.85rem 0;border-bottom:1px solid var(--ph-line,#e4e4e7);font-size:.8125rem}
+body.ex-page .site-header .acct .btn{margin-top:.75rem;text-align:center}
+@media (max-width:600px){body.ex-page .site-header .menu{left:0;width:auto}}
+html[data-ah-theme="dark"] body.ex-page .site-header .menu{background:#11141a}

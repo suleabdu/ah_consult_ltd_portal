@@ -34,6 +34,7 @@ const MIME: Record<string, string> = {
 const MESSAGES: Record<string, [string, number]> = {
   EXAM_NOT_ALLOWED: ["Those details do not match a candidate for this exam.", 403],
   EXAM_NOT_OPEN: ["This exam has not opened yet. Please come back at the opening time.", 409],
+  EXAM_ANOTHER_IN_PROGRESS: ["You are already sitting another exam. Submit it (or let its time end) before you start this one.", 409],
   EXAM_CLOSED: ["This exam is closed.", 409],
   EXAM_ALREADY_SUBMITTED: ["You have already submitted this exam.", 409],
   SESSION_ENDED: ["Your exam session has ended. Sign in again to see your status.", 409],

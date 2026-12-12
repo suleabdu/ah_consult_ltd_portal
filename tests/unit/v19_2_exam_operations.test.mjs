@@ -76,7 +76,7 @@ assert.match(xm, /URL\.createObjectURL/, 'documents are previewed from a local c
 
 // ---------- candidate page and proctoring ----------
 const ex = read('frontend/js/pages/exams.js');
-assert.match(ex, /Start retake \(attempt/);
+assert.match(ex, /Retake exam \(attempt/);
 assert.match(ex, /function historyHtml/);
 assert.match(ex, /e\.code === "ANSWERS_REQUIRED"/);
 assert.match(ex, /paper\.document_missing_before/);
@@ -203,5 +203,22 @@ console.log('v19.2 exam operations: all checks passed');
   assert.match(oc, /if \(episode \|\| notice/, 'shown once per connection problem, not on every tab switch');
   assert.match(read('frontend/css/dashboard-loader.css'), /\.ah-offline-note\{position:fixed;right:16px;bottom:16px/, 'bottom right');
   console.log('v19.2 offline-safe dashboard tabs: all checks passed');
+}
+
+// ---- exam portal: one sign-in, 1/3 candidate panel + 2/3 work area, own exams, one at a time ----
+{
+  const fsm = await import('node:fs');
+  const read = f => fsm.readFileSync(new URL('../../' + f, import.meta.url), 'utf8');
+  const ex = read('frontend/js/pages/exams.js'), css = read('frontend/css/exams.css');
+  assert.ok(!/data-mode=/.test(ex), 'no separate "Sit an exam" / "Check results" tabs');
+  assert.match(ex, /Enter your details/); assert.match(ex, /function loadBoth\(\)/, 'sign-in loads exams and results together');
+  assert.match(ex, /function frame\(view, sideHtml, mainHtml\)/); assert.match(ex, /data-logout>Log out<\/button>/);
+  assert.match(ex, /group\("Available now"/); assert.match(ex, /group\("Upcoming"/); assert.match(ex, /Finish your current exam first/);
+  assert.match(ex, /Retake available\./);
+  assert.match(css, /\.ex-frame\{display:grid;grid-template-columns:minmax\(250px,1fr\) minmax\(0,2fr\)/, 'panel 1/3, work area 2/3');
+  assert.match(css, /body\.ex-page \.site-header \.menu-btn\{display:inline-flex/, 'simple header with a Menu button');
+  const m85 = read('supabase/migrations/085_exam_one_at_a_time.sql');
+  assert.match(m85, /EXAM_ANOTHER_IN_PROGRESS/); assert.match(read('supabase/functions/exam-portal/index.ts'), /EXAM_ANOTHER_IN_PROGRESS/);
+  console.log('v19.2 exam portal layout, single sign-in and one exam at a time: all checks passed');
 }
 

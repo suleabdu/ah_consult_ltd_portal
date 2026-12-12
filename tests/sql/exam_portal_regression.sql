@@ -325,6 +325,40 @@ reset role; select set_config('request.jwt.claim.sub','',true) \g /dev/null
 insert into r select 'status reports AI as on once configured', (public.ai_suggest_status()->>'enabled')::boolean;
 insert into r select 'runtime reads the key from the vault', public.ai_assist_runtime()->>'api_key' = 'sk-test-123456789';
 
+-- ---------- own exams only; one exam at a time (migration 085) ----------
+reset role; select set_config('request.jwt.claim.sub','',true) \g /dev/null
+insert into public.portal_exams(id, title, duration_minutes, created_by) values
+  ('00000000-0000-0000-0000-00000000aa01', 'Parallel A', 30, '00000000-0000-0000-0000-0000000000e1'),
+  ('00000000-0000-0000-0000-00000000aa02', 'Parallel B', 30, '00000000-0000-0000-0000-0000000000e1'),
+  ('00000000-0000-0000-0000-00000000aa03', 'Registered under another ID', 30, '00000000-0000-0000-0000-0000000000e1');
+insert into public.portal_exam_questions(exam_id, kind, prompt, marks)
+  select id, 'essay', 'Describe your approach.', 5 from public.portal_exams where id::text like '00000000-0000-0000-0000-00000000aa0%';
+insert into public.portal_exam_candidates(exam_id, full_name, email, candidate_ref) values
+  ('00000000-0000-0000-0000-00000000aa01', 'Twin Exams', 'twin@example.test', 'AHS-TWIN'),
+  ('00000000-0000-0000-0000-00000000aa02', 'Twin Exams', 'twin@example.test', 'AHS-TWIN'),
+  ('00000000-0000-0000-0000-00000000aa03', 'Twin Exams', 'twin@example.test', 'AHS-ALT');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000e4',true) \g /dev/null
+select public.portal_exam_set_status(id, 'published') from public.portal_exams where id::text like '00000000-0000-0000-0000-00000000aa0%' \g /dev/null
+reset role; select set_config('request.jwt.claim.sub','',true) \g /dev/null
+do $$ declare x jsonb; begin
+  x := public.portal_exam_candidate_exams('twin@example.test', 'AHS-TWIN');
+  insert into r values ('sign-in shows every exam registered to that email and ID', jsonb_array_length(x->'exams') = 2);
+  insert into r values ('sign-in never shows an exam registered under a different ID', not exists (select 1 from jsonb_array_elements(x->'exams') e where e->>'title' = 'Registered under another ID'));
+  begin perform public.portal_exam_start('twin@example.test', 'AHS-TWIN', '00000000-0000-0000-0000-00000000aa03', repeat('c', 64), null, 'test');
+    insert into r values ('an exam registered under another ID cannot be started', false);
+  exception when others then insert into r values ('an exam registered under another ID cannot be started', sqlerrm like '%EXAM_NOT_ALLOWED%'); end;
+  perform public.portal_exam_start('twin@example.test', 'AHS-TWIN', '00000000-0000-0000-0000-00000000aa01', repeat('a', 64), null, 'test');
+  begin perform public.portal_exam_start('twin@example.test', 'AHS-TWIN', '00000000-0000-0000-0000-00000000aa02', repeat('b', 64), null, 'test');
+    insert into r values ('a second exam cannot start while one is running', false);
+  exception when others then insert into r values ('a second exam cannot start while one is running', sqlerrm like '%EXAM_ANOTHER_IN_PROGRESS%'); end;
+  x := public.portal_exam_start('twin@example.test', 'AHS-TWIN', '00000000-0000-0000-0000-00000000aa01', repeat('d', 64), null, 'test');
+  insert into r values ('the running exam can still be resumed', (x->>'resumed')::boolean is true);
+  update public.portal_exam_attempts set status = 'submitted', submitted_at = now() where exam_id = '00000000-0000-0000-0000-00000000aa01';
+  perform public.portal_exam_start('twin@example.test', 'AHS-TWIN', '00000000-0000-0000-0000-00000000aa02', repeat('e', 64), null, 'test');
+  insert into r values ('the next exam starts once the first is submitted', exists (select 1 from public.portal_exam_attempts where exam_id = '00000000-0000-0000-0000-00000000aa02' and status = 'in_progress'));
+end $$;
+
 -- ---------- published exams are administrator-only (migration 084) ----------
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000e1',true) \g /dev/null
