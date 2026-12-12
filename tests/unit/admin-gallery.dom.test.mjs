@@ -84,6 +84,23 @@ const fire = (w, el, type = 'change') => el.dispatchEvent(new w.Event(type, { bu
   d.getElementById('galPubNow').checked = true; const input2 = d.getElementById('galAdd'); Object.defineProperty(input2, 'files', { value: [{ name: 'three.jpg' }], configurable: true }); fire(w, input2); await tick(60);   // list re-rendered: use the fresh control
   ok('"Publish immediately" publishes the upload', t.log.filter((l) => l[0] === 'insert').pop()[1].status === 'published');
 }
+{ // upload destinations and the one-click fix for live photos on no page
+  const t = setup(base); await t.start(); const { d, w } = t;
+  const input = d.getElementById('galAdd'); Object.defineProperty(input, 'files', { value: [{ name: 'one.jpg' }], configurable: true }); fire(w, input); await tick(60);
+  ok('uploads go to the Student Hub and homepage by default, so published photos are visible', t.log.filter((l) => l[0] === 'insert').pop()[1].display_locations.join(',') === 'student_hub,homepage');
+  const home = d.querySelector('[data-up-location=homepage]'); home.checked = false; fire(w, home);
+  const cat = d.getElementById('galUpCat'); cat.value = 'events'; fire(w, cat);
+  const input2 = d.getElementById('galAdd'); Object.defineProperty(input2, 'files', { value: [{ name: 'two.jpg' }], configurable: true }); fire(w, input2); await tick(60);
+  const last = t.log.filter((l) => l[0] === 'insert').pop()[1];
+  ok('chosen pages and category apply to new uploads', last.display_locations.join(',') === 'student_hub' && last.category === 'events');
+}
+{
+  const t = setup(base.map((r) => r.id === 'a' ? { ...r, display_locations: [] } : r)); await t.start(); const { d } = t;
+  ok('live photos on no page are flagged', /1 live photo is not shown on any page/.test(d.getElementById('galMgr').textContent));
+  d.querySelector('[data-fix=nowhere]').click(); await tick(60);
+  ok('one click shows them on the Student Hub and homepage', t.db.find((x) => x.id === 'a').display_locations.join(',') === 'student_hub,homepage');
+  ok('the warning disappears once fixed', !/not shown on any page/.test(d.getElementById('galMgr').textContent));
+}
 { // security: server refuses (RLS) -> admin sees the real message, UI stays consistent
   const t = setup(base, { denyWrites: true }); await t.start(); const { d, w } = t;
   const sel = cards(d)[1].querySelector('[data-f=status]'); sel.value = 'published'; fire(w, sel); await tick(40);

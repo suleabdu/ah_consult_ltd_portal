@@ -142,6 +142,8 @@ const $ = (d, s) => d.querySelector(s), $$ = (d, s) => [...d.querySelectorAll(s)
   await tick();
   ok('gallery: requests only status=eq.published', calls.some((c) => c.url.includes('gallery_items') && c.url.includes('status=eq.published')));
   ok('gallery: at most seven image nodes (five visible plus two buffered)', $$(d, '#gal-grid .gal-item').length <= 7 && $$(d, '#gal-grid .gal-item').length >= 5);
+  // New cards slide into their slot on the next animation frame (requestAnimationFrame).
+  await tick(80);
   ok('gallery: one sharp center and four soft neighbouring positions', $$(d, '#gal-grid .gal-item[data-offset="0"]').length === 1 && [-2,-1,1,2].every((n) => !!$(d, '#gal-grid .gal-item[data-offset="' + n + '"]')));
   ok('gallery: category tabs built from published photos', $$(d, '#gal-tabs .gal-tab').map((b) => b.textContent).join('|') === 'All|Training|Graduation|Events');
   ok('gallery: images lazy-load with explicit size', $$(d, '#gal-grid img').every((i) => i.getAttribute('loading') === 'lazy' && i.getAttribute('width') && i.getAttribute('height')));

@@ -369,7 +369,7 @@ async function start(){
     b.disabled=false;if(r.error)return toast(r.error.message,1);toast('Course '+action+' successful.');await load();render(true);
   });
  }
- V.media=()=>`<h1>Homepage gallery</h1><p class="sub">Photo editors can choose where each published image appears, as well as categorize, reorder, archive and remove it. Existing branding settings remain administrator-only.</p><div class="panel"><div id="galMgr"><p class="sub">Loading gallery…</p></div></div>`;
+ V.media=()=>`<h1>Gallery</h1><p class="sub">Upload photos, choose the pages they appear on, and make them live. A photo is shown to visitors only when it is <b>Live</b> and at least one page is ticked.</p><div class="panel"><div id="galMgr"><p class="sub">Loading gallery…</p></div></div>`;
  /* ======== Website & branding ======== */
  const SLOTS=[['hero','AH Consult corporate hero','Featured corporate photograph'],['auth','Apply / login side photo','Photo beside the sign-in forms'],['training','Student Hub landing-page hero','Student training photograph'],['materials','Materials hub card',''],['printing3d','3D printing & modelling card',''],['svc_real_estate','Service: Real estate',''],['svc_design','Service: Architectural design',''],['svc_construction','Service: Building construction',''],['svc_interior','Service: Interior design',''],['svc_consultancy','Service: Consultancy',''],['svc_general','Service: General services','']];
  const FONTS=['Montserrat','Roboto','Open Sans','Poppins','Lato','Inter','Nunito','Raleway','Playfair Display','Merriweather','Source Sans 3'];
@@ -426,8 +426,8 @@ async function start(){
  async function galleryManager(M){
   const box=M.querySelector('#galMgr');if(!box)return;
   const LOCATIONS=[['homepage','Homepage'],['student_hub','Student Hub'],['recruitment','Careers page'],['services','Service pages']];
-  const CATS=[['training','Training'],['projects','Projects'],['graduation','Graduation'],['events','Events'],['other','Other']],STAT=[['draft','Draft (hidden)'],['published','Published'],['archived','Archived']];
-  let items=[],flt='all';
+  const CATS=[['training','Training'],['projects','Projects'],['graduation','Graduation'],['events','Events'],['other','Other']],STAT=[['draft','Draft (hidden)'],['published','Live (published)'],['archived','Archived']];
+  let items=[],flt='all',upLoc=['student_hub','homepage'],upCat='other',upPub=false;
   const th=u=>u?`<img src="${esc(u)}" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover" onerror="this.style.display='none'">`:'';
   const opts=(list,v)=>list.map(([k,l])=>`<option value="${k}" ${k===v?'selected':''}>${l}</option>`).join('');
   const shown=()=>items.filter(x=>flt==='all'||x.status===flt);
@@ -439,46 +439,61 @@ async function start(){
    const seen=new Set();if(items.some(x=>seen.size===seen.add(x.sort_order).size)){for(let i=0;i<items.length;i++){items[i].sort_order=(i+1)*10;await sb.from('gallery_items').update({sort_order:items[i].sort_order}).eq('id',items[i].id)}}   // make order unambiguous once
    draw();
   };
-  const card=(x,i,list)=>`<div class="panel" style="margin:0;display:flex;flex-wrap:wrap;gap:12px;min-width:0" data-id="${x.id}">
-    <div style="width:110px;height:110px;flex:0 0 110px;border-radius:8px;overflow:hidden;background:#f3f4f6">${th(x.image_url)}</div>
-    <div style="display:grid;gap:6px;flex:1 1 220px;min-width:0">
-     <input class="in" data-f="caption" value="${esc(x.caption||'')}" maxlength="240" placeholder="Caption (shown to visitors)">
-     <input class="in" data-f="alt_text" value="${esc(x.alt_text||'')}" maxlength="240" placeholder="Describe the photo for screen readers (optional)">
-     <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">
-      <select class="in" data-f="category" style="width:auto" aria-label="Category">${opts(CATS,x.category)}</select>
-      <select class="in" data-f="status" style="width:auto" aria-label="Status">${opts(STAT,x.status)}</select>
-      <label style="display:flex;gap:5px;align-items:center;font-size:13px"><input type="checkbox" data-f="featured" ${x.featured?'checked':''}> Featured</label>
-      <button class="btn s g" data-act="up" ${i===0?'disabled':''} aria-label="Move earlier">↑</button><button class="btn s g" data-act="down" ${i===list.length-1?'disabled':''} aria-label="Move later">↓</button>
-      <button class="btn s r" data-act="del">Delete</button>
-     </div>
-     <fieldset style="border:1px solid #e5e7eb;border-radius:8px;padding:8px 10px;min-width:0"><legend style="font-size:13px;font-weight:700">Show this photo on</legend><div style="display:flex;flex-wrap:wrap;gap:8px 16px">${LOCATIONS.map(([value,label])=>`<label style="display:flex;align-items:center;gap:6px;font-size:13px"><input type="checkbox" data-location="${value}" ${(x.display_locations||[]).includes(value)?'checked':''}> ${label}</label>`).join('')}</div></fieldset>
-     <small style="color:#6b7280">${x.status==='published'?((x.display_locations||[]).length?'Published on selected pages':'Published, but no pages selected'):x.status==='draft'?'Hidden: not published yet':'Hidden: archived'}</small>
-    </div></div>`;
+  const where=x=>x.status!=='published'?'':(x.display_locations||[]).length?'Published on selected pages':'Published, but no pages selected';
+  const badge=x=>x.status==='published'?((x.display_locations||[]).length?'<span class="pill ok">Live</span>':'<span class="pill warn">Live, but on no page</span>'):x.status==='draft'?'<span class="pill info">Draft</span>':'<span class="pill">Archived</span>';
+  const card=(x,i,list)=>`<article class="gal-card${x.status==='published'&&!(x.display_locations||[]).length?' is-nowhere':''}" data-id="${x.id}">
+    <div class="gal-thumb">${th(x.image_url)}${badge(x)}</div>
+    <div class="gal-body">
+     <input class="in" data-f="caption" value="${esc(x.caption||'')}" maxlength="240" placeholder="Caption shown to visitors" aria-label="Caption">
+     <label class="gal-status">Status <select class="in" data-f="status" aria-label="Status">${opts(STAT,x.status)}</select></label>
+     <fieldset class="gal-where"><legend>Show on</legend>${LOCATIONS.map(([value,label])=>`<label class="gal-chip"><input type="checkbox" data-location="${value}" ${(x.display_locations||[]).includes(value)?'checked':''}> ${label}</label>`).join('')}</fieldset>
+     <small class="gal-note">${x.status==='published'?where(x):x.status==='draft'?'Hidden: not published yet':'Hidden: archived'}</small>
+     <details class="gal-more"><summary>More options</summary>
+      <input class="in" data-f="alt_text" value="${esc(x.alt_text||'')}" maxlength="240" placeholder="Describe the photo for screen readers (optional)" aria-label="Photo description">
+      <div class="gal-row"><select class="in" data-f="category" aria-label="Category">${opts(CATS,x.category)}</select>
+      <label class="gal-chip"><input type="checkbox" data-f="featured" ${x.featured?'checked':''}> Featured</label></div>
+      <div class="gal-row"><button class="btn s g" data-act="up" ${i===0?'disabled':''} aria-label="Move earlier">↑ Earlier</button><button class="btn s g" data-act="down" ${i===list.length-1?'disabled':''} aria-label="Move later">↓ Later</button><button class="btn s r" data-act="del">Delete</button></div>
+     </details>
+    </div></article>`;
   const draw=()=>{
-   const list=shown(),pub=items.filter(x=>x.status==='published').length;
-   box.innerHTML=`<div class="row" style="gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
-     <label class="btn g" style="cursor:pointer">Add photos<input type="file" id="galAdd" accept="image/*" multiple hidden></label>
-     <label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" id="galPubNow"> Publish immediately</label>
-     <select class="in" id="galFilter" style="width:auto" aria-label="Show"><option value="all">All photos</option>${opts(STAT,flt)}</select>
-     <span class="sub">${pub} published · ${items.length} total</span></div>
-    <div id="galList" style="display:grid;gap:10px">${list.map((x,i)=>card(x,i,list)).join('')||'<p class="sub">No photos here yet. Use “Add photos”.</p>'}</div>`;
+   const list=shown(),pub=items.filter(x=>x.status==='published').length,nowhere=items.filter(x=>x.status==='published'&&!(x.display_locations||[]).length);
+   const liveOn=k=>items.filter(x=>x.status==='published'&&(x.display_locations||[]).includes(k)).length;
+   box.innerHTML=`<div class="gal-upload" id="galDrop"><div><h3>Add photos</h3><p class="sub">Drag photos here or choose files. JPEG or PNG, one or many.</p>
+     <label class="btn" style="cursor:pointer">Choose photos<input type="file" id="galAdd" accept="image/*" multiple hidden></label></div>
+     <div class="gal-upload-opts"><fieldset class="gal-where"><legend>Show new photos on</legend>${LOCATIONS.map(([value,label])=>`<label class="gal-chip"><input type="checkbox" data-up-location="${value}" ${upLoc.includes(value)?'checked':''}> ${label}</label>`).join('')}</fieldset>
+     <div class="gal-row"><select class="in" id="galUpCat" aria-label="Category for new photos">${opts(CATS,upCat)}</select>
+     <label class="gal-chip"><input type="checkbox" id="galPubNow" ${upPub?'checked':''}> Publish immediately</label></div></div></div>
+    <div class="cards gal-stats">${LOCATIONS.map(([k,l])=>`<div class="card"><small>Live on ${l}</small><b>${liveOn(k)}</b>${k==='homepage'?'<span class="xm-note">The homepage shows the first 3</span>':''}</div>`).join('')}</div>
+    ${nowhere.length?`<div class="notice w gal-fix"><b>${nowhere.length} live photo${nowhere.length>1?'s are':' is'} not shown on any page.</b> Tick at least one page on each, or <button class="btn s" type="button" data-fix="nowhere">Show ${nowhere.length>1?'them':'it'} on the Student Hub and homepage</button></div>`:''}
+    <div class="gal-toolbar"><select class="in" id="galFilter" aria-label="Show"><option value="all">All photos</option>${opts(STAT,flt)}</select><span class="sub">${pub} published · ${items.length} total</span></div>
+    <div id="galList" class="gal-grid">${list.map((x,i)=>card(x,i,list)).join('')||'<p class="sub">No photos here yet. Use “Choose photos”.</p>'}</div>`;
    box.querySelector('#galFilter').value=flt;
   };
   const patch=async(id,change)=>{const r=await sb.from('gallery_items').update(change).eq('id',id).select().single();if(r.error)throw new Error(r.error.message);const i=items.findIndex(x=>x.id===id);if(i>=0)items[i]=r.data;return r.data};
+  const upFiles=async files=>{
+   if(!files||!files.length)return;
+   try{toast('Uploading…');const pub=box.querySelector('#galPubNow').checked;let n=nextOrder();
+    for(const f of files){const url=await uploadAsset('gallery',f);const r=await sb.from('gallery_items').insert({image_url:url,caption:'',category:upCat,status:pub?'published':'draft',sort_order:n,display_locations:upLoc}).select().single();if(r.error)throw new Error(r.error.message);items.push(r.data);n+=10}
+    draw();toast(pub?(upLoc.length?'Uploaded and live.':'Uploaded and published, but no pages are ticked, so visitors cannot see them yet.'):'Uploaded as drafts. Add captions, then set them Live.')}catch(err){toast(err.message,1);load()}
+  };
+  box.addEventListener('dragover',e=>{if(e.target.closest('#galDrop')){e.preventDefault();box.querySelector('#galDrop').classList.add('is-over')}});
+  box.addEventListener('dragleave',e=>{const z=box.querySelector('#galDrop');if(z&&!z.contains(e.relatedTarget))z.classList.remove('is-over')});
+  box.addEventListener('drop',e=>{const z=e.target.closest('#galDrop');if(!z)return;e.preventDefault();z.classList.remove('is-over');upFiles([...e.dataTransfer.files].filter(f=>/^image\//.test(f.type)))});
   box.addEventListener('change',async e=>{
    const t=e.target;
    if(t.id==='galFilter'){flt=t.value;draw();return}
-   if(t.id==='galAdd'){
-    try{toast('Uploading…');const pub=box.querySelector('#galPubNow').checked;let n=nextOrder();
-     for(const f of t.files){const url=await uploadAsset('gallery',f);const r=await sb.from('gallery_items').insert({image_url:url,caption:'',category:'other',status:pub?'published':'draft',sort_order:n}).select().single();if(r.error)throw new Error(r.error.message);items.push(r.data);n+=10}
-     draw();toast(pub?'Uploaded and published.':'Uploaded as drafts. Add captions, then publish.')}catch(err){toast(err.message,1);load()}
-    return}
+   if(t.dataset.upLocation){upLoc=[...box.querySelectorAll('[data-up-location]:checked')].map(el=>el.dataset.upLocation);return}
+   if(t.id==='galUpCat'){upCat=t.value;return}
+   if(t.id==='galPubNow'){upPub=t.checked;return}
+   if(t.id==='galAdd'){await upFiles(t.files);return}
    const row=t.closest('[data-id]');if(!row)return;
    if(t.dataset.location){try{const locations=[...row.querySelectorAll('[data-location]:checked')].map(el=>el.dataset.location);await patch(row.dataset.id,{display_locations:locations});toast('Photo placement saved.');draw()}catch(err){toast(err.message,1);load()}return}
    const f=t.dataset.f;if(!f)return;
    try{const v=t.type==='checkbox'?t.checked:t.value.trim();await patch(row.dataset.id,{[f]:v});toast('Saved.');if(f==='status')draw()}catch(err){toast(err.message,1);load()}
   });
   box.addEventListener('click',async e=>{
+   const fix=e.target.closest('[data-fix]');
+   if(fix){fix.disabled=true;try{for(const x of items.filter(x=>x.status==='published'&&!(x.display_locations||[]).length))await patch(x.id,{display_locations:['student_hub','homepage']});toast('Those photos now show on the Student Hub and homepage.');draw()}catch(err){toast(err.message,1);load()}return}
    const b=e.target.closest('[data-act]');if(!b)return;const row=b.closest('[data-id]'),id=row.dataset.id,act=b.dataset.act;
    try{
     if(act==='del'){
