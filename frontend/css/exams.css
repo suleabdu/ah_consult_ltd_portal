@@ -177,3 +177,36 @@ body.ex-page:has(.ex-login) .ex-hero{display:block}
 html[data-ah-theme="dark"] body.ex-page{background:#0f1115;color:#e5e7eb}
 html[data-ah-theme="dark"] .ex-page :is(h1,h2,h3){color:#f3f4f6}
 html[data-ah-theme="dark"] .ex-page .ex-main .btn.g{background:transparent!important;color:#e5e7eb!important;border-color:#4b5563!important}
+/* Attempt history and retakes (migration 082) */
+.ex-history{margin:12px 0 4px;padding:10px 14px;border:1px solid #e5e7eb;border-radius:12px;background:#fafaf9;font-size:.9rem}
+.ex-attempts{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px}
+.ex-attempts li{display:grid;grid-template-columns:auto 1fr auto auto;gap:4px 12px;align-items:center;padding:6px 10px;border-radius:8px;background:#fff;border:1px solid #f0eeeb}
+.ex-attempts li span:first-child{font-weight:700}
+.ex-counts{font-size:.75rem;font-weight:700;color:#166534;background:#dcfce7;border-radius:999px;padding:2px 8px}
+@media (max-width:600px){.ex-attempts li{grid-template-columns:1fr auto}.ex-attempts li span:nth-child(2),.ex-attempts li span:nth-child(3){grid-column:1/-1}}
+/* Required questions (migration 082) */
+.ex-req-mark{color:#b91c1c;font-weight:700}
+.ex-q.is-missing{border-color:#f87171!important;box-shadow:0 0 0 3px rgba(248,113,113,.18)}
+/* Start-of-exam briefing (item 23) */
+.ex-brief .ex-confirm{max-width:620px;max-height:92vh;overflow:auto}
+.ex-brief-kicker{margin:0 0 2px;font-size:.78rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#c2410c}
+.ex-brief h3{margin:0 0 10px}
+.ex-brief-facts{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}
+.ex-brief-h{margin:14px 0 4px;font-size:.95rem}
+.ex-brief .ex-rules{font-size:.92rem;line-height:1.5}
+.ex-brief .ex-rules li{margin:4px 0}
+@media (max-width:600px){.ex-brief .ex-confirm{width:100vw;max-height:100vh;border-radius:0}.ex-brief .row .btn{flex:1 1 100%}}
+.ex-conduct{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+.ex-conduct h4{margin:0 0 6px;font-size:.92rem}
+.ex-conduct ul{margin:0;padding-left:18px;font-size:.88rem;line-height:1.45}
+.ex-conduct p{margin:8px 0 0;font-size:.86rem}
+.ex-allow{border:1px solid #bbf7d0;background:#f0fdf4;border-radius:10px;padding:10px 12px}
+.ex-allow h4{color:#166534}
+.ex-flag{border:1px solid #fecaca;background:#fef2f2;border-radius:10px;padding:10px 12px}
+.ex-flag h4{color:#b91c1c}
+.ex-flag-marks{color:#7f1d1d}
+.ex-conduct:has(> :only-child){grid-template-columns:1fr}
+@media (max-width:600px){.ex-conduct{grid-template-columns:1fr}}
+html[data-ah-theme="dark"] .ex-allow{background:#052e16;border-color:#166534}html[data-ah-theme="dark"] .ex-flag{background:#450a0a;border-color:#991b1b}html[data-ah-theme="dark"] .ex-allow h4,html[data-ah-theme="dark"] .ex-flag h4,html[data-ah-theme="dark"] .ex-flag-marks{color:inherit}
+.ex-submit-box{margin:6px 0 10px}.ex-submit-box p{margin:0;font-size:.92rem}
+.ex-submit-warn .row{justify-content:flex-end}

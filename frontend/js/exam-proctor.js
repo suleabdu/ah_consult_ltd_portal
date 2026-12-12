@@ -84,8 +84,8 @@
         '</ol></div><div class="row"><button class="btn" type="button" data-next disabled>Continue</button><button class="btn g" type="button" data-cancel>Cancel</button></div></div>' +
         '<div data-step="3" hidden><div class="notice e px-final"><b>Once the exam starts it cannot be stopped or paused.</b> The timer keeps running until you submit or time runs out.</div>' +
         '<p>While you sit the exam, keep your camera and microphone on and stay in view. You will get a live warning if you:</p>' +
-        '<ul class="px-list"><li>switch to another tab or window, or leave full screen;</li><li>look away from the screen or are not looking straight at it;</li><li>leave the camera view, or someone else appears;</li><li>talk, or there are voices or loud noise around you;</li><li>turn off or cover the camera, or try to copy or paste.</li></ul>' +
-        '<div class="notice w">' + (maxW ? "You will be warned up to <b>" + maxW + " time" + (maxW > 1 ? "s" : "") + "</b>. If it happens <b>more than " + maxW + " time" + (maxW > 1 ? "s" : "") + "</b>, your exam is <b>submitted automatically</b>." : "Any suspicious activity <b>submits your exam automatically</b>.") + "</div>" +
+        '<ul class="px-list"><li>leave or switch away from the exam tab or window;</li><li>stand up or move out of the camera view;</li><li>look down or away from the screen for several seconds;</li><li>have someone else in view;</li><li>turn off or cover the camera, or try to copy or paste.</li></ul><p class="sub">Normal movement, small head turns, background noise and talking to yourself are <b>not</b> warnings.</p>' +
+        '<div class="notice w">' + (exam.warning_action === "flag" ? "Every warning is recorded and shown to your tutor. " + (maxW ? "After <b>" + maxW + " warning" + (maxW > 1 ? "s" : "") + "</b>" : "Any incident") + " your attempt is <b>flagged for review</b>; the exam does not stop, so keep working." : maxW ? "You will be warned up to <b>" + maxW + " time" + (maxW > 1 ? "s" : "") + "</b>. If it happens <b>more than " + maxW + " time" + (maxW > 1 ? "s" : "") + "</b>, your exam is <b>submitted automatically</b>." : "Any suspicious activity <b>submits your exam automatically</b>.") + "</div>" +
         '<label class="ex-check"><input type="checkbox" data-agree> I understand the exam cannot be stopped once it starts, and I agree to be supervised under these rules.</label>' +
         '<div class="row"><button class="btn" type="button" data-start disabled>Start exam now</button><button class="btn g" type="button" data-cancel>Cancel</button></div></div></div>';
       host.appendChild(m);
@@ -164,47 +164,42 @@
 
   // ---------- live monitoring ----------
   function watch(o) {
-    var stream = o.stream, base = o.baseline || {}, on = true, last = {}, lastAny = 0, pickingFile = false, timers = [];
+    var stream = o.stream, base = o.baseline || {}, on = true, last = {}, lastAny = 0, pickingFile = false, timers = [], started = Date.now();
     var preview = document.createElement("div"); preview.className = "px-cam"; preview.innerHTML = '<video playsinline muted autoplay></video><span class="px-dot" title="Camera on"></span>';
     document.body.appendChild(preview); var video = preview.querySelector("video"); video.srcObject = stream; video.play().catch(function () {});
     var report = function (kind) {
       if (!on) return; var t = Date.now();
-      if (t - (last[kind] || 0) < 12000 || t - lastAny < 5000) return;
+      // Essential incidents only, and never in quick succession (the server also counts at most one per 10 s).
+      if (t - started < 20000 && ["face_missing", "looking_away", "looking_down", "multiple_faces"].indexOf(kind) >= 0) return;
+      if (t - (last[kind] || 0) < 30000 || t - lastAny < 15000) return;
       last[kind] = t; lastAny = t; o.onEvent(kind);
     };
-    var look = sampler(video), fd = faceApi(), mic = listener(stream), streak = {};
+    var look = sampler(video), fd = faceApi(), mic = null, streak = {};
     var sustained = function (key, cond, ms) { if (cond) { streak[key] = streak[key] || Date.now(); if (Date.now() - streak[key] >= ms) { streak[key] = 0; return true; } } else streak[key] = 0; return false; };
     timers.push(setInterval(async function () {
       if (!on) return;
       var vt = stream.getVideoTracks()[0];
-      if (!vt || vt.readyState !== "live" || vt.muted) { if (sustained("cam", true, 2000)) report("camera_off"); return; }
+      if (!vt || vt.readyState !== "live" || vt.muted) { if (sustained("cam", true, 3000)) report("camera_off"); return; }
+      sustained("cam", false, 0);
       var s = look(); if (!s) return;
-      if (sustained("dark", s.mean < 18 || s.sd < 4, 3000)) { report("camera_off"); return; }
       var f = await faces(fd, video);
       if (f) {
-        if (sustained("many", f.length > 1, 2000)) report("multiple_faces");
-        else if (sustained("none", f.length === 0, 3000)) report("face_missing");
+        if (sustained("many", f.length > 1, 3000)) report("multiple_faces");
+        else if (sustained("none", f.length === 0, 5000)) report("face_missing");          // stood up or walked away
         else if (f.length === 1 && base.face) {
-          var dx = Math.abs(f[0].cx - base.face.cx), dy = Math.abs(f[0].cy - base.face.cy), shrink = f[0].w / base.face.w;
-          if (sustained("away", dx > 0.2 || dy > 0.22 || shrink < 0.55, 3000)) report("looking_away");
+          var dx = Math.abs(f[0].cx - base.face.cx), down = f[0].cy - base.face.cy;
+          if (sustained("down", down > 0.18, 4000)) report("looking_down");                  // head down, e.g. at notes or a phone
+          else if (sustained("away", dx > 0.3, 5000)) report("looking_away");                // turned well away from the screen
         }
       } else if (base.skin) {
-        if (sustained("none", s.skin < base.skin * 0.3, 3500)) report("face_missing");
-        else if (sustained("away", s.skin >= base.skin * 0.3 && (Math.abs(s.cx - base.cx) > 0.18 || Math.abs(s.cy - base.cy) > 0.2 || s.skin < base.skin * 0.55), 3500)) report("looking_away");
+        // Without face detection only a clearly empty frame counts (lighting changes are ignored).
+        if (sustained("none", s.skin < base.skin * 0.15, 6000)) report("face_missing");
       }
     }, 700));
-    if (mic) {
-      var floor = base.noise != null ? base.noise : -55, loud = [], voice = [];
-      timers.push(setInterval(function () {
-        if (!on) return; var a = mic.read(), above = a.db - floor;
-        loud.push(above > 18); voice.push(above > 12 && a.voiceRatio > 0.55); if (loud.length > 15) { loud.shift(); voice.shift(); }
-        var v = voice.filter(Boolean).length, l = loud.filter(Boolean).length;
-        if (v >= 9) { voice = []; loud = []; report("talking"); } else if (l >= 11) { voice = []; loud = []; report("noise"); }
-      }, 200));
-    }
+    // Sound is not monitored during the exam: talking and background noise are not warnings.
     var vis = function () { if (document.visibilityState === "hidden") report("tab_hidden"); };
-    var blur = function () { if (!pickingFile && document.visibilityState === "visible") setTimeout(function () { if (!document.hasFocus() && !pickingFile) report("window_blur"); }, 1200); };
-    var fs = function () { if (!document.fullscreenElement && on) report("fullscreen_exit"); };
+    var blur = function () { if (!pickingFile && document.visibilityState === "visible") setTimeout(function () { if (!document.hasFocus() && !pickingFile && document.visibilityState === "visible") report("window_blur"); }, 2500); };
+    var fs = function () {}; // Leaving full screen alone is not a warning (it often happens by accident on phones).
     var clip = function (e) { e.preventDefault(); report("copy_paste"); };
     var file = function (e) { if (e.target && e.target.type === "file") { pickingFile = true; setTimeout(function () { pickingFile = false; }, 60000); } };
     var back = function () { pickingFile = false; };
@@ -225,10 +220,10 @@
   // Live warning banner shown over the exam.
   function warn(info) {
     var old = document.querySelector(".px-warn"); if (old) old.remove();
-    var max = Number(info.max_warnings), n = Number(info.warnings), left = max - n;
+    var max = Number(info.max_warnings), n = Number(info.warnings), left = max - n, flag = info.warning_action === "flag";
     var b = document.createElement("div"); b.className = "px-warn" + (left <= 0 ? " is-last" : ""); b.setAttribute("role", "alert");
-    b.innerHTML = '<div><b>Warning ' + n + " of " + max + ":</b> " + esc(info.label || "Suspicious activity detected") + ".<br>" +
-      (left > 0 ? "Return to the exam and face the camera. If this happens <b>more than " + max + " time" + (max > 1 ? "s" : "") + "</b>, your exam will be submitted automatically." : "<b>This is your final warning.</b> One more and your exam will be submitted automatically.") +
+    b.innerHTML = '<div><b>Warning ' + n + (flag ? "" : " of " + max) + ":</b> " + esc(info.label || "Suspicious activity detected") + ".<br>" +
+      (flag ? (n > max ? "<b>Your attempt has been flagged for your tutor to review.</b> The exam continues: return to it now." : "Return to the exam and face the camera. Warnings are recorded; after " + max + " your attempt is flagged for review.") : left > 0 ? "Return to the exam and face the camera. If this happens <b>more than " + max + " time" + (max > 1 ? "s" : "") + "</b>, your exam will be submitted automatically." : "<b>This is your final warning.</b> One more and your exam will be submitted automatically.") +
       '</div><button class="btn s" type="button">I understand</button>';
     document.body.appendChild(b); b.querySelector("button").onclick = function () { b.remove(); if (document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(function () {}); };
     b.querySelector("button").focus();

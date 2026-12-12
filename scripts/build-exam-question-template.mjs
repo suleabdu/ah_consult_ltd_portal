@@ -13,13 +13,13 @@ import { fileURLToPath } from "node:url";
 import { strToU8, zipSync } from "fflate";
 
 const OUT = join(dirname(fileURLToPath(import.meta.url)), "..", "frontend", "templates");
-export const HEADERS = ["Question", "Type", "Options", "Correct", "Marks"];
+export const HEADERS = ["Question", "Type", "Options", "Correct", "Marks", "Required"];
 const ROWS = [
-  ["Which drawing shows a building's internal layout as seen from above?", "single", "Elevation|Floor plan|Section|Site plan", "2", "2"],
-  ["Select all items of personal protective equipment required on an active construction site.", "multiple", "Safety helmet|Safety boots|Sandals|High-visibility vest", "1|2|4", "3"],
-  ["Reinforced concrete combines concrete with steel bars to resist tension.", "true_false", "", "True", "1"],
-  ["What does the abbreviation PPE stand for?", "short", "", "Personal Protective Equipment|Personal Protection Equipment", "2"],
-  ["Explain three factors you would consider when choosing a colour scheme for a small office interior.", "essay", "", "", "10"],
+  ["Which drawing shows a building's internal layout as seen from above?", "single", "Elevation|Floor plan|Section|Site plan", "2", "2", "yes"],
+  ["Select all items of personal protective equipment required on an active construction site.", "multiple", "Safety helmet|Safety boots|Sandals|High-visibility vest", "1|2|4", "3", "yes"],
+  ["Reinforced concrete combines concrete with steel bars to resist tension.", "true_false", "", "True", "1", "no"],
+  ["What does the abbreviation PPE stand for?", "short", "", "Personal Protective Equipment|Personal Protection Equipment", "2", "no"],
+  ["Explain three factors you would consider when choosing a colour scheme for a small office interior.", "essay", "", "", "10", "yes"],
 ];
 const INSTRUCTIONS = [
   ["AH Student Hub - bulk exam question template"],
@@ -36,6 +36,7 @@ const INSTRUCTIONS = [
   ["Options", "single and multiple only. 2 to 12 options separated by a vertical bar |, e.g. Elevation|Floor plan|Section. Leave empty for other types."],
   ["Correct", "single: the option number, e.g. 2. multiple: option numbers separated by |, e.g. 1|2|4. true_false: True or False. short: accepted answers separated by | (not case-sensitive); leave empty to mark by hand. essay: leave empty."],
   ["Marks", "Required. Marks for the question, e.g. 2 or 2.5."],
+  ["Required", "Optional. yes = the candidate must answer this question before submitting; no or empty = optional."],
   [""],
   ["Marking"],
   ["single, multiple, true_false and short answers with accepted answers are marked automatically when the candidate submits."],
@@ -60,7 +61,7 @@ const files = {
   "xl/workbook.xml": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Questions" sheetId="1" r:id="rId1"/><sheet name="Instructions" sheetId="2" r:id="rId2"/></sheets></workbook>`,
   "xl/_rels/workbook.xml.rels": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`,
   "xl/styles.xml": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFEA580C"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="3"><xf/><xf fontId="1" fillId="2" applyFont="1" applyFill="1"/><xf applyAlignment="1"><alignment wrapText="1" vertical="top"/></xf></cellXfs></styleSheet>`,
-  "xl/worksheets/sheet1.xml": sheet([HEADERS, ...ROWS], [70, 14, 50, 34, 9], true),
+  "xl/worksheets/sheet1.xml": sheet([HEADERS, ...ROWS], [70, 14, 50, 34, 9, 10], true),
   "xl/worksheets/sheet2.xml": sheet(INSTRUCTIONS, [22, 120], false),
 };
 const zipped = zipSync(Object.fromEntries(Object.entries(files).map(([k, v]) => [k, [strToU8(v), { mtime: new Date("2026-01-01T00:00:00Z") }]])), { level: 9 });

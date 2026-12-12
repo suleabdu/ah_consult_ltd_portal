@@ -108,20 +108,31 @@
     if (opens && opens > t) return ["soon", "Opens " + when(x.opens_at)];
     return ["open", "Open now"];
   }
+  // Attempts so far, which one counts, and how many remain (migration 082).
+  function historyHtml(x) {
+    var h = x.history || [], allowed = Number(x.attempts_allowed) || 1, used = Number(x.attempts_used) || h.length;
+    return '<div class="ex-history"><b>Attempts: ' + used + " of " + allowed + " used</b>" + (allowed > 1 ? ' <span class="sub">(' + (x.retake_policy === "latest" ? "your latest attempt counts" : "your highest marked attempt counts") + "; a retake is offered only if an attempt was submitted automatically, and only while the exam is open)</span>" : "") +
+      (h.length ? '<ol class="ex-attempts">' + h.map(function (a) {
+        var s = a.status === "in_progress" ? "In progress" : a.score != null ? "Score " + a.score + " / " + a.max_score : a.status === "graded" ? "Marked, result not published" : "Submitted, being marked";
+        return "<li><span>Attempt " + esc(a.attempt_no) + "</span><span>" + esc(a.submitted_at ? when(a.submitted_at) : when(a.started_at)) + "</span><span>" + esc(s) + (a.auto_submitted ? " · submitted automatically" : "") + "</span>" + (a.counts && h.length > 1 ? '<span class="ex-counts">Counts</span>' : "") + "</li>";
+      }).join("") + "</ol>" : "") + "</div>";
+  }
   function showList(data) {
     stopTimers(); paper = null; list = data; if (data.server_now) skew = Date.parse(data.server_now) - Date.now();
     who.textContent = data.name || ""; signOutBtn.hidden = false;
     var exams = data.exams || [];
     root.innerHTML = '<div class="ex-head"><div><h1>Welcome, ' + esc((data.name || "").split(" ")[0] || "candidate") + '</h1><p class="sub">These are the exams you are registered for. Read the requirements before you start: the timer begins as soon as you press Start.</p></div><button class="btn g s" id="exRefresh" type="button">Refresh</button></div>' +
       (exams.length ? '<div class="ex-list">' + exams.map(function (x) {
-        var st = stateOf(x), action = st[0] === "open" ? '<button class="btn" data-start="' + esc(x.id) + '">Start exam</button>' : st[0] === "progress" ? '<button class="btn" data-start="' + esc(x.id) + '">Resume exam</button>' : "";
+        var st = stateOf(x), retake = x.can_retake ? '<button class="btn" data-start="' + esc(x.id) + '">Start retake (attempt ' + (Number(x.attempts_used) + 1) + " of " + esc(x.attempts_allowed) + ")</button>" : "",
+          action = retake || (st[0] === "open" ? '<button class="btn" data-start="' + esc(x.id) + '">Start exam</button>' : st[0] === "progress" ? '<button class="btn" data-start="' + esc(x.id) + '">Resume exam</button>' : "");
+        var hist = (x.history || []).length > 1 || Number(x.retakes_allowed) > 0 ? historyHtml(x) : "";
         var result = x.result_ready ? '<p class="ex-result"><b>Result:</b> ' + esc(x.graded_score) + " / " + esc(x.total_marks) + '</p><button class="btn g s" type="button" data-results>View and print result slip</button>'
           : x.score != null ? '<p class="ex-result"><b>Score:</b> ' + esc(x.score) + " / " + esc(x.total_marks) + "</p>" : x.attempt_status && x.attempt_status !== "in_progress" ? '<p class="sub">Submitted ' + esc(when(x.submitted_at)) + '. Your result will appear here once your tutor publishes it.</p><button class="btn g s" type="button" data-results>View exam status</button>' : "";
         return '<article class="ex-card panel"><div class="ex-card-top"><div><h2>' + esc(x.title) + "</h2>" + (x.course_name || x.course_code ? '<p class="sub">' + esc(x.course_name || x.course_code) + "</p>" : "") + '</div><span class="ex-state is-' + st[0] + '">' + esc(st[1]) + "</span></div>" +
           '<dl class="ex-facts"><div><dt>Time allowed</dt><dd>' + esc(mins(x.duration_minutes)) + "</dd></div><div><dt>Questions</dt><dd>" + esc(x.question_count) + " · " + esc(marks(x.total_marks)) + "</dd></div>" +
           (x.opens_at ? "<div><dt>Opens</dt><dd>" + esc(when(x.opens_at)) + "</dd></div>" : "") + (x.closes_at ? "<div><dt>Closes</dt><dd>" + esc(when(x.closes_at)) + "</dd></div>" : "") +
           "<div><dt>Document upload</dt><dd>" + (x.document_required ? "Required (" + esc((x.allowed_file_types || []).join(", ").toUpperCase()) + ", up to " + esc(x.max_file_mb) + " MB)" : "Not required") + "</dd></div></dl>" +
-          (x.requirements ? '<div class="ex-req"><b>Requirements</b><p>' + esc(x.requirements) + "</p></div>" : "") + result + (action ? '<div class="ex-actions">' + action + "</div>" : "") + "</article>";
+          (x.requirements ? '<div class="ex-req"><b>Requirements</b><p>' + esc(x.requirements) + "</p></div>" : "") + result + hist + (action ? '<div class="ex-actions">' + action + "</div>" : "") + "</article>";
       }).join("") + "</div>" : '<div class="notice i">You are not registered for any published exam yet. If you expected one, contact your tutor.</div>');
     document.getElementById("exRefresh").onclick = function () { refreshList(); };
     root.querySelectorAll("[data-results]").forEach(function (b) { b.onclick = loadResults; });
@@ -129,9 +140,9 @@
   }
   // After signing in to sit an exam: if nothing is left to sit (every registered exam is
   // already submitted or marked), go straight to the exam status and results view.
-  function finished(x) { return x.attempt_status === "submitted" || x.attempt_status === "graded" || (x.attempt_status === "in_progress" && x.deadline_at && Date.parse(x.deadline_at) < now()); }
+  function finished(x) { return !x.can_retake && (x.attempt_status === "submitted" || x.attempt_status === "graded" || (x.attempt_status === "in_progress" && x.deadline_at && Date.parse(x.deadline_at) < now())); }
   function listOrStatus(data) {
-    var exams = data.exams || [], actionable = exams.filter(function (x) { var st = stateOf(x)[0]; return st === "open" || st === "progress" || st === "soon"; });
+    var exams = data.exams || [], actionable = exams.filter(function (x) { var st = stateOf(x)[0]; return x.can_retake || st === "open" || st === "progress" || st === "soon"; });
     if (exams.length && !actionable.length && exams.some(finished)) {
       root.innerHTML = '<div class="gate">You have already submitted your exam. Opening your exam status…</div>';
       call({ action: "results", email: creds.email, id: creds.id }).then(function (r) {
@@ -147,31 +158,73 @@
     root.innerHTML = '<div class="gate">Loading your exams…</div>';
     call({ action: "login", email: creds.email, id: creds.id }).then(showList).catch(function (e) { showLogin(e.message); });
   }
+  // Before anything else: a short briefing in plain British English, then (for supervised
+  // exams) the equipment check, then the exam. Resuming shows a shorter version.
   function confirmStart(x) {
     if (!x) return;
-    if (x.proctoring_enabled && x.require_camera !== false && window.AHExamProctor) {
-      window.AHExamProctor.check(document.body, x).then(function (r) {
-        supervised = r; root.innerHTML = '<div class="gate">Opening your exam…</div>';
-        return start(x.id).then(function () { call({ action: "proctor", session: paper.session, kind: "device_check", detail: r.report }).catch(function () {}); });
-      }).catch(function (e) { if (supervised && supervised.stream) supervised.stream.getTracks().forEach(function (t) { t.stop(); }); supervised = null; if (e && e.handled) return; if (e && e.message && e.message !== "cancelled") { toast(e.message, true); refreshList(); } });
-      return;
+    var resuming = x.attempt_status === "in_progress", supervisedExam = x.proctoring_enabled && x.require_camera !== false && window.AHExamProctor;
+    var retake = !resuming && Number(x.attempts_used) > 0, allowed = Number(x.attempts_allowed) || 1, attemptNo = resuming ? Number(x.attempt_no) || 1 : (Number(x.attempts_used) || 0) + 1;
+    var li = function (t) { return "<li>" + t + "</li>"; }, rules = [];
+    if (resuming) {
+      rules.push(li("Your timer is <b>still running</b>. Your saved answers will be restored."));
+    } else {
+      rules.push(li("The timer starts when you press <b>Start</b> and <b>cannot be paused</b>."));
     }
-    var resuming = x.attempt_status === "in_progress";
-    var m = document.createElement("div"); m.className = "mdl";
-    m.innerHTML = '<div class="mbox ex-confirm" role="dialog" aria-modal="true" aria-labelledby="exConfirmTitle"><h3 id="exConfirmTitle">' + (resuming ? "Resume " : "Start ") + esc(x.title) + "?</h3>" +
-      (resuming ? '<p>Your timer is already running. You will return to your saved answers.</p>' : "<p>You will have <b>" + esc(mins(x.duration_minutes)) + "</b>" + (x.closes_at ? ", and the exam must be submitted before <b>" + esc(when(x.closes_at)) + "</b>" : "") + ". The timer starts when you press Start and does not pause.</p>") +
-      (x.instructions ? '<div class="ex-req"><b>Instructions</b><p>' + esc(x.instructions) + "</p></div>" : "") +
-      (x.requirements ? '<div class="ex-req"><b>Requirements</b><p>' + esc(x.requirements) + "</p></div>" : "") +
-      (x.document_required ? '<div class="notice w">You must upload a document before submitting' + (x.document_instructions ? ": " + esc(x.document_instructions) : ".") + "</div>" : "") +
-      '<ul class="ex-rules"><li>Answers save automatically every few seconds.</li><li>When time runs out your answers are submitted automatically.</li><li>Do not refresh repeatedly or open the exam in two tabs.</li></ul>' +
-      (resuming ? "" : '<label class="ex-check"><input type="checkbox" id="exAgree"> I have read the instructions and requirements and I am ready to start.</label>') +
-      '<div class="row"><button class="btn" id="exBegin" type="button"' + (resuming ? "" : " disabled") + ">" + (resuming ? "Resume" : "Start now") + '</button><button class="btn g" id="exCancel" type="button">Cancel</button></div></div>';
+    rules.push(li("Your answers <b>save automatically</b> as you work."));
+    rules.push(li("When the time runs out, your exam is <b>submitted automatically</b>."));
+    rules.push(li("Questions marked <b class=\"ex-req-mark\">Required *</b> must be answered before you can submit."));
+    if (x.document_required) rules.push(li("<b>Upload your document</b> before you submit" + (x.document_instructions ? ": " + esc(x.document_instructions) : ".") + " Accepted: " + esc((x.allowed_file_types || []).join(", ").toUpperCase()) + "."));
+    if (x.proctoring_enabled) rules.push(li("Your camera stays on for the whole exam. <b>Stay in view and on this page.</b>"));
+    rules.push(li((allowed > 1 ? "A retake is offered only if this attempt is submitted automatically (for example, when time runs out). " : "You have <b>one attempt</b> at this exam. ") + "<b>If you submit it yourself, it is your final attempt.</b> Only an administrator can allow a retake after that."));
+    rules.push(li("Do not open the exam in two tabs or keep refreshing the page."));
+    var facts = '<dl class="ex-facts ex-brief-facts"><div><dt>Time allowed</dt><dd>' + esc(mins(x.duration_minutes)) + "</dd></div>" +
+      (x.closes_at ? "<div><dt>Must finish by</dt><dd>" + esc(when(x.closes_at)) + "</dd></div>" : "") +
+      "<div><dt>Questions</dt><dd>" + esc(x.question_count) + " · " + esc(marks(x.total_marks)) + "</dd></div>" +
+      "<div><dt>Attempt</dt><dd>" + attemptNo + " of " + allowed + "</dd></div></dl>";
+    var m = document.createElement("div"); m.className = "mdl ex-brief";
+    m.innerHTML = '<div class="mbox ex-confirm" role="dialog" aria-modal="true" aria-labelledby="exBriefTitle"><p class="ex-brief-kicker">' + (resuming ? "Welcome back" : retake ? "Retake: please read first" : "Please read before you start") + '</p><h3 id="exBriefTitle">' + esc(x.title) + "</h3>" + facts +
+      '<h4 class="ex-brief-h">How it works</h4><ul class="ex-rules">' + rules.join("") + "</ul>" + conduct(x) +
+      (x.instructions ? '<div class="ex-req"><b>From your tutor</b><p>' + esc(x.instructions) + "</p></div>" : "") +
+      (x.requirements ? '<div class="ex-req"><b>You will need</b><p>' + esc(x.requirements) + "</p></div>" : "") +
+      (resuming ? "" : '<label class="ex-check"><input type="checkbox" id="exAgree"> I have read and understood these instructions.</label>') +
+      '<div class="row"><button class="btn" id="exBegin" type="button"' + (resuming ? "" : " disabled") + ">" + (resuming ? "Resume exam" : supervisedExam ? "Continue to equipment check" : "Start exam") + '</button><button class="btn g" id="exCancel" type="button">Cancel</button></div></div>';
     document.body.appendChild(m);
-    var go = m.querySelector("#exBegin"), agree = m.querySelector("#exAgree");
+    var go = m.querySelector("#exBegin"), agree = m.querySelector("#exAgree"), close = function () { m.remove(); document.removeEventListener("keydown", esc_); };
+    var esc_ = function (e) { if (e.key === "Escape" && !go.disabled) close(); };
+    document.addEventListener("keydown", esc_);
     if (agree) agree.onchange = function () { go.disabled = !agree.checked; };
-    m.querySelector("#exCancel").onclick = function () { m.remove(); };
-    go.onclick = function () { go.disabled = true; go.textContent = "Opening…"; start(x.id).then(function () { m.remove(); }, function (e) { m.remove(); if (e.handled) return; toast(e.message, true); refreshList(); }); };
+    m.querySelector("#exCancel").onclick = close;
+    go.onclick = function () {
+      if (supervisedExam) { close(); return supervise(x); }
+      go.disabled = true; go.textContent = "Opening…";
+      start(x.id).then(close, function (e) { close(); if (e.handled) return; toast(e.message, true); refreshList(); });
+    };
     (agree || go).focus();
+  }
+  // What the exam allows and what it flags, in plain words for the briefing.
+  function conduct(x) {
+    var ok = ["Going back to any question and changing your answer before you submit.", "Leaving optional questions blank (required ones must be answered)."];
+    if (x.document_required) ok.push("Uploading your document again: the new file replaces the old one.");
+    if (!x.proctoring_enabled) {
+      ok.push("This exam is not supervised by camera. Work honestly and on your own.");
+      return '<div class="ex-conduct"><div class="ex-allow"><h4>Allowed</h4><ul>' + ok.map(function (t) { return "<li>" + t + "</li>"; }).join("") + "</ul></div></div>";
+    }
+    ok.push("Normal movement: shifting in your seat, stretching, or glancing away for a moment.", "Reading quietly to yourself and normal background noise.");
+    var flag = ["Leaving this page or switching to another tab, window or app.", "Copying or pasting text.", "Leaving the camera view, for example standing up or walking away.",
+      "Looking down or away from the screen for several seconds.", "Another person appearing on camera.", "Turning off or covering your camera."];
+    var max = Number(x.max_warnings) || 0, submitMode = x.warning_action === "submit";
+    var limit = max ? (submitMode ? "After <b>" + max + "</b> warning" + (max > 1 ? "s" : "") + ", your exam is <b>submitted automatically</b> and you cannot continue."
+      : "Passing <b>" + max + "</b> warning" + (max > 1 ? "s" : "") + " marks your exam as flagged for review. You can still finish it.") : "";
+    return '<div class="ex-conduct"><div class="ex-allow"><h4>Allowed</h4><ul>' + ok.map(function (t) { return "<li>" + t + "</li>"; }).join("") + "</ul></div>" +
+      '<div class="ex-flag"><h4>Flagged as a warning</h4><ul>' + flag.map(function (t) { return "<li>" + t + "</li>"; }).join("") + "</ul>" +
+      "<p>Each warning is shown on your screen and recorded with the time." + (limit ? " " + limit : "") + "</p>" +
+      '<p class="ex-flag-marks"><b>Warnings can reduce your marks.</b> Your tutor reviews every flag and may clear it, give a formal warning, <b>deduct marks</b> or <b>cancel the attempt</b> (score of zero).</p></div></div>';
+  }
+  function supervise(x) {
+    window.AHExamProctor.check(document.body, x).then(function (r) {
+      supervised = r; root.innerHTML = '<div class="gate">Opening your exam…</div>';
+      return start(x.id).then(function () { call({ action: "proctor", session: paper.session, kind: "device_check", detail: r.report }).catch(function () {}); });
+    }).catch(function (e) { if (supervised && supervised.stream) supervised.stream.getTracks().forEach(function (t) { t.stop(); }); supervised = null; if (e && e.handled) return; if (e && e.message && e.message !== "cancelled") { toast(e.message, true); refreshList(); } });
   }
 
   // ---------------- sitting the exam ----------------
@@ -181,6 +234,9 @@
       throw e;
     }).then(function (p) {
       paper = p; skew = Date.parse(p.server_now) - Date.now();
+      var item = ((list && list.exams) || []).filter(function (x) { return x.id === examId; })[0];
+      if (item && paper.exam && !paper.exam.warning_action) paper.exam.warning_action = item.warning_action;
+      if (p.attempt_no > 1 && !p.resumed) setTimeout(function () { toast("Retake started: attempt " + p.attempt_no + " of " + p.attempts_allowed + ". The timer has started."); }, 50);
       var backup = load(PAPER); answers = Object.assign({}, p.answers || {});
       if (backup && backup.attempt === p.attempt_id && backup.answers) answers = Object.assign(answers, backup.answers);
       store(PAPER, { attempt: p.attempt_id, exam: examId, answers: answers });
@@ -193,7 +249,7 @@
     else if (q.kind === "multiple") body = '<p class="sub ex-hint">Select all that apply.</p><div class="ex-opts">' + q.options.map(function (o, k) { return '<label class="ex-opt"><input type="checkbox" name="ans_' + q.id + '" value="' + k + '"' + (Array.isArray(a) && a.indexOf(k) >= 0 ? " checked" : "") + "><span>" + esc(o) + "</span></label>"; }).join("") + "</div>";
     else if (q.kind === "short") body = '<input class="in ex-answer" data-text="' + q.id + '" maxlength="2000" autocomplete="off" aria-labelledby="q' + i + '" value="' + esc(typeof a === "string" ? a : "") + '">';
     else body = '<textarea class="in ex-answer" data-text="' + q.id + '" rows="8" maxlength="30000" aria-labelledby="q' + i + '">' + esc(typeof a === "string" ? a : "") + "</textarea>";
-    return '<section class="ex-q panel" id="qq' + i + '" data-qid="' + q.id + '"><div class="ex-q-head"><span class="ex-q-no">Question ' + (i + 1) + '</span><span class="ex-q-marks">' + esc(marks(q.marks)) + '</span></div><p class="ex-q-text" id="q' + i + '">' + esc(q.prompt) + "</p>" + body + "</section>";
+    return '<section class="ex-q panel" id="qq' + i + '" data-qid="' + q.id + '"><div class="ex-q-head"><span class="ex-q-no">Question ' + (i + 1) + '</span><span class="ex-q-marks">' + esc(marks(q.marks)) + (q.required ? ' · <b class="ex-req-mark" title="Required">Required *</b>' : "") + '</span></div><p class="ex-q-text" id="q' + i + '">' + esc(q.prompt) + "</p>" + body + "</section>";
   }
   function answered(q) { var a = answers[q.id]; return a !== undefined && a !== null && !(typeof a === "string" && !a.trim()) && !(Array.isArray(a) && !a.length); }
   function renderPaper() {
@@ -214,10 +270,12 @@
     setWarnings(paper.warnings || 0);
     window.scrollTo(0, 0);
     if (paper.resumed) toast("Welcome back. Your saved answers have been restored.");
+    else if (paper.document_missing_before) { toast("Your earlier answers have been restored. Upload the required document, check your answers and submit."); var upl = root.querySelector(".ex-upload"); if (upl) { upl.classList.add("is-missing"); setTimeout(function () { upl.scrollIntoView({ behavior: "smooth", block: "center" }); }, 400); } }
+    else if (paper.carried_over) toast("Retake started with your previous answers. You can change them before you submit.");
   }
   function setWarnings(n) {
     var el = document.getElementById("exWarn"), max = paper && paper.exam ? paper.exam.max_warnings : 0; if (!el || !paper || !paper.exam.proctoring_enabled) return;
-    el.hidden = false; el.textContent = "Warnings " + n + "/" + max; el.className = "ex-warnings" + (n ? " is-on" : "");
+    el.hidden = false; el.textContent = paper.exam.warning_action === "flag" ? "Warnings " + n + (n > max ? " · flagged" : "") : "Warnings " + n + "/" + max; el.className = "ex-warnings" + (n ? " is-on" : "");
   }
   function onProctor(kind) {
     if (!paper || submitting) return;
@@ -226,11 +284,14 @@
     send().catch(function (e) { if (e && e.status) throw e; return new Promise(function (ok) { setTimeout(ok, 1500); }).then(function () { if (!paper) throw e; return send(); }); }).then(function (r) {
       if (!paper) return;
       if (r.submitted) { submitting = true; stopTimers(); var d = r.result || {}; d.reason = "after " + r.warnings + " supervision warnings (last: " + String(r.label || "suspicious activity").toLowerCase() + ")"; done(d, true); return; }
+      if (r.warning_action) paper.exam.warning_action = r.warning_action;
+      if (r.counted === false) return; // noted on the log, not a warning
       setWarnings(r.warnings); if (window.AHExamProctor) window.AHExamProctor.warn(r);
     }).catch(function (e) { if (e.code === "SESSION_ENDED") finishLocally("Your exam has been submitted."); });
   }
   function onAnswer(ev) {
     var t = ev.target; if (!paper || !t) return;
+    var sec = t.closest && t.closest(".ex-q.is-missing"); if (sec) sec.classList.remove("is-missing");
     if (t.name && t.name.indexOf("ans_") === 0) {
       var id = t.name.slice(4);
       if (t.type === "radio") answers[id] = Number(t.value);
@@ -278,9 +339,32 @@
   }
   function confirmSubmit() {
     var qs = paper.questions || [], missing = qs.filter(function (q) { return !answered(q); }).length, needDoc = paper.exam.document_required && !paper.document_name;
+    var needed = qs.map(function (q, i) { return { q: q, i: i }; }).filter(function (x) { return x.q.required && !answered(x.q); });
+    if (needed.length) {
+      toast("Answer every required question before you submit: question" + (needed.length > 1 ? "s " : " ") + needed.slice(0, 8).map(function (x) { return x.i + 1; }).join(", ") + (needed.length > 8 ? "…" : "") + ".", true);
+      root.querySelectorAll(".ex-q.is-missing").forEach(function (el) { el.classList.remove("is-missing"); });
+      needed.forEach(function (x) { var el = document.getElementById("qq" + x.i); if (el) el.classList.add("is-missing"); });
+      var first = document.getElementById("qq" + needed[0].i); if (first) first.scrollIntoView({ behavior: "smooth", block: "center" }); return;
+    }
     if (needDoc) { toast("Upload the required document before you submit.", true); var up = root.querySelector(".ex-upload"); if (up) up.scrollIntoView({ behavior: "smooth" }); return; }
-    if (!confirm((missing ? missing + " question" + (missing > 1 ? "s are" : " is") + " unanswered. " : "All questions are answered. ") + "Submit your exam now? You cannot change your answers after submitting.")) return;
-    submit(false);
+    var leftMins = paper.deadline_at ? Math.max(0, Math.floor((Date.parse(paper.deadline_at) - now()) / 60000)) : null;
+    var m = document.createElement("div"); m.className = "mdl ex-brief ex-submit-warn";
+    m.innerHTML = '<div class="mbox ex-confirm" role="alertdialog" aria-modal="true" aria-labelledby="exSubTitle" aria-describedby="exSubBody"><p class="ex-brief-kicker">Final check</p><h3 id="exSubTitle">Submit your exam now?</h3>' +
+      '<div id="exSubBody"><div class="ex-flag ex-submit-box"><p><b>Once you submit, you cannot change your answers or take this exam again.</b> Submitting it yourself is your final attempt. A retake can only be allowed by an administrator, and only for a good reason.</p></div>' +
+      '<ul class="ex-rules">' + (missing ? '<li><b>' + missing + " question" + (missing > 1 ? "s are" : " is") + " unanswered.</b> Unanswered questions score no marks.</li>" : "<li>All questions are answered.</li>") +
+      (paper.exam.document_required ? "<li>Document uploaded: <b>" + esc(paper.document_name || "") + "</b></li>" : "") +
+      (leftMins !== null && leftMins > 0 ? "<li>You still have about <b>" + leftMins + " minute" + (leftMins === 1 ? "" : "s") + "</b> left to check your work.</li>" : "") + "</ul>" +
+      '<label class="ex-check"><input type="checkbox" id="exSubAgree"> I understand that this is final and I want to submit my exam.</label></div>' +
+      '<div class="row"><button class="btn g" id="exSubBack" type="button">Go back to my exam</button><button class="btn r" id="exSubGo" type="button" disabled>Submit my exam</button></div></div>';
+    document.body.appendChild(m);
+    var go = m.querySelector("#exSubGo"), agree = m.querySelector("#exSubAgree"), back = m.querySelector("#exSubBack");
+    var close = function () { m.remove(); document.removeEventListener("keydown", onKey); };
+    var onKey = function (e) { if (e.key === "Escape") close(); };
+    document.addEventListener("keydown", onKey);
+    agree.onchange = function () { go.disabled = !agree.checked; };
+    back.onclick = close;
+    go.onclick = function () { close(); submit(false); };
+    back.focus();
   }
   function submit(auto) {
     if (submitting || !paper) return; submitting = true; stopTimers();
@@ -289,7 +373,7 @@
     var tries = 0;
     (function attempt() {
       call({ action: "submit", session: paper.session, answers: answers, auto: auto }).then(function (r) { done(r, auto); }).catch(function (e) {
-        if (e.code === "DOCUMENT_REQUIRED") { submitting = false; root.querySelectorAll("input,textarea,button").forEach(function (x) { x.disabled = false; }); timer = setInterval(tick, 1000); toast(e.message, true); return; }
+        if (e.code === "DOCUMENT_REQUIRED" || e.code === "ANSWERS_REQUIRED") { submitting = false; root.querySelectorAll("input,textarea,button").forEach(function (x) { x.disabled = false; }); timer = setInterval(tick, 1000); toast(e.message, true); return; }
         if (e.code === "SESSION_ENDED") return finishLocally("Your exam has already been submitted.");
         if (++tries < 4) return setTimeout(attempt, 1500 * tries);
         submitting = false; setSaved("Could not submit – check your connection", "bad");
@@ -327,7 +411,7 @@
         var st = STATE[x.state] || ["closed", x.state], r = x.result;
         return '<article class="ex-card panel"><div class="ex-card-top"><div><h2>' + esc(x.title) + "</h2>" + (x.course_name || x.course_code ? '<p class="sub">' + esc(x.course_name || x.course_code) + "</p>" : "") + '</div><span class="ex-state is-' + st[0] + '">' + esc(st[1]) + "</span></div>" +
           (r ? '<dl class="ex-facts"><div><dt>Score</dt><dd>' + esc(r.score) + " / " + esc(r.max_score) + "</dd></div><div><dt>Percentage</dt><dd>" + esc(r.percent != null ? r.percent + "%" : "—") + "</dd></div>" + (r.passed != null ? "<div><dt>Outcome</dt><dd>" + (r.passed ? "Pass" : "Below pass mark") + "</dd></div>" : "") + "<div><dt>Published</dt><dd>" + esc(when(r.published_at)) + '</dd></div></dl><div class="ex-actions"><button class="btn" type="button" data-slip="' + i + '">View and print result slip</button></div>'
-            : x.state === "being_marked" ? '<p class="sub">Submitted ' + esc(when(x.submitted_at)) + ". Your answers are being marked. Check again later.</p>" : x.state === "in_progress" ? '<p class="sub">You have started this exam. Sign in under <b>Sit an exam</b> to continue before time runs out.</p>' : '<p class="sub">You have not taken this exam.</p>') + "</article>";
+            : x.state === "being_marked" ? '<p class="sub">Submitted ' + esc(when(x.submitted_at)) + ". Your answers are being marked. Check again later.</p>" : x.state === "in_progress" ? '<p class="sub">You have started this exam. Sign in under <b>Sit an exam</b> to continue before time runs out.</p>' : '<p class="sub">You have not taken this exam.</p>') + ((x.history || []).length > 1 ? historyHtml({ history: x.history, attempts_used: x.attempts_used, attempts_allowed: x.history.length, retake_policy: x.retake_policy }) : "") + "</article>";
       }).join("") + "</div>" : '<div class="notice i">No exam records were found for these details.</div>');
     document.getElementById("exToList").onclick = refreshList; document.getElementById("exReload").onclick = loadResults;
     root.querySelectorAll("[data-slip]").forEach(function (b) { b.onclick = function () { showSlip(exams[Number(b.dataset.slip)], data); }; });

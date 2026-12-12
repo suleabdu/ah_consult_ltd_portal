@@ -27,6 +27,7 @@
     if (!window.supabase || !C || !C.SUPABASE_URL) { root.innerHTML = '<div class="gate">Setup problem: js/config.js did not load.</div>'; return null; }
     var sb = window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY), r = await sb.auth.getSession(), session = r.data.session;
     if (!session) { location.replace(o.loginUrl); return null; }
+    if (window.AHLoader) window.AHLoader.stage(1, "Loading your records…");
     var staff = null;
     if (o.role === "tutor") {
       var assurance = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
@@ -59,6 +60,7 @@
 
   // Page frame + navigation. render(id) returns HTML; wire(id, main) attaches events.
   function shell(o) {
+    if (window.AHLoader) window.AHLoader.stage(2, "Arranging your dashboard items…");
     var root = document.getElementById("root"), cur = o.start;
     root.innerHTML = '<header class="top"><button id="burger" type="button" aria-label="Open menu">☰</button><img class="lg" alt="" src="https://lh3.googleusercontent.com/d/1Qp_nbC6oekgdzjJqGBHwHw125t1ABYUf" onerror="this.style.display=\'none\'"><span class="org" data-org>AH Consult</span><span class="sp"></span><span class="me">' + esc(o.who) + '</span><a href="/" style="color:#fdba74;text-decoration:none;font-size:12.5px;font-weight:700">Website</a><button id="so" type="button" class="top-signout">Sign out</button></header>' +
       '<div class="shell"><nav id="nav"></nav><main id="main"></main></div>' + (window.AHPortalFooter ? window.AHPortalFooter.html(o.footer || "") : '<footer>&copy; ' + new Date().getFullYear() + " AH Consult Ltd &middot; " + esc(o.footer || "") + "</footer>");

@@ -15,6 +15,11 @@ insert into public.staff(id, full_name, email, role, status) values
   ('00000000-0000-0000-0000-0000000000e3','Coordinator','coord@example.test','academic','approved'),
   ('00000000-0000-0000-0000-0000000000e4','Admin','admin@example.test','administrator','approved');
 
+insert into public.intakes(label, year, month) select 'Exam Test Intake', extract(year from now())::int, extract(month from now())::int;
+-- Supervision counts at most one warning per 10 seconds (migration 082); tests age the log.
+create function pg_temp.age_events(h text) returns void language sql as $$
+  update public.portal_exam_attempts set proctor_events = (select coalesce(jsonb_agg(jsonb_set(x, '{at}', to_jsonb(((x->>'at')::timestamptz - interval '1 minute')))), '[]'::jsonb) from jsonb_array_elements(proctor_events) x)
+  where session_hash = h $$;
 create temp table r(name text, ok boolean);
 grant all on r to authenticated, anon;
 create temp table ids(k text primary key, v uuid);
@@ -148,6 +153,8 @@ insert into r values ('result and supervision functions are service-role only',
   and not has_function_privilege('anon','public.portal_exam_proctor(text,text,jsonb,text)','execute') and not has_function_privilege('authenticated','public.portal_exam_proctor(text,text,jsonb,text)','execute'));
 
 -- ---------- supervision: warnings, then automatic submission ----------
+-- This exam is set to submit after the warning limit (migration 082 makes "flag only" the default).
+update public.portal_exams set warning_action = 'submit' where id = (select v from ids where k='exam');
 insert into public.portal_exam_candidates(exam_id, full_name, email, candidate_ref) values ((select v from ids where k='exam'), 'Ben Ude', 'ben@example.test', 'AHS-002');
 do $$ declare p jsonb; w jsonb; begin
   p := public.portal_exam_start('ben@example.test','AHS-002',(select v from ids where k='exam'), repeat('d',64), null, null);
@@ -166,14 +173,124 @@ do $$ declare p jsonb; w jsonb; begin
   exception when others then insert into r values ('malformed event ids are rejected', true); end;
   begin perform public.portal_exam_proctor(repeat('d',64), 'nonsense', '{}'); insert into r values ('unknown supervision events are rejected', false);
   exception when others then insert into r values ('unknown supervision events are rejected', true); end;
+  w := public.portal_exam_proctor(repeat('d',64), 'window_blur', '{}');
+  insert into r values ('a second incident within 10 seconds is not counted', (w->>'warnings')::int = 1 and not (w->>'counted')::boolean);
+  w := public.portal_exam_proctor(repeat('d',64), 'talking', '{}');
+  insert into r values ('talking and noise are logged but never counted', (w->>'warnings')::int = 1 and not (w->>'counted')::boolean);
+  perform pg_temp.age_events(repeat('d',64));
   w := public.portal_exam_proctor(repeat('d',64), 'looking_away', '{}');
   insert into r values ('second incident is the final warning', (w->>'warnings')::int = 2 and not (w->>'submitted')::boolean);
-  w := public.portal_exam_proctor(repeat('d',64), 'talking', '{}');
+  perform pg_temp.age_events(repeat('d',64));
+  w := public.portal_exam_proctor(repeat('d',64), 'multiple_faces', '{}');
   insert into r values ('more than two warnings submits the exam', (w->>'submitted')::boolean);
 end $$;
 insert into r select 'automatic submission is recorded with its reason and log',
-  a.status = 'submitted' and a.auto_submitted and a.auto_submit_reason like 'Submitted automatically after 3%' and jsonb_array_length(a.proctor_events) = 3 and (a.device_check->>'noise_db')::int = -52
+  a.status = 'submitted' and a.auto_submitted and a.auto_submit_reason like 'Submitted automatically after 3%' and jsonb_array_length(a.proctor_events) = 5 and (a.device_check->>'noise_db')::int = -52
   from public.portal_exam_attempts a join public.portal_exam_candidates c on c.id = a.candidate_id where c.email = 'ben@example.test';
+
+-- ---------- retakes, flag-only warnings and time-up submission (migration 082) ----------
+update public.portal_exams set retakes_allowed = 1, warning_action = 'flag' where id = (select v from ids where k='exam');
+-- Ada submitted attempt 1 herself: no retake, and staff cannot grant one.
+do $$ declare x jsonb; begin
+  x := public.portal_exam_candidate_exams('ada@example.test','AHS-001');
+  insert into r values ('a candidate who submitted themselves cannot retake', not (x#>>'{exams,0,can_retake}')::boolean);
+  begin perform public.portal_exam_start('ada@example.test','AHS-001',(select v from ids where k='exam'), repeat('e',64), null, null);
+    insert into r values ('starting a retake after a self-submission is refused', false);
+  exception when others then insert into r values ('starting a retake after a self-submission is refused', sqlerrm like '%EXAM_ALREADY_SUBMITTED%'); end;
+end $$;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000e1',true);
+do $$ begin perform public.portal_exam_grant_retake((select id from public.portal_exam_candidates where email = 'ada@example.test' and exam_id = (select v from ids where k='exam')), 1);
+  insert into r values ('a tutor cannot grant a retake after a self-submission', false);
+exception when others then insert into r values ('a tutor cannot grant a retake after a self-submission', sqlerrm like '%Only an administrator%'); end $$;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000e4',true);
+do $$ begin perform public.portal_exam_grant_retake((select id from public.portal_exam_candidates where email = 'ada@example.test' and exam_id = (select v from ids where k='exam')), 1, '');
+  insert into r values ('an administrator override needs a reason', false);
+exception when others then insert into r values ('an administrator override needs a reason', sqlerrm like '%Give a reason%'); end $$;
+select public.portal_exam_grant_retake((select id from public.portal_exam_candidates where email = 'ada@example.test' and exam_id = (select v from ids where k='exam')), 1, 'Submitted by mistake, confirmed by email');
+reset role;
+do $$ declare x jsonb; begin
+  x := public.portal_exam_candidate_exams('ada@example.test','AHS-001');
+  insert into r values ('an administrator can grant a retake after a self-submission, with the reason recorded', (x#>>'{exams,0,can_retake}')::boolean
+    and exists (select 1 from public.portal_exam_candidates where email = 'ada@example.test' and retake_override_reason = 'Submitted by mistake, confirmed by email' and retake_override_by_name = 'Admin')
+    and exists (select 1 from public.audit_log where action = 'portal_exam_retake_override'));
+end $$;
+update public.portal_exam_candidates set extra_attempts = 0, retake_override_at = null, retake_override_by = null, retake_override_by_name = null, retake_override_reason = null
+ where email = 'ada@example.test' and exam_id = (select v from ids where k='exam');
+-- From here attempt 1 is treated as submitted automatically (time ran out).
+update public.portal_exam_attempts set auto_submitted = true, auto_submit_reason = 'Submitted automatically when the time ran out.'
+ where candidate_id = (select id from public.portal_exam_candidates where email = 'ada@example.test' and exam_id = (select v from ids where k='exam')) and attempt_no = 1;
+do $$ declare p jsonb; w jsonb; x jsonb; begin
+  x := public.portal_exam_candidate_exams('ada@example.test','AHS-001');
+  insert into r values ('a candidate with retakes left can retake', (x#>>'{exams,0,can_retake}')::boolean and (x#>>'{exams,0,attempts_allowed}')::int = 2);
+  p := public.portal_exam_start('ada@example.test','AHS-001',(select v from ids where k='exam'), repeat('e',64), null, null);
+  insert into r values ('a retake starts as attempt 2', (p->>'attempt_no')::int = 2 and not (p->>'resumed')::boolean);
+  w := public.portal_exam_proctor(repeat('e',64), 'tab_hidden', '{}'); perform pg_temp.age_events(repeat('e',64));
+  w := public.portal_exam_proctor(repeat('e',64), 'face_missing', '{}'); perform pg_temp.age_events(repeat('e',64));
+  w := public.portal_exam_proctor(repeat('e',64), 'looking_down', '{}');
+  insert into r values ('flag-only mode counts warnings without submitting', (w->>'warnings')::int = 3 and not (w->>'submitted')::boolean and (w->>'flagged')::boolean);
+  update public.portal_exam_attempts set deadline_at = now() - interval '5 minutes' where session_hash = repeat('e',64);
+  insert into r values ('the sweep submits attempts whose time ran out', public.portal_exam_close_all_expired() = 1);
+  begin perform public.portal_exam_start('ada@example.test','AHS-001',(select v from ids where k='exam'), repeat('f',64), null, null);
+    insert into r values ('no attempts are left after the allowed retakes', false);
+  exception when others then insert into r values ('no attempts are left after the allowed retakes', sqlerrm like '%EXAM_ALREADY_SUBMITTED%'); end;
+  x := public.portal_exam_candidate_exams('ada@example.test','AHS-001');
+  insert into r values ('the attempt history lists both attempts', jsonb_array_length(x#>'{exams,0,history}') = 2 and not (x#>>'{exams,0,can_retake}')::boolean);
+end $$;
+insert into r select 'time-up submission records its reason', auto_submitted and auto_submit_reason like '%time ran out%' and attempt_no = 2
+  from public.portal_exam_attempts a join public.portal_exam_candidates c on c.id = a.candidate_id where c.email = 'ada@example.test' and a.attempt_no = 2;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000e1',true);
+select public.portal_exam_grant_retake((select id from public.portal_exam_candidates where email = 'ada@example.test' and exam_id = (select v from ids where k='exam')), 1);
+reset role;
+update public.portal_exams set closes_at = now() - interval '1 minute' where id = (select v from ids where k='exam');
+do $$ begin perform public.portal_exam_start('ada@example.test','AHS-001',(select v from ids where k='exam'), repeat('f',64), null, null);
+  insert into r values ('retakes only start inside the opening and closing times', false);
+exception when others then insert into r values ('retakes only start inside the opening and closing times', sqlerrm like '%EXAM_CLOSED%'); end $$;
+update public.portal_exams set closes_at = now() + interval '1 day' where id = (select v from ids where k='exam');
+do $$ declare p jsonb; begin
+  p := public.portal_exam_start('ada@example.test','AHS-001',(select v from ids where k='exam'), repeat('f',64), null, null);
+  insert into r values ('a retake granted by staff starts as attempt 3', (p->>'attempt_no')::int = 3);
+end $$;
+-- integrity decisions on a flagged attempt (attempt 2 has 3 warnings)
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000e1',true);
+do $$ declare a uuid; before numeric; x jsonb; begin
+  select at.id, at.final_score into a, before from public.portal_exam_attempts at join public.portal_exam_candidates c on c.id = at.candidate_id where c.email = 'ada@example.test' and at.attempt_no = 1;
+  begin perform public.portal_exam_integrity_decision(a, 'penalty', 1, ''); insert into r values ('a penalty needs a note', false);
+  exception when others then insert into r values ('a penalty needs a note', sqlerrm like '%note%'); end;
+  x := public.portal_exam_integrity_decision(a, 'penalty', 1, 'Looked at notes during the exam.');
+  insert into r values ('a penalty deducts marks and is recorded', (x->>'final_score')::numeric = greatest(0, before - 1) and x->>'integrity_by_name' = 'Tutor One');
+  x := public.portal_exam_integrity_decision(a, 'void', null, 'Someone else answered the questions.', true);
+  insert into r values ('voiding an attempt scores it 0', (x->>'final_score')::numeric = 0);
+  x := public.portal_exam_integrity_decision(a, 'cleared', null, null);
+  insert into r values ('clearing restores the marked score', (x->>'final_score')::numeric = before);
+end $$;
+reset role;
+insert into r values ('integrity decisions are audited', exists (select 1 from public.audit_log where action = 'portal_exam_integrity_decision'));
+-- ---------- required answers and retakes after a missing document ----------
+update public.portal_exams set all_required = true where id = (select v from ids where k='exam');
+do $$ declare p jsonb; x jsonb; begin
+  p := public.portal_exam_paper((select id from public.portal_exam_attempts where session_hash = repeat('f',64)));
+  insert into r values ('the paper marks required questions', (p#>>'{questions,0,required}')::boolean and (p#>>'{exam,all_required}')::boolean);
+  perform public.portal_exam_save(repeat('f',64), jsonb_build_object((select v from ids where k='q1')::text, 0), 1);
+  begin perform public.portal_exam_submit(repeat('f',64), null, false); insert into r values ('a candidate cannot submit with required answers missing', false);
+  exception when others then insert into r values ('a candidate cannot submit with required answers missing', sqlerrm like 'ANSWERS_REQUIRED%'); end;
+  x := public.portal_exam_submit(repeat('f',64), null, true);
+  insert into r values ('automatic submission goes through with missing answers', x->>'submitted_at' is not null);
+end $$;
+update public.portal_exams set document_required = true, retake_mode = 'fresh' where id = (select v from ids where k='exam');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000e1',true);
+select public.portal_exam_grant_retake((select id from public.portal_exam_candidates where email = 'ada@example.test' and exam_id = (select v from ids where k='exam')), 3);
+reset role;
+do $$ declare p jsonb; begin
+  p := public.portal_exam_start('ada@example.test','AHS-001',(select v from ids where k='exam'), repeat('9',64), null, null);
+  insert into r values ('a retake after a missing document keeps the earlier answers', (p->>'carried_over')::boolean and (p->>'document_missing_before')::boolean
+    and p#>>array['answers', (select v from ids where k='q1')::text] = '0');
+end $$;
+update public.portal_exams set document_required = false, all_required = false where id = (select v from ids where k='exam');
+insert into r values ('granting retakes is staff only', not has_function_privilege('anon','public.portal_exam_grant_retake(uuid,integer,text)','execute'));
 
 -- ---------- document designs ----------
 update public.institution_document_identity set stationery_style = 'modern_band', accent_color = 'navy', show_watermark = false where id;

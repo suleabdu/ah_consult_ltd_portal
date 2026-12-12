@@ -16,7 +16,7 @@ assert.match(page, /submit\(true\)/, 'the exam is submitted automatically when t
 
 // Template columns stay in step with the importer.
 const csv = readFileSync('frontend/templates/AHCT_Exam_Questions_Template.csv', 'utf8').replace(/^﻿/, '');
-assert.equal(csv.split(/\r?\n/)[0], 'Question,Type,Options,Correct,Marks');
+assert.equal(csv.split(/\r?\n/)[0], 'Question,Type,Options,Correct,Marks,Required');
 const manager = readFileSync('frontend/js/exam-manager.js', 'utf8');
 for (const name of ['"question"', '"type"', '"options"', '"correct"', '"marks"']) assert.ok(manager.includes(name), 'importer reads column ' + name);
 assert.ok(manager.includes('templates/AHCT_Exam_Questions_Template.xlsx') && manager.includes('templates/AHCT_Exam_Questions_Template.csv'), 'tutors can download both templates');

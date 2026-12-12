@@ -1,0 +1,133 @@
+// V19.2 addendum: dashboard loading card, candidates linked to students (email + ID),
+// exam intakes, retakes, calmer supervision, marking review and bulk exam setup.
+import assert from 'node:assert/strict';
+import {readFileSync, existsSync} from 'node:fs';
+import {JSDOM} from 'jsdom';
+
+const read = (p) => readFileSync(p, 'utf8');
+
+// ---------- dashboard loading card ----------
+for (const page of ['admin-dashboard', 'tutor', 'portal', 'hr-dashboard']) {
+  const html = read(`frontend/${page}.html`);
+  assert.match(html, /<body[^>]*><div id="ahLoader" class="ah-loader" role="status"/, `${page}: loader is the first thing in the body`);
+  assert.match(html, /Arranging your dashboard items/, `${page}: loader explains what is happening`);
+  assert.match(html, /css\/dashboard-loader\.css\?v=\d/, `${page}: loader styles`);
+  assert.ok(html.indexOf('js/dashboard-loader.js') < html.indexOf('</body>'), `${page}: loader script`);
+}
+const loader = read('frontend/js/dashboard-loader.js');
+{
+  const dom = new JSDOM('<html><body><div id="ahLoader"><div class="ah-loader-card"><p data-loader-step></p><ol><li data-loader-stage></li><li data-loader-stage></li><li data-loader-stage></li></ol></div></div><div id="root"><div class="gate">Loading your portal…</div></div></body></html>', {runScripts: 'outside-only', url: 'https://example.test/tutor.html'});
+  dom.window.eval(loader);
+  const L = dom.window.AHLoader;
+  assert.ok(dom.window.document.documentElement.classList.contains('ah-loading'), 'page scrolling is locked while loading');
+  L.stage(2, 'Arranging your dashboard items…');
+  assert.equal(dom.window.document.querySelector('[data-loader-step]').textContent, 'Arranging your dashboard items…');
+  assert.equal(dom.window.document.querySelectorAll('.is-done').length, 2, 'earlier stages are ticked');
+  // A dashboard drawn into #root removes the card by itself.
+  dom.window.document.getElementById('root').innerHTML = '<div class="shell"><main><h1>Dashboard</h1></main></div>';
+  await new Promise((r) => setTimeout(r, 900));
+  assert.equal(dom.window.document.getElementById('ahLoader'), null, 'loader leaves once the dashboard is drawn');
+  assert.ok(!dom.window.document.documentElement.classList.contains('ah-loading'));
+}
+{
+  const dom = new JSDOM('<html><body><div id="ahLoader"><div class="ah-loader-card"><p data-loader-step></p></div></div><div id="root"><div class="gate">Setup problem: js/config.js did not load.</div></div></body></html>', {runScripts: 'outside-only', url: 'https://example.test/portal.html'});
+  dom.window.eval(loader);
+  await new Promise((r) => setTimeout(r, 100));
+  assert.equal(dom.window.document.getElementById('ahLoader'), null, 'an error already on screen is never hidden by the loader');
+}
+assert.match(read('frontend/js/portal-core.js'), /AHLoader\.stage\(2/);
+assert.match(read('frontend/js/pages/admin-dashboard.js'), /render\(\);window\.AHLoader\?\.done\(\)/);
+assert.match(read('frontend/js/pages/admin-dashboard.js'), /const gate=t=>\{if\(window\.AHLoader\)window\.AHLoader\.fail\(\)/);
+
+// ---------- migrations 081 and 082 ----------
+const m81 = read('supabase/migrations/081_exam_candidate_student_link.sql');
+const m82 = read('supabase/migrations/082_exam_retakes_warnings_history.sql');
+assert.match(m81, /enrolment in \('enrolled','registered','other_course','applicant','external'\)/);
+assert.match(m81, /is registered to a different email address/);
+assert.match(m81, /Choose the intake this exam belongs to before publishing it/);
+assert.match(m81, /grant execute on function public\.portal_exam_register_student\(uuid, uuid, uuid, text, text, text\) to service_role;/);
+assert.doesNotMatch(m81, /'approved'.*student_id', v_ref/, 'exam registration never admits a student');
+assert.match(m82, /retakes_allowed integer not null default 0 check \(retakes_allowed between 0 and 5\)/);
+assert.match(m82, /cron\.schedule\('exam-auto-submit', '\* \* \* \* \*'/);
+assert.match(m82, /quiet constant text\[\] := array\['talking','noise','fullscreen_exit'\]/);
+assert.match(m82, /interval '10 seconds'/);
+assert.match(m82, /integrity_decision in \('cleared','warning','penalty','void'\)/);
+assert.match(m82, /function public\.portal_exam_retake_eligible/, 'retakes follow only automatic or voided attempts');
+assert.match(m82, /Only an administrator can grant a retake in this case/);
+assert.match(m82, /retake_override_reason/);
+assert.match(m82, /all_required boolean not null default false/);
+assert.match(m82, /retake_mode text not null default 'fresh'/);
+assert.match(m82, /raise exception 'ANSWERS_REQUIRED %'/);
+assert.match(m82, /missing_doc := e\.document_required and prev\.document_path is null/);
+
+// ---------- staff function: add candidates via email + student ID ----------
+const fn = read('supabase/functions/exam-portal/index.ts');
+assert.match(fn, /action === "add_candidates"/);
+assert.match(fn, /createUser\(\{ email, email_confirm: false/, 'no password and no email for created students');
+assert.doesNotMatch(fn, /password:/, 'never sets a password');
+assert.match(fn, /portal_exam_candidate_precheck/);
+
+// ---------- exam manager: intake, retakes, warning mode, review ----------
+const xm = read('frontend/js/exam-manager.js');
+for (const needle of ['name="all_required"', 'name="retake_mode"', 'name="required"', 'Grant retake (admin)', 'only an administrator can grant a retake', 'name="intake_id"', 'name="retakes_allowed"', 'name="retake_policy"', 'name="warning_action"', 'data-retake=', 'portal_exam_grant_retake', 'portal_exam_integrity_decision', 'data-docview', 'data-docdl', 'Flag history', 'add_candidates', 'data-bulk-setup']) {
+  assert.ok(xm.includes(needle), `exam manager has ${needle}`);
+}
+assert.match(xm, /URL\.createObjectURL/, 'documents are previewed from a local copy');
+
+// ---------- candidate page and proctoring ----------
+const ex = read('frontend/js/pages/exams.js');
+assert.match(ex, /Start retake \(attempt/);
+assert.match(ex, /function historyHtml/);
+assert.match(ex, /e\.code === "ANSWERS_REQUIRED"/);
+assert.match(ex, /paper\.document_missing_before/);
+assert.match(ex, /Please read before you start/, 'a briefing is shown before anything else');
+assert.match(ex, /If you submit it yourself, it is your final attempt/);
+assert.match(ex, /Continue to equipment check/, 'supervised exams brief first, then check equipment');
+assert.match(ex, /Flagged as a warning/); assert.match(ex, /Warnings can reduce your marks/); assert.match(ex, /<h4>Allowed<\/h4>/);
+assert.match(ex, /Submitting it yourself is your final attempt/, 'a clear warning before a candidate submits');
+assert.doesNotMatch(ex, /if \(!confirm\(\(missing/);
+assert.ok(ex.indexOf('function supervise(x)') > ex.indexOf('function confirmStart(x)'));
+assert.match(ex, /r\.counted === false\) return/);
+const px = read('frontend/js/exam-proctor.js');
+assert.doesNotMatch(px, /report\("talking"\)|report\("noise"\)|report\("fullscreen_exit"\)/, 'noise, talking and full screen are not warnings');
+assert.match(px, /report\("looking_down"\)/);
+assert.match(px, /t - started < 20000/, 'a settling period before camera checks');
+
+// ---------- bulk exam setup ----------
+assert.ok(existsSync('frontend/templates/AHCT_Bulk_Exam_Setup_Template.xlsx'));
+{
+  const dom = new JSDOM('<body></body>', {runScripts: 'outside-only', url: 'https://example.test/tutor.html'});
+  dom.window.eval(xm);
+  dom.window.eval(read('frontend/js/exam-bulk.js'));
+  const B = dom.window.AHExamBulk;
+  const rows = (grid) => B._rowsFrom(grid);
+  const sheets = {
+    exams: rows([['Exam Key', 'Title', 'Course Code', 'Intake', 'Duration (minutes)', 'Opens', 'Closes', 'Retakes', 'When Limit Passed'],
+      ['CAD-1', 'AutoCAD Final', 'CAD101', '', '60', '2099-01-15 09:00', '2099-01-15 17:00', '1', 'flag'],
+      ['BAD', 'No', 'XXX', 'Nowhere', '0', 'soon', '', '9', 'explode'],
+      ['CAD-1', 'Duplicate key', '', '', '30', '', '', '', '']]),
+    questions: rows([['Exam Key', 'Question', 'Type', 'Options', 'Correct', 'Marks'],
+      ['CAD-1', 'Pick B', 'single', 'A|B', '2', '2'], ['CAD-1', 'Broken', 'single', 'A', '', '1'], ['MISSING', 'Lost', 'essay', '', '', '5']]),
+    candidates: rows([['Exam Key', 'Full Name', 'Email', 'Student ID'],
+      ['CAD-1', 'Ada Obi', 'ADA@example.com', 'AHS-1'], ['CAD-1', 'Ada Again', 'ada@example.com', 'AHS-2'], ['CAD-1', 'x', 'bad', '']]),
+  };
+  const res = B._check({courses: [{code: 'CAD101', name: 'AutoCAD'}], intakes: [{id: 'i1', label: 'Jan 2099'}], curIntake: 'i1'}, sheets);
+  const [good, bad, dup] = res.plan;
+  assert.equal(good.ok, true, JSON.stringify(good.problems));
+  assert.equal(good.row.intake_id, 'i1', 'empty intake = current intake');
+  assert.equal(good.row.retakes_allowed, 1);
+  assert.equal(good.row.warning_action, 'flag');
+  assert.equal(good.questions.length, 1); assert.equal(good.qProblems.length, 1);
+  assert.equal(good.candidates.length, 1, 'duplicate and incomplete candidates are skipped');
+  assert.equal(good.candidates[0].email, 'ada@example.com');
+  assert.equal(good.complete, false, 'skipped rows keep the exam as a draft');
+  assert.equal(bad.ok, false);
+  for (const re of [/Title/, /Course code XXX/, /Intake/, /Duration/, /Opens/, /Retakes/, /When Limit Passed/]) assert.ok(bad.problems.some((p) => re.test(p)), `bad exam reports ${re}`);
+  assert.ok(dup.problems.some((p) => /used twice/.test(p)));
+  assert.equal(res.orphans.length, 1, 'rows for an unknown exam key are reported');
+  const d = B._when('2099-01-15 09:30');
+  assert.equal(d.getHours(), 9); assert.equal(d.getMinutes(), 30);
+  assert.equal(B._when('31/12/2099 23:00').getMonth(), 11);
+  assert.equal(B._when('not a date'), undefined);
+}
+console.log('v19.2 exam operations: all checks passed');

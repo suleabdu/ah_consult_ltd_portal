@@ -211,3 +211,35 @@ html[data-ah-theme="dark"] .st-steps li{background:#1b1f27;border-color:#2c313c}
 @media (max-width:760px){.gal-upload{grid-template-columns:1fr}}
 html[data-ah-theme="dark"] .gal-upload{background:#2a1f17;border-color:#4a3424}html[data-ah-theme="dark"] .gal-card,html[data-ah-theme="dark"] .gal-chip{background:#171a21;border-color:#2c313c}
 html[data-ah-theme="dark"] .gal-chip:has(input:checked){background:#2a1f17;color:#fdba74}
+/* Exam Portal: flagged attempts, missing intake, add-candidate failures (V19.2 addendum) */
+.rt tr.xm-flagged td{background:#fef2f2}
+.xm-warn{color:#b91c1c}
+.xm-addfail ul{margin:6px 0 0;padding-left:18px}
+.xm-addfail li{margin:2px 0;overflow-wrap:anywhere}
+/* Bulk exam setup (js/exam-bulk.js) */
+.xb-box{width:min(1100px,96vw);max-height:92vh;overflow:auto}
+.xb-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:8px}
+.xb-head h3{margin:0}
+.xb-steps{margin:0 0 14px;padding-left:20px;display:grid;gap:6px}
+.xb-probs{margin:4px 0 0;padding-left:18px;font-size:.86rem;color:#991b1b}
+.xb-probs li{overflow-wrap:anywhere}
+.rt tr.xb-detail td{background:#fff7f7;padding-top:0}
+.xb-progress{display:grid;justify-items:center;gap:10px;padding:30px 10px;text-align:center}
+.xb-progress .ah-spinner{position:relative;width:46px;height:46px}
+.xb-progress .ah-spinner::before,.xb-progress .ah-spinner::after{content:"";position:absolute;inset:0;border-radius:50%;border:4px solid #fde3cc}
+.xb-progress .ah-spinner::after{border-color:transparent;border-top-color:#e67e22;animation:xb-spin .9s linear infinite}
+@keyframes xb-spin{to{transform:rotate(360deg)}}
+@media (max-width:640px){.xb-box{width:100vw;max-height:100vh;border-radius:0}.xb-head{position:sticky;top:0;background:inherit;z-index:1}.rt tr.xb-detail td{display:block}}
+/* Marking: supervision review, decisions and document preview (V19.2 addendum) */
+.xm-integrity,.xm-doc{margin:10px 0}
+.xm-integrity h4,.xm-doc h4{margin:0 0 2px}
+.xm-integrity.is-flagged{border-color:#fca5a5;background:#fffafa}
+.xm-flagtypes{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.xm-events{list-style:none;margin:8px 0;padding:0;display:grid;gap:4px}
+.xm-events li{display:grid;grid-template-columns:80px 150px 1fr auto;gap:4px 10px;padding:5px 8px;border-radius:8px;background:#f9fafb;font-size:.86rem}
+.xm-events li.is-noted{opacity:.65}
+.xm-decide{margin-top:10px;padding-top:10px;border-top:1px dashed #e5e7eb}
+.xm-docview{margin-top:10px}
+.xm-docview iframe{width:100%;height:min(75vh,720px);border:1px solid #e5e7eb;border-radius:10px;background:#fff}
+.xm-docview img{max-width:100%;height:auto;border-radius:10px;border:1px solid #e5e7eb}
+@media (max-width:640px){.xm-events li{grid-template-columns:1fr auto}.xm-events li span:nth-child(2),.xm-events li span:nth-child(3){grid-column:1/-1}.xm-docview iframe{height:60vh}}

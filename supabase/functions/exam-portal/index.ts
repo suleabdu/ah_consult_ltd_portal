@@ -5,11 +5,15 @@
 // JSON actions:  login {email,id} · start {email,id,exam_id} · save {session,answers}
 //                submit {session,answers,auto} · proctor {session,kind,detail}
 //                results {email,id} – public result check and result slip (migration 077)
+//                add_candidates {exam_id, candidates:[{name,email,ref}]} – staff only (signed in).
+//                  Each candidate is checked on email AND student ID (migration 081). Existing
+//                  students are linked; when no record exists a student account and record are
+//                  created with that ID (no password and no email is sent).
 // Multipart:     upload (fields: session, file) – the exam's required document.
 //
 // The session is a random secret returned by "start"; only its SHA-256 hash is
 // stored. The deadline is enforced on the server; the browser timer is a guide.
-import { admin, clientIp, json, safe } from "../_shared/lib.ts";
+import { admin, clientIp, json, safe, userClient, userFrom } from "../_shared/lib.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMAIL = /^[^@\s]{1,64}@[^@\s]+\.[^@\s]{2,}$/;
@@ -35,6 +39,7 @@ const MESSAGES: Record<string, [string, number]> = {
   SESSION_ENDED: ["Your exam session has ended. Sign in again to see your status.", 409],
   TIME_UP: ["Time is up for this exam.", 409],
   DOCUMENT_REQUIRED: ["Upload the required document before you submit.", 400],
+  ANSWERS_REQUIRED: ["Answer every required question (marked *) before you submit.", 400],
 };
 
 async function sha(value: string) {
@@ -76,7 +81,7 @@ Deno.serve(safe(async (req: Request) => {
     if (limit.error) return json({ error: "Uploads are temporarily unavailable." }, 503);
     if (limit.data !== true) return json({ error: "Too many uploads. Please wait a few minutes." }, 429);
     let form: FormData;
-    try { const bytes = await bounded(req, MAX_UPLOAD); form = await new Request("https://local.invalid", { method: "POST", headers: { "content-type": req.headers.get("content-type")! }, body: bytes }).formData(); }
+    try { const bytes = await bounded(req, MAX_UPLOAD); form = await new Request("https://local.invalid", { method: "POST", headers: { "content-type": req.headers.get("content-type")! }, body: bytes as unknown as BodyInit }).formData(); }
     catch { return json({ error: "The file is too large or could not be read." }, 400); }
     const session = String(form.get("session") || ""), file = form.get("file");
     if (!/^[0-9a-f]{64}$/.test(session) || !(file instanceof File)) return json({ error: "Choose a file to upload." }, 400);
@@ -104,6 +109,49 @@ Deno.serve(safe(async (req: Request) => {
   try { body = JSON.parse(new TextDecoder().decode(await bounded(req, MAX_JSON))); if (!body || typeof body !== "object" || Array.isArray(body)) throw Error(); }
   catch { return json({ error: "Invalid request." }, 400); }
   const action = String(body.action || "");
+
+  if (action === "add_candidates") {
+    const staff = await userFrom(req);
+    if (!staff) return json({ error: "Please sign in again." }, 401);
+    const examId = String(body.exam_id || "");
+    const list = Array.isArray(body.candidates) ? body.candidates.slice(0, 201) : [];
+    if (!UUID.test(examId) || !list.length) return json({ error: "Choose an exam and at least one candidate." }, 400);
+    if (list.length > 200) return json({ error: "Add at most 200 candidates at a time." }, 400);
+    const limit = await db.rpc("check_rate_limit", { p_key: "exam-add:" + staff.id, p_max: 2000, p_window_seconds: 3600 });
+    if (!limit.error && limit.data !== true) return json({ error: "Too many candidates added in the last hour. Please wait." }, 429);
+    const me = userClient(req);
+    const results: Record<string, unknown>[] = [];
+    const clean = (v: unknown, n: number) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, n);
+    for (const raw of list) {
+      const c = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+      const name = clean(c.name, 160), email = clean(c.email, 254).toLowerCase(), ref = clean(c.ref, 64);
+      const out: Record<string, unknown> = { name, email, ref };
+      try {
+        if (name.length < 2 || !EMAIL.test(email) || !ref) throw Error("Enter a full name, a valid email address and an ID.");
+        const check = await me.rpc("portal_exam_candidate_precheck", { p_exam: examId, p_email: email, p_ref: ref });
+        if (check.error) throw Error(check.error.message);
+        if (check.data?.action === "create") {
+          let uid: string | null = null;
+          const made = await db.auth.admin.createUser({ email, email_confirm: false, user_metadata: { full_name: name, created_from: "exam_portal" } });
+          if (made.error || !made.data.user) {
+            const found = await db.from("profiles").select("id").ilike("email", email).maybeSingle();
+            uid = found.data?.id ?? null;
+            if (!uid) throw Error("A Student Hub account could not be created for this email.");
+          } else uid = made.data.user.id;
+          const reg = await db.rpc("portal_exam_register_student", { p_actor: staff.id, p_exam: examId, p_user: uid, p_name: name, p_email: email, p_ref: ref });
+          if (reg.error) { if (!made.error && made.data.user) await db.auth.admin.deleteUser(made.data.user.id); throw Error(reg.error.message); }
+          out.created_student = true;
+        }
+        const ins = await me.from("portal_exam_candidates").insert({ exam_id: examId, full_name: name, email, candidate_ref: ref }).select("id,enrolment,student_id").single();
+        if (ins.error) throw Error(/duplicate|unique/i.test(ins.error.message) ? "Already registered for this exam." : ins.error.message);
+        Object.assign(out, { ok: true, enrolment: ins.data.enrolment, student_id: ins.data.student_id });
+      } catch (e) {
+        out.ok = false; out.error = String((e as Error).message || "Could not add this candidate.").replace(/^.*?ERROR:\s*/, "").slice(0, 240);
+      }
+      results.push(out);
+    }
+    return json({ results });
+  }
 
   if (action === "schedule") {
     // Public: what is open now and coming up. No personal data; rate limited per address.
