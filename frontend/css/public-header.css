@@ -1,0 +1,46 @@
+/* =============================================================================
+   css/public-header.css  -  the Student Hub public header (as on student-hub.html),
+   for public pages that do not load home.css, such as the Exam Portal (/exams).
+   Every rule is scoped to .site-header so it never restyles page content.
+   Menu toggle: js/public-header.js.
+   ============================================================================= */
+.site-header{--ph-orange:rgb(var(--brand-rgb,230 126 34));--ph-char:rgb(var(--black-rgb,26 26 26));--ph-line:#dcdcd8;--ph-head:var(--font-heading,'Montserrat'),'Helvetica Neue',Arial,sans-serif;--ph-h:68px;
+  position:sticky;top:0;z-index:50;background:rgba(255,255,255,.97);border-bottom:1px solid var(--ph-line);color:#262626}
+.site-header *,.site-header *::before,.site-header *::after{box-sizing:border-box}
+.site-header .wrap{width:100%;max-width:1240px;margin-inline:auto;padding-inline:clamp(16px,2.4vw,32px);min-width:0}
+.site-header .bar{position:relative;display:flex;align-items:center;gap:1.5rem;min-height:var(--ph-h)}
+.site-header .brand{display:block;flex:none;line-height:0}
+.site-header .brand img{height:46px;width:auto;display:block}
+.site-header .menu{display:flex;flex:1;align-items:center;justify-content:space-between;gap:1.5rem}
+.site-header .links,.site-header .acct{display:flex;align-items:center;gap:1.15rem}
+.site-header .links a,.site-header .acct a:not(.btn),.site-header .acct .ph-link{white-space:nowrap;font:700 .71875rem/1 var(--ph-head);letter-spacing:.06em;text-transform:uppercase;text-decoration:none;color:#262626;padding:.75rem 0;border:0;border-bottom:2px solid transparent;background:none;cursor:pointer}
+.site-header .links a:hover,.site-header .acct a:not(.btn):hover,.site-header .acct .ph-link:hover,.site-header .links a[aria-current="page"]{border-bottom-color:var(--ph-orange)}
+.site-header .acct{margin-left:auto}
+.site-header .btn{display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;padding:.7rem 1.1rem;border:1.5px solid var(--ph-orange);border-radius:2px;background:var(--ph-orange);color:var(--ph-char);font:700 .75rem/1 var(--ph-head);letter-spacing:.08em;text-transform:uppercase;text-decoration:none;box-shadow:none;min-height:0}
+.site-header .btn:hover{background:var(--ph-char);border-color:var(--ph-char);color:#fff;filter:none;box-shadow:none}
+.site-header .ph-who{font:600 .8rem/1.2 'Open Sans','Helvetica Neue',Arial,sans-serif;color:#5b5b5b;max-width:22ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.site-header .ph-who:empty{display:none}
+.site-header .menu-btn{display:none;min-height:44px;min-width:44px;background:none;border:1.5px solid var(--ph-char);padding:0 1rem;font:700 .75rem/1 var(--ph-head);letter-spacing:.08em;text-transform:uppercase;cursor:pointer;border-radius:2px;color:var(--ph-char)}
+.site-header a:focus-visible,.site-header button:focus-visible{outline:3px solid var(--ph-orange);outline-offset:3px}
+@media (max-width:1180px){
+  .site-header .menu-btn{display:inline-flex;align-items:center;justify-content:center;flex:none;min-width:84px;margin-left:auto}
+  .site-header .bar{gap:.75rem}.site-header .brand img{height:40px}
+  .site-header .menu{display:none;position:absolute;left:0;right:0;top:100%;flex-direction:column;align-items:stretch;background:#fff;border-bottom:1px solid var(--ph-line);padding:1rem 1.5rem 1.5rem;gap:1rem;box-shadow:0 14px 24px rgba(0,0,0,.08);max-height:calc(100vh - var(--ph-h));overflow-y:auto}
+  .site-header .menu.open{display:flex}
+  .site-header .links,.site-header .acct{flex-direction:column;align-items:stretch;gap:0;margin:0}
+  .site-header .links a,.site-header .acct a:not(.btn),.site-header .acct .ph-link{display:block;text-align:left;padding:1rem 0;border-bottom:1px solid var(--ph-line);font-size:.8125rem}
+  .site-header .acct{border-top:2px solid var(--ph-char)}.site-header .acct .btn{margin-top:1rem}
+  .site-header .ph-who{max-width:none;padding:1rem 0 0}
+}
+@media print{.site-header{display:none!important}}
+html[data-ah-theme="dark"] .site-header{background:rgba(17,20,26,.97);border-color:#2c313c;color:#e5e7eb}
+html[data-ah-theme="dark"] .site-header .links a,html[data-ah-theme="dark"] .site-header .acct a:not(.btn),html[data-ah-theme="dark"] .site-header .acct .ph-link,html[data-ah-theme="dark"] .site-header .menu-btn{color:#e5e7eb;border-color:#3a404c}
+html[data-ah-theme="dark"] .site-header .menu{background:#11141a}
+/* Resets for pages whose own stylesheet styles bare header, .wrap or .brand elements
+   (legal.css, auth-shared.css, payment-success.css). */
+header.site-header{display:block;width:100%;max-width:none;margin:0;padding:0;border-radius:0;background:rgba(255,255,255,.97);text-align:left;justify-content:initial}
+.site-header .wrap.bar{display:flex;grid-template-columns:none;min-height:var(--ph-h)}
+.site-header .brand{color:inherit;gap:0;font:inherit}
+.site-header .brand img{background:none;border-radius:0;padding:0;margin:0}
+body > .site-header + .wrap{min-height:calc(100vh - 69px)}
+html[data-ah-theme="dark"] header.site-header{background:rgba(17,20,26,.97)}

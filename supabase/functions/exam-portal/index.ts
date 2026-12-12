@@ -105,6 +105,13 @@ Deno.serve(safe(async (req: Request) => {
   catch { return json({ error: "Invalid request." }, 400); }
   const action = String(body.action || "");
 
+  if (action === "schedule") {
+    // Public: what is open now and coming up. No personal data; rate limited per address.
+    const limit = await db.rpc("check_rate_limit", { p_key: "exam-schedule:ip:" + ipHash, p_max: 600, p_window_seconds: 900 });
+    if (!limit.error && limit.data !== true) return json({ error: "Please wait a moment and refresh." }, 429);
+    const r = await db.rpc("portal_exam_public_schedule");
+    return r.error ? dbError(r.error) : json(r.data);
+  }
   if (action === "results") {
     const email = String(body.email || "").trim().toLowerCase(), ref = String(body.id || "").trim();
     if (!EMAIL.test(email) || email.length > 254 || ref.length < 2 || ref.length > 64) return json({ error: "Enter the email address and ID you used for the exam." }, 400);

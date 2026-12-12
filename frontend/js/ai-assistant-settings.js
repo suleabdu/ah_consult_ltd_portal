@@ -32,9 +32,9 @@
       '<li><b>Set limits.</b> The daily limit caps requests for the whole portal (a safe start is 500); the hourly limit caps each person (start with 30). When a limit is reached, the Suggest button pauses until the next hour or day; nothing else is affected.</li>' +
       '<li><b>Decide on public forms.</b> Leave “signed-out visitors” off unless you want applicants to get suggestions on the application and careers forms. Visitors are limited to 15 requests per hour each.</li>' +
       '<li><b>Add house style (optional)</b>, such as British English, tone, or facts every course description should mention.</li>' +
-      '<li><b>Tick “Turn on AI Suggest buttons” and press Save.</b> The status line confirms the provider and model. Open any course description in Admin, press <b>✦ Suggest</b>, then <b>Undo</b>, to test it.</li>' +
+      '<li><b>Tick “Turn on AI Suggest buttons” and press Save.</b> The status line confirms the provider and model. Press <b>Test connection</b> to check the key with the provider, then open any course description in Admin, press <b>✦ Suggest</b>, then <b>Undo</b>.</li>' +
       '<li><b>Recruitment evidence review (HR).</b> If the provider is OpenAI, the HR evidence review uses this same key, so there is one key to manage. It is switched on separately by the Edge Function settings <code>RECRUITMENT_AI_REVIEW_ENABLED</code> and <code>RECRUITMENT_AI_MODEL</code>.</li>' +
-      '</ol><p class="sub"><b>If something goes wrong:</b> “Could not reach the AI service” usually means the key was revoked or mistyped, the model name is not available to your account, or the provider account has no credit; check them in the provider console and save again. “The AI settings are incomplete” means the provider, model or key is missing. “Suggestion limit” messages clear on their own, or raise the limits here. Usage for today appears under the Save button. To switch AI off at once, untick the box and save; the key stays saved.</p></details>' +
+      '</ol><p class="sub"><b>If something goes wrong:</b> press <b>Test connection</b>; it shows the provider’s exact reason. “No API credit” means the provider account needs billing set up or topped up (a ChatGPT Plus subscription does not include API credit). “Could not reach the AI service” usually means the key was revoked or mistyped, the model name is not available to your account, or the provider account has no credit; check them in the provider console and save again. “The AI settings are incomplete” means the provider, model or key is missing. “Suggestion limit” messages clear on their own, or raise the limits here. Usage for today appears under the Save button. To switch AI off at once, untick the box and save; the key stays saved.</p></details>' +
       '<div data-ai2-status role="status" aria-live="polite">Loading AI settings…</div>' +
       '<fieldset data-ai2-fields disabled class="ai2-grid">' +
       '<label class="f ai2-wide"><input type="checkbox" data-ai2="enabled"> Turn on AI Suggest buttons</label>' +
@@ -46,7 +46,7 @@
       '<label class="f">Requests per person per hour<input class="in" type="number" min="1" max="1000" data-ai2="user_hourly_limit"></label>' +
       '<label class="f ai2-wide"><input type="checkbox" data-ai2="allow_public"> Also allow signed-out visitors on public forms (applications and careers). Limited to 15 requests per hour per visitor.</label>' +
       '<label class="f ai2-wide">House style and guidance for suggestions (optional)<textarea class="in" rows="3" maxlength="2000" data-ai2="guidance" data-no-suggest placeholder="e.g. Use British English. Course descriptions should mention practical studio work and site visits."></textarea></label>' +
-      '<div class="row ai2-wide"><button type="button" class="btn" data-ai2-save>Save AI settings</button><button type="button" class="btn g" data-ai2-clear>Remove saved API key</button></div>' +
+      '<div class="row ai2-wide"><button type="button" class="btn" data-ai2-save>Save AI settings</button><button type="button" class="btn g" data-ai2-test>Test connection</button><button type="button" class="btn g" data-ai2-clear>Remove saved API key</button></div><div data-ai2-testresult role="status" aria-live="polite" hidden></div>' +
       "</fieldset><p class=\"sub\" data-ai2-usage></p></section>";
     var status = root.querySelector("[data-ai2-status]"), fields = root.querySelector("[data-ai2-fields]"), usage = root.querySelector("[data-ai2-usage]");
     var f = {}; root.querySelectorAll("[data-ai2]").forEach(function (n) { f[n.getAttribute("data-ai2")] = n; });
@@ -98,6 +98,22 @@
     }
     f.provider.onchange = function () { var p = providerInfo(f.provider.value); if (p && p[2] && !f.model.value.trim()) f.model.value = p[2]; syncProvider(); };
     root.querySelector("[data-ai2-save]").onclick = function () { save(); };
+    // Sends one tiny request to the provider with the saved key and shows the exact result
+    // (for example "no API credit" versus "wrong key"). Save first if you changed anything.
+    root.querySelector("[data-ai2-test]").onclick = async function () {
+      var out = root.querySelector("[data-ai2-testresult]"), btn = this, C = window.APPLY_CONFIG || {};
+      out.hidden = false; out.className = "notice i"; out.textContent = "Testing the saved provider, model and key…"; btn.disabled = true;
+      try {
+        var sess = (await sb.auth.getSession()).data.session;
+        if (!sess || !C.SUPABASE_URL) throw new Error("Sign in again, then retry.");
+        var res = await fetch(C.SUPABASE_URL + "/functions/v1/ai-suggest", { method: "POST", headers: { apikey: C.SUPABASE_ANON_KEY, Authorization: "Bearer " + sess.access_token, "Content-Type": "application/json" }, body: JSON.stringify({ action: "test" }) });
+        var j = await res.json().catch(function () { return {}; });
+        if (!root.isConnected) return;
+        out.className = "notice " + (j.ok ? "s" : "e");
+        out.textContent = (j.ok ? "✓ " : "✗ ") + (j.message || j.error || "The test did not complete.") + (j.code ? " (provider code: " + j.code + ")" : "");
+      } catch (e) { out.className = "notice e"; out.textContent = "✗ " + e.message; }
+      btn.disabled = false;
+    };
     root.querySelector("[data-ai2-clear]").onclick = function () {
       if (!loaded || !loaded.key_set) { status.className = "notice i"; status.textContent = "No API key is saved."; return; }
       if (!window.confirm("Remove the saved API key and turn AI suggestions off?")) return;

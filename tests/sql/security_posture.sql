@@ -12,7 +12,9 @@ declare
     -- Public Careers pages (published vacancies only, validated and rate limited inside each function):
     || array['recruitment_featured_vacancies', 'recruitment_public_vacancies', 'recruitment_public_vacancy']
     -- Returns only whether AI Suggest is switched on (two booleans):
-    || array['ai_suggest_status'];
+    || array['ai_suggest_status']
+    -- The published academic calendar for the website (published calendar, public periods only; staff-only periods need a staff role):
+    || array['academic_calendar_published'];
   -- Reviewed, intentionally public read-only tables (row-level security still applies):
   allowed_anon_tables    text[] := array['courses', 'intakes', 'packages', 'site_settings', 'gallery_items'];
   problems text[] := '{}';

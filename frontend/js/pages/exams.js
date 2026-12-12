@@ -46,14 +46,16 @@
   // ---------------- sign in ----------------
   function showLogin(message, mode) {
     stopTimers(); paper = null; who.textContent = ""; signOutBtn.hidden = true;
-    root.innerHTML = '<section class="ex-login"><div class="ex-login-card panel"><p class="ex-kicker">AH Student Hub</p><h1>Exam Portal</h1>' +
+    root.innerHTML = '<section class="ex-login"><div class="ex-login-card panel"><h2 class="ex-login-title">' + (mode === "results" ? "Check your results" : "Sign in to your exam") + '</h2>' +
       '<div class="ex-tabs" role="tablist"><button type="button" role="tab" aria-selected="' + (mode !== "results") + '" data-mode="sit">Sit an exam</button><button type="button" role="tab" aria-selected="' + (mode === "results") + '" data-mode="results">Check results</button></div>' +
       '<p class="sub">' + (mode === "results" ? "Enter the <b>email address</b> and <b>ID</b> you used for the exam to see its status and print your result slip. No account is needed." : "Sign in with the <b>email address</b> and <b>ID</b> your tutor registered for you. Your ID is your password.") + '</p>' +
       (message ? '<div class="notice e" role="alert">' + esc(message) + "</div>" : "") +
       '<form id="exLogin" novalidate><label class="f" for="exEmail">Email address</label><input class="in" id="exEmail" type="email" autocomplete="email" inputmode="email" required maxlength="254" value="' + esc(creds && creds.email || "") + '">' +
       '<label class="f" for="exId">Candidate ID (password)</label><div class="ex-pass"><input class="in" id="exId" type="password" autocomplete="current-password" required maxlength="64" spellcheck="false"><button type="button" class="btn g s" id="exShow" aria-pressed="false">Show</button></div>' +
       '<button class="btn ex-wide" type="submit" id="exGo">' + (mode === "results" ? "Check results" : "Sign in") + '</button></form>' +
-      '<p class="ex-help">Having trouble? Check the email and ID with your tutor. Use one browser tab only while you sit an exam.</p></div></section>';
+      '<p class="ex-help">Having trouble? Check the email and ID with your tutor. Use one browser tab only while you sit an exam.</p></div>' +
+      '<aside class="ex-schedule panel" id="exSchedule" aria-live="polite" aria-labelledby="exSchedTitle"><h2 id="exSchedTitle">Exam schedule</h2><p class="sub">Checking which exams are open…</p></aside></section>';
+    loadSchedule();
     var form = document.getElementById("exLogin"), id = document.getElementById("exId");
     root.querySelectorAll("[data-mode]").forEach(function (b) { b.onclick = function () { showLogin(null, b.dataset.mode); }; });
     document.getElementById("exShow").onclick = function () { var on = id.type === "password"; id.type = on ? "text" : "password"; this.textContent = on ? "Hide" : "Show"; this.setAttribute("aria-pressed", String(on)); };
@@ -63,10 +65,35 @@
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email)) return toast("Enter a valid email address.", true);
       if (ref.length < 2) return toast("Enter your candidate ID.", true);
       var btn = document.getElementById("exGo"), label = btn.textContent; btn.disabled = true; btn.textContent = mode === "results" ? "Checking…" : "Signing in…";
-      call({ action: mode === "results" ? "results" : "login", email: email, id: ref }).then(function (data) { creds = { email: email, id: ref }; store(CREDS, creds); if (mode === "results") showResults(data); else showList(data); })
+      call({ action: mode === "results" ? "results" : "login", email: email, id: ref }).then(function (data) { creds = { email: email, id: ref }; store(CREDS, creds); if (mode === "results") showResults(data); else listOrStatus(data); })
         .catch(function (err) { btn.disabled = false; btn.textContent = label; toast(err.message, true); });
     };
     (creds && creds.email ? id : document.getElementById("exEmail")).focus();
+  }
+  // Public schedule: what is open now and what is coming up, or a clear notice that no exam is
+  // open (nothing published yet, or every closing time has passed). Refreshes every minute.
+  var schedTimer = null;
+  function loadSchedule() {
+    clearTimeout(schedTimer);
+    call({ action: "schedule" }).then(renderSchedule).catch(function () {
+      var box = document.getElementById("exSchedule"); if (box) box.querySelector(".sub").textContent = "The exam schedule could not be loaded. Registered candidates can still sign in.";
+    });
+  }
+  function renderSchedule(d) {
+    var box = document.getElementById("exSchedule"); if (!box) return;
+    if (d.server_now) skew = Date.parse(d.server_now) - Date.now();
+    var open = d.open || [], soon = d.upcoming || [];
+    var item = function (x, isOpen) {
+      return '<li><b>' + esc(x.title) + "</b>" + (x.course ? '<span class="sub"> · ' + esc(x.course) + "</span>" : "") + "<br><small>" +
+        (isOpen ? (x.closes_at ? "Open until " + esc(when(x.closes_at)) : "Open now") : "Opens " + esc(when(x.opens_at)) + (x.closes_at ? " · closes " + esc(when(x.closes_at)) : "")) +
+        " · " + esc(mins(x.duration_minutes)) + "</small></li>";
+    };
+    box.innerHTML = '<h2 id="exSchedTitle">Exam schedule</h2>' +
+      (open.length ? '<p class="ex-sched-state is-open"><span aria-hidden="true">●</span> ' + open.length + " exam" + (open.length > 1 ? "s are" : " is") + " open now</p><ul class=\"ex-sched\">" + open.map(function (x) { return item(x, true); }).join("") + "</ul>" : "") +
+      (soon.length ? '<h3>Coming up</h3><ul class="ex-sched">' + soon.map(function (x) { return item(x, false); }).join("") + "</ul>" : "") +
+      (!open.length && !soon.length ? '<div class="ex-sched-none"><p class="ex-sched-state is-none">No exam is open at the moment.</p><p class="sub">' + (d.last_closed_at ? "The most recent exam closed on " + esc(when(d.last_closed_at)) + ". " : "") + "No exam is scheduled yet. Your tutor will give you the date, time and your sign-in details before the next exam. Check back here at the opening time.</p></div>" : "") +
+      '<p class="ex-help">Only registered candidates can sit an exam. Times are shown in your device&rsquo;s time zone.</p>';
+    schedTimer = setTimeout(function () { if (document.getElementById("exSchedule")) loadSchedule(); }, 60000);
   }
   function signOut() { store(CREDS, null); store(PAPER, null); creds = null; showLogin(); }
   signOutBtn.onclick = function () { if (paper && !confirm("You are in the middle of an exam. Your answers are saved, and you can sign in again to continue before time runs out. Sign out?")) return; signOut(); };
@@ -89,7 +116,7 @@
       (exams.length ? '<div class="ex-list">' + exams.map(function (x) {
         var st = stateOf(x), action = st[0] === "open" ? '<button class="btn" data-start="' + esc(x.id) + '">Start exam</button>' : st[0] === "progress" ? '<button class="btn" data-start="' + esc(x.id) + '">Resume exam</button>' : "";
         var result = x.result_ready ? '<p class="ex-result"><b>Result:</b> ' + esc(x.graded_score) + " / " + esc(x.total_marks) + '</p><button class="btn g s" type="button" data-results>View and print result slip</button>'
-          : x.score != null ? '<p class="ex-result"><b>Score:</b> ' + esc(x.score) + " / " + esc(x.total_marks) + "</p>" : x.attempt_status && x.attempt_status !== "in_progress" ? '<p class="sub">Submitted ' + esc(when(x.submitted_at)) + ". Your result will appear under <b>Check results</b> once your tutor publishes it.</p>" : "";
+          : x.score != null ? '<p class="ex-result"><b>Score:</b> ' + esc(x.score) + " / " + esc(x.total_marks) + "</p>" : x.attempt_status && x.attempt_status !== "in_progress" ? '<p class="sub">Submitted ' + esc(when(x.submitted_at)) + '. Your result will appear here once your tutor publishes it.</p><button class="btn g s" type="button" data-results>View exam status</button>' : "";
         return '<article class="ex-card panel"><div class="ex-card-top"><div><h2>' + esc(x.title) + "</h2>" + (x.course_name || x.course_code ? '<p class="sub">' + esc(x.course_name || x.course_code) + "</p>" : "") + '</div><span class="ex-state is-' + st[0] + '">' + esc(st[1]) + "</span></div>" +
           '<dl class="ex-facts"><div><dt>Time allowed</dt><dd>' + esc(mins(x.duration_minutes)) + "</dd></div><div><dt>Questions</dt><dd>" + esc(x.question_count) + " · " + esc(marks(x.total_marks)) + "</dd></div>" +
           (x.opens_at ? "<div><dt>Opens</dt><dd>" + esc(when(x.opens_at)) + "</dd></div>" : "") + (x.closes_at ? "<div><dt>Closes</dt><dd>" + esc(when(x.closes_at)) + "</dd></div>" : "") +
@@ -99,6 +126,21 @@
     document.getElementById("exRefresh").onclick = function () { refreshList(); };
     root.querySelectorAll("[data-results]").forEach(function (b) { b.onclick = loadResults; });
     root.querySelectorAll("[data-start]").forEach(function (b) { b.onclick = function () { confirmStart(exams.filter(function (x) { return x.id === b.dataset.start; })[0]); }; });
+  }
+  // After signing in to sit an exam: if nothing is left to sit (every registered exam is
+  // already submitted or marked), go straight to the exam status and results view.
+  function finished(x) { return x.attempt_status === "submitted" || x.attempt_status === "graded" || (x.attempt_status === "in_progress" && x.deadline_at && Date.parse(x.deadline_at) < now()); }
+  function listOrStatus(data) {
+    var exams = data.exams || [], actionable = exams.filter(function (x) { var st = stateOf(x)[0]; return st === "open" || st === "progress" || st === "soon"; });
+    if (exams.length && !actionable.length && exams.some(finished)) {
+      root.innerHTML = '<div class="gate">You have already submitted your exam. Opening your exam status…</div>';
+      call({ action: "results", email: creds.email, id: creds.id }).then(function (r) {
+        var n = exams.filter(finished).length;
+        showResults(r, "You have already submitted " + (n === 1 ? "your exam" : "all " + n + " of your exams") + ", so there is nothing left to sit. Here is your exam status. Results appear once your tutor publishes them.");
+      }).catch(function () { showList(data); });
+      return;
+    }
+    showList(data);
   }
   function refreshList() {
     if (!creds) return showLogin();
@@ -111,7 +153,7 @@
       window.AHExamProctor.check(document.body, x).then(function (r) {
         supervised = r; root.innerHTML = '<div class="gate">Opening your exam…</div>';
         return start(x.id).then(function () { call({ action: "proctor", session: paper.session, kind: "device_check", detail: r.report }).catch(function () {}); });
-      }).catch(function (e) { if (supervised && supervised.stream) supervised.stream.getTracks().forEach(function (t) { t.stop(); }); supervised = null; if (e && e.message && e.message !== "cancelled") { toast(e.message, true); refreshList(); } });
+      }).catch(function (e) { if (supervised && supervised.stream) supervised.stream.getTracks().forEach(function (t) { t.stop(); }); supervised = null; if (e && e.handled) return; if (e && e.message && e.message !== "cancelled") { toast(e.message, true); refreshList(); } });
       return;
     }
     var resuming = x.attempt_status === "in_progress";
@@ -128,13 +170,16 @@
     var go = m.querySelector("#exBegin"), agree = m.querySelector("#exAgree");
     if (agree) agree.onchange = function () { go.disabled = !agree.checked; };
     m.querySelector("#exCancel").onclick = function () { m.remove(); };
-    go.onclick = function () { go.disabled = true; go.textContent = "Opening…"; start(x.id).then(function () { m.remove(); }, function (e) { m.remove(); toast(e.message, true); refreshList(); }); };
+    go.onclick = function () { go.disabled = true; go.textContent = "Opening…"; start(x.id).then(function () { m.remove(); }, function (e) { m.remove(); if (e.handled) return; toast(e.message, true); refreshList(); }); };
     (agree || go).focus();
   }
 
   // ---------------- sitting the exam ----------------
   function start(examId) {
-    return call({ action: "start", email: creds.email, id: creds.id, exam_id: examId }).then(function (p) {
+    return call({ action: "start", email: creds.email, id: creds.id, exam_id: examId }).catch(function (e) {
+      if (/already submitted/i.test(e.message || "")) { loadResults("This exam has already been submitted. Here is its status."); e.handled = true; }
+      throw e;
+    }).then(function (p) {
       paper = p; skew = Date.parse(p.server_now) - Date.now();
       var backup = load(PAPER); answers = Object.assign({}, p.answers || {});
       if (backup && backup.attempt === p.attempt_id && backup.answers) answers = Object.assign(answers, backup.answers);
@@ -152,6 +197,7 @@
   }
   function answered(q) { var a = answers[q.id]; return a !== undefined && a !== null && !(typeof a === "string" && !a.trim()) && !(Array.isArray(a) && !a.length); }
   function renderPaper() {
+    document.body.classList.add("ex-sitting");
     var e = paper.exam, qs = paper.questions || [];
     who.textContent = paper.candidate_name || who.textContent; signOutBtn.hidden = false;
     root.innerHTML = '<div class="ex-bar" role="region" aria-label="Exam status"><div class="ex-bar-title"><b>' + esc(e.title) + '</b><span id="exProgress" class="sub"></span></div><span id="exSaved" class="ex-saved" aria-live="polite"></span><span class="ex-warnings" id="exWarn" hidden></span><div class="ex-timer" id="exTimer" role="timer" aria-live="off" title="Time remaining">--:--</div><button class="btn" id="exSubmitTop" type="button">Submit</button></div>' +
@@ -261,21 +307,22 @@
   }
   function endSupervision() { if (proctor) proctor.stop(); proctor = null; if (supervised && supervised.stream) supervised.stream.getTracks().forEach(function (t) { t.stop(); }); supervised = null; }
   function finishLocally(message) { endSupervision(); stopTimers(); store(PAPER, null); paper = null; submitting = false; toast(message, true); refreshList(); }
-  function stopTimers() { clearInterval(timer); clearInterval(saveTimer); timer = saveTimer = null; }
+  function stopTimers() { clearInterval(timer); clearInterval(saveTimer); timer = saveTimer = null; document.body.classList.remove("ex-sitting"); }
   window.addEventListener("beforeunload", function (e) { if (paper && !submitting) { if (dirty) { try { navigator.sendBeacon && save(); } catch (_) { /* best effort */ } } e.preventDefault(); e.returnValue = ""; } });
   document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden" && paper && dirty) save(); });
 
   // ---------------- results and result slip ----------------
-  function loadResults() {
+  function loadResults(notice) {
     if (!creds) return showLogin(null, "results");
     root.innerHTML = '<div class="gate">Loading your results…</div>';
-    call({ action: "results", email: creds.email, id: creds.id }).then(showResults).catch(function (e) { showLogin(e.message, "results"); });
+    call({ action: "results", email: creds.email, id: creds.id }).then(function (r) { showResults(r, typeof notice === "string" ? notice : null); }).catch(function (e) { showLogin(e.message, "results"); });
   }
   var STATE = { not_started: ["closed", "Not taken"], in_progress: ["progress", "In progress"], being_marked: ["submitted", "Being marked"], published: ["graded", "Result published"] };
-  function showResults(data) {
+  function showResults(data, notice) {
     stopTimers(); paper = null; who.textContent = data.name || ""; signOutBtn.hidden = false; results = data;
     var exams = data.exams || [];
-    root.innerHTML = '<div class="ex-head"><div><h1>Exam results</h1><p class="sub">Results appear here once your tutor has marked and published them. Select a published result to view and print your result slip.</p></div><div class="row"><button class="btn g s" type="button" id="exToList">My exams</button><button class="btn g s" type="button" id="exReload">Refresh</button></div></div>' +
+    root.innerHTML = '<div class="ex-head"><div><h1>Exam status &amp; results</h1><p class="sub">The status of every exam you are registered for. Results appear once your tutor has marked and published them. Select a published result to view and print your result slip.</p></div><div class="row"><button class="btn g s" type="button" id="exToList">My exams</button><button class="btn g s" type="button" id="exReload">Refresh</button></div></div>' +
+      (notice ? '<div class="notice s" role="status">' + esc(notice) + "</div>" : "") +
       (exams.length ? '<div class="ex-list">' + exams.map(function (x, i) {
         var st = STATE[x.state] || ["closed", x.state], r = x.result;
         return '<article class="ex-card panel"><div class="ex-card-top"><div><h2>' + esc(x.title) + "</h2>" + (x.course_name || x.course_code ? '<p class="sub">' + esc(x.course_name || x.course_code) + "</p>" : "") + '</div><span class="ex-state is-' + st[0] + '">' + esc(st[1]) + "</span></div>" +
@@ -318,9 +365,9 @@
       showList(data); var x = (data.exams || []).filter(function (e) { return e.id === pending.exam && e.attempt_status === "in_progress"; })[0];
       if (!x) { store(PAPER, null); return; }
       if (x.proctoring_enabled && x.require_camera !== false) { toast("Your exam is still running. Turn your camera back on to continue.", true); confirmStart(x); }
-      else start(x.id).catch(function () { store(PAPER, null); refreshList(); });
+      else start(x.id).catch(function (e) { store(PAPER, null); if (!e.handled) refreshList(); });
     }).catch(function (e) { showLogin(e.message); });
   }
-  else if (creds) refreshList();
+  else if (creds) { root.innerHTML = '<div class="gate">Loading your exams…</div>'; call({ action: "login", email: creds.email, id: creds.id }).then(listOrStatus).catch(function (e) { showLogin(e.message); }); }
   else showLogin();
 })();

@@ -4,6 +4,7 @@ Release and deployment records are kept together so that the repository root rem
 
 ## Current source release
 
+- [V19.2 — Course-based exams, academic calendar and exam schedule](DEPLOY_V19_2.md)
 - [V19.1 — Accounts, result slips, exam supervision and document designs](DEPLOY_V19_1.md)
 - [V19.0 — Appearance, AI Suggest and Exam Portal](DEPLOY_V19_0.md)
 - [V18.9 — Governed enrolment, native stationery and WhatsApp operations](DEPLOY_V18_9.md)

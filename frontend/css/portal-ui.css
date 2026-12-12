@@ -135,3 +135,56 @@ html[data-ah-theme="dark"] .card.o{background:linear-gradient(135deg,#2a1f17 0%,
 html[data-ah-theme="dark"] .card b{color:#f3f4f6}html[data-ah-theme="dark"] main h3{color:#cbd5e1}
 html[data-ah-theme="dark"] nav button.act{background:#2a1f17}html[data-ah-theme="dark"] .f{color:#d1d5db}
 html[data-ah-theme="dark"] .in,html[data-ah-theme="dark"] .sel{border-color:#363c48}
+
+/* ---------- compact dashboard footer (js/site-footer.js, admin-dashboard.html) ---------- */
+.dash-footer{padding:0!important;margin:0;background:#fff;border-top:1px solid var(--ui-line);color:var(--muted,#6b7280);font-size:12px;line-height:1.4;text-align:left}
+.dash-footer-in{display:flex;align-items:center;gap:6px 18px;flex-wrap:wrap;max-width:1440px;margin:0 auto;padding:10px clamp(14px,2.6vw,30px)}
+.dash-footer .portal-footer-note{margin:0;flex:1 1 auto;color:inherit;font-size:12px}
+.dash-footer-copy{font-weight:600;color:#4b5563;white-space:nowrap}
+.dash-footer-links{display:flex;gap:14px;margin-left:auto}
+.dash-footer-links a{color:inherit;text-decoration:none;font-weight:600}.dash-footer-links a:hover{color:var(--orange-d,#c2410c);text-decoration:underline}
+@media (min-width:901px){.shell+.dash-footer,.shell~.dash-footer{padding-left:248px!important}}
+@media (max-width:1100px) and (min-width:901px){.shell+.dash-footer,.shell~.dash-footer{padding-left:220px!important}}
+@media (max-width:720px){.dash-footer-in{justify-content:center;text-align:center;padding-bottom:calc(10px + env(safe-area-inset-bottom))}.dash-footer .portal-footer-note{flex-basis:100%;order:3}.dash-footer-links{margin-left:0}}
+@media print{.dash-footer{display:none!important}}
+html[data-ah-theme="dark"] .dash-footer{background:#11141a;color:#9ca3af}html[data-ah-theme="dark"] .dash-footer-copy{color:#cbd5e1}
+
+/* ---------- exam analytics (exam-manager.js, tutor and admin dashboards) ---------- */
+.card .xm-note{display:block;margin-top:6px;font-size:11.5px;line-height:1.4;color:var(--muted,#6b7280);font-weight:500;text-transform:none;letter-spacing:0}
+.card.warn{border-color:#fcd34d;background:linear-gradient(135deg,#fffbeb 0%,#fff 70%)}
+.xm-filters{display:flex;gap:12px;flex-wrap:wrap;margin:0 0 14px}.xm-filters .f{min-width:200px;flex:0 1 260px}
+.xm-analytics{margin-bottom:18px}.xm-analytics .cards{margin-bottom:12px}
+.xm-bycourse summary{cursor:pointer;font-weight:800;margin:4px 0 10px;color:#374151}
+.t-attn,.t-upc{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:8px}.t-attn li,.t-upc li{padding:10px 12px;border:1px solid var(--ui-line);border-radius:10px;background:#fafafa}
+.t-cat{margin:14px 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--orange-d,#c2410c)}.t-cat:first-of-type{margin-top:4px}
+html[data-ah-theme="dark"] .card.warn{background:linear-gradient(135deg,#2a2412 0%,#171a21 70%);border-color:#5b4a1c}
+html[data-ah-theme="dark"] .t-attn li,html[data-ah-theme="dark"] .t-upc li{background:#1b1f27;border-color:#2c313c}
+.card.good{border-color:#86efac;background:linear-gradient(135deg,#f0fdf4 0%,#fff 70%)}
+html[data-ah-theme="dark"] .card.good{background:linear-gradient(135deg,#132a1c 0%,#171a21 70%);border-color:#1f5133}
+
+/* ---------- document designer steps (admin-dashboard.js V.docTemplates) ---------- */
+.dd-steps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:4px 0 16px}
+.dd-steps button{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:12px;align-items:center;text-align:left;padding:12px 14px;border:1px solid var(--ui-line);border-radius:12px;background:#fff;cursor:pointer;font:inherit;color:#374151}
+.dd-steps button b{grid-row:span 2;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:#f3f4f6;font-weight:800}
+.dd-steps button small{color:#6b7280;font-size:12px}
+.dd-steps button[aria-pressed="true"]{border-color:var(--orange,#ea580c);box-shadow:0 0 0 3px rgba(234,88,12,.15);color:#111827;font-weight:700}
+.dd-steps button[aria-pressed="true"] b{background:var(--orange,#ea580c);color:#fff}
+.dd-sub{margin:18px 0 8px;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:#6b7280}
+.dd-actions{position:sticky;bottom:0;z-index:2;margin:16px -4px 0;padding:10px 4px;background:linear-gradient(180deg,rgba(255,255,255,0),#fff 30%)}
+.dd-adv{margin-top:14px;border:1px dashed var(--ui-line);border-radius:10px;padding:8px 12px}.dd-adv summary{cursor:pointer;font-weight:700;color:#4b5563}
+.dd-adv[open]{padding-bottom:12px}
+@media (max-width:640px){.dd-steps{grid-template-columns:1fr}}
+html[data-ah-theme="dark"] .dd-steps button{background:#171a21;border-color:#2c313c;color:#d1d5db}html[data-ah-theme="dark"] .dd-steps button b{background:#252a33}
+html[data-ah-theme="dark"] .dd-actions{background:linear-gradient(180deg,rgba(23,26,33,0),#171a21 30%)}
+
+/* ---------- student portal home (portal.js V.home) ---------- */
+.st-next{border-left:4px solid var(--orange,#ea580c)}
+.st-steps{list-style:none;margin:0;padding:0;display:grid;gap:8px;counter-reset:st}
+.st-steps li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border:1px solid var(--ui-line);border-radius:10px;background:#fafafa}
+.st-steps li div{display:grid;gap:2px}.st-steps small{color:#6b7280}
+.st-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:0 0 16px}
+.st-tile{display:grid;gap:4px;text-align:left;padding:14px;border:1px solid var(--ui-line);border-radius:12px;background:#fff;cursor:pointer;font:inherit;color:#111827;transition:border-color .15s,box-shadow .15s}
+.st-tile:hover{border-color:var(--orange,#ea580c);box-shadow:0 4px 14px rgba(0,0,0,.06)}.st-tile small{color:#6b7280}
+.st-more{margin-top:10px}.linkish{background:none;border:0;padding:0;font:inherit;color:var(--orange-d,#c2410c);font-weight:700;cursor:pointer;text-decoration:underline}
+@media (max-width:560px){.st-steps li{flex-direction:column;align-items:flex-start}}
+html[data-ah-theme="dark"] .st-steps li{background:#1b1f27;border-color:#2c313c}html[data-ah-theme="dark"] .st-tile{background:#171a21;border-color:#2c313c;color:#e5e7eb}

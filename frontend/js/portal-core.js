@@ -95,6 +95,8 @@
     document.getElementById("burger").onclick = function () { nav.classList.toggle("open"); };
     document.getElementById("so").onclick = function () { o.signOut(); };
     window.PCgo = go; paintNav(true); main.innerHTML = o.render(cur); o.wire(cur, main);
+    // Academic calendar strip between the header and the workspace (js/academic-calendar.js).
+    if (o.calendar && window.AHCalendar) window.AHCalendar.banner({ sb: o.calendar.sb, role: o.calendar.role, before: root.querySelector(".shell"), href: o.calendar.view ? "#calendar" : "", onOpen: o.calendar.view ? function () { go(o.calendar.view); } : null });
     return { go: go, refresh: function () { go(cur); } };
   }
   window.PC = { esc: esc, naira: naira, day: day, dt: dt, toast: toast, modal: modal, boot: boot, shell: shell, band: BANDS, bandPill: bandPill };

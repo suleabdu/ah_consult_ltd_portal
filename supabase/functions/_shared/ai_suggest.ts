@@ -164,9 +164,34 @@ export function checkedValues(req: SuggestRequest, reply: Record<string, unknown
   return out;
 }
 
-export function providerErrorMessage(status: number): string {
-  if (status === 401 || status === 403) return "The AI provider refused the saved API key. A super administrator should check it in Communications & AI settings.";
-  if (status === 404) return "The AI model was not found. A super administrator should check the model name.";
-  if (status === 429) return "The AI service is busy or out of credit. Please try again later.";
+// Reads the provider's own error code so the message says what is actually wrong.
+// OpenAI uses HTTP 429 both for "too many requests" (rate_limit_exceeded) and for
+// "no API credit" (insufficient_quota); only the first is worth retrying.
+// deno-lint-ignore no-explicit-any
+export function providerErrorCode(body: any): string {
+  const e = body && typeof body === "object" ? (body.error ?? body) : null;
+  if (!e || typeof e !== "object") return "";
+  const raw = [e.code, e.type, e.status].find((v) => typeof v === "string" && v) as string | undefined;
+  const msg = typeof e.message === "string" ? e.message.toLowerCase() : "";
+  if (/credit balance is too low|insufficient.?quota|exceeded your current quota|billing/.test(msg)) return "insufficient_quota";
+  return String(raw || "").toLowerCase().replace(/[^a-z0-9_]/g, "").slice(0, 60);
+}
+
+export function retryableProviderError(status: number, code: string): boolean {
+  if (code === "insufficient_quota") return false;
+  return status === 429 || status === 503 || status === 529 || code === "rate_limit_exceeded" || code === "overloaded_error";
+}
+
+export function providerErrorMessage(status: number, code = ""): string {
+  if (code === "insufficient_quota" || code === "billing_hard_limit_reached")
+    return "The AI provider account has no API credit left. Add credit or raise the spending limit in the provider's billing settings (for OpenAI: platform.openai.com → Settings → Billing). A ChatGPT subscription does not include API credit.";
+  if (status === 401 || status === 403 || code === "invalid_api_key" || code === "permission_denied")
+    return "The AI provider refused the saved API key. A super administrator should check it in Communications & AI settings.";
+  if (status === 404 || code === "model_not_found" || code === "not_found_error")
+    return "The AI model was not found or this account cannot use it. A super administrator should check the model name.";
+  if (status === 429 || code === "rate_limit_exceeded" || code === "resource_exhausted")
+    return "The AI service is receiving too many requests right now. Please try again in a minute.";
+  if (status === 529 || status === 503 || code === "overloaded_error") return "The AI service is temporarily overloaded. Please try again shortly.";
+  if (status === 400) return "The AI provider rejected the request. A super administrator should check the model name and settings.";
   return "The AI service did not answer. Please try again.";
 }

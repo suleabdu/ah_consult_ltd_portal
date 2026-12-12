@@ -6,7 +6,7 @@ import {transform} from 'esbuild';
 // The public pages share the homepage footer and its destinations.
 const page=name=>new JSDOM(readFileSync(`frontend/${name}.html`,'utf8')).window.document;
 const canonical=page('index').querySelector('footer.site-footer').outerHTML;
-for(const name of ['student-hub','recruitment','services-architecture','services-construction','services-interior','services-consultancy','privacy','terms','verify-document']){
+for(const name of ['student-hub','recruitment','services-architecture','services-construction','services-interior','services-consultancy','privacy','terms','verify-document','exams']){
  const document=page(name);
  assert.equal(document.querySelectorAll('footer').length,1,`${name}: one footer`);
  assert.equal(document.querySelector('footer.site-footer').outerHTML,canonical,`${name}: homepage footer`);
@@ -15,25 +15,30 @@ for(const name of ['student-hub','recruitment','services-architecture','services
   assert.doesNotThrow(()=>readFileSync(`frontend/${href.split('#')[0]}`),`${name}: footer link ${href}`);
  }
 }
-for(const name of ['admin-dashboard','apply','staff-login','admin-register','forgot-password','staff-invite-accept','payment-success']){
+for(const name of ['apply','staff-login','admin-register','forgot-password','staff-invite-accept','payment-success']){
  const document=page(name),footer=document.querySelector('footer.site-footer');
  assert.equal(document.querySelectorAll('footer').length,1,`${name}: one footer`);
  assert.equal(footer.querySelector('.foot-grid').outerHTML,page('index').querySelector('.foot-grid').outerHTML,`${name}: homepage footer navigation`);
  assert.ok(document.querySelector('link[href="css/public-footer.css"]'),`${name}: responsive footer styles`);
 }
-assert.match(page('admin-dashboard').querySelector('.portal-footer-note').textContent,/30 minutes/);
+// Signed-in dashboards use the compact one-line footer, not the homepage footer.
+{const document=page('admin-dashboard');assert.equal(document.querySelectorAll('footer').length,1);
+ assert.ok(document.querySelector('footer.site-footer.dash-footer'),'admin dashboard: compact footer');
+ assert.equal(document.querySelector('footer .foot-grid'),null,'admin dashboard: no homepage footer grid');
+ assert.match(document.querySelector('.portal-footer-note').textContent,/30 minutes/);}
 assert.match(page('apply').querySelector('.portal-footer-note').textContent,/training office/);
 assert.equal(page('apply').querySelector('#app footer'),null,'applicant footer is also visible on sign-in');
 for(const name of ['portal','tutor','hr-dashboard']){
- const document=page(name);assert.ok(document.querySelector('link[href="css/public-footer.css"]'));
- assert.ok(document.querySelector('script[src="js/site-footer.js"]'));
+ const document=page(name);assert.equal(document.querySelector('link[href="css/public-footer.css"]'),null,`${name}: homepage footer styles not loaded`);
+ assert.ok(document.querySelector('script[src^="js/site-footer.js"]'));
 }
 const shellDom=new JSDOM('<div id="root"></div>',{url:'https://example.test/portal.html',runScripts:'outside-only'});
 shellDom.window.eval(readFileSync('frontend/js/site-footer.js','utf8'));
 shellDom.window.eval(readFileSync('frontend/js/portal-core.js','utf8'));
 shellDom.window.PC.shell({start:'home',cap:'Student',who:'Example',footer:'Student portal <script>unsafe</script>',nav:()=>[['home','Overview','']],render:()=>'<h1>Overview</h1>',wire:()=>{},signOut:()=>{}});
 const shellFooter=shellDom.window.document.querySelector('footer.site-footer');
-assert.equal(shellFooter.querySelector('.foot-grid').outerHTML,page('index').querySelector('.foot-grid').outerHTML);
+assert.ok(shellFooter.classList.contains('dash-footer'),'shell footer is compact');
+assert.equal(shellFooter.querySelector('.foot-grid'),null,'shell footer has no homepage grid');
 assert.equal(shellFooter.querySelector('.portal-footer-note').textContent,'Student portal <script>unsafe</script>');
 assert.equal(shellFooter.querySelector('script'),null,'footer notice is escaped');shellDom.window.close();
 assert.ok([...page('admin-register').querySelectorAll('#po option')].some(o=>o.value==='Human Resources'));
