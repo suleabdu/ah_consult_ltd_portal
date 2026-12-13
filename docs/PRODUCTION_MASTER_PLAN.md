@@ -1,7 +1,8 @@
 # Production master plan
 
 **Assessed:** 13 December 2026, source V19.2 (commit `1b6430a`). **Updated:** after Phase 1.
-**Overall progress to production launch: about 61%** (57% at assessment).
+**Overall progress to production launch: about 59%** (57% at assessment; 61% after Phase 1,
+then 59% once the full-site check in the UX assessment Part 2 added Phase 1b work).
 
 The product itself is largely built (about 95% of features). What remains is mostly what
 turns a working system into a trusted production service: usability for novice staff,
@@ -20,7 +21,7 @@ access that code cannot provide; they still count towards the phase.
 | # | Phase | Weight | Done | Contributes |
 | --- | --- | --- | --- | --- |
 | 0 | Product features (build) | 30% | 95% | 28.5 |
-| 1 | Usability and navigation | 10% | 90% | 9.0 |
+| 1 | Usability and navigation | 10% | 75% | 7.5 |
 | 2 | Security hardening | 15% | 65% | 9.8 |
 | 3 | Code health and maintainability | 8% | 30% | 2.4 |
 | 4 | Automated testing and quality gates | 10% | 40% | 4.0 |
@@ -28,7 +29,7 @@ access that code cannot provide; they still count towards the phase.
 | 6 | Operations, monitoring and recovery | 7% | 35% | 2.5 |
 | 7 | Privacy, policy and compliance | 5% | 30% | 1.5 |
 | 8 | Launch, training and handover | 5% | 10% | 0.5 |
-| | **Total** | **100%** | | **≈ 61%** |
+| | **Total** | **100%** | | **≈ 59%** |
 
 ## Phase 0: Product features (95%, done)
 
@@ -49,7 +50,7 @@ Built and deployed:
 Remaining (5%): retire the old in-portal course exams in favour of the Exam Portal
 (keep history read-only); move `recruitment-ai-evidence` onto the shared AI settings key.
 
-## Phase 1: Usability and navigation (90%, done)
+## Phase 1: Usability and navigation (75%: staff part done, Phase 1b next)
 
 Based on the [UI/UX assessment](UX_ASSESSMENT_2026_12.md).
 
@@ -69,7 +70,34 @@ Delivered in Phase 1:
 8. Readable text and 4.5:1 contrast in light and dark modes (dark mode was broken).
 9. One word per thing: Tutor; Home; Job applications in HR.
 
-Still open (10%), carried into later phases:
+### Phase 1b: public pages, sign-in pages and student portal
+
+Found by the full-site check in [UX assessment Part 2](UX_ASSESSMENT_2026_12.md#part-2-every-page-public-sign-in-and-portal).
+
+1. **Quick fixes**
+   - Make the staff invitation heading visible (currently invisible).
+   - Darken the button orange to pass 4.5:1 contrast.
+   - Raise small labels to at least 13px and enlarge tap targets.
+   - Ship the logo and tab icon with the site instead of using a Google Drive link.
+   - Payment page title; a heading on the Exam Portal sign-in screen.
+2. **Public navigation**
+   - One corporate menu, including on careers.
+   - One name for "Apply for training".
+   - Application page: logo opens the Student Hub; add Help and Back links.
+   - A real "Page not found" page.
+   - On phones, a "jump to" row on the Student Hub.
+3. **Student portal**
+   - Menu names match headings; sentence case.
+   - Merge or explain Academic Record and Results.
+   - Plain words: "History", "Defer my course".
+   - **What to do next** on Home.
+   - "You are here" trail in the shared portal shell (also for tutors and HR).
+4. **Owner content**
+   - A real project per service page.
+   - Fees, duration and start dates on course cards.
+   - Real photos.
+
+Still open, carried into later phases:
 - The trail inside the Exam Portal's own screens (exam → Candidates) and in the
   tutor, student and HR portals, which use the shared portal shell.
 - Short role guides with screenshots (Phase 8).
@@ -150,7 +178,7 @@ To do:
 
 ## Order of work
 
-Next: **Phase 2, security hardening.**
+Next: **Phase 1b** (public pages and student portal), then **Phase 2, security hardening**.
 
 
 Phase 1 → Phase 2 → Phase 4 → Phase 3 → Phase 5 → Phase 6 → Phase 7 → Phase 8.
