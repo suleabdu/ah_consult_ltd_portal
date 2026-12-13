@@ -18,7 +18,7 @@ const rows=x.parseCsv(csv);
 assert.equal(rows.length,2);
 assert.equal(rows[1][1],'Chi, Name');
 assert.equal(rows[1][9],'line one\nline two');
-assert.match(admin,/\['bulkImport','Bulk registration'/);
+assert.match(admin,/\['bulkImport','Register many students'/);
 assert.match(admin,/AHCTBulkRegistration\?\.mount/);
 assert.match(page,/read-excel-file\.min\.js/);
 assert.match(page,/admin-bulk-import\.js/);

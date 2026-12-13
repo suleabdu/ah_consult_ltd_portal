@@ -1,7 +1,7 @@
 # Production master plan
 
-**Assessed:** 13 December 2026, source V19.2 (commit `1b6430a`).
-**Overall progress to production launch: about 57%.**
+**Assessed:** 13 December 2026, source V19.2 (commit `1b6430a`). **Updated:** after Phase 1.
+**Overall progress to production launch: about 61%** (57% at assessment).
 
 The product itself is largely built (about 95% of features). What remains is mostly what
 turns a working system into a trusted production service: usability for novice staff,
@@ -20,7 +20,7 @@ access that code cannot provide; they still count towards the phase.
 | # | Phase | Weight | Done | Contributes |
 | --- | --- | --- | --- | --- |
 | 0 | Product features (build) | 30% | 95% | 28.5 |
-| 1 | Usability and navigation | 10% | 55% | 5.5 |
+| 1 | Usability and navigation | 10% | 90% | 9.0 |
 | 2 | Security hardening | 15% | 65% | 9.8 |
 | 3 | Code health and maintainability | 8% | 30% | 2.4 |
 | 4 | Automated testing and quality gates | 10% | 40% | 4.0 |
@@ -28,7 +28,7 @@ access that code cannot provide; they still count towards the phase.
 | 6 | Operations, monitoring and recovery | 7% | 35% | 2.5 |
 | 7 | Privacy, policy and compliance | 5% | 30% | 1.5 |
 | 8 | Launch, training and handover | 5% | 10% | 0.5 |
-| | **Total** | **100%** | | **≈ 57%** |
+| | **Total** | **100%** | | **≈ 61%** |
 
 ## Phase 0: Product features (95%, done)
 
@@ -49,23 +49,31 @@ Built and deployed:
 Remaining (5%): retire the old in-portal course exams in favour of the Exam Portal
 (keep history read-only); move `recruitment-ai-evidence` onto the shared AI settings key.
 
-## Phase 1: Usability and navigation (55%), next
+## Phase 1: Usability and navigation (90%, done)
 
 Based on the [UI/UX assessment](UX_ASSESSMENT_2026_12.md).
 
 Done: role-based menus, grouped admin menu, one header design, smart header, mobile
 layouts checked at 375px, document preview.
 
-To do:
-1. Rearrange the admin menu: daily work first; system tools in a folded **Settings** group.
-2. Make every menu label match its page heading; replace technical words with plain ones.
-3. Breadcrumbs on staff pages, and the browser Back button steps back through them.
-4. Menu search ("type to find a page").
-5. A one-line purpose under each page heading.
-6. Task-first Home for each role (to review, to confirm, to mark).
-7. One exam tool for tutors.
-8. Readable staff text (14px minimum, stronger contrast, 44px touch targets).
-9. The same words everywhere (Tutor; Applicant → Student; Candidate only in exams).
+Delivered in Phase 1:
+1. Admin menu rearranged: daily work first; 11 system tools in a folded **Settings** group.
+   Areas previously hidden from website editors are back in the main menu.
+2. Menu labels match page headings; technical words replaced (Start dates, Deferral
+   requests, Tutors, Google Sheet copy, Activity log …), also in HR and role permissions.
+3. "You are here" trail on admin pages; Back and Forward buttons work; page addresses.
+4. **Find a page** in the admin menu.
+5. A plain-language purpose line under each admin page heading.
+6. **Your tasks today** at the top of Home, with clickable figures.
+7. One exam tool for tutors (**Exams**); old course exams kept as history.
+8. Readable text and 4.5:1 contrast in light and dark modes (dark mode was broken).
+9. One word per thing: Tutor; Home; Job applications in HR.
+
+Still open (10%), carried into later phases:
+- The trail inside the Exam Portal's own screens (exam → Candidates) and in the
+  tutor, student and HR portals, which use the shared portal shell.
+- Short role guides with screenshots (Phase 8).
+- Usability check with two or three real staff members on staging (Phase 5).
 
 ## Phase 2: Security hardening (65%)
 
@@ -141,6 +149,9 @@ To do:
 4. Go-live checklist and sign-off.
 
 ## Order of work
+
+Next: **Phase 2, security hardening.**
+
 
 Phase 1 → Phase 2 → Phase 4 → Phase 3 → Phase 5 → Phase 6 → Phase 7 → Phase 8.
 Usability comes first at the owner's request. Security follows because it carries the

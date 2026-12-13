@@ -18,17 +18,17 @@ async function dashboard({hidden=[],level='write'}={}){
 }
 const dom=await dashboard();
 assert.equal(dom.window.document.getElementById('app').hidden,false,'approved operations user reaches dashboard');
-assert.match(dom.window.document.getElementById('main').textContent,/Website & Branding/,'dashboard opens the assigned workspace rather than staying blank');
+assert.match(dom.window.document.getElementById('main').textContent,/Website settings/,'dashboard opens the assigned workspace rather than staying blank');
 assert.ok(dom.window.document.querySelector('.website-settings-index'),'the assigned workspace includes the section navigator');
 assert.ok(dom.window.document.querySelector('#contactsManager'),'section navigation preserves the contacts editor host');
 assert.ok(dom.window.document.querySelector('[data-v="site"]:not([aria-disabled="true"])'),'granted website settings are reachable');
 dom.window.document.querySelector('[data-v="site"]').click();
-assert.match(dom.window.document.getElementById('main').textContent,/Website & Branding/,'website settings opens for Operations');
+assert.match(dom.window.document.getElementById('main').textContent,/Website settings/,'website settings opens for Operations');
 dom.window.close();
 for(const scenario of [{hidden:['admin.site']},{level:'none'}]){
  const limited=await dashboard(scenario),button=limited.window.document.querySelector('[data-v="site"]');
  assert.ok(!button||button.getAttribute('aria-disabled')==='true','hidden or revoked website access never opens');
- assert.doesNotMatch(limited.window.document.getElementById('main').textContent,/Website & Branding/,'hidden or revoked access does not land on website settings');
+ assert.doesNotMatch(limited.window.document.getElementById('main').textContent,/Website settings/,'hidden or revoked access does not land on website settings');
  if(scenario.hidden)assert.match(limited.window.document.getElementById('main').textContent,/dashboard visibility/i,'a granted but hidden workspace explains how to resolve the conflict');
  limited.window.close();
 }

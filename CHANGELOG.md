@@ -1,5 +1,17 @@
 ## V19.2 — Course-based exams, academic calendar, exam schedule and simpler layouts (12 December 2026)
 
+- **Phase 1: staff dashboards arranged for people with little computer experience.**
+  - The admin menu puts daily work first (Home, Admissions, Students, Teaching, Finance, Website, Reports). The 11 system tools sit together under **Settings**, folded until opened.
+  - Every area now appears in the main menu. Reports, Student documents and nine other areas were previously hidden from website editors' menus and reachable only through Website settings.
+  - Plain words, and the menu label always matches the page heading: Start dates (intakes), Deferral requests, Register many students, Tutors, Google Sheet copy, Activity log, Application archives.
+  - A "you are here" trail on every admin page; the browser Back and Forward buttons move between pages; a page address such as `#payments` opens that page (only if the role may see it).
+  - **Find a page**: type in the menu to filter it; Enter opens the first match.
+  - A one-line plain-language purpose under each page heading.
+  - Home starts with **Your tasks today**, including deferral requests, and its figures open the matching page.
+  - Tutors have one exam tool, **Exams**. The old course exams are kept as **Earlier exams (history)** for viewing and marking only.
+  - HR: **Job applications** and **Activity log**; Home replaces Dashboard in the tutor and HR menus.
+  - Readable text: 15px body text, 44px menu rows, and every heading, menu item and description passes 4.5:1 contrast in light and dark modes. Dark mode previously showed near-black headings and menu items on a dark background.
+
 - **Exams follow courses (migration 079).** An exam the super administrator or Academic Coordinator sets for a course now appears in the Exam Portal of every tutor assigned to that course, with its candidates, submissions, marking and results. Course tutors can edit, mark and publish those exams but cannot delete them; tutors on other courses do not see them. *Add enrolled students* lists the course's approved, non-deferred students. The administrator can plan lectures for a tutor (*Lecturers → Plan lecture*), and the tutor sees who planned each one.
 - **Permissions map.** Super administrator and Academic Coordinator: every exam, roster, lecture and calendar. Course tutor: exams, candidates, attempts and results for their courses, plus exams they created; their own lectures. Other staff: no exam access. Candidates: their own papers and published results only, through the Exam Portal.
 - **Exam analytics.** Admin overview, the Exam Portal and the tutor dashboard show total, active, scheduled, draft and closed exams, candidates linked, submission rate, scripts to mark, average score, pass rate, published results and supervision flags, with filters by category and course, a by-course table and a list of active and scheduled exams. Counts come from one database function (`portal_exam_analytics`), so large exams are no longer cut off at 1,000 rows.

@@ -38,13 +38,13 @@
  ];
  // These control dashboard navigation only. They do not grant data or task access.
  const TABS=[
-  ['Admin · admissions & finance', [['admin.apps','Applications'],['admin.bulkImport','Bulk registration'],['admin.payments','Payments'],['admin.enrolment','Course enrolment'],['admin.deferments','Deferments'],['admin.intakes','Intakes']]],
-  ['Admin · academic delivery', [['admin.courses','Course catalogue'],['admin.lecturers','Academics']]],
-  ['Admin · documents & engagement', [['admin.documents','Documents'],['admin.docTemplates','Document designer'],['admin.media','Homepage gallery'],['admin.whatsapp','WhatsApp communications']]],
-  ['Admin · governance & system', [['admin.intelligence','Reports & analytics'],['admin.sync','Sheet sync'],['admin.payset','Payment methods'],['admin.team','Staff & access'],['admin.perms','Role permissions'],['admin.site','Website settings'],['admin.audit','Audit trail'],['admin.health','System health'],['admin.release','Release checks'],['admin.archives','Archives'],['admin.recruitmentDeletion','Career application deletion requests'],['admin.danger','Restricted deletion']]],
+  ['Admin · admissions & finance', [['admin.apps','Applications'],['admin.bulkImport','Register many students'],['admin.payments','Payments'],['admin.enrolment','Course enrolment'],['admin.deferments','Deferral requests'],['admin.intakes','Start dates (intakes)']]],
+  ['Admin · academic delivery', [['admin.courses','Courses'],['admin.lecturers','Tutors']]],
+  ['Admin · documents & engagement', [['admin.documents','Student documents'],['admin.docTemplates','Document designer'],['admin.media','Homepage gallery'],['admin.whatsapp','WhatsApp communications']]],
+  ['Admin · governance & system', [['admin.intelligence','Reports & analytics'],['admin.sync','Google Sheet copy'],['admin.payset','Payment methods'],['admin.team','Users & accounts'],['admin.perms','Role permissions'],['admin.site','Website settings'],['admin.audit','Activity log'],['admin.health','System health'],['admin.release','Release checks'],['admin.archives','Application archives'],['admin.recruitmentDeletion','Career application deletion requests'],['admin.danger','Restricted deletion']]],
   ['HR · careers', [['hr.vacancies','Vacancies'],['hr.applications','Applications']]],
   ['HR · people & development', [['hr.activities','Activities & refresher courses'],['hr.email','Email the team']]],
-  ['HR · governance & system', [['hr.team','Team access'],['hr.roles','Roles & permissions'],['hr.invite','Invite staff'],['hr.audit','Audit trail'],['hr.health','System health']]]
+  ['HR · governance & system', [['hr.team','Team access'],['hr.roles','Roles & permissions'],['hr.invite','Invite staff'],['hr.audit','Activity log'],['hr.health','System health']]]
  ];
  // Only map tabs whose current navigation policy can expose them. This list
  // controls presentation and never adds a module or bypasses server checks.

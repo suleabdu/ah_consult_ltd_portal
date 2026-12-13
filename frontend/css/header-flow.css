@@ -93,7 +93,7 @@ header.top.top #globalSearch{background:rgba(255,255,255,.07)!important;border-c
   border:1px solid rgba(255,255,255,.14)!important;color:#fff!important;cursor:pointer;max-width:260px;text-align:left}
 .ta-btn:hover,header.top.ta-open .ta-btn{background:rgba(255,255,255,.12)!important}
 .ta-btn:focus-visible{outline:2px solid #fdba74;outline-offset:2px}
-.ta-av{display:inline-grid;place-items:center;flex:none;width:32px;height:32px;border-radius:50%;background:#ea580c;color:#fff;font:700 12.5px/1 var(--font,'Roboto',Arial,sans-serif);letter-spacing:.02em}
+.ta-av{display:inline-grid;place-items:center;flex:none;width:32px;height:32px;border-radius:50%;background:#c2410c;color:#fff;font:700 12.5px/1 var(--font,'Roboto',Arial,sans-serif);letter-spacing:.02em}
 .ta-id{display:flex;flex-direction:column;min-width:0;line-height:1.2}
 .ta-btn .ta-name{font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ta-btn .ta-role{font-size:11px;color:#cbd5e1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
