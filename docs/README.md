@@ -8,6 +8,8 @@ This directory is organized for technical due diligence, operational handover an
 - [Architecture](ARCHITECTURE.md) — components, roles, trust boundaries and architecture decisions.
 - [Operations runbook](RUNBOOK.md) — deployment, operational recovery and day-to-day procedures.
 - [Installation notes](INSTALLATION_NOTES.md) — project layout, deployment configuration and local prerequisites.
+- [Production master plan](PRODUCTION_MASTER_PLAN.md) — phases to launch, what is done, what is next and progress percentages.
+- [UI/UX assessment](UX_ASSESSMENT_2026_12.md) — navigation and ease of use for people with little computer experience.
 
 ## Governance and security
 
