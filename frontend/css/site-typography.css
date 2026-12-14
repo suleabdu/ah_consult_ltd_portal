@@ -28,3 +28,12 @@ body.ahds.v18 #auth .authbox h2, body.ahds.v18 .wrap > .side h2 { font-size: 1.4
 @media (max-width: 767px) {
   body :is(input:not([type=checkbox]):not([type=radio]),select,textarea), body.ahds.v18 :is(input:not([type=checkbox]):not([type=radio]),select,textarea) { font-size: 16px !important; }
 }
+
+/* ---- Readability floor (Phase 1b) -------------------------------------------------
+   Small labels and tap targets were 10-12px text and 13-22px high. These rules keep
+   text at 13px or more and links/checkboxes easy to tap on phones. */
+.public-v18 .eyebrow{font-size:.8125rem}
+.public-v18 .link-arrow{font-size:.875rem;padding:12px 0 3px}
+body.ahds .side label,body.ahds .side .lbl{font-size:13.5px}
+body.ahds .side input[type=checkbox]{width:20px;height:20px;flex:none}
+body.ahds .side p a,body.ahds .side .row a,body.ahds .side a#back,body.ahds .side a[href^="mailto:"]{display:inline-flex;align-items:center;min-height:44px}

@@ -76,3 +76,10 @@ html[data-ah-theme="dark"] body #main p.sub,html[data-ah-theme="dark"] body #mai
   .page-purpose{font-size:14.5px}
 }
 @media print{.crumbs,.nav-find,.task-go,.task-open{display:none!important}}
+
+/* Student portal History page */
+.history-list{list-style:none;margin:0;padding:0;border-left:2px solid #e7e5e4}
+.history-list li{position:relative;display:grid;gap:2px;padding:10px 0 12px 18px}
+.history-list li::before{content:"";position:absolute;left:-7px;top:15px;width:12px;height:12px;border-radius:50%;background:#c2410c}
+.history-list span{color:#374151}.history-list small{color:#57534e}
+html[data-ah-theme="dark"] .history-list{border-color:#3a404c}html[data-ah-theme="dark"] .history-list span,html[data-ah-theme="dark"] .history-list small{color:#d6d3d1}

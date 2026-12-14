@@ -62,7 +62,7 @@
   function shell(o) {
     if (window.AHLoader) window.AHLoader.stage(2, "Arranging your dashboard items…");
     var root = document.getElementById("root"), cur = o.start;
-    root.innerHTML = '<header class="top"><button id="burger" type="button" aria-label="Open menu">☰</button><img class="lg" alt="" src="https://lh3.googleusercontent.com/d/1Qp_nbC6oekgdzjJqGBHwHw125t1ABYUf" onerror="this.style.display=\'none\'"><span class="org" data-org>AH Consult</span><span class="sp"></span><span class="me">' + esc(o.who) + '</span><a href="/" style="color:#fdba74;text-decoration:none;font-size:12.5px;font-weight:700">Website</a><button id="so" type="button" class="top-signout">Sign out</button></header>' +
+    root.innerHTML = '<header class="top"><button id="burger" type="button" aria-label="Open menu">☰</button><img class="lg" alt="" src="assets/brand/ah-logo.png" onerror="this.style.display=\'none\'"><span class="org" data-org>AH Consult</span><span class="sp"></span><span class="me">' + esc(o.who) + '</span><a href="/" style="color:#fdba74;text-decoration:none;font-size:12.5px;font-weight:700">Website</a><button id="so" type="button" class="top-signout">Sign out</button></header>' +
       '<div class="shell"><nav id="nav"></nav><main id="main"></main></div>' + (window.AHPortalFooter ? window.AHPortalFooter.html(o.footer || "") : '<footer>&copy; ' + new Date().getFullYear() + " AH Consult Ltd &middot; " + esc(o.footer || "") + "</footer>");
     var nav = document.getElementById("nav"), main = document.getElementById("main");
     // Pages can return the legacy flat list, or grouped entries in the form
@@ -93,17 +93,34 @@
       nav.querySelectorAll("[data-v]").forEach(function (b) { b.onclick = function () { go(b.dataset.v); nav.classList.remove("open"); }; });
       nav.querySelectorAll(".nav-group-toggle").forEach(function (b) { b.onclick = function () { collapsedGroups[b.dataset.group] = b.getAttribute("aria-expanded") === "true"; paintNav(false); }; });
     }
-    function go(id) { var entries = navItems(), selected = entries.find(function (n) { return n[0] === id; }); if (selected && selected[4] === false) { toast('You do not have permission to access this area. Contact your administrator.', true); return; } var first = entries.find(function (n) { return n[4] !== false; }); cur = selected ? id : (first ? first[0] : o.start); paintNav(true); main.innerHTML = o.render(cur); o.wire(cur, main); window.scrollTo(0, 0); }
+    // "You are here" trail above each page except the first one (Home › Group › Page).
+    function crumbs() {
+      if (cur === o.start) return "";
+      var grp = navGroups().find(function (g) { return g.items.some(function (n) { return n[0] === cur; }); }), item = navItems().find(function (n) { return n[0] === cur; }), home = navItems().find(function (n) { return n[0] === o.start; });
+      if (!item) return "";
+      return '<div class="crumbs" role="navigation" aria-label="You are here"><ol><li><a href="#' + o.start + '" data-crumb="' + o.start + '">' + esc(home ? home[1] : "Home") + "</a></li>" + (grp && grp.label ? "<li>" + esc(grp.label) + "</li>" : "") + '<li><span aria-current="page">' + esc(item[1]) + "</span></li></ol></div>";
+    }
+    function paint() {
+      var html;
+      try { html = o.render(cur); } catch (e) { console.error(e); html = '<h1>This page could not open</h1><p class="sub">Please go back to Home and try again. If it keeps happening, contact support.</p>'; }
+      main.innerHTML = crumbs() + html; o.wire(cur, main);
+      var c = main.querySelector("[data-crumb]"); if (c) c.onclick = function (e) { e.preventDefault(); go(c.dataset.crumb); };
+    }
+    // Each page change is added to the browser history, so the Back button returns to the
+    // previous page instead of leaving the portal.
+    function go(id, fromHistory) { var entries = navItems(), selected = entries.find(function (n) { return n[0] === id; }); if (selected && selected[4] === false) { toast('You do not have permission to access this area. Contact your administrator.', true); return; } var first = entries.find(function (n) { return n[4] !== false; }); var before = cur; cur = selected ? id : (first ? first[0] : o.start); paintNav(true); paint(); window.scrollTo(0, 0); if (!fromHistory && window.history && history.pushState && (before !== cur || location.hash !== "#" + cur)) { try { history.pushState({ pc: cur }, "", "#" + cur); } catch (e) { /* history unavailable */ } } }
+    window.addEventListener("popstate", function () { var h = location.hash.replace("#", ""); go(h || o.start, true); });
+    (function () { var h = location.hash.replace("#", ""), ok = h && navItems().some(function (n) { return n[0] === h && n[4] !== false; }); if (ok) cur = h; try { history.replaceState({ pc: cur }, "", "#" + cur); } catch (e) { /* ignore */ } })();
     document.getElementById("burger").onclick = function () { nav.classList.toggle("open"); };
     document.getElementById("so").onclick = function () { o.signOut(); };
-    window.PCgo = go; paintNav(true); main.innerHTML = o.render(cur); o.wire(cur, main);
+    window.PCgo = go; paintNav(true); paint();
     // Academic calendar strip between the header and the workspace (js/academic-calendar.js).
     if (o.calendar && window.AHCalendar) window.AHCalendar.banner({ sb: o.calendar.sb, role: o.calendar.role, before: root.querySelector(".shell"), href: o.calendar.view ? "#calendar" : "", onOpen: o.calendar.view ? function () { go(o.calendar.view); } : null });
     // quiet(): repaint the current view in place after a background refresh (no scroll jump,
     // open sections kept). Used by autoRefresh below.
     function quiet() {
-      var paint = function () { paintNav(false); main.innerHTML = o.render(cur); o.wire(cur, main); };
-      if (window.AHRefresh) window.AHRefresh.preserve(main, paint); else paint();
+      var repaint = function () { paintNav(false); paint(); };
+      if (window.AHRefresh) window.AHRefresh.preserve(main, repaint); else repaint();
     }
     return { go: go, refresh: function () { go(cur); }, quiet: quiet, current: function () { return cur; }, main: main };
   }

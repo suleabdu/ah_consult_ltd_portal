@@ -6,7 +6,7 @@ const files=readdirSync('frontend').filter(name=>name.endsWith('.html'));
 assert.ok(files.length>10);
 for(const file of files){
  const dom=new JSDOM(readFileSync('frontend/'+file,'utf8'));
- const styles=[...dom.window.document.querySelectorAll('link[rel="stylesheet"]')].map(link=>link.getAttribute('href').split('?')[0]);
+ const styles=[...dom.window.document.querySelectorAll('link[rel="stylesheet"]')].map(link=>link.getAttribute('href').split('?')[0].replace(/^\//,''));
  assert.ok(styles.includes('css/site-typography.css'),file+' must load shared typography');
  dom.window.close();
 }

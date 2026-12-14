@@ -218,7 +218,7 @@ console.log('v19.2 exam operations: all checks passed');
   const read = f => fsm.readFileSync(new URL('../../' + f, import.meta.url), 'utf8');
   const ex = read('frontend/js/pages/exams.js'), css = read('frontend/css/exams.css');
   assert.ok(!/data-mode=/.test(ex), 'no separate "Sit an exam" / "Check results" tabs');
-  assert.match(ex, /Enter your details/); assert.match(ex, /function loadBoth\(\)/, 'sign-in loads exams and results together');
+  assert.match(ex, /Sign in to your exam/); assert.match(ex, /function loadBoth\(\)/, 'sign-in loads exams and results together');
   assert.match(ex, /function frame\(view, sideHtml, mainHtml\)/); assert.match(ex, /data-logout>Log out<\/button>/);
   assert.match(ex, /group\("Available now"/); assert.match(ex, /group\("Upcoming"/); assert.match(ex, /Finish your current exam first/);
   assert.match(ex, /Retake available\./);
@@ -296,7 +296,7 @@ console.log('v19.2 exam operations: all checks passed');
     const html = fsh.readFileSync(new URL(f, dir), 'utf8');
     if (!html.includes('</head>')) continue;
     const sheets = [...html.matchAll(/<link[^>]*rel="stylesheet"[^>]*href="([^"]+)"/g)].map((m) => m[1]);
-    assert.match(sheets.at(-1) || '', /^css\/header-flow\.css/, f + ' loads header-flow.css last');
+    assert.match(sheets.at(-1) || '', /^\/?css\/header-flow\.css/, f + ' loads header-flow.css last');
   }
   const careers = fsh.readFileSync(new URL('careers.html', dir), 'utf8');
   assert.match(careers, /id="menuBtn"/); assert.doesNotMatch(careers, /career-nav/);

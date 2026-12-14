@@ -14,3 +14,6 @@ footer.site-footer a{color:inherit;font-weight:400;text-decoration:none}.site-fo
 @media(max-width:900px){.site-footer .foot-grid{grid-template-columns:1fr 1fr}}
 @media(max-width:520px){.site-footer .foot-grid{grid-template-columns:1fr}}
 @media print{footer.site-footer{display:none!important}}
+
+/* Keep the floating Appearance button from covering the last footer links on phones. */
+@media (max-width:700px){.site-footer{padding-bottom:88px}}

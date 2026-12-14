@@ -52,10 +52,21 @@
   }
   var gfont = function (f) { return f ? "https://fonts.googleapis.com/css2?family=" + encodeURIComponent(f).replace(/%20/g, "+") + ":wght@300;400;500;700;900&display=swap" : ""; };
 
+  // Buttons use white text on --orange. If the chosen brand colour is too light for that
+  // (contrast under 4.5:1), deepen it step by step until white text is readable.
+  function readableOnWhite(hex) {
+    var lum = function (h) { var n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }).reduce(function (a, v, i) { return a + v * [0.2126, 0.7152, 0.0722][i]; }, 0); };
+    var cur = hex;
+    for (var i = 0; i < 20 && 1.05 / (lum(cur) + 0.05) < 4.5; i++) {
+      var n = parseInt(cur.slice(1), 16);
+      cur = "#" + [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(function (v) { return ("0" + Math.round(v * 0.94).toString(16)).slice(-2); }).join("");
+    }
+    return cur;
+  }
   function applyCss(t) {
     if (!t) return;
     var css = ":root{", r;
-    if (t.primary) { css += "--orange:" + t.primary + ";--brand:" + t.primary + ";"; if ((r = rgb(t.primary))) css += "--brand-rgb:" + r + ";"; }
+    if (t.primary) { var btn = readableOnWhite(t.primary); css += "--orange:" + btn + ";--brand:" + btn + ";"; if ((r = rgb(t.primary))) css += "--brand-rgb:" + r + ";"; }
     if (t.primaryDark) css += "--orange-d:" + t.primaryDark + ";";
     if (t.dark) { css += "--black:" + t.dark + ";"; if ((r = rgb(t.dark))) css += "--black-rgb:" + r + ";"; }
     if (t.fontBody) css += "--font:'" + t.fontBody + "',Arial,sans-serif;--font-body:'" + t.fontBody + "',Arial,sans-serif;";

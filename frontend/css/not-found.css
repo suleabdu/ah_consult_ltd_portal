@@ -1,0 +1,13 @@
+/* Page not found (404.html): a real page with a choice of both sites, instead of a silent
+   redirect to the Student Hub. */
+.nf-page{margin:0;background:#f6f5f3;color:#1c1917;font-family:var(--font-body,Arial,sans-serif)}
+.nf{max-width:760px;margin:0 auto;padding:56px 20px 72px;text-align:center}
+.nf-brand{display:inline-block}.nf-brand img{width:120px;height:auto}
+.nf h1{font-size:clamp(28px,4vw,40px);line-height:1.15;margin:20px 0 10px;color:#1c1917}
+.nf p{font-size:16px;line-height:1.6;color:#44403c;margin:0 auto 26px;max-width:560px}
+.nf-choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;text-align:left}
+.nf-card{display:grid;gap:6px;padding:20px 22px;background:#fff;border:1px solid #e7e5e4;border-left:4px solid #c2410c;border-radius:10px;color:#1c1917;text-decoration:none;min-height:44px}
+.nf-card b{font-size:17px}.nf-card span{font-size:14.5px;color:#57534e}
+.nf-card:hover,.nf-card:focus-visible{border-color:#c2410c;box-shadow:0 6px 18px rgba(0,0,0,.08)}
+.nf .nf-more{margin-top:28px;font-size:15px}
+.nf-more a{display:inline-flex;align-items:center;min-height:44px;color:#9a3412;font-weight:700}

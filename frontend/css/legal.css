@@ -1,5 +1,5 @@
 /* AH Consult public information pages — shares the existing orange/ink palette. */
-:root{--orange:#ea580c;--ink:#171717;--line:#e5e7eb;--paper:#f7f7f7}*{box-sizing:border-box}
+:root{--orange:#c2410c;--ink:#171717;--line:#e5e7eb;--paper:#f7f7f7}*{box-sizing:border-box}
 body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.7 "Open Sans",system-ui,Arial,sans-serif}
 header,main,footer{width:min(100% - 32px,1000px);margin:auto}header{padding:22px 0;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
 header a,footer a{color:var(--ink);font-weight:700;text-decoration:none}header a:hover,footer a:hover{text-decoration:underline}

@@ -1,5 +1,24 @@
 ## V19.2 — Course-based exams, academic calendar, exam schedule and simpler layouts (12 December 2026)
 
+- **Phase 1b: public pages, application, student and exam portals made simpler.**
+  - **Bugs fixed:** the student menu's "My Activity" had no page and failed to open; it is now **History**. The staff invitation heading was invisible (dark text on a dark panel).
+  - **Logo and tab icon** ship with the site (`frontend/assets/brand/`) instead of a personal Google Drive link, which failed during testing. The application page no longer shows a broken-image box.
+  - **Readable buttons:** white text on a deeper orange (5:1 contrast; was 3.6–3.7:1). Brand colours chosen in Website settings are deepened automatically when needed. Small sign-in labels, checkboxes and links are larger.
+  - **Application portal:** the next step now sits directly under the application status; an unused second "Defer a course" screen is removed; "Not admitted" replaces "Decision recorded"; calm wording when opening the Student Portal; the logo opens the Student Hub; Back and Help links added.
+  - **Student portal:**
+    - menu names match page headings (My courses, Lectures and materials, My tutors, Defer a course, History) in sentence case;
+    - Academic Record merged into **Results**;
+    - Home no longer repeats the same figures;
+    - **Start this exam** opens the Exam Portal with the student's details filled in (this browser tab only, used once).
+  - **Student, tutor and HR portals:** a "you are here" trail; the Back button moves between pages; a page that fails shows a clear message instead of nothing.
+  - **Exam Portal:** "Sign in to your exam" heading; shorter help; the floating Appearance button no longer covers footer links on phones.
+  - **Public site:**
+    - careers uses the same menu as the rest of the services site;
+    - one name for applying, "Apply for training", in place of five different labels;
+    - a real "Page not found" page offering both sites;
+    - a "Jump to" row at the top of the Student Hub on phones;
+    - the payment page's browser tab says "Payment status".
+
 - **Phase 1: staff dashboards arranged for people with little computer experience.**
   - The admin menu puts daily work first (Home, Admissions, Students, Teaching, Finance, Website, Reports). The 11 system tools sit together under **Settings**, folded until opened.
   - Every area now appears in the main menu. Reports, Student documents and nine other areas were previously hidden from website editors' menus and reachable only through Website settings.

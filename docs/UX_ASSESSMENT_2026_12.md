@@ -276,3 +276,23 @@ Students meet the same problems Part 1 found for staff:
 
 Items A to C are added to the [production master plan](PRODUCTION_MASTER_PLAN.md) as
 **Phase 1b**. Item D needs content from the owner.
+
+### Update: Phase 1b done (13 December 2026)
+
+Items A to C above are implemented, and the requested review of the exam, student and
+application portals found more to fix, now also done:
+
+| Portal | Problem found | Change |
+| --- | --- | --- |
+| Student portal | "My Activity" in the menu had no page and failed to open. | New **History** page. |
+| Student portal | Home showed the assignment count four times and results three times. | Each figure appears once. |
+| Student portal | Academic Record and Results both showed marks. | One **Results** page. |
+| Student portal → Exam Portal | Students retyped an email and candidate ID that the portal already showed. | **Start this exam** fills them in (this tab only, used once, expires after 10 minutes). |
+| Application portal | The next step was below the full application summary. | Placed directly under the status. |
+| Application portal | A second, unreachable "Defer a course" screen duplicated the Student Portal's. | Removed. |
+| Application portal | "Decision recorded" here, "Not admitted" in the Student Portal. | "Not admitted" in both. |
+| Application portal | The move to the Student Portal said "Permanent transition … cannot be reversed". | Calm, plain wording. |
+| Exam Portal | Two help paragraphs said the same thing; there was no page heading. | One short paragraph; "Sign in to your exam" heading. |
+| Student, tutor and HR portals | No "you are here" trail; Back left the portal. | Trail and Back-button support in the shared layout. |
+
+Item D (content) still needs the owner.

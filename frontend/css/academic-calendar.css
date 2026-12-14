@@ -4,7 +4,7 @@
 .cal-bar[hidden]{display:none}
 .cal-bar-in{display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px;max-width:1440px;margin:0 auto;padding:7px clamp(14px,2.6vw,30px)}
 .cal-bar-session{display:inline-flex;align-items:center;gap:8px;font-weight:800;white-space:nowrap}
-.cal-prog{display:inline-block;width:64px;height:6px;border-radius:99px;background:#fed7aa;overflow:hidden;vertical-align:middle}.cal-prog i{display:block;height:100%;background:#ea580c;border-radius:inherit}
+.cal-prog{display:inline-block;width:64px;height:6px;border-radius:99px;background:#fed7aa;overflow:hidden;vertical-align:middle}.cal-prog i{display:block;height:100%;background:#c2410c;border-radius:inherit}
 .cal-prog.big{width:180px;height:8px}
 .cal-bar-now{display:flex;flex-wrap:wrap;gap:6px}
 .cal-chip{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:99px;background:#fff;border:1px solid color-mix(in srgb,var(--k,#475569) 35%,#fff);color:#1f2937}

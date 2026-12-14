@@ -73,13 +73,18 @@
   function showLogin(message) {
     var typed = document.getElementById("exEmail"); typed = typed ? typed.value.trim() : "";
     stopTimers(); paper = null; who.textContent = ""; signOutBtn.hidden = true; document.body.classList.remove("ex-signed");
-    root.innerHTML = '<section class="ex-login"><div class="ex-login-card panel" data-ln><h2 class="ex-login-title">Enter your details</h2>' +
-      '<p class="sub">Use the <b>email address</b> and <b>candidate ID</b> your tutor gave you to <b>start an exam</b> or <b>check its status and result</b>. Your ID is your password; no account is needed.</p>' +
+    // Details handed over from the Student Portal ("Start this exam"): used once, then deleted.
+    var handoff = null;
+    try { handoff = JSON.parse(sessionStorage.getItem("ahExamHandoff") || "null"); sessionStorage.removeItem("ahExamHandoff"); } catch (e) { handoff = null; }
+    if (handoff && (!handoff.t || Date.now() - handoff.t > 600000)) handoff = null;
+    root.innerHTML = '<section class="ex-login"><div class="ex-login-card panel" data-ln><h1 class="ex-login-title">Sign in to your exam</h1>' +
+      '<p class="sub">Enter your <b>email address</b> and the <b>candidate ID</b> your tutor gave you. No account is needed.</p>' +
+      (handoff ? '<div class="notice i" role="status">Your details were filled in from your Student Portal. Check them, then press <b>Continue</b>.</div>' : "") +
       (message ? '<div class="notice e" role="alert">' + esc(message) + "</div>" : "") +
-      '<form id="exLogin" novalidate><label class="f" for="exEmail">Email address</label><input class="in" id="exEmail" type="email" autocomplete="email" inputmode="email" required maxlength="254" value="' + esc(typed || creds && creds.email || "") + '">' +
-      '<label class="f" for="exId">Candidate ID (password)</label><div class="ex-pass"><input class="in" id="exId" type="password" autocomplete="current-password" required maxlength="64" spellcheck="false"><button type="button" class="btn g s" id="exShow" aria-pressed="false">Show</button></div>' +
+      '<form id="exLogin" novalidate><label class="f" for="exEmail">Email address</label><input class="in" id="exEmail" type="email" autocomplete="email" inputmode="email" required maxlength="254" value="' + esc(typed || handoff && handoff.email || creds && creds.email || "") + '">' +
+      '<label class="f" for="exId">Candidate ID (password)</label><div class="ex-pass"><input class="in" id="exId" type="password" autocomplete="current-password" required maxlength="64" spellcheck="false" value="' + esc(handoff && handoff.id || "") + '"><button type="button" class="btn g s" id="exShow" aria-pressed="false">Show</button></div>' +
       '<button class="btn ex-wide" type="submit" id="exGo">Continue</button></form>' +
-      '<p class="ex-help">After you continue you will see every exam registered to you: start the one that is open now, see what is coming up, and check the status and result of exams you have sat. Use one browser tab only while you sit an exam.</p></div>' +
+      '<p class="ex-help">Next you will see your exams: start the one that is open, and check results of exams you have sat. Keep to one browser tab while you sit an exam.</p></div>' +
       '<aside class="ex-schedule panel" id="exSchedule" aria-live="polite" aria-labelledby="exSchedTitle">' + (schedData ? scheduleHtml(schedData) : '<h2 id="exSchedTitle">Exam schedule</h2><p class="sub">Checking which exams are open…</p>') + "</aside></section>";
     // The schedule is cached and refreshes quietly in the background (only when it is more
     // than a minute old).
