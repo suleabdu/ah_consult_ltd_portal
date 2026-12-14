@@ -124,3 +124,99 @@ html[data-ah-theme="dark"] .al-target,html[data-ah-theme="dark"] .al-note,html[d
   main input:not([type=checkbox]):not([type=radio]),main select,main textarea{font-size:16px}
   .xm-tab{min-height:44px}
 }
+
+/* ---------- Exam Portal manager (admin and tutor dashboards), phone first ----------
+   List screen: small summary figures, one search bar, one line per exam.
+   Exam screen: compact header, sticky tabs, and on wide screens the exam list stays
+   on the left so another exam is one click away. */
+.xm-search{display:block;position:relative;flex:1 1 220px;min-width:0}
+.xm-search .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.xm-search input{width:100%;padding-left:36px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%236b7280' stroke-width='2' viewBox='0 0 24 24'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-4-4'/%3E%3C/svg%3E") no-repeat 11px 50%}
+.xm-head-list{margin:4px 0 10px}
+.xm-head-list .sub{margin:4px 0 0}
+.xm-head-actions{gap:8px}
+.xm-kpis{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px;margin:0 0 12px}
+.xm-kpi{display:flex;flex-direction:column;gap:2px;padding:7px 8px;border:1px solid var(--ui-line,#e5e7eb);border-radius:10px;background:#fff;min-width:0}
+.xm-kpi b{font-size:18px;line-height:1.15;color:#111827}
+.xm-kpi span{font-size:11.5px;line-height:1.2;color:#4b5563;font-weight:600}
+.xm-kpi.ok b{color:#15803d}.xm-kpi.warn{border-color:#fdba74;background:#fff7ed}.xm-kpi.warn b{color:#c2410c}
+.xm-findbar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:flex-end;margin:0 0 10px}
+.xm-segs{display:flex;gap:4px;flex:1 1 100%;overflow-x:auto;scrollbar-width:none;padding:1px}
+.xm-segs::-webkit-scrollbar{display:none}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.xm-seg{flex:0 0 auto;white-space:nowrap;border:1px solid var(--ui-line,#d1d5db);background:#fff;border-radius:999px;padding:8px 12px;font:600 13.5px/1.1 inherit;color:#374151;cursor:pointer;min-height:40px}
+.xm-seg.is-on{background:#111827;border-color:#111827;color:#fff}
+.xm-n{display:inline-block;min-width:20px;padding:1px 6px;border-radius:999px;background:rgba(0,0,0,.08);font-size:12px;font-weight:700;text-align:center}
+.xm-seg.is-on .xm-n{background:rgba(255,255,255,.2)}
+.xm-n.warn{background:#ffedd5;color:#9a3412}
+.xm-selects{display:flex;gap:8px;flex-wrap:wrap;flex:1 1 100%}
+.xm-selects .f{flex:1 1 140px;margin:0;min-width:0}
+.xm-list{list-style:none;margin:0 0 14px;padding:0;border:1px solid var(--ui-line,#e5e7eb);border-radius:12px;background:#fff;overflow:hidden}
+.xm-list li+li{border-top:1px solid #f0f1f4}
+.xm-item{display:flex;flex-direction:column;gap:6px;width:100%;padding:12px 14px;border:0;background:none;text-align:left;font:inherit;color:inherit;cursor:pointer;min-height:56px}
+.xm-item:hover{background:#fffaf5}
+.xm-item:focus-visible{outline:2px solid #c2410c;outline-offset:-2px}
+.xm-item.is-on{background:#fff7ed;box-shadow:inset 4px 0 0 #c2410c}
+.xm-item-main{display:flex;flex-direction:column;gap:2px;min-width:0}
+.xm-item-main b{font-size:15px;line-height:1.3;overflow-wrap:anywhere}
+.xm-item-main small,.xm-item-side small{color:#6b7280;font-size:12.5px;line-height:1.35}
+.xm-item-side{display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center}
+.xm-nomatch:empty{display:none}
+.xm-statsmore{margin:6px 0 0}
+.xm-statsmore>summary{cursor:pointer;font-weight:700;padding:10px 0;min-height:44px;display:flex;align-items:center}
+.xm-statsmore .cards{margin-top:6px}
+@media (min-width:760px){
+  .xm-item{flex-direction:row;align-items:center;justify-content:space-between;gap:16px}
+  .xm-item-side{flex:0 0 auto;justify-content:flex-end;max-width:45%}
+  .xm-item-side small{flex-basis:100%;text-align:right}
+  .xm-selects{flex:0 1 auto}
+  .xm-kpi{padding:8px 12px}.xm-kpi b{font-size:20px}.xm-kpi span{font-size:12.5px}
+  .xm-segs{flex:0 1 auto}
+}
+/* exam screen */
+.xm-split{display:block}
+.xm-side{display:none}
+.xm-main{min-width:0}
+.xm-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0 0 8px}
+.xm-back{order:0}
+.xm-bar-title{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;flex:1 1 100%;min-width:0}
+.xm-bar-title h1{margin:0;font-size:clamp(19px,2.2vw,24px);line-height:1.25;overflow-wrap:anywhere}
+.xm-bar-meta{flex:1 1 100%;margin:0;font-size:13px}
+.xm-bar-actions{flex:1 1 100%;margin:4px 0 0;gap:8px;flex-wrap:wrap}
+.xm-more{position:relative}
+.xm-more>summary{list-style:none;cursor:pointer}
+.xm-more>summary::-webkit-details-marker{display:none}
+.xm-more>summary::after{content:" ▾"}
+.xm-more-menu{position:absolute;z-index:20;right:0;top:calc(100% + 6px);display:flex;flex-direction:column;gap:6px;min-width:200px;padding:8px;background:#fff;border:1px solid var(--ui-line,#e5e7eb);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.12)}
+.xm-more-menu .btn{width:100%;justify-content:flex-start}
+.xm-tabs.xm-tabs-exam{position:sticky;top:var(--hf-top,0px);z-index:15;display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:0 0 12px;padding:6px;background:#f3f4f6;border:0;border-radius:12px;overflow:visible}
+.xm-tabs.xm-tabs-exam button{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px;min-height:44px;padding:8px 10px;border:0;border-radius:9px;background:transparent;color:#374151;font:700 14px/1.2 inherit;white-space:normal;text-align:center;cursor:pointer}
+.xm-tabs.xm-tabs-exam button[aria-selected="true"]{background:#fff;color:#c2410c;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.xm-addpanel>summary{list-style:none;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;cursor:pointer}
+.xm-addpanel>summary::-webkit-details-marker{display:none}
+.xm-addpanel[open]>summary{margin-bottom:12px}
+.xm-addpanel>summary .btn{pointer-events:none}
+.xm-candbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 10px}
+.xm-candbar .xm-search{flex:1 1 200px}
+@media (min-width:600px){.xm-tabs.xm-tabs-exam{display:flex;overflow-x:auto}.xm-tabs.xm-tabs-exam button{flex:1 0 auto;white-space:nowrap}}
+@media (min-width:760px){.xm-bar-title{flex:1 1 auto}.xm-bar-actions{flex:0 1 auto;margin:0;justify-content:flex-end}.xm-bar-meta{order:3}}
+@media (min-width:1100px){
+  .xm-split{display:grid;grid-template-columns:minmax(240px,290px) minmax(0,1fr);gap:18px;align-items:start}
+  .xm-side{display:block;position:sticky;top:calc(var(--hf-top,0px) + 8px);max-height:calc(100vh - var(--hf-top,0px) - 24px);overflow:auto;padding-right:2px}
+  .xm-side .xm-search{margin:0 0 8px}
+  .xm-list-side .xm-item{flex-direction:column;align-items:stretch;gap:6px;padding:10px 12px}
+  .xm-list-side .xm-item-side{max-width:none;justify-content:flex-start}
+  .xm-list-side .xm-item-side small{text-align:left}
+  .xm-list-side .xm-item-main b{font-size:14px}
+  .xm-split .xm-back{display:none}
+}
+html[data-ah-theme="dark"] .xm-kpi,html[data-ah-theme="dark"] .xm-list,html[data-ah-theme="dark"] .xm-seg,html[data-ah-theme="dark"] .xm-more-menu{background:#151922;border-color:#2a303c;color:#e5e7eb}
+html[data-ah-theme="dark"] .xm-kpi b{color:#f3f4f6}html[data-ah-theme="dark"] .xm-kpi span,html[data-ah-theme="dark"] .xm-item-main small,html[data-ah-theme="dark"] .xm-item-side small{color:#9ca3af}
+html[data-ah-theme="dark"] .xm-list li+li{border-color:#262b35}
+html[data-ah-theme="dark"] .xm-item:hover{background:#1c2130}html[data-ah-theme="dark"] .xm-item.is-on{background:#2a1d12}
+html[data-ah-theme="dark"] .xm-seg.is-on{background:#f3f4f6;color:#111827}
+html[data-ah-theme="dark"] .xm-tabs.xm-tabs-exam{background:#1c2130}html[data-ah-theme="dark"] .xm-tabs.xm-tabs-exam button{color:#d1d5db}html[data-ah-theme="dark"] .xm-tabs.xm-tabs-exam button[aria-selected="true"]{background:#0f1218;color:#fdba74}
+html[data-ah-theme="dark"] .xm-search input{background-color:#0f1218}
+.xm-adminbar{padding:12px 14px}.xm-adminbar h3{font-size:14px}
+.xm-adminhelp>summary{cursor:pointer;font-size:13px;font-weight:700;color:#c2410c;min-height:32px;display:flex;align-items:center}
+.xm-findbar .xm-search{flex:2 1 260px}

@@ -86,6 +86,17 @@
     var exams = memo.exams || [], counts = memo.counts || {}, stats = memo.stats || null, filt = { course: "", cat: "" }, current = null, tab = "details", Q = [], CAND = [], ATT = [], CROSTER = null;
     var userId = o.userId || null;
     var portalUrl = location.origin + "/exams";
+    // Where the person is (exam, tab, list filters) survives the dashboard redrawing the page,
+    // a background refresh and a reload of this tab, so an action never sends them back to the
+    // start of the Exam Portal.
+    var PLACE_KEY = "ahXmPlace:" + memoKey;
+    var place = memo.place || (function () { try { return JSON.parse(sessionStorage.getItem(PLACE_KEY) || "null") || {}; } catch (e) { return {}; } })();
+    filt.q = ""; filt.status = ""; if (place.filt) { filt.course = place.filt.course || ""; filt.cat = place.filt.cat || ""; filt.q = place.filt.q || ""; filt.status = place.filt.status || ""; }
+    function remember() {
+      place = { exam: screen === "exam" && current ? current.id : null, tab: tab, view: screen === "control" ? "control" : "list", filt: filt, stats: !!(place && place.stats), addOpen: !!(place && place.addOpen) };
+      MEMO[memoKey] = Object.assign(MEMO[memoKey] || {}, { place: place });
+      try { sessionStorage.setItem(PLACE_KEY, JSON.stringify(place)); } catch (e) {}
+    }
 
     var fmt = function (x) { return x ? new Date(x).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : ""; };
     var local = function (x) { if (!x) return ""; var d = new Date(x); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
@@ -109,12 +120,7 @@
       if (r.error && (navigator.onLine === false || /fetch|network/i.test(r.error.message || ""))) { root.innerHTML = '<div class="notice w">You are offline and the exams have not been opened in this tab yet. They will appear when the connection returns.</div>'; return; }
       if (r.error) { root.innerHTML = '<div class="notice e">The Exam Portal is not available yet. Apply database migration 075 and refresh. (' + esc(r.error.message) + ")</div>"; return; }
       exams = r.data || []; counts = {}; stats = null; listShown = true;
-      // Intakes for the exam form. The current intake is the default for new exams (migration 081).
-      if (!intakes.length) {
-        var ir = await sb.from("intakes").select("id,label,year,month,is_active").order("year", { ascending: false }).order("month", { ascending: false });
-        intakes = ir.error ? [] : (ir.data || []);
-        var ci = await sb.rpc("portal_current_intake"); curIntake = ci.error ? (intakes[0] && intakes[0].id) || null : ci.data;
-      }
+      await ensureIntakes();
       // Totals come from the database (portal_exam_analytics, migration 079), so they stay
       // correct however many candidates there are; only exams this person may see are counted.
       var a = await sb.rpc("portal_exam_analytics");
@@ -122,7 +128,8 @@
         stats = a.data.exams;
         stats.forEach(function (x) { counts[x.id] = { cand: x.candidates, started: x.started, sub: x.submitted, mark: x.to_mark, x: x }; });
       }
-      MEMO[memoKey] = { exams: exams, counts: counts, stats: stats, intakes: intakes, curIntake: curIntake };
+      MEMO[memoKey] = { exams: exams, counts: counts, stats: stats, intakes: intakes, curIntake: curIntake, place: place };
+      if (screen === "exam") drawSide();
       if (quiet === true) { if (screen !== "list" || fp([exams, stats]) === beforeList) return; return keep(renderList); }
       renderList();
     }
@@ -161,8 +168,8 @@
     function localInput(d) { var x = new Date(d); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0, 16); }
     function until(ms) { var m = Math.round(ms / 60000); if (m < 60) return m + " min"; var h = Math.floor(m / 60); if (h < 48) return h + " h " + (m % 60) + " min"; return Math.round(h / 24) + " days"; }
     async function renderControl(quiet) {
-      screen = "control"; current = null; clearTimeout(ctlTimer);
-      if (!quiet) { root.innerHTML = '<div class="xm-head"><div><h1>Exam Portal</h1><p class="sub">Open exams for candidates and close them. An open exam stays open for all its candidates until its closing time, then closes by itself.</p></div></div>' + viewTabs("control") + '<p class="sub" data-ctl>Loading exams…</p>'; bindViewTabs(); }
+      screen = "control"; current = null; clearTimeout(ctlTimer); remember();
+      if (!quiet) { root.innerHTML = '<div class="xm-head"><div><h1>Exam Portal</h1><p class="sub">Open exams for candidates and close them. An open exam stays open until its closing time, then closes by itself.</p></div></div>' + viewTabs("control") + '<p class="sub" data-ctl>Loading exams…</p>'; bindViewTabs(); }
       var r = await sb.rpc("portal_exam_control_list");
       if (screen !== "control" || !root.isConnected) return;
       var host = root.querySelector("[data-ctl]"); if (!host) return;
@@ -227,47 +234,75 @@
         m.remove(); toast(at ? "Exam scheduled." : "Exam is open until " + fmt(closes.toISOString()) + "."); renderControl(true);
       };
     }
+    // One line per exam: title, course and times on the left; status, marking and candidates on
+    // the right. The whole line opens the exam.
+    function examLine(e, active) {
+      var k = counts[e.id] || { cand: 0, sub: 0, mark: 0 }, who = e.created_by === userId ? "You" : e.created_by_name || "";
+      var when = e.opens_at || e.closes_at ? (e.opens_at ? "Opens " + fmt(e.opens_at) : "Opens when published") + (e.closes_at ? " · closes " + fmt(e.closes_at) : "") : "No times set";
+      var find = ((e.title || "") + " " + cname(e.course_code) + " " + (e.course_code || "")).toLowerCase();
+      return '<li data-find="' + esc(find) + '"><button type="button" class="xm-item' + (active ? " is-on" : "") + '" data-row-open="' + e.id + '"' + (active ? ' aria-current="true"' : "") + ">" +
+        '<span class="xm-item-main"><b>' + esc(e.title) + "</b><small>" + (e.course_code ? esc(cname(e.course_code)) + " · " : "") + esc(when) + (who && (mode === "coordinator" || e.created_by !== userId) ? " · set by " + esc(who) : "") + "</small></span>" +
+        '<span class="xm-item-side">' + pill(e.status) + (k.mark ? '<span class="pill wait">' + k.mark + " to mark</span>" : "") + (e.results_published_at ? '<span class="pill ok">Results out</span>' : "") +
+        '<small>' + k.cand + " candidate" + (k.cand === 1 ? "" : "s") + (k.sub ? " · " + k.sub + " submitted" : "") + "</small></span></button></li>";
+    }
+    function matches(e) {
+      return (!filt.course || e.course_code === filt.course) && (!filt.cat || catOf(e.course_code) === filt.cat) && (!filt.status || e.status === filt.status) &&
+        (!filt.q || ((e.title || "") + " " + cname(e.course_code) + " " + (e.course_code || "")).toLowerCase().indexOf(filt.q.toLowerCase()) >= 0);
+    }
+    // Search typed into a list filters the lines already on screen, so the cursor stays put.
+    function bindSearch(input, list, countEl) {
+      if (!input) return;
+      input.oninput = function () {
+        filt.q = input.value.trim(); remember();
+        var q = filt.q.toLowerCase(), n = 0;
+        list.querySelectorAll("li[data-find]").forEach(function (li) { var hit = !q || li.dataset.find.indexOf(q) >= 0; li.hidden = !hit; if (hit) n++; });
+        if (countEl) countEl.textContent = n ? "" : "No exams match your search.";
+      };
+    }
     function renderList() {
       clearTimeout(ctlTimer);
       screen = "list";
-      current = null;
+      current = null; remember();
       var codes = {}, cats = {};
       exams.forEach(function (e) { if (e.course_code) { codes[e.course_code] = 1; var c = catOf(e.course_code); if (c) cats[c] = 1; } });
-      var shown = exams.filter(function (e) { return (!filt.course || e.course_code === filt.course) && (!filt.cat || catOf(e.course_code) === filt.cat); });
-      var t = summarise(shown);
+      var byFilters = exams.filter(function (e) { return (!filt.course || e.course_code === filt.course) && (!filt.cat || catOf(e.course_code) === filt.cat); });
+      var shown = byFilters.filter(function (e) { return !filt.status || e.status === filt.status; });
+      var t = summarise(byFilters);
       var opt = function (v, label, sel) { return '<option value="' + esc(v) + '"' + (v === sel ? " selected" : "") + ">" + esc(label) + "</option>"; };
-      var filters = exams.length ? '<div class="xm-filters" role="group" aria-label="Filter exams"><label class="f">Category<select class="in" data-fcat>' + opt("", "All categories", filt.cat) + Object.keys(cats).sort().map(function (c) { return opt(c, c, filt.cat); }).join("") + '</select></label><label class="f">Course<select class="in" data-fcourse>' + opt("", "All courses", filt.course) + Object.keys(codes).sort().map(function (c) { return opt(c, cname(c), filt.course); }).join("") + "</select></label></div>" : "";
-      // By course: one row per course with the totals for its exams.
+      var statusBtn = function (v, label, n) { return '<button type="button" class="xm-seg' + (filt.status === v ? " is-on" : "") + '" aria-pressed="' + (filt.status === v) + '" data-fstatus="' + v + '">' + label + ' <span class="xm-n">' + n + "</span></button>"; };
+      var toolbar = exams.length ? '<div class="xm-findbar" role="search" aria-label="Find an exam">' +
+        '<label class="xm-search"><span class="sr-only">Search exams</span><input class="in" type="search" data-fq placeholder="Search by exam title or course" autocomplete="off" value="' + esc(filt.q) + '"></label>' +
+        '<div class="xm-segs" role="group" aria-label="Status">' + statusBtn("", "All", byFilters.length) + statusBtn("draft", "Draft", t.draft) + statusBtn("published", "Published", t.published) + statusBtn("closed", "Closed", t.closed || 0) + "</div>" +
+        ((Object.keys(cats).length > 1 || Object.keys(codes).length > 1) ? '<div class="xm-selects">' + (Object.keys(cats).length > 1 ? '<label class="f"><span class="sr-only">Category</span><select class="in" data-fcat>' + opt("", "All categories", filt.cat) + Object.keys(cats).sort().map(function (c) { return opt(c, c, filt.cat); }).join("") + "</select></label>" : "") +
+          '<label class="f"><span class="sr-only">Course</span><select class="in" data-fcourse>' + opt("", "All courses", filt.course) + Object.keys(codes).sort().map(function (c) { return opt(c, cname(c), filt.course); }).join("") + "</select></label></div>" : "") + "</div>" : "";
+      // Detailed figures stay available, folded away so the exams come first.
       var byCourse = {};
-      shown.forEach(function (e) { var k = e.course_code || ""; (byCourse[k] = byCourse[k] || []).push(e); });
+      byFilters.forEach(function (e) { var k = e.course_code || ""; (byCourse[k] = byCourse[k] || []).push(e); });
       var courseRows = Object.keys(byCourse).sort().map(function (k) {
         var s2 = summarise(byCourse[k]);
         return '<tr><td data-l="Course"><b>' + esc(k ? cname(k) : "No course") + "</b>" + (catOf(k) ? "<br><small>" + esc(catOf(k)) + "</small>" : "") + '</td><td data-l="Exams">' + s2.exams + '</td><td data-l="Candidates">' + s2.cand + '</td><td data-l="Submitted">' + s2.sub + '</td><td data-l="To mark">' + (s2.mark ? '<span class="pill wait">' + s2.mark + "</span>" : "0") + '</td><td data-l="Average">' + pct(s2.avg) + '</td><td data-l="Pass rate">' + pct(s2.passRate) + "</td></tr>";
       }).join("");
-      var setBy = mode === "coordinator" || exams.some(function (e) { return userId && e.created_by !== userId; });
-      root.innerHTML = '<div class="xm-head"><div><h1>Exam Portal</h1><p class="sub">' + (mode === "coordinator" ? "Every exam, for every course and tutor, with submissions to mark and results to publish." : "Exams for your courses, including those set for you by the administrator or Academic Coordinator.") +
-        ' Candidates sit published exams at <a href="' + esc(portalUrl) + '" target="_blank" rel="noopener">' + esc(portalUrl.replace(/^https?:\/\//, "")) + "</a> using their email address and ID.</p></div>" +
-        '<div class="row"><button class="btn g s" type="button" data-copy-link>Copy portal link</button>' + (mode === "tutor" || o.canCreate ? '<button class="btn g" type="button" data-bulk-setup>Bulk exam setup</button><button class="btn" type="button" data-new>New exam</button>' : "") + "</div></div>" + viewTabs("list") + filters +
+      var statsMore = exams.length ? '<details class="xm-statsmore"' + (place.stats ? " open" : "") + '><summary>Statistics' + (Object.keys(byCourse).length > 1 ? " and results by course" : "") + "</summary>" +
         '<section class="xm-analytics" aria-label="Exam analytics"><div class="cards">' +
-          card("Exams", t.exams, t.published + " published · " + t.draft + " draft · " + (t.closed || 0) + " closed", "o") +
           card("Candidates linked", t.cand, (t.enr || 0) + " enrolled students · " + (t.ext || 0) + " not enrolled on the course" + (t.subRate == null ? "" : " · " + pct(t.subRate) + " submitted")) +
           card("Submissions", t.sub, t.marked + " marked") +
-          card("Awaiting marking", t.mark, t.mark ? "Open an exam to mark" : "All caught up", t.mark ? "warn" : "") +
           card("Average score", pct(t.avg), t.wn ? "across " + t.wn + " marked script" + (t.wn > 1 ? "s" : "") : "No marked scripts yet") +
           card("Pass rate", pct(t.passRate), t.passDen ? t.passed + " of " + t.passDen + " passed" : "Set a pass mark to track") +
           card("Results published", t.pub, "of " + t.exams + " exam" + (t.exams === 1 ? "" : "s")) +
           card("Supervision flags", t.flagged, t.auto ? t.auto + " submitted automatically" + (t.timeup ? " (" + t.timeup + " when time ran out)" : "") : "No automatic submissions", t.flagged ? "warn" : "") +
           card("Retakes", t.retakes || 0, (t.retakes ? "attempts after the first" : "No retakes taken yet")) +
         "</div>" + (stats ? "" : '<p class="sub">Detailed analytics appear after database migration 079 is applied.</p>') +
-        (courseRows && Object.keys(byCourse).length > 1 ? '<details class="xm-bycourse" open><summary>By course</summary><div class="tw"><table class="rt"><thead><tr><th>Course</th><th>Exams</th><th>Candidates</th><th>Submitted</th><th>To mark</th><th>Average</th><th>Pass rate</th></tr></thead><tbody>' + courseRows + "</tbody></table></div></details>" : "") + "</section>" +
-        (shown.length ? '<div class="tw"><table class="rt"><thead><tr><th>Exam</th>' + (setBy ? "<th>Set by</th>" : "") + "<th>Window</th><th>Candidates</th><th>Submitted</th><th>To mark</th><th>Average</th><th>Status</th><th></th></tr></thead><tbody>" +
-          shown.map(function (e) {
-            var k = counts[e.id] || { cand: 0, sub: 0, mark: 0 }, x = k.x || {};
-            var who = e.created_by === userId ? "You" : esc(e.created_by_name || "");
-            return '<tr class="xm-rowlink" data-row-open="' + e.id + '" tabindex="0" title="' + (isAdmin ? "Open settings and details" : "Open exam") + '"><td data-l="Exam"><b>' + esc(e.title) + "</b>" + (e.course_code ? "<br><small>" + esc(cname(e.course_code)) + (catOf(e.course_code) ? " · " + esc(catOf(e.course_code)) : "") + "</small>" : "") + "</td>" + (setBy ? '<td data-l="Set by">' + who + "</td>" : "") +
-              '<td data-l="Window"><small>' + (e.opens_at ? "From " + esc(fmt(e.opens_at)) : "Opens when published") + "<br>" + (e.closes_at ? "Until " + esc(fmt(e.closes_at)) : "No closing time") + "</small></td>" +
-              '<td data-l="Candidates">' + k.cand + '</td><td data-l="Submitted">' + k.sub + '</td><td data-l="To mark">' + (k.mark ? '<span class="pill wait">' + k.mark + "</span>" : "0") + '</td><td data-l="Average">' + pct(x.avg_pct) + (x.pass_den ? "<br><small>" + x.passed + "/" + x.pass_den + " passed</small>" : "") + '</td><td data-l="Status">' + pill(e.status) + (e.results_published_at ? '<br><span class="pill ok">Results out</span>' : "") + '</td><td><button class="btn s" type="button" data-open="' + e.id + '">' + (isAdmin ? "Settings" : k.mark ? "Mark" : "Open") + "</button></td></tr>";
-          }).join("") + "</tbody></table></div>" : '<div class="notice i">' + (exams.length ? "No exams match these filters." : mode === "coordinator" ? "No exam has been created yet. Press <b>New exam</b> to set one for a course." : "No exams for your courses yet. Press <b>New exam</b>, or ask the Academic Coordinator to set one for your course.") + "</div>");
+        (courseRows && Object.keys(byCourse).length > 1 ? '<div class="tw"><table class="rt"><thead><tr><th>Course</th><th>Exams</th><th>Candidates</th><th>Submitted</th><th>To mark</th><th>Average</th><th>Pass rate</th></tr></thead><tbody>' + courseRows + "</tbody></table></div>" : "") + "</section></details>" : "";
+      var chip = function (label, n, cls, title) { return '<div class="xm-kpi' + (cls ? " " + cls : "") + '"' + (title ? ' title="' + esc(title) + '"' : "") + "><b>" + n + "</b><span>" + esc(label) + "</span></div>"; };
+      root.innerHTML = '<div class="xm-head xm-head-list"><div><h1>Exam Portal</h1><p class="sub">' + (mode === "coordinator" ? "Every exam, for every course and tutor." : "Exams for your courses, including those set for you.") +
+        ' Candidates sit exams at <a href="' + esc(portalUrl) + '" target="_blank" rel="noopener">' + esc(portalUrl.replace(/^https?:\/\//, "")) + "</a>.</p></div>" +
+        '<div class="row xm-head-actions">' + (mode === "tutor" || o.canCreate ? '<button class="btn" type="button" data-new>New exam</button><button class="btn g" type="button" data-bulk-setup>Bulk exam setup</button>' : "") + '<button class="btn g" type="button" data-copy-link>Copy portal link</button></div></div>' +
+        viewTabs("list") +
+        (exams.length ? '<div class="xm-kpis" aria-label="Summary">' + chip("Exams", t.exams) + chip("To mark", t.mark, t.mark ? "warn" : "", t.mark ? "Submissions waiting to be marked" : "All caught up") + chip("Candidates", t.cand) + chip("Submitted", t.sub) + "</div>" : "") +
+        toolbar +
+        (shown.length ? '<ul class="xm-list" data-xmlist>' + shown.map(function (e) { return examLine(e, false); }).join("") + '</ul><p class="sub xm-nomatch" data-nomatch></p>'
+          : '<div class="notice i">' + (exams.length ? "No exams match these filters." : mode === "coordinator" ? "No exam has been created yet. Press <b>New exam</b> to set one for a course." : "No exams for your courses yet. Press <b>New exam</b>, or ask the Academic Coordinator to set one for your course.") + "</div>") +
+        statsMore;
       root.querySelector("[data-copy-link]").onclick = function () { copy(portalUrl, "Exam Portal link copied."); };
       bindViewTabs();
       var nb = root.querySelector("[data-new]"); if (nb) nb.onclick = newExam;
@@ -275,16 +310,26 @@
         if (!window.AHExamBulk) return toast("Bulk exam setup did not load. Refresh the page.", 1);
         window.AHExamBulk.open({ sb: sb, toast: toast, esc: esc, courses: courses, intakes: intakes, curIntake: curIntake, readRows: readSheet, onDone: loadList });
       };
-      var fc = root.querySelector("[data-fcourse]"), fk = root.querySelector("[data-fcat]");
+      var fc = root.querySelector("[data-fcourse]"), fk = root.querySelector("[data-fcat]"), sm = root.querySelector(".xm-statsmore");
       if (fc) fc.onchange = function () { filt.course = fc.value; renderList(); };
       if (fk) fk.onchange = function () { filt.cat = fk.value; filt.course = ""; renderList(); };
-      // Administrators always land on Details (settings, time and retakes); others go to marking first.
-      var openExam = function (id) { open(id, isAdmin ? "details" : counts[id] && counts[id].mark ? "submissions" : "details"); };
-      root.querySelectorAll("[data-open]").forEach(function (b) { b.onclick = function (ev) { ev.stopPropagation(); openExam(b.dataset.open); }; });
-      root.querySelectorAll("[data-row-open]").forEach(function (tr) {
-        tr.onclick = function (ev) { if (ev.target.closest("a,button,input,select,textarea")) return; openExam(tr.dataset.rowOpen); };
-        tr.onkeydown = function (ev) { if ((ev.key === "Enter" || ev.key === " ") && ev.target === tr) { ev.preventDefault(); openExam(tr.dataset.rowOpen); } };
-      });
+      if (sm) sm.ontoggle = function () { place.stats = sm.open; remember(); };
+      root.querySelectorAll("[data-fstatus]").forEach(function (b) { b.onclick = function () { filt.status = b.dataset.fstatus; renderList(); }; });
+      var list = root.querySelector("[data-xmlist]"), q = root.querySelector("[data-fq]");
+      if (list) { bindSearch(q, list, root.querySelector("[data-nomatch]")); if (filt.q && q) q.oninput(); }
+      wireLines(root);
+    }
+    // Administrators always land on Details (settings, time and retakes); others go to marking first.
+    function openExam(id) { open(id, isAdmin ? "details" : counts[id] && counts[id].mark ? "submissions" : "details"); }
+    function wireLines(scope) { scope.querySelectorAll("[data-row-open]").forEach(function (b) { b.onclick = function () { openExam(b.dataset.rowOpen); }; }); }
+    // On wide screens the exam list stays beside the open exam, so switching exams is one click.
+    function drawSide() {
+      var box = root.querySelector("[data-xmside]"); if (!box || !current) return;
+      var list = exams.filter(matches);
+      if (!list.some(function (e) { return e.id === current.id; })) list = [current].concat(list);
+      box.innerHTML = '<label class="xm-search"><span class="sr-only">Search exams</span><input class="in" type="search" data-sq placeholder="Find an exam" autocomplete="off" value="' + esc(filt.q) + '"></label>' +
+        '<ul class="xm-list xm-list-side">' + list.map(function (e) { return examLine(e, e.id === current.id); }).join("") + "</ul>";
+      var ul = box.querySelector("ul"); bindSearch(box.querySelector("[data-sq]"), ul, null); wireLines(box);
     }
     // Text for "Copy sign-in details for all": the exam, when it starts and finishes, how long
     // each candidate has, then one line per candidate with their sign-in details and times.
@@ -304,6 +349,13 @@
       exams.unshift(r.data); open(r.data.id, "details");
     }
 
+    // Intakes for the exam form. The current intake is the default for new exams (migration 081).
+    async function ensureIntakes() {
+      if (intakes.length) return;
+      var ir = await sb.from("intakes").select("id,label,year,month,is_active").order("year", { ascending: false }).order("month", { ascending: false });
+      intakes = ir.error ? [] : (ir.data || []);
+      var ci = await sb.rpc("portal_current_intake"); curIntake = ci.error ? (intakes[0] && intakes[0].id) || null : ci.data;
+    }
     // ---------------- one exam ----------------
     async function open(id, which, quiet) {
       var same = current && current.id === id && screen === "exam";
@@ -311,7 +363,7 @@
       // Same exam (tab change, after an action, background refresh): keep it on screen.
       if (!same && !quiet) root.innerHTML = '<p class="sub">Loading exam…</p>';
       var beforeExam = same ? fp([current, Q, CAND, ATT]) : "";
-      await sb.rpc("portal_exam_close_expired", { p_exam: id });
+      await Promise.all([sb.rpc("portal_exam_close_expired", { p_exam: id }), ensureIntakes()]);
       var res = await Promise.all([
         sb.from("portal_exams").select("*").eq("id", id).single(),
         sb.from("portal_exam_questions").select("*").eq("exam_id", id).order("position").order("created_at"),
@@ -335,30 +387,46 @@
     function adminOnly() { return !isAdmin && current && current.status !== "draft"; }
     function totalMarks() { return num(Q.reduce(function (n, q) { return n + Number(q.marks || 0); }, 0)); }
     function renderExam() {
-      screen = "exam";
+      screen = "exam"; remember();
       var e = current, toMark = ATT.filter(function (a) { return a.status === "submitted" || (a.status !== "in_progress" && a.needs_marking); }).length;
       var tabs = [["details", "Details"], ["questions", "Questions (" + Q.length + ")"], ["candidates", "Candidates (" + CAND.length + ")"], ["submissions", "Submissions (" + ATT.filter(function (a) { return a.status !== "in_progress"; }).length + ")" + (toMark ? " · " + toMark + " to mark" : "")]];
       if (adminOnly()) { tabs = tabs.filter(function (t) { return t[0] !== "details" && t[0] !== "candidates"; }); if (tab === "details" || tab === "candidates") tab = "submissions"; }
-      root.innerHTML = '<button class="btn g s" type="button" data-back>← All exams</button>' +
-        '<div class="xm-head"><div><h1>' + esc(e.title) + " " + pill(e.status) + '</h1><p class="sub">' + (e.course_code ? esc(cname(e.course_code)) + " · " : "") + (e.intake_id ? esc(iname(e.intake_id)) + " intake · " : '<b class="xm-warn">No intake chosen</b> · ') + esc(e.duration_minutes) + " minutes · " + Q.length + " questions · " + totalMarks() + " marks" + (e.created_by_name ? " · set by " + (e.created_by === userId ? "you" : esc(e.created_by_name)) : "") + "</p></div>" +
-        '<div class="row">' + (e.status === "draft" ? '<button class="btn" type="button" data-status="published">Publish exam</button>' : "") +
-        (e.status === "published" ? (adminOnly() ? "" : '<button class="btn g" type="button" data-status="closed">Close exam</button>') + '<button class="btn g s" type="button" data-copy-link>Copy portal link</button>' : "") +
+      var more = [];
+      if (e.status === "published") more.push('<button class="btn g" type="button" data-copy-link>Copy portal link</button>');
+      if (e.status !== "draft" && !ATT.length && !adminOnly()) more.push('<button class="btn g" type="button" data-status="draft">Back to draft</button>');
+      if (!ATT.length && !adminOnly() && (mode === "coordinator" || e.created_by === userId)) more.push('<button class="btn r" type="button" data-delete>Delete exam</button>');
+      var toMarkN = toMark, notice = adminOnly() ? '<div class="notice i xm-adminonly" role="note"><b>This exam is ' + (e.status === "closed" ? "closed" : "published") + ".</b> Only an administrator can now change its details, questions, candidates or status. If anything needs correcting, contact an administrator. You can still mark submissions and publish results.</div>" :
+        locked() ? '<div class="notice w">Candidates have started this exam, so questions and the time allowed are locked. You can still update instructions and the closing time, add candidates and mark submissions.' + (isAdmin ? " As an administrator you can also use <b>Extend time</b>." : "") + "</div>" :
+        e.status === "published" ? '<div class="notice s">Published. Candidates sit it at <b>' + esc(portalUrl.replace(/^https?:\/\//, "")) + "</b> with their email address and ID" + (e.opens_at ? " from " + esc(fmt(e.opens_at)) : "") + (e.closes_at ? " until " + esc(fmt(e.closes_at)) : "") + ".</div>" : "";
+      root.innerHTML = '<div class="xm-split"><aside class="xm-side" aria-label="All exams" data-xmside></aside><div class="xm-main">' +
+        '<div class="xm-bar"><button class="btn g s xm-back" type="button" data-back>← All exams</button>' +
+        '<div class="xm-bar-title"><h1>' + esc(e.title) + "</h1>" + pill(e.status) + "</div>" +
+        '<p class="sub xm-bar-meta">' + (e.course_code ? esc(cname(e.course_code)) + " · " : "") + (e.intake_id ? esc(iname(e.intake_id)) + " intake · " : '<b class="xm-warn">No intake chosen</b> · ') + esc(e.duration_minutes) + " min · " + Q.length + " questions · " + totalMarks() + " marks" + (e.created_by_name ? " · set by " + (e.created_by === userId ? "you" : esc(e.created_by_name)) : "") + "</p>" +
+        '<div class="row xm-bar-actions">' + (e.status === "draft" ? '<button class="btn" type="button" data-status="published">Publish exam</button>' : "") +
+        (e.status === "published" && !adminOnly() ? '<button class="btn g" type="button" data-status="closed">Close exam</button>' : "") +
         (e.status === "closed" && !adminOnly() ? '<button class="btn g" type="button" data-status="published">Reopen</button>' : "") +
         (isAdmin && e.status !== "draft" ? '<button class="btn g" type="button" data-extend>Extend time</button>' : "") +
-        (e.status !== "draft" && !ATT.length && !adminOnly() ? '<button class="btn g s" type="button" data-status="draft">Back to draft</button>' : "") +
-        (!ATT.length && !adminOnly() && (mode === "coordinator" || e.created_by === userId) ? '<button class="btn r s" type="button" data-delete>Delete</button>' : "") + "</div></div>" +
-        (e.status === "published" ? '<div class="notice s">Published. Registered candidates can sit this exam at <b>' + esc(portalUrl.replace(/^https?:\/\//, "")) + "</b> with their email address and ID" + (e.opens_at ? " from " + esc(fmt(e.opens_at)) : "") + (e.closes_at ? " until " + esc(fmt(e.closes_at)) : "") + ".</div>" : "") +
-        (adminOnly() ? '<div class="notice i xm-adminonly" role="note"><b>This exam is ' + (e.status === "closed" ? "closed" : "published") + ".</b> Only an administrator can now change its details, questions, candidates or status. If anything needs correcting, contact an administrator. You can still mark submissions and publish results.</div>" :
-        locked() ? '<div class="notice w">Candidates have started this exam, so questions and the time allowed are locked. You can still update instructions and the closing time, add candidates and mark submissions.' + (isAdmin ? " As an administrator you can also use <b>Extend time</b>." : "") + '</div>' : "") +
-        '<div class="xm-tabs" role="tablist">' + tabs.map(function (t) { return '<button type="button" role="tab" aria-selected="' + (t[0] === tab) + '" data-tab="' + t[0] + '">' + esc(t[1]) + "</button>"; }).join("") + '</div><div class="xm-body" role="tabpanel"></div>';
+        (more.length ? '<details class="xm-more"><summary class="btn g">More</summary><div class="xm-more-menu">' + more.join("") + "</div></details>" : "") + "</div></div>" +
+        '<div class="xm-tabs xm-tabs-exam" role="tablist" aria-label="Exam sections">' + tabs.map(function (t) { var n = /\((\d+)\)/.exec(t[1]); return '<button type="button" role="tab" aria-selected="' + (t[0] === tab) + '" data-tab="' + t[0] + '">' + esc(t[1].replace(/ \(\d+\).*/, "")) + (n ? ' <span class="xm-n">' + n[1] + "</span>" : "") + (t[0] === "submissions" && toMarkN ? ' <span class="xm-n warn" title="To mark">' + toMarkN + " to mark</span>" : "") + "</button>"; }).join("") + "</div>" +
+        notice + '<div class="xm-body" role="tabpanel"></div></div></div>';
+      drawSide();
       root.querySelector("[data-back]").onclick = loadList;
-      root.querySelectorAll("[data-tab]").forEach(function (b) { b.onclick = function () { tab = b.dataset.tab; renderExam(); }; });
+      root.querySelectorAll("[data-tab]").forEach(function (b) { b.onclick = function () { tab = b.dataset.tab; renderExam(); showTabTop(); }; });
+      // Keep the chosen tab in view in the tab strip.
+      var tb = root.querySelector(".xm-tabs-exam"), on = tb && tb.querySelector('[aria-selected="true"]');
+      if (on && tb.scrollWidth > tb.clientWidth) tb.scrollLeft = on.offsetLeft - 12;
       root.querySelectorAll("[data-status]").forEach(function (b) { b.onclick = function () { setStatus(b.dataset.status); }; });
       var cl = root.querySelector("[data-copy-link]"); if (cl) cl.onclick = function () { copy(portalUrl, "Exam Portal link copied."); };
       var del = root.querySelector("[data-delete]"); if (del) del.onclick = removeExam;
       var ext = root.querySelector("[data-extend]"); if (ext) ext.onclick = function () { extendDialog(null, null); };
       var body = root.querySelector(".xm-body");
       ({ details: details, questions: questions, candidates: candidates, submissions: submissions })[tab](body);
+    }
+    // After switching tabs further down the page, start the new tab just under the (sticky) tabs.
+    function showTabTop() {
+      var bd = root.querySelector(".xm-body"), tb = root.querySelector(".xm-tabs-exam"); if (!bd || !tb) return;
+      var gap = tb.getBoundingClientRect().bottom + 8;
+      if (bd.getBoundingClientRect().top < gap) window.scrollBy(0, bd.getBoundingClientRect().top - gap);
     }
     async function setStatus(s) {
       var msg = { published: "Publish this exam? Registered candidates will be able to sit it" + (current.opens_at ? " from " + fmt(current.opens_at) : " immediately") + "." + (isAdmin ? "" : "\n\nAfter publishing, only an administrator can change its details, questions or candidates. Check everything first."), closed: "Close this exam? Candidates who have not started will no longer be able to sit it.", draft: "Return this exam to draft? It will be hidden from candidates." }[s];
@@ -378,8 +446,8 @@
       var sitting = ATT.filter(function (a) { return a.status === "in_progress"; }).length, selfDone = ATT.filter(function (a) { return a.status !== "in_progress" && !a.auto_submitted && a.integrity_decision !== "void"; }).length;
       var adminBar = isAdmin ? '<section class="panel xm-adminbar" aria-label="Administrator controls"><div><h3>Administrator controls</h3><p class="sub">' +
         (e.closes_at ? "Closes " + esc(fmt(e.closes_at)) : "No closing time") + " · " + esc(e.duration_minutes) + " minutes allowed · " + sitting + " sitting now · retakes allowed: " + esc(e.retakes_allowed || 0) +
-        '</p><p class="sub">Update any setting below and press Save. Use <b>Extend time</b> to move the closing time, add minutes for candidates sitting now, or lengthen the time allowed after candidates have started. Retakes for individual candidates are under <b>Submissions</b> → <b>Enable retake</b>' + (selfDone ? " (candidates who submitted themselves need a recorded reason)" : "") + '.</p></div>' +
-        '<div class="row"><button class="btn" type="button" data-extend-admin>Extend time</button><button class="btn g" type="button" data-goto-subs>Submissions and retakes</button></div></section>' : "";
+        '</p><details class="xm-adminhelp"><summary>How to change times and retakes</summary><p class="sub">Update any setting below and press Save. Use <b>Extend time</b> to move the closing time, add minutes for candidates sitting now, or lengthen the time allowed after candidates have started. Retakes for individual candidates are under <b>Submissions</b> → <b>Enable retake</b>' + (selfDone ? " (candidates who submitted themselves need a recorded reason)" : "") + '.</p></details></div>' +
+        '<div class="row"><button class="btn g" type="button" data-extend-admin>Extend time</button><button class="btn g" type="button" data-goto-subs>Submissions and retakes</button></div></section>' : "";
       body.innerHTML = adminBar + '<form class="panel xm-form" data-details novalidate><div class="xm-grid">' +
         '<label class="f xm-wide">Exam title<input class="in" name="title" required maxlength="200" value="' + esc(e.title) + '"></label>' +
         '<label class="f">Course<select class="in" name="course_code">' + courseOpts + "</select></label>" +
@@ -588,18 +656,18 @@
         if (!p || a.status === "in_progress" || (p.status !== "in_progress" && (a.attempt_no || 1) > (p.attempt_no || 1))) started[a.candidate_id] = a; });
       var allowedFor = function (c) { return 1 + Number(current.retakes_allowed || 0) + Number(c.extra_attempts || 0); };
       var rosterFor = (CROSTER || roster).filter(function (r) { return r.email && (!current.course_code || r.course_code === current.course_code) && (!current.intake_id || !r.intake_label || r.intake_label === iname(current.intake_id)) && !CAND.some(function (x) { return x.email === String(r.email).toLowerCase(); }); });
-      body.innerHTML = '<div class="panel"><h3>Add a candidate</h3><p class="sub">Candidates sign in at the Exam Portal with this <b>email address</b> and <b>ID</b> (their password). Enter the <b>student ID</b>: the system checks the email and ID against student records, links existing students, and creates a student record with that ID in this exam\'s intake when none exists.</p>' +
+      var addHtml = '<details class="panel xm-addpanel" data-addpanel' + (!CAND.length || place.addOpen ? " open" : "") + '><summary><span class="btn">Add candidates</span><span class="sub">Find students, enter one candidate, or add many at once</span></summary><p class="sub">Candidates sign in at the Exam Portal with this <b>email address</b> and <b>ID</b> (their password). Enter the <b>student ID</b>: the system checks the email and ID against student records, links existing students, and creates a student record with that ID in this exam\'s intake when none exists.</p>' +
         '<div class="xm-find"><label class="f">Find a person in Student Hub records<input class="in" type="search" data-find maxlength="80" autocomplete="off" placeholder="Name, email or student ID (searches every exam, application and student)"></label>' +
         '<div class="xm-chips" role="group" aria-label="Filter people">' + [["all", "All"], ["students", "Registered students"], ["on_course", "On this course"], ["applicants", "Applicants"], ["not_registered", "Not registered"], ["on_exam", "Already on this exam"]].map(function (f, k) {
           return '<button type="button" class="xm-chip' + (k ? "" : " is-on") + '" data-filter="' + f[0] + '" aria-pressed="' + (k ? "false" : "true") + '">' + f[1] + ' <span data-fcount="' + f[0] + '"></span></button>'; }).join("") + "</div>" +
         '<div class="xm-find-list" data-findlist aria-live="polite"></div></div>' +
         '<p class="sub xm-or">Or enter a new candidate:</p>' + '<form class="xm-grid xm-cand" data-cand novalidate><label class="f">Full name<input class="in" name="name" maxlength="160" autocomplete="off" required></label><label class="f">Email address<input class="in" name="email" type="email" maxlength="254" autocomplete="off" required></label><label class="f">Student ID<input class="in" name="ref" maxlength="64" autocomplete="off" required></label><div class="f"><span>&nbsp;</span><button class="btn" type="submit">Add</button></div></form>' +
         '<details class="xm-bulk"><summary>Add many at once</summary><p class="sub">Paste one candidate per line as <b>Name, Email, ID</b> (or copy three columns from a spreadsheet).</p><textarea class="in" rows="5" data-bulk placeholder="Ada Obi, ada@example.com, AHS-001"></textarea><div class="row"><button class="btn g" type="button" data-bulkgo>Add candidates</button>' +
-        (rosterFor.length ? '<button class="btn g" type="button" data-roster>Add ' + rosterFor.length + " enrolled student" + (rosterFor.length > 1 ? "s" : "") + (current.course_code ? " on " + esc(cname(current.course_code)) : "") + "</button>" : "") + "</div></details></div>" +
-        (CAND.length ? '<div class="row xm-toolbar"><span class="sub">' + CAND.length + ' registered.</span><button class="btn g s" type="button" data-copyall>Copy sign-in details for all</button></div><div class="tw"><table class="rt"><thead><tr><th>Name</th><th>Email</th><th>ID</th><th>Student record</th><th>Status</th><th></th></tr></thead><tbody>' + CAND.map(function (c) {
+        (rosterFor.length ? '<button class="btn g" type="button" data-roster>Add ' + rosterFor.length + " enrolled student" + (rosterFor.length > 1 ? "s" : "") + (current.course_code ? " on " + esc(cname(current.course_code)) : "") + "</button>" : "") + "</div></details></details>";
+      body.innerHTML = (CAND.length ? '<div class="row xm-toolbar xm-candbar"><b>' + CAND.length + ' candidate' + (CAND.length === 1 ? "" : "s") + '</b><label class="xm-search"><span class="sr-only">Search candidates</span><input class="in" type="search" data-candq placeholder="Search name, email or ID" autocomplete="off"></label><button class="btn g s" type="button" data-copyall>Copy sign-in details for all</button></div>' + addHtml + '<div class="tw"><table class="rt" data-candtable><thead><tr><th>Name</th><th>Email</th><th>ID</th><th>Student record</th><th>Status</th><th></th></tr></thead><tbody>' + CAND.map(function (c) {
           var a = started[c.id], used = tries[c.id] || 0, allow = allowedFor(c), st = !a ? '<span class="pill none">Not started</span>' : a.status === "in_progress" ? '<span class="pill info">Sitting now</span>' : a.status === "graded" ? '<span class="pill ok">Marked</span>' : '<span class="pill wait">Submitted</span>';
-          return '<tr><td data-l="Name">' + esc(c.full_name) + '</td><td data-l="Email">' + esc(c.email) + '</td><td data-l="ID"><code>' + esc(c.candidate_ref) + '</code></td><td data-l="Student record">' + enrolBadge(c) + '</td><td data-l="Status">' + st + (used ? '<br><small class="sub">Attempt ' + used + " of " + allow + "</small>" : "") + "</td><td>" + (a && a.status !== "in_progress" && current.document_required && !a.document_path ? '<span class="pill bad">Document missing</span> ' : "") + retakeCell(c, a, used, allow) + ((c.enrolment || "external") === "external" ? '<button class="btn s" type="button" data-regc="' + c.id + '">Register student</button> ' : "") + ((!a && current.status === "draft") || (o.isAdmin && !(a && a.status === "in_progress")) ? '<button class="btn r s" type="button" data-rmc="' + c.id + '" data-rmc-started="' + (a ? 1 : 0) + '">Remove</button>' : "") + "</td></tr>";
-        }).join("") + "</tbody></table></div>" : '<div class="notice i">No candidates yet. The exam can be published once at least one candidate is registered.</div>');
+          return '<tr data-find="' + esc(((c.full_name || "") + " " + c.email + " " + c.candidate_ref).toLowerCase()) + '"><td data-l="Name">' + esc(c.full_name) + '</td><td data-l="Email">' + esc(c.email) + '</td><td data-l="ID"><code>' + esc(c.candidate_ref) + '</code></td><td data-l="Student record">' + enrolBadge(c) + '</td><td data-l="Status">' + st + (used ? '<br><small class="sub">Attempt ' + used + " of " + allow + "</small>" : "") + "</td><td>" + (a && a.status !== "in_progress" && current.document_required && !a.document_path ? '<span class="pill bad">Document missing</span> ' : "") + retakeCell(c, a, used, allow) + ((c.enrolment || "external") === "external" ? '<button class="btn s" type="button" data-regc="' + c.id + '">Register student</button> ' : "") + ((!a && current.status === "draft") || (o.isAdmin && !(a && a.status === "in_progress")) ? '<button class="btn r s" type="button" data-rmc="' + c.id + '" data-rmc-started="' + (a ? 1 : 0) + '">Remove</button>' : "") + "</td></tr>";
+        }).join("") + "</tbody></table></div>" : '<div class="notice i">No candidates yet. The exam can be published once at least one candidate is registered.</div>' + addHtml);
       var add = async function (list) {
         var rows = [], bad = 0, seen = {};
         list.forEach(function (c) {
@@ -629,6 +697,8 @@
           var host = root.querySelector("[data-cand]"); if (host) host.closest(".panel").insertAdjacentHTML("beforeend", '<div class="notice e xm-addfail"><b>Not added:</b><ul>' + no.map(function (x) { return "<li>" + esc(x.name || x.email) + " (" + esc(x.email) + "): " + esc(x.error) + "</li>"; }).join("") + "</ul></div>");
         }
       };
+      var ap = body.querySelector("[data-addpanel]"); if (ap) ap.ontoggle = function () { place.addOpen = ap.open; remember(); };
+      var cq = body.querySelector("[data-candq]"); if (cq) cq.oninput = function () { var q = cq.value.trim().toLowerCase(); body.querySelectorAll("[data-candtable] tbody tr[data-find]").forEach(function (tr) { tr.hidden = !!q && tr.dataset.find.indexOf(q) < 0; }); };
       body.querySelector("[data-cand]").onsubmit = function (ev) { ev.preventDefault(); var f = ev.target; add([{ name: f.elements.name.value, email: f.elements.email.value, ref: f.elements.ref.value }]); };
       body.querySelector("[data-bulkgo]").onclick = function () {
         add(body.querySelector("[data-bulk]").value.split(/\n/).map(function (l) { var p = l.split(/\t|,|;/).map(function (s) { return s.trim(); }); if (p.length < 3) return {}; var e = p.findIndex(function (x) { return x.indexOf("@") > 0; }); if (e < 0) return {}; var rest = p.filter(function (_, i) { return i !== e; }); return { name: rest[0], email: p[e], ref: rest[1] }; }));
@@ -794,9 +864,11 @@
       var avg = markedRecs.length ? num(markedRecs.reduce(function (n, r) { return n + Number(r.counted.final_score || 0); }, 0) / markedRecs.length) : "-";
       var retaken = R.filter(function (r) { return r.retakes > 0; }), totalRetakes = R.reduce(function (n, r) { return n + r.retakes; }, 0);
       var policy = current.retake_policy === "latest" ? "latest attempt" : "highest marked attempt";
-      body.innerHTML = '<div class="cards"><div class="card o"><small>Submissions</small><b>' + withResult.length + " / " + CAND.length + '</b><span class="xm-note">one record per candidate</span></div>' +
-        '<div class="card"><small>Retaken</small><b>' + retaken.length + '</b><span class="xm-note">' + (totalRetakes ? totalRetakes + " retake" + (totalRetakes === 1 ? "" : "s") + " in total · result uses the " + policy : "No retakes") + "</span></div>" +
-        '<div class="card"><small>Sitting now</small><b>' + live.length + '</b></div><div class="card"><small>To mark</small><b>' + R.reduce(function (n, r) { return n + r.toMark; }, 0) + '</b></div><div class="card"><small>Average (marked)</small><b>' + avg + (markedRecs.length ? " / " + totalMarks() : "") + "</b></div></div>" +
+      var toMarkAll = R.reduce(function (n, r) { return n + r.toMark; }, 0);
+      body.innerHTML = '<div class="xm-kpis" aria-label="Submission figures"><div class="xm-kpi" title="One record per candidate"><b>' + withResult.length + " / " + CAND.length + "</b><span>Submitted</span></div>" +
+        '<div class="xm-kpi' + (toMarkAll ? " warn" : "") + '"><b>' + toMarkAll + '</b><span>To mark</span></div><div class="xm-kpi"><b>' + live.length + '</b><span>Sitting now</span></div>' +
+        '<div class="xm-kpi" title="Average of marked results"><b>' + avg + (markedRecs.length ? "/" + totalMarks() : "") + '</b><span>Average</span></div>' +
+        '<div class="xm-kpi" title="' + esc(totalRetakes ? totalRetakes + " retake" + (totalRetakes === 1 ? "" : "s") + " in total · result uses the " + policy : "No retakes") + '"><b>' + retaken.length + "</b><span>Retaken</span></div></div>" +
         '<div class="panel xm-publish"><div><h3>Results for candidates</h3><p class="sub">' + (current.results_published_at ? '<span class="pill ok">Published ' + esc(fmt(current.results_published_at)) + "</span> Candidates can check their status and print a result slip at <b>" + esc(portalUrl.replace(/^https?:\/\//, "")) + "</b> → Check results, with their email and ID. Submissions you mark later appear automatically." : "Results are not visible to candidates yet. Mark the submissions, then publish. Candidates check results with their email and ID; no login is needed.") + "</p></div>" +
         (current.results_published_at ? '<button class="btn g" type="button" data-publish="0">Withdraw results</button>' : '<button class="btn" type="button" data-publish="1"' + (marked.length ? "" : " disabled title=\"Mark at least one submission first\"") + ">Publish results</button>") + "</div>" +
         '<div class="row xm-toolbar"><button class="btn g s" type="button" data-refresh>Refresh</button>' + (done.length ? '<button class="btn g s" type="button" data-csv>Download results (CSV)</button>' : "") + "</div>" +
@@ -967,7 +1039,9 @@
       link.href = url; link.download = current.title.replace(/[^\w-]+/g, "_").slice(0, 60) + "_results.csv"; document.body.appendChild(link); link.click(); link.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
     }
 
-    loadList();
+    if (place.exam) open(place.exam, place.tab || "details").then(function () { if (screen === "exam" && !listShown) loadList(true); });
+    else if (place.view === "control") renderControl();
+    else loadList();
     return { reload: loadList, open: open };
   }
   window.AHExamManager = { mount: mount, checkQuestionRows: checkRows, KINDS: KINDS };

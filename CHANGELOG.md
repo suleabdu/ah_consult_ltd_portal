@@ -1,5 +1,12 @@
 ## V19.2 — Course-based exams, academic calendar, exam schedule and simpler layouts (12 December 2026)
 
+- **Phase 1d: Exam Portal in the admin and tutor dashboards redesigned.**
+  - **You stay where you are:** the open exam, its tab and the list filters are remembered. Publishing, closing, adding candidates, marking, a background refresh, the dashboard redrawing the page or reloading the tab no longer send you back to the start of the Exam Portal.
+  - **Exam list:** one line per exam (title, course, times, status, "to mark", candidates), with one search box, status buttons (All, Draft, Published, Closed) and course filters. Four small figures replace the nine large cards; the detailed statistics and results by course are folded under **Statistics**.
+  - **Exam screen:** a compact header (title, status, main actions, and a **More** menu for the rarer ones). The **Details, Questions, Candidates and Submissions** tabs stay pinned at the top while you scroll, with counts and "to mark" on the tabs. On wide screens the exam list stays on the left, so another exam is one click away.
+  - **Candidates:** the candidate list comes first, with a search box; the add form is folded under **Add candidates** (open when there are none). **Submissions:** small figures instead of large cards. The Details tab's administrator help is folded.
+  - **Phones:** the tabs are a 2 × 2 block, all buttons are at least 44px tall, and nothing scrolls sideways at 375px.
+
 - **Phase 1c: phone-first pass, new Exam Portal layout, quiet connection notice, activity log in Reports.**
   - **Exam Portal layout:** on a computer, the candidate (or the sign-in form) is top left; exam instructions and the current and upcoming exams are below it; the page title and the exams, questions or results fill a large box on the right. While sitting an exam, the title, timer and Submit stay pinned at the top of the questions. Phones get one column in the order that suits each screen: sign-in first; when signed in, the exams first.
   - **Connection notice fixed:** "The connection is slow" appeared about once a minute even when everything worked: a 6-second timer was never cancelled after the real answer arrived. The notice now appears only when saved information is really shown, after 10 seconds without an answer.
