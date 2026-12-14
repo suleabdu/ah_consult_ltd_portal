@@ -5,11 +5,13 @@
  let tutorRole=null;try{const profile=await sb.from('staff_roles').select('duties,dashboard_highlight').eq('code','tutor').maybeSingle();if(!profile.error)tutorRole=profile.data;}catch(_){/* Role guidance is optional and never blocks teaching. */}
  async function load() {
   const lr = await sb.from('lecturers').select('*').eq('user_id', user.id).maybeSingle(); L = lr.data; if (lr.error) throw new Error(lr.error.message + ' (run 009_portals.sql)'); if (!L) return;
+  // Exam totals are requested together with the rest (one wait instead of two in a row).
+  const xsP = sb.rpc('portal_exam_analytics').then(r => r, () => ({ error: true }));
   const [lc, cs, it, ro, le, as, ex, f] = await Promise.all([sb.from('lecturer_courses').select('course_code').eq('lecturer_id', L.id), sb.from('courses').select('code,name,category'), sb.from('intakes').select('id,label').order('opens_at', { ascending: false }), sb.rpc('tutor_roster'),
    sb.from('lectures').select('*').eq('lecturer_id', L.id).order('held_at', { ascending: false }), sb.from('assignments').select('*').eq('lecturer_id', L.id).order('issued_at', { ascending: false }), sb.from('exams').select('*').eq('lecturer_id', L.id).order('created_at', { ascending: false }), sb.rpc('tutor_feedback')]);
   courses = cs.data || []; taught = (lc.data || []).map(x => x.course_code); intakes = it.data || []; roster = ro.error ? [] : (ro.data || []); lectures = le.data || []; assigns = as.data || []; exams = ex.data || []; fb = f.data || [];
   // Exam Portal totals for every exam on the tutor's courses, including exams the administrator set for them (migration 079).
-  try { const xs = await sb.rpc('portal_exam_analytics'); xstats = xs.error ? [] : ((xs.data || {}).exams || []); } catch (_) { xstats = []; }
+  try { const xs = await xsP; xstats = xs.error ? [] : ((xs.data || {}).exams || []); } catch (_) { xstats = []; }
   subs = {}; await Promise.all(assigns.map(async a => { const r = await sb.rpc('tutor_submissions', { p_assignment: a.id }); subs[a.id] = r.error ? [] : (r.data || []); }));
  };
  const cname = c => { const x=courses.find(x=>x.code===c); return x ? x.name+' ('+x.category+')' : c; }, ilabel = i => (intakes.find(x => x.id === i) || {}).label || 'All intakes';

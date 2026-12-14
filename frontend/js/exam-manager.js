@@ -85,6 +85,7 @@
     var memoKey = (o.userId || "") + "|" + (o.mode || "tutor") + "|" + (o.isAdmin ? 1 : 0), memo = MEMO[memoKey] || {};
     var exams = memo.exams || [], counts = memo.counts || {}, stats = memo.stats || null, filt = { course: "", cat: "" }, current = null, tab = "details", Q = [], CAND = [], ATT = [], CROSTER = null;
     var userId = o.userId || null;
+    var EXCACHE = memo.examData || {}, INFLIGHT = {};
     var portalUrl = location.origin + "/exams";
     // Where the person is (exam, tab, list filters) survives the dashboard redrawing the page,
     // a background refresh and a reload of this tab, so an action never sends them back to the
@@ -94,7 +95,7 @@
     filt.q = ""; filt.status = ""; if (place.filt) { filt.course = place.filt.course || ""; filt.cat = place.filt.cat || ""; filt.q = place.filt.q || ""; filt.status = place.filt.status || ""; }
     function remember() {
       place = { exam: screen === "exam" && current ? current.id : null, tab: tab, view: screen === "control" ? "control" : "list", filt: filt, stats: !!(place && place.stats), addOpen: !!(place && place.addOpen) };
-      MEMO[memoKey] = Object.assign(MEMO[memoKey] || {}, { place: place });
+      MEMO[memoKey] = Object.assign(MEMO[memoKey] || {}, { place: place, examData: EXCACHE });
       try { sessionStorage.setItem(PLACE_KEY, JSON.stringify(place)); } catch (e) {}
     }
 
@@ -128,7 +129,7 @@
         stats = a.data.exams;
         stats.forEach(function (x) { counts[x.id] = { cand: x.candidates, started: x.started, sub: x.submitted, mark: x.to_mark, x: x }; });
       }
-      MEMO[memoKey] = { exams: exams, counts: counts, stats: stats, intakes: intakes, curIntake: curIntake, place: place };
+      MEMO[memoKey] = { exams: exams, counts: counts, stats: stats, intakes: intakes, curIntake: curIntake, place: place, examData: EXCACHE };
       if (screen === "exam") drawSide();
       if (quiet === true) { if (screen !== "list" || fp([exams, stats]) === beforeList) return; return keep(renderList); }
       renderList();
@@ -168,7 +169,7 @@
     function localInput(d) { var x = new Date(d); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0, 16); }
     function until(ms) { var m = Math.round(ms / 60000); if (m < 60) return m + " min"; var h = Math.floor(m / 60); if (h < 48) return h + " h " + (m % 60) + " min"; return Math.round(h / 24) + " days"; }
     async function renderControl(quiet) {
-      screen = "control"; current = null; clearTimeout(ctlTimer); remember();
+      screen = "control"; current = null; pending = null; clearTimeout(ctlTimer); remember();
       if (!quiet) { root.innerHTML = '<div class="xm-head"><div><h1>Exam Portal</h1><p class="sub">Open exams for candidates and close them. An open exam stays open until its closing time, then closes by itself.</p></div></div>' + viewTabs("control") + '<p class="sub" data-ctl>Loading exams…</p>'; bindViewTabs(); }
       var r = await sb.rpc("portal_exam_control_list");
       if (screen !== "control" || !root.isConnected) return;
@@ -261,7 +262,7 @@
     }
     function renderList() {
       clearTimeout(ctlTimer);
-      screen = "list";
+      screen = "list"; pending = null;
       current = null; remember();
       var codes = {}, cats = {};
       exams.forEach(function (e) { if (e.course_code) { codes[e.course_code] = 1; var c = catOf(e.course_code); if (c) cats[c] = 1; } });
@@ -318,10 +319,18 @@
       var list = root.querySelector("[data-xmlist]"), q = root.querySelector("[data-fq]");
       if (list) { bindSearch(q, list, root.querySelector("[data-nomatch]")); if (filt.q && q) q.oninput(); }
       wireLines(root);
+      warm(shown.map(function (e) { return e.id; }));
     }
     // Administrators always land on Details (settings, time and retakes); others go to marking first.
     function openExam(id) { open(id, isAdmin ? "details" : counts[id] && counts[id].mark ? "submissions" : "details"); }
-    function wireLines(scope) { scope.querySelectorAll("[data-row-open]").forEach(function (b) { b.onclick = function () { openExam(b.dataset.rowOpen); }; }); }
+    function wireLines(scope) {
+      scope.querySelectorAll("[data-row-open]").forEach(function (b) {
+        b.onclick = function () { openExam(b.dataset.rowOpen); };
+        // Start fetching the moment a pointer or finger reaches the exam, before the click lands.
+        var early = function () { if (!EXCACHE[b.dataset.rowOpen]) getExam(b.dataset.rowOpen); };
+        b.addEventListener("pointerenter", early, { once: true }); b.addEventListener("touchstart", early, { once: true, passive: true }); b.addEventListener("focus", early, { once: true });
+      });
+    }
     // On wide screens the exam list stays beside the open exam, so switching exams is one click.
     function drawSide() {
       var box = root.querySelector("[data-xmside]"); if (!box || !current) return;
@@ -357,27 +366,90 @@
       var ci = await sb.rpc("portal_current_intake"); curIntake = ci.error ? (intakes[0] && intakes[0].id) || null : ci.data;
     }
     // ---------------- one exam ----------------
+    // Each exam's data is kept in memory (never in browser storage: it holds candidates' details).
+    // An exam seen before opens at once from that copy and is refreshed quietly; exams in the
+    // list are fetched in the background, so most exams open instantly the first time too.
+    function getExam(id, courseCode) {
+      if (INFLIGHT[id]) return INFLIGHT[id];
+      var row = exams.filter(function (x) { return x.id === id; })[0] || (EXCACHE[id] && EXCACHE[id].current) || {};
+      // An exam past its closing time is closed first (and candidates still sitting it submitted),
+      // so what is shown is already the closed exam. Otherwise closing runs alongside the reads.
+      var due = row.status === "published" && row.closes_at && Date.parse(row.closes_at) <= Date.now();
+      var code = courseCode || row.course_code || "";
+      var p = (async function () {
+        var close = sb.rpc("portal_exam_close_expired", { p_exam: id });
+        if (due) await close;
+        var res = await Promise.all([
+          sb.from("portal_exams").select("*").eq("id", id).single(),
+          sb.from("portal_exam_questions").select("*").eq("exam_id", id).order("position").order("created_at"),
+          sb.from("portal_exam_candidates").select("*").eq("exam_id", id).order("full_name"),
+          sb.from("portal_exam_attempts").select("*").eq("exam_id", id),
+          code ? sb.rpc("portal_exam_course_roster", { p_course: code }) : Promise.resolve({ data: null }),
+          ensureIntakes(), close
+        ]);
+        if (res.slice(0, 4).some(function (x) { return x.error; }) || !res[0].data) return null;
+        var d = { current: res[0].data, Q: res[1].data || [], CAND: res[2].data || [], ATT: res[3].data || [], CROSTER: null, at: Date.now() };
+        // Students enrolled on the exam's course (approved, not deferred), for one-click registration.
+        var rr = res[4];
+        if (d.current.course_code && d.current.course_code !== code) rr = await sb.rpc("portal_exam_course_roster", { p_course: d.current.course_code });
+        if (d.current.course_code && rr && !rr.error && Array.isArray(rr.data)) d.CROSTER = rr.data;
+        EXCACHE[id] = d;
+        return d;
+      })();
+      INFLIGHT[id] = p;
+      p.then(function () { delete INFLIGHT[id]; }, function () { delete INFLIGHT[id]; });
+      return p;
+    }
+    // Quietly fetch exams that are likely to be opened next (shown in the list, not yet in memory).
+    var warmTimer = 0;
+    function warm(ids) {
+      clearTimeout(warmTimer);
+      var todo = ids.filter(function (id) { return !EXCACHE[id] && !INFLIGHT[id]; }).slice(0, 6);
+      (function next() {
+        if (!todo.length || document.hidden || navigator.onLine === false) return;
+        warmTimer = setTimeout(function () { getExam(todo.shift()).then(next, next); }, 400);
+      })();
+    }
+    function useExam(d) { current = d.current; Q = d.Q; CAND = d.CAND; ATT = d.ATT; CROSTER = d.CROSTER; }
+    // While an exam not yet in memory loads, its frame (title and tabs) appears at once.
+    function skeleton(id) {
+      var row = exams.filter(function (x) { return x.id === id; })[0] || {};
+      root.innerHTML = '<div class="xm-split"><aside class="xm-side" aria-label="All exams" data-xmside></aside><div class="xm-main" aria-busy="true">' +
+        '<div class="xm-bar"><button class="btn g s xm-back" type="button" data-back>← All exams</button><div class="xm-bar-title"><h1>' + esc(row.title || "Opening exam") + "</h1>" + (row.status ? pill(row.status) : "") + "</div>" +
+        '<p class="sub xm-bar-meta">' + (row.course_code ? esc(cname(row.course_code)) : "&nbsp;") + "</p></div>" +
+        '<div class="xm-tabs xm-tabs-exam" role="tablist" aria-label="Exam sections">' + ["Details", "Questions", "Candidates", "Submissions"].map(function (t) { return '<button type="button" role="tab" disabled aria-selected="false">' + t + "</button>"; }).join("") + "</div>" +
+        '<div class="xm-skel" role="status"><span class="sr-only">Opening the exam…</span><i></i><i></i><i></i></div></div></div>';
+      root.querySelector("[data-back]").onclick = loadList;
+      var saved = current; current = row.id ? row : { id: id }; screen = "opening"; drawSide(); current = saved;
+    }
+    var pending = null;
     async function open(id, which, quiet) {
       var same = current && current.id === id && screen === "exam";
       tab = which || tab || "details";
-      // Same exam (tab change, after an action, background refresh): keep it on screen.
-      if (!same && !quiet) root.innerHTML = '<p class="sub">Loading exam…</p>';
-      var beforeExam = same ? fp([current, Q, CAND, ATT]) : "";
-      await Promise.all([sb.rpc("portal_exam_close_expired", { p_exam: id }), ensureIntakes()]);
-      var res = await Promise.all([
-        sb.from("portal_exams").select("*").eq("id", id).single(),
-        sb.from("portal_exam_questions").select("*").eq("exam_id", id).order("position").order("created_at"),
-        sb.from("portal_exam_candidates").select("*").eq("exam_id", id).order("full_name"),
-        sb.from("portal_exam_attempts").select("*").eq("exam_id", id)
-      ]);
-      if (res.some(function (x) { return x.error; })) { if (quiet) return; toast("Could not load the exam.", 1); return loadList(); }
-      if (quiet && (screen !== "exam" || !current || current.id !== id)) return;
-      current = res[0].data; Q = res[1].data || []; CAND = res[2].data || []; ATT = res[3].data || [];
-      // Students enrolled on the exam's course (approved, not deferred), for one-click registration.
-      CROSTER = null;
-      if (current.course_code) { var cr = await sb.rpc("portal_exam_course_roster", { p_course: current.course_code }); if (!cr.error && Array.isArray(cr.data)) CROSTER = cr.data; }
-      if (quiet && fp([current, Q, CAND, ATT]) === beforeExam) return;
-      if (same) return keep(renderExam);
+      var cached = EXCACHE[id], shown = same;
+      if (!same && !quiet) {
+        pending = id;
+        if (cached) { useExam(cached); renderExam(); shown = true; }
+        else skeleton(id);
+      }
+      var beforeExam = shown ? fp([current, Q, CAND, ATT, CROSTER]) : "";
+      // After an action on this exam, always read it again; otherwise reuse a fetch in progress.
+      if (same && !quiet) delete INFLIGHT[id];
+      var d = await getExam(id);
+      if (!quiet) { if (pending !== id && !same) return; pending = null; }
+      if (!d) {
+        if (quiet || shown) return;
+        toast("Could not load the exam.", 1); return loadList();
+      }
+      if (screen !== "exam" && screen !== "opening") return;
+      if (screen === "exam" && current && current.id !== id) return;
+      if (shown && fp([d.current, d.Q, d.CAND, d.ATT, d.CROSTER]) === beforeExam) return;
+      // Someone working on the open exam (typing, a dialog) keeps what they see; the next quiet
+      // refresh shows the new data once they are done.
+      if (shown && !same && window.AHRefresh && !window.AHRefresh.idle(root)) return;
+      if (shown && quiet && window.AHRefresh && !window.AHRefresh.idle(root)) return;
+      useExam(d);
+      if (shown) return keep(renderExam);
       renderExam();
     }
     function locked() { return ATT.length > 0 || adminOnly(); }
@@ -436,7 +508,7 @@
     }
     async function removeExam() {
       if (!window.confirm("Delete “" + current.title + "” with its questions and candidates? This cannot be undone.")) return;
-      var r = await sb.from("portal_exams").delete().eq("id", current.id); if (fail(r)) return; toast("Exam deleted."); var gone = current.id; exams = exams.filter(function (x) { return x.id !== gone; }); loadList();
+      var r = await sb.from("portal_exams").delete().eq("id", current.id); if (fail(r)) return; toast("Exam deleted."); var gone = current.id; delete EXCACHE[gone]; exams = exams.filter(function (x) { return x.id !== gone; }); loadList();
     }
 
     // ---------------- details ----------------

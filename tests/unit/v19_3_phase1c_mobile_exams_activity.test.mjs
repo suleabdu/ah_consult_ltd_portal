@@ -42,7 +42,7 @@ assert.doesNotMatch(admin, /'sync','audit','health'/);
 assert.match(admin, /window\.AHActivityLog\.cards\(D\.audit,6\)/);
 assert.match(hr, /\{label:'Reports',items:\[item\('audit','Activity log',canAudit\)\]\}/);
 assert.match(hr, /id="hrHomeActivity"/);
-for (const f of ['admin-dashboard', 'hr-dashboard']) assert.match(read('frontend/' + f + '.html'), /js\/activity-log\.js\?v=19\.4/);
+for (const f of ['admin-dashboard', 'hr-dashboard']) assert.match(read('frontend/' + f + '.html'), /js\/activity-log\.js\?v=19\.[4-9]/);
 const m89 = read('supabase/migrations/089_audit_log_search.sql');
 assert.match(m89, /create or replace function public\.audit_search/); assert.match(m89, /least\(coalesce\(p_limit, 10\), 100\)/);
 assert.match(m89, /if not public\.is_admin\(\) and not public\.can_read\('governance_audit'\)/);

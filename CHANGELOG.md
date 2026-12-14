@@ -1,5 +1,11 @@
 ## V19.2 — Course-based exams, academic calendar, exam schedule and simpler layouts (12 December 2026)
 
+- **Phase 1e: pages open at once and refresh quietly in the background.**
+  - **Exam Portal (admin and tutor):** opening an exam no longer blanks the page with "Loading exam…". Exams in the list are fetched quietly in the background (and the moment a pointer or finger reaches one), so they open instantly; an exam seen before opens from memory and updates quietly. Opening an exam not yet fetched shows its title and tabs at once. The requests for one exam now run together instead of one after another. Exam data stays in memory only, never in browser storage.
+  - **Faster after every action:** the admin dashboard's data load started six groups of requests one after another; independent requests now start together. The tutor and HR dashboards' loads also lose their second wait.
+  - **System health, Intelligence, Sync and the Activity log (admin and HR):** a later visit shows the last figures at once and updates them quietly, instead of "Loading…" every time. HR Home's recent activity does the same.
+  - Menu clicks in every dashboard and portal already switch pages from data in memory; nothing reloads the whole page.
+
 - **Phase 1d: Exam Portal in the admin and tutor dashboards redesigned.**
   - **You stay where you are:** the open exam, its tab and the list filters are remembered. Publishing, closing, adding candidates, marking, a background refresh, the dashboard redrawing the page or reloading the tab no longer send you back to the start of the Exam Portal.
   - **Exam list:** one line per exam (title, course, times, status, "to mark", candidates), with one search box, status buttons (All, Draft, Published, Closed) and course filters. Four small figures replace the nine large cards; the detailed statistics and results by course are folded under **Statistics**.

@@ -220,3 +220,10 @@ html[data-ah-theme="dark"] .xm-search input{background-color:#0f1218}
 .xm-adminbar{padding:12px 14px}.xm-adminbar h3{font-size:14px}
 .xm-adminhelp>summary{cursor:pointer;font-size:13px;font-weight:700;color:#c2410c;min-height:32px;display:flex;align-items:center}
 .xm-findbar .xm-search{flex:2 1 260px}
+/* While an exam not yet in memory opens: its title and tabs show at once, the content shimmers. */
+.xm-skel{display:grid;gap:12px;padding:4px 0}
+.xm-skel i{display:block;height:64px;border-radius:12px;background:linear-gradient(90deg,#f1f2f4 25%,#e7e9ec 37%,#f1f2f4 63%);background-size:400% 100%;animation:xmShimmer 1.2s ease infinite}
+.xm-skel i:first-child{height:110px}
+@keyframes xmShimmer{0%{background-position:100% 0}100%{background-position:0 0}}
+@media (prefers-reduced-motion:reduce){.xm-skel i{animation:none}}
+html[data-ah-theme="dark"] .xm-skel i{background:#1c2130}

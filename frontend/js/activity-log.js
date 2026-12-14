@@ -28,6 +28,9 @@
     }).join("") + "</div>";
   }
 
+  // The latest page (no filters) is kept in memory, so the log appears at once on a later
+  // visit and updates quietly when the newest records arrive.
+  var LAST = null;
   function mount(box, sb) {
     if (!box || !sb) return;
     var uid = "al" + Math.random().toString(36).slice(2, 7), shown = 0, fallback = null, timer = 0, seq = 0;
@@ -61,7 +64,7 @@
     function fetchPage(p, off) {
       if (fallback) return Promise.resolve(local(p, off));
       return sb.rpc("audit_search", { p_query: p.q || null, p_action: p.a, p_from: p.f, p_to: p.t, p_limit: PAGE, p_offset: off }).then(function (r) {
-        if (!r.error) { fillActions(r.data && r.data.actions); return r.data || { total: 0, rows: [] }; }
+        if (!r.error) { fillActions(r.data && r.data.actions); if (r.data && r.data.actions) LAST = Object.assign({}, LAST, { actions: r.data.actions }); return r.data || { total: 0, rows: [] }; }
         if (!/audit_search|function|schema cache/i.test(r.error.message || "")) throw r.error;
         // Not deployed yet: use the latest 500 records and filter here.
         return sb.rpc("audit_center", { p_action: null, p_limit: 500 }).then(function (r2) {
@@ -73,12 +76,18 @@
       });
     }
     function load(append) {
-      var my = ++seq, p = filters(), off = append ? shown : 0;
+      var my = ++seq, p = filters(), off = append ? shown : 0, plain = !append && !p.q && !p.a && !p.f && !p.t;
       if (p.f && p.t && p.f > p.t) { count.textContent = "The From date is after the To date."; list.innerHTML = ""; more.hidden = true; return; }
-      if (!append) count.textContent = "Loading activity…";
+      if (plain && LAST && LAST.page) { if (LAST.actions) fillActions(LAST.actions); draw(LAST.page, p, false, 0); }
+      else if (!append) count.textContent = "Loading activity…";
       more.disabled = true;
       fetchPage(p, off).then(function (d) {
         if (my !== seq) return;
+        if (plain) { var same = LAST && LAST.page && JSON.stringify(LAST.page) === JSON.stringify(d); LAST = Object.assign({}, LAST, { page: d }); if (same) { more.disabled = false; return; } }
+        draw(d, p, append, off);
+      }).catch(function (e) { if (my !== seq) return; if (plain && LAST && LAST.page) { more.disabled = false; return; } count.textContent = (e && e.message) || "The activity log could not be loaded."; more.disabled = false; });
+    }
+    function draw(d, p, append, off) {
         var rows = d.rows || [], total = Number(d.total) || 0;
         if (append) list.insertAdjacentHTML("beforeend", rows.map(row).join("")); else list.innerHTML = rows.map(row).join("");
         shown = off + rows.length;
@@ -86,7 +95,6 @@
         count.textContent = total ? "Showing " + shown + " of " + total + (filtered ? " matching records" : " records") + (shown <= PAGE && !filtered ? " (most recent first)" : "") + "."
           : filtered ? "No records match these filters." : "No activity recorded yet.";
         more.hidden = shown >= total; more.disabled = false;
-      }).catch(function (e) { if (my !== seq) return; count.textContent = (e && e.message) || "The activity log could not be loaded."; more.disabled = false; });
     }
     q.addEventListener("input", function () { clearTimeout(timer); timer = setTimeout(function () { load(false); }, 300); });
     [a, f, t].forEach(function (el) { el.addEventListener("change", function () { load(false); }); });
