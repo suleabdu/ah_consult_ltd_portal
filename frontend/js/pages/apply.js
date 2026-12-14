@@ -62,9 +62,11 @@ function authView(mode='up'){view=$('#authForm');const up=mode==='up';let saved=
   const r=await sb.auth.resetPasswordForEmail(e,{redirectTo:authBase()+'forgot-password.html?next=apply'});note(r.error?esc(r.error.message):'If an account exists for that email, a reset link is on its way. Check your inbox and spam folder.',r.error?'e':'i')};
  const submit=async e=>{const b=$('#go'),v=id=>($('#'+id)?.value||'').trim(),er={};
   if(up&&v('full_name').length<3)er.full_name='Enter your full name.';
-  if(up&&!/^(\+234|0)[789][01]\d{8}$/.test(v('phone').replace(/\s/g,'')))er.phone='Enter a valid Nigerian WhatsApp number.';
+  if(up&&$('#phone'))$('#phone').value=ngPhone($('#phone').value);
+  if(up&&!/^(\+234|0)[789][01]\d{8}$/.test(v('phone')))er.phone='Enter a valid Nigerian WhatsApp number.';
   if(!/^\S+@\S+\.\S+$/.test(v('email')))er.email='Enter a valid email address.';
-  if(($('#pw').value||'').length<8)er.pw='Use at least 8 characters.';
+  if(up&&($('#pw').value||'').length<8)er.pw='Use at least 8 characters.';
+  if(!up&&!($('#pw').value||''))er.pw='Enter your password.';
   if(up&&$('#pw').value!==$('#pw2').value)er.pw2='The two passwords do not match.';
   if(Object.keys(er).length)return fe(0,er);
   busy(b,up?'Creating your account...':'Signing in...');note('');
@@ -254,8 +256,10 @@ async function renderProgrammeStage(){
   catch(err){note(esc(userFacingError(err.message)));idle(b);}
  };
 }
-function collectDetails(){const get=id=>String($('#'+id)?.value||'').trim();let legacy={};try{legacy=JSON.parse(localStorage.getItem('ahct_draft_'+(S.app?.id||''))||'{}')}catch(_){}legacy={...(S.app?.form_data||{}),...legacy};const consent=$('#whatsappConsent');return {surname:get('surname'),firstName:get('firstName'),otherNames:get('otherNames'),phone:get('phone').replace(/\s/g,''),whatsappConsent:consent?consent.checked:legacy.whatsapp_consent===true,dob:get('dob'),gender:get('gender'),state:get('state'),address:get('address'),education:legacy.education||'',occupation:legacy.occupation||'',skills:legacy.skills||'',laptop:legacy.laptop||'',battery:legacy.battery||''}}
+function collectDetails(){const get=id=>String($('#'+id)?.value||'').trim();let legacy={};try{legacy=JSON.parse(localStorage.getItem('ahct_draft_'+(S.app?.id||''))||'{}')}catch(_){}legacy={...(S.app?.form_data||{}),...legacy};const consent=$('#whatsappConsent');return {surname:get('surname'),firstName:get('firstName'),otherNames:get('otherNames'),phone:ngPhone(get('phone')),whatsappConsent:consent?consent.checked:legacy.whatsapp_consent===true,dob:get('dob'),gender:get('gender'),state:get('state'),address:get('address'),education:legacy.education||'',occupation:legacy.occupation||'',skills:legacy.skills||'',laptop:legacy.laptop||'',battery:legacy.battery||''}}
 function validApplicantAge(dob){if(!/^\d{4}-\d{2}-\d{2}$/.test(dob||''))return false;const date=new Date(dob+'T00:00:00Z');if(!Number.isFinite(date.getTime())||date.toISOString().slice(0,10)!==dob)return false;const t=new Date(),cutoff=new Date(Date.UTC(t.getUTCFullYear()-16,t.getUTCMonth(),t.getUTCDate()));return date<=cutoff}
+// Phone numbers: accept spaces, dashes, brackets and 234… without +; store one clean form.
+const ngPhone=s=>{let d=String(s||'').trim().replace(/[\s().-]/g,'');if(/^234[789][01]\d{8}$/.test(d))d='+'+d;return d};
 function maxEligibleDob(){const d=new Date();return new Date(Date.UTC(d.getUTCFullYear()-16,d.getUTCMonth(),d.getUTCDate())).toISOString().slice(0,10)}
 function detailErrors(){
  const f=collectDetails(),errors={};

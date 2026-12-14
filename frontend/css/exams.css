@@ -27,7 +27,7 @@
 .ex-state{white-space:nowrap;border-radius:999px;padding:4px 10px;font-size:12px;font-weight:700;background:#f4f4f5;color:#3f3f46}
 .ex-state.is-open{background:#dcfce7;color:#166534}.ex-state.is-progress{background:#dbeafe;color:#1e40af}
 .ex-state.is-soon{background:#fef3c7;color:#92400e}.ex-state.is-submitted,.ex-state.is-graded{background:#ede9fe;color:#5b21b6}
-.ex-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px 18px;margin:14px 0}
+.ex-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(130px,44%),1fr));gap:10px 18px;margin:14px 0}
 .ex-facts dt{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#71717a;font-weight:700}
 .ex-facts dd{margin:2px 0 0;font-weight:600}
 .ex-req{background:#fff7ed;border:1px solid #fed7aa;border-radius:12px;padding:10px 14px;margin:10px 0}
@@ -211,12 +211,48 @@ html[data-ah-theme="dark"] .ex-allow{background:#052e16;border-color:#166534}htm
 .ex-submit-box{margin:6px 0 10px}.ex-submit-box p{margin:0;font-size:.92rem}
 .ex-submit-warn .row{justify-content:flex-end}
 
-/* ---------- signed-in layout (V19.2): candidate panel 1/3, work area 2/3 ---------- */
-body.ex-signed .ex-main{max-width:1280px}
-.ex-frame{display:grid;grid-template-columns:minmax(250px,1fr) minmax(0,2fr);gap:22px;align-items:start}
-.ex-side{position:sticky;top:16px;display:flex;flex-direction:column;gap:14px;margin:0;padding:18px!important;max-height:calc(100vh - 32px);overflow:auto}
-.ex-work{min-width:0}
-.ex-work .ex-head{margin-bottom:12px}
+/* ---------- one layout for every screen (V19.3) ----------
+   Desktop: left column = candidate / sign-in box on top, instructions and the current and
+   upcoming exams below; right = the large work box with the page title, exams, questions or
+   results. Phones: one column, ordered per screen. */
+.ex-page .ex-main{max-width:1280px}
+.ex-frame{display:grid;grid-template-columns:minmax(260px,320px) minmax(0,1fr);grid-template-areas:"prof work" "info work";grid-template-rows:auto 1fr;gap:20px;align-items:start}
+.ex-frame>.panel{margin:0}
+.ex-prof{grid-area:prof;display:flex;flex-direction:column;gap:14px;padding:18px!important}
+.ex-info{grid-area:info;position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto;padding:18px!important}
+.ex-work{grid-area:work;min-width:0;padding:24px 26px!important;min-height:420px}
+.ex-work .ex-head{display:block;margin-bottom:16px}.ex-work .ex-head .sub{margin:0}
+.ex-page-title{margin:0 0 6px;font-size:clamp(1.45rem,2.4vw,1.9rem);line-height:1.15}
+.ex-lead{margin:0 0 18px;color:#44403c;font-size:1.02rem;line-height:1.6;max-width:44rem}
+.ex-box-title{margin:0 0 10px;font-size:1rem;line-height:1.3}
+.ex-box-sub{margin:16px 0 8px;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#57534e}
+.ex-rules{margin:0;padding-left:1.1rem;display:grid;gap:6px;font-size:.92rem;line-height:1.5;color:#44403c}
+.ex-instr{margin:0;white-space:pre-line;font-size:.95rem;line-height:1.6}
+.ex-page .ex-info .ex-schedule{border:0!important;padding:0!important;margin:18px 0 0;background:none;box-shadow:none!important}
+.ex-sched li{display:flex;flex-direction:column;gap:2px}.ex-sched li small{color:#57534e}
+.ex-prof .f{font-size:13.5px!important}.ex-pass .btn{font-size:13px!important;min-height:44px}
+.ex-prof .ex-login-card{padding:0!important;width:100%;border:0!important;box-shadow:none!important}
+.ex-login-title{margin:0 0 .4rem;font-size:1.2rem}
+.ex-field-error{margin:10px 0 0;padding:8px 10px;border-radius:4px;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;font-size:.9rem;line-height:1.45}
+.ex-page .in[aria-invalid="true"]{border-color:#b91c1c!important;box-shadow:0 0 0 2px rgba(185,28,28,.15)}
+.ex-steps{list-style:none;counter-reset:st;margin:0 0 18px;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.ex-steps li{counter-increment:st;position:relative;padding:14px 14px 14px 52px;border:1px solid var(--xb-line,#e4e4e7);border-radius:6px;background:#fafaf9;display:flex;flex-direction:column;gap:3px;line-height:1.45}
+.ex-steps li::before{content:counter(st);position:absolute;left:14px;top:14px;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:#c2410c;color:#fff;font-weight:800;font-size:13px}
+.ex-steps span{color:#57534e;font-size:.92rem}
+.ex-placeholder{display:grid;place-items:center;min-height:120px;margin:0 0 14px;padding:18px;border:2px dashed var(--xb-line,#e4e4e7);border-radius:6px;color:#78716c;text-align:center;font-size:.95rem}
+.ex-work .ex-help{margin:0;font-size:.92rem;line-height:1.55}
+/* sitting an exam: the title, timer and Submit stay at the top of the work box */
+.ex-paper-bar{position:sticky;top:0;z-index:30;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 16px;align-items:center;margin:-24px -26px 18px;padding:14px 26px;background:#fff;border-bottom:1px solid var(--xb-line,#e4e4e7);border-radius:4px 4px 0 0}
+.ex-paper-head{display:flex;flex-direction:column;gap:2px;min-width:0}
+.ex-paper-title{margin:0;font-size:1.25rem;line-height:1.25;overflow-wrap:anywhere}
+.ex-paper-bar .ex-side-status{grid-column:1/-1}
+.ex-more-exams{margin-top:16px;border-top:1px solid var(--xb-line,#e4e4e7);padding-top:10px}
+.ex-more-exams summary{cursor:pointer;font-weight:700;font-size:.92rem;min-height:32px;display:flex;align-items:center}
+.ex-nav-help{margin:8px 0 0;font-size:.85rem}
+html[data-ah-theme="dark"] .ex-paper-bar{background:#11141a;border-color:#2c313c}
+html[data-ah-theme="dark"] .ex-steps li{background:#171a21;border-color:#2c313c}
+html[data-ah-theme="dark"] .ex-lead,html[data-ah-theme="dark"] .ex-rules,html[data-ah-theme="dark"] .ex-steps span,html[data-ah-theme="dark"] .ex-sched li small{color:#cbd5e1}
+html[data-ah-theme="dark"] .ex-field-error{background:#450a0a;border-color:#991b1b;color:#fecaca}
 .ex-cand{display:flex;flex-direction:column;gap:3px;min-width:0}
 .ex-cand-label{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#6b7280}
 .ex-cand-name{font-size:1.12rem;line-height:1.3;overflow-wrap:anywhere}
@@ -239,44 +275,48 @@ body.ex-signed .ex-main{max-width:1280px}
 .ex-card.is-soon,.ex-card.is-closed{opacity:.92}
 .ex-retake-note{margin:10px 0;padding:10px 12px;border-radius:4px;background:#fff7ed;border:1px solid #fdba74;color:#7c2d12;font-size:.9rem;line-height:1.5}
 .ex-actions .btn:disabled{opacity:.7;cursor:not-allowed}
-/* while sitting an exam */
-.ex-side-exam{display:flex;flex-direction:column;gap:2px;min-width:0}
-.ex-side-title{font-size:1.05rem;line-height:1.3;overflow-wrap:anywhere}
 .ex-side-clock{display:flex;align-items:center;gap:10px}
-.ex-side-clock .ex-timer{flex:1 1 auto;font-size:26px;padding:10px 12px}
+.ex-side-clock .ex-timer{flex:0 0 auto;font-size:24px;padding:8px 12px}
 .ex-side-clock .btn{flex:0 0 auto}
-.ex-side-status{display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-height:18px}
-.ex-side-more{border-top:1px solid var(--xb-line,#e4e4e7);padding-top:10px}
-.ex-side-more summary{cursor:pointer;font-weight:700;font-size:.9rem;list-style:revert}
-.ex-side-more[open] summary{margin-bottom:10px}
-.ex-side-more .ex-cand{margin-bottom:12px}
-.ex-side .ex-nav{position:static;flex-direction:row;flex-wrap:wrap;max-height:none;overflow:visible;margin-top:6px;gap:6px}
-.ex-side .ex-nav a{width:38px;height:38px}
+.ex-side-status{display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-height:0}
+.ex-page .ex-info nav.ex-nav{border:0;padding:0;background:none;width:auto;height:auto;box-shadow:none}
+.ex-info .ex-nav a.is-done{background:#15803d;border-color:#15803d;color:#fff}
+.ex-info .ex-nav{position:static;flex-direction:row;flex-wrap:wrap;max-height:none;overflow:visible;margin-top:6px;gap:6px}
+.ex-info .ex-nav a{width:40px;height:40px}
 .ex-frame[data-view="paper"] .ex-sheet{min-width:0}
-body.ex-sitting .ex-side{top:12px;max-height:calc(100vh - 24px)}
-@media (min-width:901px){.ex-side-more summary{display:none}}
+.ex-frame[data-view="paper"] .ex-q{scroll-margin-top:110px}
 @media (max-width:900px){
-  .ex-frame{grid-template-columns:1fr;gap:14px}
-  .ex-side{position:static;max-height:none}
+  .ex-page .ex-main{padding:16px 12px 40px}
+  .ex-frame{grid-template-columns:minmax(0,1fr);grid-template-areas:"prof" "work" "info";grid-template-rows:auto;gap:12px}
+  .ex-frame[data-view="login"]{grid-template-areas:"prof" "info" "work"}
+  .ex-frame[data-view="paper"]{grid-template-areas:"prof" "info" "work"}
+  .ex-info{position:static;max-height:none}
+  .ex-prof,.ex-info{padding:16px!important}
+  .ex-work{padding:18px 16px!important;min-height:0}
+  .ex-steps{grid-template-columns:minmax(0,1fr)}
+  .ex-placeholder{display:none}
   .ex-side-sum dd{font-size:1.05rem}
-  /* sitting on a phone or tablet: the panel stays pinned with the title, timer, Submit and Log out */
-  .ex-frame[data-view="paper"] .ex-side{position:sticky;top:0;z-index:30;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 10px;padding:10px 12px!important;border-radius:0 0 6px 6px!important;box-shadow:0 8px 18px rgba(0,0,0,.08)!important;max-height:70vh}
-  .ex-frame[data-view="paper"] .ex-side-exam{grid-column:1/-1}
-  .ex-frame[data-view="paper"] .ex-side-exam .ex-cand-label{display:none}
-  .ex-frame[data-view="paper"] .ex-side-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .ex-frame[data-view="paper"] .ex-side-clock{grid-column:1/-1}
-  .ex-frame[data-view="paper"] .ex-side-clock .ex-timer{font-size:22px;padding:8px 10px}
-  .ex-frame[data-view="paper"] .ex-side-status{grid-column:1/2}
-  .ex-frame[data-view="paper"] .ex-side-more{grid-column:1/-1;order:5}
-  .ex-frame[data-view="paper"] .ex-logout{grid-column:2/3;grid-row:3;width:auto;margin:0;padding:.55rem .8rem!important}
-  .ex-frame[data-view="paper"] .ex-q{scroll-margin-top:190px}
+  /* signed in on a phone: name and ID beside Log out; the counts already show on the group headings */
+  .ex-frame[data-view="list"] .ex-prof,.ex-frame[data-view="results"] .ex-prof{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 12px;align-items:center}
+  .ex-frame[data-view="list"] .ex-prof>.ln,.ex-frame[data-view="results"] .ex-prof>.ln,.ex-prof .ex-side-actions,.ex-prof .ex-side-note{grid-column:1/-1}
+  .ex-frame[data-view="list"] .ex-side-sum{display:none}
+  .ex-frame[data-view="list"] .ex-logout,.ex-frame[data-view="results"] .ex-logout{grid-row:2;grid-column:2;width:auto;margin:0;padding:.55rem .9rem!important}
+  .ex-frame:not([data-view="login"]) .ex-prof .ex-cand-label{display:none}
+  /* on a phone the candidate box is one short line while sitting an exam */
+  .ex-frame[data-view="paper"] .ex-prof{flex-direction:row;align-items:center;justify-content:space-between;padding:10px 14px!important}
+  .ex-frame[data-view="paper"] .ex-prof .ex-cand-label,.ex-frame[data-view="paper"] .ex-prof .ex-cand-line:first-of-type{display:none}
+  .ex-frame[data-view="paper"] .ex-logout{width:auto;margin:0;padding:.5rem .8rem!important}
+  .ex-paper-bar{margin:-18px -16px 14px;padding:10px 16px;box-shadow:0 8px 18px rgba(0,0,0,.08)}
+  .ex-paper-title{font-size:1.05rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ex-paper-bar .ex-timer{font-size:20px;padding:6px 10px}
+  .ex-frame[data-view="paper"] .ex-q{scroll-margin-top:120px}
 }
-@media (max-width:420px){.ex-side-clock .btn{padding:.7rem .7rem!important}.ex-side-sum{gap:6px}}
+@media (max-width:420px){.ex-paper-bar{grid-template-columns:minmax(0,1fr);gap:4px}.ex-paper-bar .ex-cand-label{display:none}.ex-frame[data-view="paper"] .ex-q{scroll-margin-top:190px}.ex-side-clock{justify-content:space-between}.ex-side-clock .btn{padding:.7rem .8rem!important}.ex-side-sum{gap:6px}}
 html[data-ah-theme="dark"] .ex-side-sum div,html[data-ah-theme="dark"] .ex-empty{background:#171a21;border-color:#2c313c}
 html[data-ah-theme="dark"] .ex-retake-note{background:#2a1f17;border-color:#7c4a1e;color:#fed7aa}
 html[data-ah-theme="dark"] .ex-side-note{background:#172033;border-color:#1e3a8a}
 html[data-ah-theme="dark"] .ex-cand-line{color:#cbd5e1}
-@media print{.ex-side{display:none!important}.ex-frame{display:block}}
+@media print{.ex-prof,.ex-info,.ex-paper-bar{display:none!important}.ex-frame{display:block}.ex-work{border:0!important;padding:0!important}}
 
 /* ---------- simple header on the Exam Portal: brand and a Menu button at every width ---------- */
 body.ex-page .site-header #exWho,body.ex-page .site-header #so{display:none!important}

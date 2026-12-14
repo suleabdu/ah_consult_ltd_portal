@@ -1,5 +1,12 @@
 ## V19.2 — Course-based exams, academic calendar, exam schedule and simpler layouts (12 December 2026)
 
+- **Phase 1c: phone-first pass, new Exam Portal layout, quiet connection notice, activity log in Reports.**
+  - **Exam Portal layout:** on a computer, the candidate (or the sign-in form) is top left; exam instructions and the current and upcoming exams are below it; the page title and the exams, questions or results fill a large box on the right. While sitting an exam, the title, timer and Submit stay pinned at the top of the questions. Phones get one column in the order that suits each screen: sign-in first; when signed in, the exams first.
+  - **Connection notice fixed:** "The connection is slow" appeared about once a minute even when everything worked: a 6-second timer was never cancelled after the real answer arrived. The notice now appears only when saved information is really shown, after 10 seconds without an answer.
+  - **Validation rules:** phone numbers typed with spaces, dashes, brackets or as 234… are accepted and stored in one clean form. Signing in on the application page no longer applies the 8-character new-password rule, which could lock out older accounts. Exam Portal sign-in errors appear next to the form.
+  - **Activity log:** moved to **Reports** in the admin and HR dashboards. It shows the 10 most recent actions, with "Show 10 more", a type filter, From and To dates and a search box. Home shows the latest actions as cards. New read-only database function `audit_search` (migration 089).
+  - **Phone first:** every dashboard button and field is at least 44px tall on phones; footer and sign-in links are easier to tap; small labels are larger; the Student Hub "Jump to" row no longer runs off the screen; a trail that only says "Home" is hidden.
+
 - **Phase 1b: public pages, application, student and exam portals made simpler.**
   - **Bugs fixed:** the student menu's "My Activity" had no page and failed to open; it is now **History**. The staff invitation heading was invisible (dark text on a dark panel).
   - **Logo and tab icon** ship with the site (`frontend/assets/brand/`) instead of a personal Google Drive link, which failed during testing. The application page no longer shows a broken-image box.

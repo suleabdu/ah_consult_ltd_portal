@@ -83,3 +83,44 @@ html[data-ah-theme="dark"] body #main p.sub,html[data-ah-theme="dark"] body #mai
 .history-list li::before{content:"";position:absolute;left:-7px;top:15px;width:12px;height:12px;border-radius:50%;background:#c2410c}
 .history-list span{color:#374151}.history-list small{color:#57534e}
 html[data-ah-theme="dark"] .history-list{border-color:#3a404c}html[data-ah-theme="dark"] .history-list span,html[data-ah-theme="dark"] .history-list small{color:#d6d3d1}
+
+/* ---------- Activity log (Reports) and Home activity cards, V19.3, phone first ---------- */
+.al-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 12px}
+.al-search,.al-filters .al-f:nth-child(2),.al-clear{grid-column:1/-1}
+.al-f{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:700;color:#44403c;min-width:0}
+.al-f input,.al-f select{width:100%;min-height:44px;font-size:16px}
+.al-clear{min-height:44px;align-self:end}
+@media (min-width:640px){.al-filters .al-f:nth-child(2),.al-clear{grid-column:auto}}
+@media (min-width:1100px){.al-filters{grid-template-columns:minmax(220px,2fr) minmax(150px,1.2fr) minmax(140px,1fr) minmax(140px,1fr) auto}.al-search,.al-filters .al-f:nth-child(2),.al-clear{grid-column:auto}}
+.al-count{margin:0 0 8px;font-size:13.5px;color:#57534e}
+.al-list{list-style:none;margin:0;padding:0;border-top:1px solid #e7e5e4}
+.al-row{display:flex;flex-direction:column;gap:4px;padding:12px 2px;border-bottom:1px solid #e7e5e4}
+.al-main{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;min-width:0}
+.al-action{font-size:15px}
+.al-target{color:#44403c;overflow-wrap:anywhere}
+.al-note{flex-basis:100%;color:#57534e;font-size:14px;overflow-wrap:anywhere}
+.al-meta{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;color:#78716c}
+@media (min-width:760px){.al-row{flex-direction:row;justify-content:space-between;align-items:flex-start;gap:16px}.al-meta{flex-direction:column;align-items:flex-end;flex:none;text-align:right}}
+.al-more-row{display:flex;justify-content:center;margin-top:14px}.al-more-row .btn{min-height:44px;min-width:180px}
+.al-home-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}.al-home-head h3{margin:0}
+.al-home-head .btn{min-height:40px}
+.al-cards{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+@media (min-width:560px){.al-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (min-width:1100px){.al-cards{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.al-card{display:flex;flex-direction:column;gap:4px;padding:12px 14px;border:1px solid #e7e5e4;border-left:3px solid #c2410c;border-radius:6px;background:#fff;min-width:0}
+.al-card-type{font-size:12.5px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#9a3412}
+.al-card-target{font-size:15px;overflow-wrap:anywhere}
+.al-card-meta{font-size:13px;color:#78716c}
+html[data-ah-theme="dark"] .al-list,html[data-ah-theme="dark"] .al-row{border-color:#2c313c}
+html[data-ah-theme="dark"] .al-card{background:#171a21;border-color:#2c313c;border-left-color:#fb923c}
+html[data-ah-theme="dark"] .al-card-type{color:#fdba74}
+html[data-ah-theme="dark"] .al-target,html[data-ah-theme="dark"] .al-note,html[data-ah-theme="dark"] .al-f,html[data-ah-theme="dark"] .al-count{color:#cbd5e1}
+
+/* A trail with only "Home" in it says nothing: hide it on Home pages. */
+.crumbs:has(li:only-child){display:none}
+/* Phone first: every button and field in a dashboard is at least 44px tall, so it is easy to tap. */
+@media (max-width:760px){
+  #main .btn,#main .btn.s,main .btn,main button:not(.ex-opt):not([role=tab]):not(.nav-group-toggle),main select,main input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]):not([type=hidden]){min-height:44px}
+  main input:not([type=checkbox]):not([type=radio]),main select,main textarea{font-size:16px}
+  .xm-tab{min-height:44px}
+}

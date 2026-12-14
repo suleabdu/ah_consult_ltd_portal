@@ -37,3 +37,11 @@ body.ahds.v18 #auth .authbox h2, body.ahds.v18 .wrap > .side h2 { font-size: 1.4
 body.ahds .side label,body.ahds .side .lbl{font-size:13.5px}
 body.ahds .side input[type=checkbox]{width:20px;height:20px;flex:none}
 body.ahds .side p a,body.ahds .side .row a,body.ahds .side a#back,body.ahds .side a[href^="mailto:"]{display:inline-flex;align-items:center;min-height:44px}
+
+/* V19.3 phone-first: readable small labels and links that are easy to tap (at least 44px tall). */
+.public-v18 .journey-label,.public-v18 .journey-action,.public-v18 .corp-card .num,.public-v18 .portal-entry-num,.site-footer li small{font-size:12.5px!important}
+@media (max-width:760px){
+  .site-footer .foot-grid li a{display:inline-flex;align-items:center;min-height:44px}
+  .site-footer .foot-grid ul{gap:0!important}
+  .ln-home,.ln .ln-btn,button.lnk,a.back,.note a,.hlinks a{display:inline-flex;align-items:center;min-height:44px}
+}

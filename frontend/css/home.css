@@ -321,7 +321,7 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 /* Student Hub on phones: a "jump to" row near the top, because the page is long. */
 .hub-jump{display:none}
 @media (max-width:720px){
-  .hub-jump{display:flex;gap:8px;overflow-x:auto;padding:10px 16px;background:#fff;border-top:1px solid #e7e5e4;border-bottom:1px solid #e7e5e4;scrollbar-width:none}
+  .hub-jump{display:flex;flex-wrap:wrap;gap:8px;padding:10px 16px;background:#fff;border-top:1px solid #e7e5e4;border-bottom:1px solid #e7e5e4;scrollbar-width:none}
   .hub-jump::-webkit-scrollbar{display:none}
   .hub-jump span{flex:none;align-self:center;font-size:13px;font-weight:700;color:#57534e}
   .hub-jump a{flex:none;display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border:1px solid #d6d3d1;border-radius:999px;color:#1c1917;font-size:14px;font-weight:600;text-decoration:none;background:#fafaf9}

@@ -4,7 +4,7 @@
        (POST /rest/v1/rpc/<name> where the name is in READS below).
    Online: the request goes to the server as normal, and a copy of a successful answer is kept
    for this browser tab (memory + sessionStorage), per signed-in user.
-   Offline, a failed connection or a stalled one (no answer in 6 seconds): the saved copy is
+   Offline, a failed connection or a stalled one (no answer in 10 seconds): the saved copy is
    returned at once, so dashboard tabs still open, and a quiet notice says the information was
    saved earlier. When the connection returns, open screens refresh themselves (AHRefresh).
    Changes (insert, update, delete, other functions, sign-in, storage, edge functions) are never
@@ -23,7 +23,7 @@
     "release_readiness_snapshot sheet_reconciliation management_analytics management_analytics_breakdown recruitment_review_applications " +
     "recruitment_feedback_history recruitment_feedback_tracking recruitment_public_vacancies recruitment_public_vacancy " +
     "academic_calendar_published communication_channel_settings governance_can_assign_role ahct_academic_document_eligibility").split(" ");
-  var PREFIX = "ahc1:", MAX_ENTRIES = 160, MAX_BODY = 400000, STALL_MS = 6000;
+  var PREFIX = "ahc1:", MAX_ENTRIES = 160, MAX_BODY = 400000, STALL_MS = 10000;
   var realFetch = window.fetch.bind(window), mem = new Map(), notice = null;
 
   function userOf(headers) {
@@ -105,9 +105,15 @@
       return res;
     });
     if (!saved) return net;
-    var guarded = net.catch(function (err) { var v = load(d.key); if (v) return answer(v); throw err; });
-    // A stalled connection: answer from the saved copy, the real answer still updates the copy.
-    return Promise.race([guarded, new Promise(function (ok) { setTimeout(function () { var v = load(d.key); if (v) ok(answer(v, "slow")); }, STALL_MS); })]);
+    // A stalled connection: answer from the saved copy; the real answer still updates the copy.
+    // The timer is cancelled as soon as the real answer (or error) arrives, so the notice only
+    // appears when the saved copy is really shown to the person.
+    return new Promise(function (ok, fail) {
+      var done = false;
+      var timer = setTimeout(function () { if (done) return; var v = load(d.key); if (v) { done = true; ok(answer(v, "slow")); } }, STALL_MS);
+      net.then(function (res) { clearTimeout(timer); if (!done) { done = true; ok(res); } },
+        function (err) { clearTimeout(timer); if (done) return; done = true; var v = load(d.key); if (v) ok(answer(v)); else fail(err); });
+    });
   };
   window.AHOfflineCache = { clear: clear, isRead: function (input, init) { return !!describe(input, init); } };
 })();

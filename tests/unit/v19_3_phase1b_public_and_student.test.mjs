@@ -60,7 +60,7 @@ assert.match(core, /This page could not open/);
 
 // Exam Portal: a real heading, details handed over once, then deleted.
 const exams = read('frontend/js/pages/exams.js');
-assert.match(exams, /<h1 class="ex-login-title">Sign in to your exam<\/h1>/);
+assert.match(exams, /<h2 class="ex-login-title">Sign in to your exam<\/h2>/); assert.match(exams, /<h1 class="ex-page-title">Exam Portal<\/h1>/);
 assert.match(exams, /sessionStorage\.removeItem\("ahExamHandoff"\)/);
 assert.match(exams, /Date\.now\(\) - handoff\.t > 600000/, 'hand-off expires after 10 minutes');
 

@@ -15,7 +15,8 @@ const css = readFileSync('frontend/css/staff-ui.css', 'utf8');
 const groups = admin.match(/const NAV_GROUPS=\[([\s\S]*?)\n \];/)[1];
 const labels = [...groups.matchAll(/label:'([^']+)'/g)].map((m) => m[1]);
 assert.deepEqual(labels, ['Home', 'Admissions', 'Students', 'Teaching', 'Finance', 'Website', 'Reports', 'Settings']);
-assert.match(groups, /key:'settings',label:'Settings',ids:\['team','perms','integrations','docTemplates','sync','audit','health','release','archives','recruitmentDeletion','danger'\]/);
+assert.match(groups, /key:'settings',label:'Settings',ids:\['team','perms','integrations','docTemplates','sync','health','release','archives','recruitmentDeletion','danger'\]/);
+assert.match(groups, /key:'reports',label:'Reports',ids:\['intelligence','audit'\]/, 'activity log lives in Reports');
 assert.match(admin, /navGroupState\[group\.key\]===true:group\.key!=='settings'/, 'groups start open except Settings');
 assert.doesNotMatch(admin, /hasWebsiteWorkspace&&siteSectionIds\.includes\(x\[0\]\)/, 'areas are no longer hidden from the menu for website editors');
 

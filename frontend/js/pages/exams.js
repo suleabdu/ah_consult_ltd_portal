@@ -29,10 +29,33 @@
     return '<div class="ex-cand"><span class="ex-cand-label">Candidate</span><b class="ex-cand-name">' + esc(name || "Candidate") + "</b>" +
       (creds ? '<span class="ex-cand-line">' + esc(creds.email) + '</span><span class="ex-cand-line">ID: <b>' + esc(creds.id) + "</b></span>" : "") + "</div>";
   }
-  function frame(view, sideHtml, mainHtml) {
-    document.body.classList.add("ex-signed");
-    return '<div class="ex-frame" data-view="' + view + '"><aside class="ex-side panel" aria-label="Candidate panel"' + (view === "paper" ? "" : " data-ln") + ">" + sideHtml +
-      '<button type="button" class="btn g ex-logout" data-logout>Log out</button></aside><section class="ex-work" aria-label="' + (view === "paper" ? "Exam questions" : "Your exams") + '">' + mainHtml + "</section></div>";
+  // Every screen (signed out and signed in) uses one frame, as in the agreed layout:
+  //   left, top:     the candidate (signed in) or the sign-in form (signed out);
+  //   left, below:   exam instructions, then the current and upcoming exams;
+  //   right (large): the page title, then the exams, the questions or the results.
+  // On phones the boxes stack in the order that suits each screen (see exams.css).
+  function frame(view, profHtml, infoHtml, mainHtml) {
+    var signed = view !== "login";
+    document.body.classList.toggle("ex-signed", signed);
+    return '<div class="ex-frame" data-view="' + view + '">' +
+      '<aside class="ex-prof panel" aria-label="' + (signed ? "Candidate details" : "Sign in") + '"' + (view === "paper" ? "" : " data-ln") + ">" + profHtml +
+      (signed ? '<button type="button" class="btn g ex-logout" data-logout>Log out</button>' : "") + "</aside>" +
+      '<section class="ex-work panel" aria-label="' + (view === "paper" ? "Exam questions" : view === "login" ? "About the Exam Portal" : view === "results" ? "Your results" : "Your exams") + '">' + mainHtml + "</section>" +
+      '<aside class="ex-info panel" aria-label="Exam instructions and schedule">' + infoHtml + "</aside></div>";
+  }
+  var RULES = '<h2 class="ex-box-title">Exam instructions</h2><ul class="ex-rules">' +
+    "<li>You can start an exam only between its opening and closing times.</li>" +
+    "<li>Sit one exam at a time, in one browser tab.</li>" +
+    "<li>The timer starts when you press <b>Start</b> and does not pause.</li>" +
+    "<li>Answers save automatically. When time runs out, the exam is submitted for you.</li></ul>";
+  // Current and upcoming exams for the signed-in candidate (left, below the instructions).
+  function upcomingHtml(exams, skipId) {
+    var cur = [], soon = [];
+    (exams || []).forEach(function (x) { if (x.id === skipId) return; var k = stateOf(x)[0]; if (x.can_retake || k === "open" || k === "progress") cur.push(x); else if (k === "soon") soon.push(x); });
+    soon.sort(function (a, b) { return Date.parse(a.opens_at || 0) - Date.parse(b.opens_at || 0); });
+    var li = function (x, isNow) { return "<li><b>" + esc(x.title) + "</b><small>" + (isNow ? (x.closes_at ? "Open until " + esc(when(x.closes_at)) : "Open now") : "Opens " + esc(when(x.opens_at))) + "</small></li>"; };
+    return '<h3 class="ex-box-sub">Current exams</h3>' + (cur.length ? '<ul class="ex-sched">' + cur.map(function (x) { return li(x, true); }).join("") + "</ul>" : '<p class="sub">None open right now.</p>') +
+      '<h3 class="ex-box-sub">Upcoming exams</h3>' + (soon.length ? '<ul class="ex-sched">' + soon.slice(0, 6).map(function (x) { return li(x, false); }).join("") + "</ul>" : '<p class="sub">None scheduled yet.</p>');
   }
   root.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest("[data-logout]"); if (b) logout(); });
   function logout() {
@@ -77,15 +100,23 @@
     var handoff = null;
     try { handoff = JSON.parse(sessionStorage.getItem("ahExamHandoff") || "null"); sessionStorage.removeItem("ahExamHandoff"); } catch (e) { handoff = null; }
     if (handoff && (!handoff.t || Date.now() - handoff.t > 600000)) handoff = null;
-    root.innerHTML = '<section class="ex-login"><div class="ex-login-card panel" data-ln><h1 class="ex-login-title">Sign in to your exam</h1>' +
-      '<p class="sub">Enter your <b>email address</b> and the <b>candidate ID</b> your tutor gave you. No account is needed.</p>' +
+    var signIn = '<div class="ex-login-card"><h2 class="ex-login-title">Sign in to your exam</h2>' +
+      '<p class="sub">Use your <b>email address</b> and the <b>candidate ID</b> your tutor gave you. No account is needed.</p>' +
       (handoff ? '<div class="notice i" role="status">Your details were filled in from your Student Portal. Check them, then press <b>Continue</b>.</div>' : "") +
       (message ? '<div class="notice e" role="alert">' + esc(message) + "</div>" : "") +
       '<form id="exLogin" novalidate><label class="f" for="exEmail">Email address</label><input class="in" id="exEmail" type="email" autocomplete="email" inputmode="email" required maxlength="254" value="' + esc(typed || handoff && handoff.email || creds && creds.email || "") + '">' +
       '<label class="f" for="exId">Candidate ID (password)</label><div class="ex-pass"><input class="in" id="exId" type="password" autocomplete="current-password" required maxlength="64" spellcheck="false" value="' + esc(handoff && handoff.id || "") + '"><button type="button" class="btn g s" id="exShow" aria-pressed="false">Show</button></div>' +
-      '<button class="btn ex-wide" type="submit" id="exGo">Continue</button></form>' +
-      '<p class="ex-help">Next you will see your exams: start the one that is open, and check results of exams you have sat. Keep to one browser tab while you sit an exam.</p></div>' +
-      '<aside class="ex-schedule panel" id="exSchedule" aria-live="polite" aria-labelledby="exSchedTitle">' + (schedData ? scheduleHtml(schedData) : '<h2 id="exSchedTitle">Exam schedule</h2><p class="sub">Checking which exams are open…</p>') + "</aside></section>";
+      '<p class="ex-field-error" id="exErr" role="alert" hidden></p>' +
+      '<button class="btn ex-wide" type="submit" id="exGo">Continue</button></form></div>';
+    var about = '<h1 class="ex-page-title">Exam Portal</h1><p class="ex-lead">Sit your registered exams, follow their status and print your published result slips.</p>' +
+      '<ol class="ex-steps"><li><b>Sign in</b><span>Use the email address and candidate ID your tutor registered.</span></li>' +
+      "<li><b>Start the open exam</b><span>Your exams are listed with their opening and closing times.</span></li>" +
+      "<li><b>Answer and submit</b><span>Your answers save as you go. Press Submit when you finish.</span></li>" +
+      "<li><b>See your result</b><span>When your tutor publishes it, view and print your result slip here.</span></li></ol>" +
+      '<div class="ex-placeholder" aria-hidden="true">Your exam questions appear here after you sign in and start an exam.</div>' +
+      '<p class="ex-help">Already a student? <a href="portal.html#exams">Open Exams in your Student Portal</a> and press <b>Start this exam</b>: your details are filled in for you.</p>';
+    var sched = RULES + '<div id="exSchedule" class="ex-schedule" aria-live="polite" aria-labelledby="exSchedTitle">' + (schedData ? scheduleHtml(schedData) : '<h2 id="exSchedTitle" class="ex-box-title">Current and upcoming exams</h2><p class="sub">Checking which exams are open…</p>') + "</div>";
+    root.innerHTML = frame("login", signIn, sched, about);
     // The schedule is cached and refreshes quietly in the background (only when it is more
     // than a minute old).
     if (!schedData || Date.now() - schedAt > 60000) loadSchedule(); else armSchedule();
@@ -94,14 +125,17 @@
     form.onsubmit = function (e) {
       e.preventDefault();
       var email = document.getElementById("exEmail").value.trim(), ref = id.value.trim();
-      if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email)) return toast("Enter a valid email address.", true);
-      if (ref.length < 2) return toast("Enter your candidate ID.", true);
+      var err = document.getElementById("exErr"), bad = function (el, msg) { err.textContent = msg; err.hidden = false; el.setAttribute("aria-invalid", "true"); el.focus(); };
+      document.getElementById("exEmail").removeAttribute("aria-invalid"); id.removeAttribute("aria-invalid"); err.hidden = true;
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email)) return bad(document.getElementById("exEmail"), "Enter a valid email address, for example name@example.com.");
+      if (ref.length < 2) return bad(id, "Enter the candidate ID your tutor gave you.");
       var btn = document.getElementById("exGo"), label = btn.textContent; btn.disabled = true; btn.textContent = "Signing in…";
       creds = { email: email, id: ref }; results = null;
       loadBoth().then(function (data) { store(CREDS, creds); listOrStatus(data); })
-        .catch(function (err) { creds = null; btn.disabled = false; btn.textContent = label; toast(err.message, true); });
+        .catch(function (e2) { creds = null; btn.disabled = false; btn.textContent = label; err.textContent = e2.message; err.hidden = false; });
     };
-    (typed || creds && creds.email ? id : document.getElementById("exEmail")).focus();
+    // Focus without scrolling: on phones this would otherwise jump past the page header.
+    (typed || creds && creds.email ? id : document.getElementById("exEmail")).focus({ preventScroll: true });
   }
   // Public schedule: what is open now and what is coming up, or a clear notice that no exam is
   // open (nothing published yet, or every closing time has passed). Refreshes every minute.
@@ -132,9 +166,9 @@
         (isOpen ? (x.closes_at ? "Open until " + esc(when(x.closes_at)) : "Open now") : "Opens " + esc(when(x.opens_at)) + (x.closes_at ? " · closes " + esc(when(x.closes_at)) : "")) +
         " · " + esc(mins(x.duration_minutes)) + "</small></li>";
     };
-    return '<h2 id="exSchedTitle">Exam schedule</h2>' +
+    return '<h2 id="exSchedTitle" class="ex-box-title">Current and upcoming exams</h2>' +
       (open.length ? '<p class="ex-sched-state is-open"><span aria-hidden="true">●</span> ' + open.length + " exam" + (open.length > 1 ? "s are" : " is") + " open now</p><ul class=\"ex-sched\">" + open.map(function (x) { return item(x, true); }).join("") + "</ul>" : "") +
-      (soon.length ? '<h3>Coming up</h3><ul class="ex-sched">' + soon.map(function (x) { return item(x, false); }).join("") + "</ul>" : "") +
+      (soon.length ? '<h3 class="ex-box-sub">Coming up</h3><ul class="ex-sched">' + soon.map(function (x) { return item(x, false); }).join("") + "</ul>" : "") +
       (!open.length && !soon.length ? '<div class="ex-sched-none"><p class="ex-sched-state is-none">No exam is open at the moment.</p><p class="sub">' + (d.last_closed_at ? "The most recent exam closed on " + esc(when(d.last_closed_at)) + ". " : "") + "No exam is scheduled yet. Your tutor will give you the date, time and your sign-in details before the next exam. Check back here at the opening time.</p></div>" : "") +
       '<p class="ex-help">Only registered candidates can sit an exam. Times are shown in your device&rsquo;s time zone.</p>';
   }
@@ -209,12 +243,12 @@
       '<dl class="ex-side-sum"><div><dt>Available now</dt><dd>' + now_.length + "</dd></div><div><dt>Upcoming</dt><dd>" + soon.length + "</dd></div><div><dt>Completed</dt><dd>" + done.length + "</dd></div></dl>" +
       (running ? '<div class="ex-side-note"><b>Exam in progress:</b> ' + esc(running.title) + '. <button class="btn s" type="button" data-start="' + esc(running.id) + '">Resume</button></div>' : "") +
       '<div class="ex-side-actions"><button class="btn g s" id="exRefresh" type="button">Refresh</button><button class="btn g s" type="button" data-results>Results and slips</button></div>';
-    var main = '<div class="ex-head"><div><h1>Welcome, ' + esc((data.name || "").split(" ")[0] || "candidate") + '</h1><p class="sub">All your registered exams are below. You can only start an exam between its opening and closing times, and one exam at a time. The timer begins as soon as you press Start.</p></div></div>' +
+    var main = '<div class="ex-head"><h1 class="ex-page-title">My exams</h1><p class="sub">Welcome, ' + esc((data.name || "").split(" ")[0] || "candidate") + '. Start an exam while it is open. Your results are under <b>Results and slips</b>.</p></div>' +
       (notice ? '<div class="notice s" role="status">' + esc(notice) + "</div>" : "") +
       (exams.length > 8 ? '<label class="ex-filter"><input class="in" type="search" id="exFilter" aria-label="Find an exam" placeholder="Find an exam by title or course" autocomplete="off"></label>' : "") +
       (exams.length ? group("Available now", now_, "No exam is open for you right now.", "is-now") + group("Upcoming", soon, "No upcoming exams.", "is-soon") + group("Completed and closed", done, "Nothing completed yet.", "is-done")
         : '<div class="notice i">You are not registered for any published exam yet. If you expected one, contact your tutor.</div>');
-    root.innerHTML = frame("list", side, main);
+    root.innerHTML = frame("list", side, RULES + upcomingHtml(exams), main);
     document.getElementById("exRefresh").onclick = function () { refreshList(); };
     root.querySelectorAll("[data-more]").forEach(function (b) { b.onclick = function () { b.closest(".ex-group").querySelectorAll("[data-extra]").forEach(function (c) { c.hidden = false; }); b.remove(); }; });
     var fx = document.getElementById("exFilter");
@@ -357,18 +391,19 @@
     document.body.classList.add("ex-sitting");
     var e = paper.exam, qs = paper.questions || [];
     who.textContent = paper.candidate_name || who.textContent; signOutBtn.hidden = false;
-    var wide = !window.matchMedia || window.matchMedia("(min-width: 901px)").matches;
     var nav = '<nav class="ex-nav" aria-label="Questions">' + qs.map(function (q, i) { return '<a href="#qq' + i + '" data-nav="' + q.id + '" aria-label="Question ' + (i + 1) + '">' + (i + 1) + "</a>"; }).join("") + "</nav>";
-    var side = '<div class="ex-side-exam"><span class="ex-cand-label">Exam</span><b class="ex-side-title">' + esc(e.title) + '</b><span id="exProgress" class="sub"></span></div>' +
-      '<div class="ex-side-clock" role="region" aria-label="Exam status"><div class="ex-timer" id="exTimer" role="timer" aria-live="off" title="Time remaining">--:--</div><button class="btn" id="exSubmitTop" type="button">Submit exam</button></div>' +
-      '<div class="ex-side-status"><span id="exSaved" class="ex-saved" aria-live="polite"></span><span class="ex-warnings" id="exWarn" hidden></span></div>' +
-      '<details class="ex-side-more"' + (wide ? " open" : "") + '><summary>Candidate details and question list</summary>' + candidateHtml(paper.candidate_name || who.textContent) + '<span class="ex-cand-label">Questions</span>' + nav + "</details>";
-    var sheet = '<div class="ex-sheet">' +
-      (e.instructions ? '<div class="ex-req panel"><b>Instructions</b><p>' + esc(e.instructions) + "</p></div>" : "") +
+    var side = candidateHtml(paper.candidate_name || who.textContent);
+    var info = (e.instructions ? '<h2 class="ex-box-title">Exam instructions</h2><p class="ex-instr">' + esc(e.instructions) + "</p>" : RULES) +
+      '<h3 class="ex-box-sub">Questions</h3>' + nav + '<p class="sub ex-nav-help">Answered questions are marked. Select a number to go to it.</p>' +
+      (list && list.exams ? '<details class="ex-more-exams"><summary>Your other exams</summary>' + upcomingHtml(list.exams, e.id) + "</details>" : "");
+    var bar = '<div class="ex-paper-bar" role="region" aria-label="Exam status"><div class="ex-paper-head"><span class="ex-cand-label">Exam</span><h1 class="ex-paper-title">' + esc(e.title) + '</h1><span id="exProgress" class="sub"></span></div>' +
+      '<div class="ex-side-clock"><div class="ex-timer" id="exTimer" role="timer" aria-live="off" title="Time remaining">--:--</div><button class="btn" id="exSubmitTop" type="button">Submit exam</button></div>' +
+      '<div class="ex-side-status"><span id="exSaved" class="ex-saved" aria-live="polite"></span><span class="ex-warnings" id="exWarn" hidden></span></div></div>';
+    var sheet = bar + '<div class="ex-sheet">' +
       qs.map(qHtml).join("") +
       (e.document_required ? '<section class="ex-q panel ex-upload"><div class="ex-q-head"><span class="ex-q-no">Document upload (required)</span></div><p class="ex-q-text">' + esc(e.document_instructions || "Upload your document for this exam.") + '</p><p class="sub">Accepted: ' + esc((e.allowed_file_types || []).join(", ").toUpperCase()) + " · up to " + esc(e.max_file_mb) + ' MB. Uploading again replaces the earlier file.</p><input type="file" id="exFile" class="in" accept="' + esc((e.allowed_file_types || []).map(function (t) { return "." + t; }).join(",")) + '"><p id="exFileState" class="ex-file-state">' + (paper.document_name ? "Uploaded: <b>" + esc(paper.document_name) + "</b>" : "No document uploaded yet.") + "</p></section>" : "") +
       '<div class="ex-end"><button class="btn" id="exSubmit" type="button">Submit exam</button><p class="sub">You can change your answers until you submit or time runs out.</p></div></div>';
-    root.innerHTML = frame("paper", side, sheet);
+    root.innerHTML = frame("paper", side, info, sheet);
     root.addEventListener("input", onAnswer); root.addEventListener("change", onAnswer);
     document.getElementById("exSubmit").onclick = confirmSubmit; document.getElementById("exSubmitTop").onclick = confirmSubmit;
     var file = document.getElementById("exFile"); if (file) file.onchange = onFile;
@@ -525,7 +560,7 @@
   function showResults(data, notice) {
     stopTimers(); paper = null; who.textContent = data.name || ""; signOutBtn.hidden = false; results = data;
     var exams = data.exams || [];
-    var mainHtml = '<div class="ex-head"><div><h1>Results and result slips</h1><p class="sub">The status of every exam you are registered for. Results appear once your tutor has marked and published them. Select a published result to view and print your result slip.</p></div></div>' +
+    var mainHtml = '<div class="ex-head"><div><h1 class="ex-page-title">Results and result slips</h1><p class="sub">The status of every exam you are registered for.</p></div></div>' +
       (notice ? '<div class="notice s" role="status">' + esc(notice) + "</div>" : "") +
       (exams.length ? '<div class="ex-list">' + exams.map(function (x, i) {
         var st = STATE[x.state] || ["closed", x.state], r = x.result;
@@ -533,7 +568,8 @@
           (r ? '<dl class="ex-facts"><div><dt>Score</dt><dd>' + esc(r.score) + " / " + esc(r.max_score) + "</dd></div><div><dt>Percentage</dt><dd>" + esc(r.percent != null ? r.percent + "%" : "—") + "</dd></div>" + (r.passed != null ? "<div><dt>Outcome</dt><dd>" + (r.passed ? "Pass" : "Below pass mark") + "</dd></div>" : "") + "<div><dt>Published</dt><dd>" + esc(when(r.published_at)) + '</dd></div></dl><div class="ex-actions"><button class="btn" type="button" data-slip="' + i + '">View and print result slip</button></div>'
             : x.state === "being_marked" ? '<p class="sub">Submitted ' + esc(when(x.submitted_at)) + ". Your answers are being marked. Check again later.</p>" : x.state === "in_progress" ? '<p class="sub">You have started this exam. Go back to <b>My exams</b> to continue before time runs out.</p>' : '<p class="sub">You have not taken this exam.</p>') + ((x.history || []).length > 1 ? historyHtml({ history: x.history, attempts_used: x.attempts_used, attempts_allowed: x.history.length, retake_policy: x.retake_policy }) : "") + "</article>";
       }).join("") + "</div>" : '<div class="notice i">No exam records were found for these details.</div>');
-    root.innerHTML = frame("results", candidateHtml(data.name) + '<div class="ex-side-actions"><button class="btn s" type="button" id="exToList">Back to my exams</button><button class="btn g s" type="button" id="exReload">Refresh</button></div>', mainHtml);
+    var aboutResults = '<h2 class="ex-box-title">About results</h2><ul class="ex-rules"><li>Results appear once your tutor has marked and published them.</li><li>Select <b>View and print result slip</b> on a published result.</li></ul>' + (list && list.exams ? upcomingHtml(list.exams) : "");
+    root.innerHTML = frame("results", candidateHtml(data.name) + '<div class="ex-side-actions"><button class="btn s" type="button" id="exToList">Back to my exams</button><button class="btn g s" type="button" id="exReload">Refresh</button></div>', aboutResults, mainHtml);
     document.getElementById("exToList").onclick = backToList; document.getElementById("exReload").onclick = loadResults;
     root.querySelectorAll("[data-slip]").forEach(function (b) { b.onclick = function () { showSlip(exams[Number(b.dataset.slip)], data); }; });
   }
