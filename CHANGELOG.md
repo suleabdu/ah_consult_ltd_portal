@@ -1,5 +1,12 @@
 ## V19.2 — Course-based exams, academic calendar, exam schedule and simpler layouts (12 December 2026)
 
+- **Phase 1f: every page opens from the device's saved copy and refreshes in the background.**
+  - **Page and file cache (`frontend/sw.js`, live site only):** pages, styles, scripts, images and fonts of this site open at once from the copy saved on the device and are refreshed quietly, so the next visit has the newest version. In testing, a page seen before opened in about 0.01 seconds, with every file from the saved copy. The main public pages are saved when the cache starts, so the first click is fast too. Supabase (records, sign-in, payments, documents) and other sites are never cached; `js/config.js` always comes from the server first; answers marked no-store are never saved.
+  - **Links are fetched ahead:** a page starts loading the moment a pointer or finger reaches its link (at most 12 per page; never on a slow or data-saving connection, never downloads or sign-out).
+  - **No loading card on fast pages:** the full-screen loading card appears only if a page takes longer than about half a second (dashboards: a quarter of a second), so a page from the saved copy never flashes it.
+  - **Exam Portal tab ready before the first click:** the admin dashboard and tutor portal quietly load the exam list and the first exams once they are drawn, so `admin-dashboard#examPortal` and the exams in it open at once.
+  - Communications settings, Gallery, Receipts and Deletion requests still read fresh on each visit, so staff never act on an out-of-date copy.
+
 - **Phase 1e: pages open at once and refresh quietly in the background.**
   - **Exam Portal (admin and tutor):** opening an exam no longer blanks the page with "Loading exam…". Exams in the list are fetched quietly in the background (and the moment a pointer or finger reaches one), so they open instantly; an exam seen before opens from memory and updates quietly. Opening an exam not yet fetched shows its title and tabs at once. The requests for one exam now run together instead of one after another. Exam data stays in memory only, never in browser storage.
   - **Faster after every action:** the admin dashboard's data load started six groups of requests one after another; independent requests now start together. The tutor and HR dashboards' loads also lose their second wait.

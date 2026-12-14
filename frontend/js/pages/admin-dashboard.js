@@ -1081,6 +1081,9 @@ async function start(){
  const globalSearch=document.getElementById('globalSearch');
  globalSearch?.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const q=globalSearch.value.trim();if(!q)return;openStudent360(q);globalSearch.value='';});
  await load();window.AHLoader?.stage(2,'Arranging your dashboard items…');{const h=decodeURIComponent((location.hash||'').slice(1));view=h&&navf().some(n=>n[0]===h)?h:landing();history.replaceState({v:view},'','#'+view)}render();window.AHLoader?.done();
+  // The Exam Portal tab gets its exam list and first exams quietly once the dashboard is drawn,
+  // so opening it (or an exam in it) is instant.
+  if(window.AHExamManager?.prefetch&&navf().some(n=>n[0]==='examPortal'))setTimeout(()=>window.AHExamManager.prefetch({sb,mode:'coordinator',canCreate:true,isAdmin:me.role==='administrator',userId:me.id,courses:(D.courses||[]).map(c=>({code:c.code,name:c.name,category:c.category}))}),1200);
   // Quiet background refresh (js/ah-refresh.js): list views repaint in place only when their
   // data changed and the person is not typing, editing or in a dialog. Other views keep their
   // own live data and pick up the new records the next time they are opened.

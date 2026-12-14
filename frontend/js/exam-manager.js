@@ -84,7 +84,7 @@
     var iname = function (id) { var i = intakes.find(function (x) { return x.id === id; }); return i ? i.label : ""; };
     var memoKey = (o.userId || "") + "|" + (o.mode || "tutor") + "|" + (o.isAdmin ? 1 : 0), memo = MEMO[memoKey] || {};
     var exams = memo.exams || [], counts = memo.counts || {}, stats = memo.stats || null, filt = { course: "", cat: "" }, current = null, tab = "details", Q = [], CAND = [], ATT = [], CROSTER = null;
-    var userId = o.userId || null;
+    var userId = o.userId || null, bg = !!o.background;
     var EXCACHE = memo.examData || {}, INFLIGHT = {};
     var portalUrl = location.origin + "/exams";
     // Where the person is (exam, tab, list filters) survives the dashboard redrawing the page,
@@ -94,6 +94,7 @@
     var place = memo.place || (function () { try { return JSON.parse(sessionStorage.getItem(PLACE_KEY) || "null") || {}; } catch (e) { return {}; } })();
     filt.q = ""; filt.status = ""; if (place.filt) { filt.course = place.filt.course || ""; filt.cat = place.filt.cat || ""; filt.q = place.filt.q || ""; filt.status = place.filt.status || ""; }
     function remember() {
+      if (bg) return;   // the background copy never changes where the person is
       place = { exam: screen === "exam" && current ? current.id : null, tab: tab, view: screen === "control" ? "control" : "list", filt: filt, stats: !!(place && place.stats), addOpen: !!(place && place.addOpen) };
       MEMO[memoKey] = Object.assign(MEMO[memoKey] || {}, { place: place, examData: EXCACHE });
       try { sessionStorage.setItem(PLACE_KEY, JSON.stringify(place)); } catch (e) {}
@@ -1111,10 +1112,18 @@
       link.href = url; link.download = current.title.replace(/[^\w-]+/g, "_").slice(0, 60) + "_results.csv"; document.body.appendChild(link); link.click(); link.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
     }
 
-    if (place.exam) open(place.exam, place.tab || "details").then(function () { if (screen === "exam" && !listShown) loadList(true); });
+    if (bg) loadList(true).then(function () { if (exams.length) warm(exams.slice(0, 6).map(function (e) { return e.id; })); });
+    else if (place.exam) open(place.exam, place.tab || "details").then(function () { if (screen === "exam" && !listShown) loadList(true); });
     else if (place.view === "control") renderControl();
     else loadList();
     return { reload: loadList, open: open };
   }
-  window.AHExamManager = { mount: mount, checkQuestionRows: checkRows, KINDS: KINDS };
+  // Loads the exam list and the first exams into memory without showing anything, so opening
+  // the Exam Portal tab later is instant. Same options as mount (root is not needed).
+  function prefetch(o) {
+    var key = (o.userId || "") + "|" + (o.mode || "tutor") + "|" + (o.isAdmin ? 1 : 0);
+    if (MEMO[key] && MEMO[key].exams) return;
+    try { mount(Object.assign({}, o, { root: document.createElement("div"), background: true, toast: function () {} })); } catch (e) {}
+  }
+  window.AHExamManager = { mount: mount, prefetch: prefetch, checkQuestionRows: checkRows, KINDS: KINDS };
 })();

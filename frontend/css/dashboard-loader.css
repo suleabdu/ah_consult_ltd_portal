@@ -36,3 +36,8 @@ html[data-ah-theme="dark"] .ah-loader-stages li::before{background:#171a21;borde
 .ah-offline-close:hover,.ah-offline-close:focus-visible{background:rgba(255,255,255,.12);color:#fff;outline:2px solid transparent}
 @media (max-width:480px){.ah-offline-note{right:12px;bottom:12px;max-width:calc(100% - 24px);font-size:.8rem}}
 @media (prefers-reduced-motion:reduce){.ah-offline-note{transition:none}}
+/* Pages that are ready quickly (most are, from the device's saved copy) never flash the card:
+   it appears only if the page takes longer than about half a second. Dashboards wait less. */
+.ah-loader{animation:ah-loader-show 0s linear .45s both}
+.ah-loader:not(.is-page){animation-delay:.25s}
+@keyframes ah-loader-show{from{visibility:hidden}to{visibility:visible}}

@@ -159,7 +159,7 @@ console.log('v19.2 exam operations: all checks passed');
   const m83 = read('supabase/migrations/083_exam_admin_time_extension.sql');
   assert.match(m83, /Only an administrator can extend exam time/); assert.match(m83, /portal_exam_time_extended/);
   const pages = fsm.readdirSync(new URL('../../frontend/', import.meta.url)).filter(f => f.endsWith('.html'));
-  for (const f of pages) { const h = read('frontend/' + f); assert.ok(h.includes('id="ahLoader"') && h.includes('dashboard-loader.js?v=4') && h.includes('dashboard-loader.css?v=5'), f + ' has the loading screen'); }
+  for (const f of pages) { const h = read('frontend/' + f); assert.ok(h.includes('id="ahLoader"') && h.includes('dashboard-loader.js?v=4') && /dashboard-loader\.css\?v=([5-9]|\d{2,})\b/.test(h), f + ' has the loading screen'); }
   assert.match(read('frontend/exams.html'), /data-kind="page" data-ready="#exRoot"/);
   for (const f of ['admin-dashboard.html', 'tutor.html', 'portal.html', 'hr-dashboard.html', 'exams.html']) assert.ok(read('frontend/' + f).includes('js/ah-refresh.js'), f + ' loads ah-refresh.js');
   console.log('v19.2 refresh, loader and admin controls: all checks passed');
