@@ -106,7 +106,7 @@
   // ---------- open ----------
   async function open(opts) {
     opts = opts || {};
-    if (!client()) { location.href = "apply.html" + (opts.code ? "?" + new URLSearchParams({ code: opts.code }) : ""); return; }
+    if (!client()) { location.href = "/apply" + (opts.code ? "?" + new URLSearchParams({ code: opts.code }) : ""); return; }
     frame(); document.documentElement.classList.add("aw-lock");
     if (!S.dlg.open) S.dlg.showModal();
     loading("Opening the application…");
@@ -252,12 +252,12 @@
   async function signInOrUp(f, btn) {
     var pw = S.body.querySelector("#aw_pw").value, name = [f.firstName, f.otherNames, f.surname].filter(Boolean).join(" ");
     busy(btn, "Creating your account…");
-    var up = await sb.auth.signUp({ email: f.email, password: pw, options: { emailRedirectTo: new URL("apply.html", location.href).href, data: { full_name: name, phone: f.phone } } });
+    var up = await sb.auth.signUp({ email: f.email, password: pw, options: { emailRedirectTo: new URL("/apply", location.href).href, data: { full_name: name, phone: f.phone } } });
     var m = up.error ? String(up.error.message || "") : "";
     if (up.error && /already registered|already been registered|exists/i.test(m)) {
       busy(btn, "Signing you in…");
       var si = await sb.auth.signInWithPassword({ email: f.email, password: pw });
-      if (si.error) throw new Error('This email already has an account, and that password does not match it. Enter your existing password, or <a href="forgot-password.html?next=apply">reset your password</a>.');
+      if (si.error) throw new Error('This email already has an account, and that password does not match it. Enter your existing password, or <a href="/forgot-password?next=apply">reset your password</a>.');
       S.user = si.data.user; await loadMine(); return;
     }
     if (up.error) throw new Error(/rate limit|too many/i.test(m) ? "Too many attempts. Please wait a few minutes and try again." : /password/i.test(m) ? "Choose a stronger password: " + esc(m) : esc(m));
@@ -335,10 +335,10 @@
         : '<p>Pay by bank transfer to the account below. Use the payment reference exactly as shown so we can match your payment.</p><dl class="aw-bank"><div><dt>Bank</dt><dd>' + esc(a.pay_bank || "Shown after setup") + '</dd></div><div><dt>Account number</dt><dd>' + esc(a.pay_account || "—") + '</dd></div><div><dt>Payment reference</dt><dd><b>' + esc(a.pay_reference || "—") + '</b> <button type="button" class="aw-link" data-aw-copy>Copy</button></dd></div></dl>' +
           '<p class="aw-help">After you transfer, select <b>Verify payment</b>. We will notify the accounts office and confirm your payment.</p>') +
       '<p class="aw-help" id="awPayState" role="status"></p></section>' +
-      '<section class="aw-card aw-signed"><p>Your application is saved. You can close this window and continue later from <a href="apply.html">your application profile</a>.</p></section>';
+      '<section class="aw-card aw-signed"><p>Your application is saved. You can close this window and continue later from <a href="/apply">your application profile</a>.</p></section>';
     var cp = S.body.querySelector("[data-aw-copy]");
     if (cp) cp.onclick = function () { (navigator.clipboard ? navigator.clipboard.writeText(a.pay_reference || "") : Promise.reject()).then(function () { cp.textContent = "Copied"; }, function () { cp.textContent = "Copy it manually"; }); };
-    footer([["Open my application profile", function () { location.href = "apply.html"; }, "g"], ["Verify payment", verifyPayment, "", "awVerify"]]);
+    footer([["Open my application profile", function () { location.href = "/apply"; }, "g"], ["Verify payment", verifyPayment, "", "awVerify"]]);
   }
   async function refreshApp() { var r = await sb.from("applications").select("*").eq("id", S.app.id).single(); if (!r.error && r.data) S.app = r.data; return S.app; }
   var paidish = function (a) { return a && (a.status === "paid" || a.status === "submitted" || a.status === "under_review" || a.admission_decision === "approved"); };
@@ -360,8 +360,8 @@
     try { if (S.app.status === "paid") { var s = await sb.rpc("submit_application", { p_app: S.app.id }); if (!s.error && s.data) S.app = s.data; } } catch (_) { /* the profile page retries */ }
     try { localStorage.removeItem("ahct_draft_" + S.app.id); localStorage.removeItem("ahct_flow_" + S.user.id); } catch (_) { /* ignore */ }
     S.body.innerHTML = '<div class="aw-done"><div class="aw-done-icon" aria-hidden="true">✓</div><h3>Your payment is verified</h3><p>Your application has been submitted. Opening your application profile, where you can see your details, receipts and progress…</p></div>';
-    S.foot.innerHTML = '<a class="aw-btn" href="apply.html">Open my application profile</a>';
-    setTimeout(function () { location.href = "apply.html"; }, 1800);
+    S.foot.innerHTML = '<a class="aw-btn" href="/apply">Open my application profile</a>';
+    setTimeout(function () { location.href = "/apply"; }, 1800);
   }
 
   // ---------- existing applicant / status check ----------
@@ -371,7 +371,7 @@
     S.body.innerHTML = '<section class="aw-card"><p class="aw-eyebrow">SIGNED IN AS ' + esc(S.user.email) + '</p><h3>You already have an application</h3><div class="aw-status"><span>Status</span><b>' + esc(label) + "</b></div>" +
       (a.total_ngn ? '<div class="aw-status"><span>Amount</span><b>' + naira(a.total_ngn) + "</b></div>" : "") +
       '<p class="aw-help">One application is open per intake. Continue it below, or open your application profile for everything else.</p></section>';
-    var btns = [["Open my application profile", function () { location.href = "apply.html"; }, a.status === "pending_payment" ? "g" : ""]];
+    var btns = [["Open my application profile", function () { location.href = "/apply"; }, a.status === "pending_payment" ? "g" : ""]];
     if (a.status === "pending_payment") btns.push(["Continue to payment", function () { paymentStep(); }, ""]);
     footer(btns);
   }
@@ -384,7 +384,7 @@
       : '<section class="aw-card"><h3>Sign in to see your payment status</h3><p class="aw-help">Use the email address and password you created when you applied.</p><div class="aw-grid">' +
         field("semail", "Email address", '<input id="aw_semail" type="email" autocomplete="username">') +
         field("spw", "Password", '<div class="aw-pw"><input id="aw_spw" type="password" autocomplete="current-password"><button type="button" class="aw-eye" data-aw-eye="aw_spw">Show</button></div>') +
-        '</div><p class="aw-help"><a href="forgot-password.html?next=apply">Forgot your password?</a></p></section>';
+        '</div><p class="aw-help"><a href="/forgot-password?next=apply">Forgot your password?</a></p></section>';
     var eye = S.body.querySelector("[data-aw-eye]"); if (eye) eye.onclick = function () { var i = S.body.querySelector("#aw_spw"); i.type = i.type === "password" ? "text" : "password"; eye.textContent = i.type === "password" ? "Show" : "Hide"; };
     footer(S.user ? [["Close", close, "g"]] : [["Close", close, "g"], ["Check status", async function (e) {
       var btn = e.currentTarget, em = S.body.querySelector("#aw_semail").value.trim(), pw = S.body.querySelector("#aw_spw").value;

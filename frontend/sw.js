@@ -9,7 +9,7 @@
    - only plain GET requests with a successful answer are saved, and never an answer marked
      no-store; changing VERSION removes every older copy. */
 "use strict";
-var VERSION = "ah-pages-v5";
+var VERSION = "ah-pages-v6";
 // The main public pages are saved when the worker is installed, so the first click is fast too.
 var CORE = ["/", "/student-hub", "/how-to-apply", "/apply", "/exams", "/student-login", "/staff-login", "/careers",
   "/services/architecture", "/services/construction", "/services/interior-design", "/services/consultancy"];
@@ -52,6 +52,12 @@ self.addEventListener("fetch", function (event) {
   if (url.origin !== self.location.origin) return;            // Supabase, fonts, payments: untouched
   if (url.pathname === "/sw.js") return;
   if (req.headers.get("range")) return;                       // partial downloads: untouched
+  // An old ".html" page address (bookmark, email, shared link) moves to its clean address, so the
+  // address bar always shows /how-to-apply rather than /how-to-apply.html; the #part is kept by the browser.
+  if (req.mode === "navigate" && /\.html$/.test(url.pathname)) {
+    event.respondWith(Response.redirect(url.origin + cleanPath(url.pathname) + url.search, 301));
+    return;
+  }
   var key = keyFor(req, url);
 
   // Deployment settings: newest first, the saved copy only when the server cannot be reached.

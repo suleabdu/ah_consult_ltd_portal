@@ -44,7 +44,7 @@ const exHtml=readFileSync('frontend/exams.html','utf8'),exJs=readFileSync('front
 const exDoc=new JSDOM(exHtml).window.document;
 assert.ok(exDoc.querySelector('header.site-header #siteMenu'),'exams uses the public site header');
 assert.ok(exDoc.querySelector('#exWho')&&exDoc.querySelector('#so'),'candidate name and sign-out stay in the header');
-assert.ok(exDoc.querySelector('link[href^="css/public-header.css"]'));
+assert.ok(exDoc.querySelector('link[href^="/css/public-header.css"]'));
 assert.match(exJs,/action: "schedule"/);assert.match(exJs,/No exam is open at the moment/);
 assert.match(exJs,/function listOrStatus/);assert.match(exJs,/already submitted/i);
 assert.match(readFileSync('supabase/functions/exam-portal/index.ts','utf8'),/action === "schedule"/);
@@ -53,6 +53,6 @@ assert.match(readFileSync('supabase/functions/exam-portal/index.ts','utf8'),/act
 for(const page of ['staff-login','forgot-password','admin-register','staff-invite-accept','payment-success','verify-document','privacy','terms']){
  const d=new JSDOM(readFileSync(`frontend/${page}.html`,'utf8')).window.document;
  assert.equal(d.querySelectorAll('header.site-header').length,1,`${page}: one site header`);
- assert.ok(d.querySelector('script[src^="js/public-header.js"]'),`${page}: menu script`);
+ assert.ok(d.querySelector('script[src^="/js/public-header.js"]'),`${page}: menu script`);
 }
 console.log('PASS V19.2 AI diagnosis, academic calendar, exam schedule and shared headers');

@@ -96,7 +96,7 @@
     host.innerHTML = '<div class="hc-tools"><label class="hc-find"><span class="sr-only">Find a course</span><input type="search" id="hcFind" placeholder="Find a course, e.g. AutoCAD" autocomplete="off"></label>' +
       '<div class="hc-toggle"><button type="button" class="btn" data-hc-all="open">Open all</button><button type="button" class="btn" data-hc-all="close">Close all</button></div></div>' +
       '<p class="hc-empty" id="hcNone" hidden>No course matches your search.</p>' + groups.join("") +
-      '<p class="hc-foot">Not sure where to start? Read the <a href="how-to-apply.html">step-by-step guide on how to apply</a>.</p>';
+      '<p class="hc-foot">Not sure where to start? Read the <a href="/how-to-apply">step-by-step guide on how to apply</a>.</p>';
     wire();
     deepLink();
   }
@@ -119,7 +119,7 @@
   }
   function openWindow(opts) {
     if (window.AHApplyWindow) window.AHApplyWindow.open(opts);
-    else location.href = "apply.html" + (opts.code ? "?" + new URLSearchParams({ code: opts.code }) : "");
+    else location.href = "/apply" + (opts.code ? "?" + new URLSearchParams({ code: opts.code }) : "");
   }
   // student-hub.html?course=CODE#register opens that course.
   function deepLink() {
@@ -130,7 +130,7 @@
   }
   // Course chips in #training (apply.html?course=Name&category=Level) open the Apply window directly.
   document.addEventListener("click", function (e) {
-    var a = e.target.closest && e.target.closest('a[href^="apply.html?course="]');
+    var a = e.target.closest && e.target.closest('a[href^="/apply?course="]');
     if (!a || !D.courses.length || e.ctrlKey || e.metaKey || e.shiftKey) return;
     var u = new URL(a.href, location.href), name = norm(u.searchParams.get("course")), lvl = String(u.searchParams.get("category") || "").toLowerCase();
     var hit = D.courses.filter(function (c) { return norm(c.name) === name && (!lvl || String(c.category).toLowerCase() === lvl); })[0];

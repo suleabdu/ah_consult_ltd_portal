@@ -1,1 +1,1 @@
-location.replace('apply.html#signin');
+location.replace('/apply#signin');

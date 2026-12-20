@@ -40,7 +40,7 @@ $('#f').onsubmit=async e=>{e.preventDefault();say('');
  if(error){tries++;sessionStorage.setItem('t',tries);if(tries>=5){until=Date.now()+30000;sessionStorage.setItem('u',until);tries=0;sessionStorage.setItem('t',0)}return say(error.message==='Invalid login credentials'?'Email or password is incorrect.':error.message)}
  sessionStorage.removeItem('t');if($('#rem').checked)localStorage.setItem('ahct_staff_email',em);else localStorage.removeItem('ahct_staff_email');route()};
 $('#fp').onclick=async()=>{const em=$('#em').value.trim();if(!em)return say('Enter your email above first, then tap "Forgot password?".','i');
- const {error}=await sb.auth.resetPasswordForEmail(em,{redirectTo:location.origin+location.pathname.replace(/[^/]*$/,'')+'forgot-password.html?next=staff-login'});say(error?error.message:'If that email belongs to a staff account, a reset link has been sent. Check your inbox and spam folder.',error?'e':'s')};
+ const {error}=await sb.auth.resetPasswordForEmail(em,{redirectTo:location.origin+location.pathname.replace(/[^/]*$/,'')+'/forgot-password?next=staff-login'});say(error?error.message:'If that email belongs to a staff account, a reset link has been sent. Check your inbox and spam folder.',error?'e':'s')};
 sb.auth.onAuthStateChange(ev=>{if(ev==='PASSWORD_RECOVERY'){$('#loginView').hidden=true;$('#resetView').hidden=false}});
 $('#sp').onclick=async()=>{const p=$('#np').value;if(p.length<10)return say('Use at least 10 characters.');const {error}=await sb.auth.updateUser({password:p});
  if(error)return say(error.message);await sb.auth.signOut();$('#resetView').hidden=true;$('#loginView').hidden=false;say('Password updated. Please sign in.','s')};

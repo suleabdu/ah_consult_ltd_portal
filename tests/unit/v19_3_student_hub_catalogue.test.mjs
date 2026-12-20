@@ -26,9 +26,9 @@ console.log('PASS migration 090: public course reads, audited staff editing, tem
 
 // 2. and 3. Student Hub: staff login only in the header; grouped catalogue opened by default.
 const hub = read('frontend/student-hub.html');
-const staffLinks = hub.split('href="staff-login.html"').length - 1;
+const staffLinks = hub.split('href="/staff-login"').length - 1;
 assert.equal(staffLinks, 1, 'one Staff login link');
-assert.ok(hub.indexOf('href="staff-login.html"') < hub.indexOf('</header>'), 'the Staff login link is in the header');
+assert.ok(hub.indexOf('href="/staff-login"') < hub.indexOf('</header>'), 'the Staff login link is in the header');
 assert.match(hub, /id="hubCatalogue"/);
 assert.match(hub, /js\/hub-catalogue\.js/);
 assert.match(hub, /js\/apply-window\.js/);
@@ -46,7 +46,7 @@ for (const s of ['signUp', 'start_application', 'save_application_form', 'create
   assert.ok(win.includes(s), 'Apply window uses ' + s);
 }
 assert.match(win, /AHPassport\.compress/);
-assert.match(win, /apply\.html/);
+assert.match(win, /"\/apply/);
 console.log('PASS Apply window follows details → summary → payment → verify → application profile');
 
 // 6. How to apply page is public, linked and cached.

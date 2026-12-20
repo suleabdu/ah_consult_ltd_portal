@@ -12,14 +12,14 @@ for(const name of ['student-hub','recruitment','services-architecture','services
  assert.equal(document.querySelector('footer.site-footer').outerHTML,canonical,`${name}: homepage footer`);
  for(const a of document.querySelectorAll('footer a[href]')){
   const href=a.getAttribute('href');if(href.startsWith('mailto:')||href.startsWith('https:'))continue;
-  assert.doesNotThrow(()=>readFileSync(`frontend/${href.split('#')[0]}`),`${name}: footer link ${href}`);
+  assert.doesNotThrow(()=>readFileSync(`frontend/${(href.split(/[?#]/)[0].replace(/^\//, '') || 'index')}.html`),`${name}: footer link ${href}`);
  }
 }
 for(const name of ['apply','staff-login','admin-register','forgot-password','staff-invite-accept','payment-success']){
  const document=page(name),footer=document.querySelector('footer.site-footer');
  assert.equal(document.querySelectorAll('footer').length,1,`${name}: one footer`);
  assert.equal(footer.querySelector('.foot-grid').outerHTML,page('index').querySelector('.foot-grid').outerHTML,`${name}: homepage footer navigation`);
- assert.ok(document.querySelector('link[href^="css/public-footer.css"]'),`${name}: responsive footer styles`);
+ assert.ok(document.querySelector('link[href^="/css/public-footer.css"]'),`${name}: responsive footer styles`);
 }
 // Signed-in dashboards use the compact one-line footer, not the homepage footer.
 {const document=page('admin-dashboard');assert.equal(document.querySelectorAll('footer').length,1);
@@ -29,8 +29,8 @@ for(const name of ['apply','staff-login','admin-register','forgot-password','sta
 assert.match(page('apply').querySelector('.portal-footer-note').textContent,/training office/);
 assert.equal(page('apply').querySelector('#app footer'),null,'applicant footer is also visible on sign-in');
 for(const name of ['portal','tutor','hr-dashboard']){
- const document=page(name);assert.equal(document.querySelector('link[href^="css/public-footer.css"]'),null,`${name}: homepage footer styles not loaded`);
- assert.ok(document.querySelector('script[src^="js/site-footer.js"]'));
+ const document=page(name);assert.equal(document.querySelector('link[href^="/css/public-footer.css"]'),null,`${name}: homepage footer styles not loaded`);
+ assert.ok(document.querySelector('script[src^="/js/site-footer.js"]'));
 }
 const shellDom=new JSDOM('<div id="root"></div>',{url:'https://example.test/portal.html',runScripts:'outside-only'});
 shellDom.window.eval(readFileSync('frontend/js/site-footer.js','utf8'));

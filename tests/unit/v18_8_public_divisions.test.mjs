@@ -9,9 +9,9 @@ const hub = read('student-hub.html');
 const hrefs = (html) => [...html.matchAll(/<a\s[^>]*href="([^"]+)"/g)].map(m=>m[1]);
 for (const name of corporate) {
   const html = read(name), links = hrefs(html);
-  assert.ok(!links.some(l => /^(apply|staff-login|student-login)\.html/.test(l)), `${name} must not skip the Student Hub for an educational portal`);
-  assert.ok(links.includes('student-hub.html'), `${name} links to Student Hub`);
-  assert.ok(html.includes('index.html#services'), `${name} links to professional services`);
+  assert.ok(!links.some(l => /^\/(apply|staff-login|student-login)(?:[?#]|$)/.test(l)), `${name} must not skip the Student Hub for an educational portal`);
+  assert.ok(links.includes('/student-hub'), `${name} links to Student Hub`);
+  assert.ok(html.includes('"/#services"'), `${name} links to professional services`);
   assert.ok(!/<script[^>]+src="https?:/.test(html), `${name} does not load third-party script`);
   assert.ok(!/\son[a-z]+="/i.test(html), `${name} has no inline event handlers`);
 }
@@ -19,7 +19,7 @@ assert.ok(read('index.html').includes('class="journey-choices"'));
 assert.ok(read('index.html').includes('FOR CLIENTS AND PROJECTS'));
 assert.ok(read('index.html').includes('FOR LEARNERS AND APPLICANTS'));
 const hubLinks = hrefs(hub);
-for (const href of ['#register', 'apply.html#signin', 'how-to-apply.html', 'staff-login.html'])
+for (const href of ['#register', '/apply#signin', '/how-to-apply', '/staff-login'])
   assert.ok(hubLinks.includes(href), `Student Hub provides ${href}`);
 assert.ok(hub.includes('id="portal-access"'));
 assert.equal((hub.match(/class="portal-entry"/g) || []).length, 3);
@@ -33,7 +33,8 @@ for (const name of [...corporate,'student-hub.html']) {
  for (const href of hrefs(html)) {
    if (/^(https?:|mailto:|tel:|#)/.test(href)) continue;
    const relative = href.split(/[?#]/)[0];
-   if (relative.endsWith('.html')) assert.ok(existsSync(path.join(ROOT,relative)), `${name}: ${href} exists`);
+   assert.ok(!relative.endsWith('.html'), `${name}: ${href} uses a clean address`);
+   if (/^\/[a-z0-9-]*$/.test(relative)) assert.ok(existsSync(path.join(ROOT,(relative.slice(1)||'index')+'.html')), `${name}: ${href} exists`);
  }
 }
 assert.ok(read('css/home.css').includes('--content-max: 1240px'), 'Corporate and Student Hub retain global content width');

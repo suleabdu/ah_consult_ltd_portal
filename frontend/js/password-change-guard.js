@@ -19,7 +19,7 @@
   }
   function styles() {
     if (document.querySelector('link[data-pcg-css]')) return;
-    var l = document.createElement("link"); l.rel = "stylesheet"; l.href = "css/password-guard.css?v=1"; l.setAttribute("data-pcg-css", ""); document.head.appendChild(l);
+    var l = document.createElement("link"); l.rel = "stylesheet"; l.href = "/css/password-guard.css?v=1"; l.setAttribute("data-pcg-css", ""); document.head.appendChild(l);
   }
   function show(sb, user) {
     styles();
@@ -41,7 +41,7 @@
       // Next steps, so a new student knows exactly where to go.
       var onPortal = /portal\.html|\/portal(\b|$)/.test(location.pathname);
       f.innerHTML = '<h3 id="pcgTitle">Your password is saved</h3><p class="sub">From now on, sign in with your email address and the password you just chose.</p>' +
-        '<div class="pcg-next">' + (temp ? '<a class="btn" href="portal.html#results">View my results</a>' : "") + '<button class="btn' + (temp ? " g" : "") + '" type="button" data-pcg-close>' + (onPortal ? "Go to my dashboard" : "Continue") + '</button></div>';
+        '<div class="pcg-next">' + (temp ? '<a class="btn" href="/portal#results">View my results</a>' : "") + '<button class="btn' + (temp ? " g" : "") + '" type="button" data-pcg-close>' + (onPortal ? "Go to my dashboard" : "Continue") + '</button></div>';
       f.querySelector("[data-pcg-close]").onclick = function () { m.remove(); };
       (f.querySelector("a") || f.querySelector("[data-pcg-close]")).focus();
     };

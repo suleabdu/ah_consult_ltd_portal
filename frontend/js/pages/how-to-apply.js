@@ -43,10 +43,10 @@
     var html = cats.map(function (cat) {
       var list = courses.filter(function (c) { return c.category === cat; }).sort(function (a, b) { return a.name.localeCompare(b.name); });
       return '<section class="hta-cat"><h3>' + esc(cat) + "<small>" + list.length + " course" + (list.length === 1 ? "" : "s") + '</small></h3><ul>' +
-        list.map(function (c) { return '<li><a href="student-hub.html?course=' + encodeURIComponent(c.code) + '#register"><span>' + esc(c.name) + "</span><b>" + naira(c.fee_ngn) + "</b></a></li>"; }).join("") + "</ul></section>";
+        list.map(function (c) { return '<li><a href="/student-hub?course=' + encodeURIComponent(c.code) + '#register"><span>' + esc(c.name) + "</span><b>" + naira(c.fee_ngn) + "</b></a></li>"; }).join("") + "</ul></section>";
     }).join("");
     var p = pkgs[0];
-    if (p) html += '<section class="hta-cat hta-pkg"><h3>Full Package<small>One course at every level</small></h3><ul><li><a href="student-hub.html?course=' + encodeURIComponent(p.code) + '#register"><span>' + esc(p.name) + "</span><b>" + naira(p.fee_ngn) + "</b></a></li></ul></section>";
+    if (p) html += '<section class="hta-cat hta-pkg"><h3>Full Package<small>One course at every level</small></h3><ul><li><a href="/student-hub?course=' + encodeURIComponent(p.code) + '#register"><span>' + esc(p.name) + "</span><b>" + naira(p.fee_ngn) + "</b></a></li></ul></section>";
     host.innerHTML = html;
   }
   drawContent(null, null);
@@ -55,5 +55,5 @@
     rest("courses?select=code,name,category,fee_ngn&is_active=eq.true&workflow_status=eq.published&order=name.asc"),
     rest("packages?select=code,name,fee_ngn&is_active=eq.true").catch(function () { return []; })
   ]).then(function (r) { drawCourses(r[0] || [], r[1] || []); })
-    .catch(function () { $("#htaCourses").innerHTML = '<p class="hc-empty">The course list could not load. <a href="student-hub.html#register">Open the course catalogue</a>.</p>'; });
+    .catch(function () { $("#htaCourses").innerHTML = '<p class="hc-empty">The course list could not load. <a href="/student-hub#register">Open the course catalogue</a>.</p>'; });
 })();

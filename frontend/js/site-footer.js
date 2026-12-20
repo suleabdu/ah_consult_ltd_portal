@@ -8,7 +8,7 @@
   return '<footer class="site-footer dash-footer" role="contentinfo"><div class="dash-footer-in">'+
    '<span class="dash-footer-copy">&copy; <span id="yr">'+new Date().getFullYear()+'</span> <span data-org>AH Consult Ltd</span></span>'+
    (notice?'<p class="portal-footer-note">'+escapeText(notice)+'</p>':'')+
-   '<nav class="dash-footer-links" aria-label="Footer"><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a><a href="index.html#consult">Help &amp; contact</a></nav>'+
+   '<nav class="dash-footer-links" aria-label="Footer"><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/#consult">Help &amp; contact</a></nav>'+
   '</div></footer>';
  }
  window.AHPortalFooter={html:html};

@@ -43,7 +43,7 @@
       var heading = $('.hiring-notice-heading', notice), details = $('.hiring-notice-text', notice), link = $('.hiring-notice-link', notice);
       if (heading) heading.textContent = String(job.title || 'Join the AH Consult team');
       if (details) details.textContent = [job.department,job.location,job.employment_type].filter(Boolean).join(' · ') + (rows.length > 1 ? ' · ' + (rows.length-1) + ' more position' + (rows.length===2?'':'s') : '');
-      if (link) { link.href = 'careers.html?job=' + encodeURIComponent(id); link.textContent = 'View details and apply'; }
+      if (link) { link.href = '/careers?job=' + encodeURIComponent(id); link.textContent = 'View details and apply'; }
       notice.hidden = false;
     }).catch(function () { /* Do not announce unconfirmed vacancies. */ });
   })();
@@ -151,7 +151,7 @@
         var li = el('li', { 'class': 'prog' }), levels = el('div', { 'class': 'levels' });
         li.appendChild(el('h3', {}, name));
         by[name].sort(function (a, b) { return rk(a) - rk(b) || String(a).localeCompare(b); }).forEach(function (lv) {
-          levels.appendChild(el('a', { 'class': 'chip', href: 'apply.html?' + new URLSearchParams({ course: name, category: lv }).toString() }, lv));
+          levels.appendChild(el('a', { 'class': 'chip', href: '/apply?' + new URLSearchParams({ course: name, category: lv }).toString() }, lv));
         });
         li.appendChild(levels); list.appendChild(li);
       });
@@ -361,7 +361,7 @@
       var conn = navigator.connection || {};
       if (!BASE || conn.saveData) return;
       if (window.supabase && window.supabase.createClient) return subscribe();
-      var s = el('script', { src: 'vendor/supabase.min.js' }); s.onload = subscribe; document.head.appendChild(s);
+      var s = el('script', { src: '/vendor/supabase.min.js' }); s.onload = subscribe; document.head.appendChild(s);
     }
     window.addEventListener('load', function () { (window.requestIdleCallback || function (f) { setTimeout(f, 2500); })(startRealtime); });
   })();

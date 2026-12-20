@@ -110,7 +110,7 @@
       "<li><b>Answer and submit</b><span>Your answers save as you go. Press Submit when you finish.</span></li>" +
       "<li><b>See your result</b><span>When your tutor publishes it, view and print your result slip here.</span></li></ol>" +
       '<div class="ex-placeholder" aria-hidden="true">Your exam questions appear here after you sign in and start an exam.</div>' +
-      '<p class="ex-help">Already a student? <a href="portal.html#exams">Open Exams in your Student Portal</a> and press <b>Start this exam</b>: your details are filled in for you.</p>';
+      '<p class="ex-help">Already a student? <a href="/portal#exams">Open Exams in your Student Portal</a> and press <b>Start this exam</b>: your details are filled in for you.</p>';
     var sched = RULES + '<div id="exSchedule" class="ex-schedule" aria-live="polite" aria-labelledby="exSchedTitle">' + (schedData ? scheduleHtml(schedData) : '<h2 id="exSchedTitle" class="ex-box-title">Current and upcoming exams</h2><p class="sub">Checking which exams are open…</p>') + "</div>";
     root.innerHTML = frame("login", signIn, sched, about);
     // The schedule is cached and refreshes quietly in the background (only when it is more
@@ -204,7 +204,7 @@
     var retakeNote = x.can_retake ? '<div class="ex-retake-note" role="note"><b>Retake available.</b> ' + (last && last.auto_submitted ? "Your last attempt was submitted automatically" : "Your last attempt was voided") + ", so you may sit this exam again" + (x.closes_at ? " until <b>" + esc(when(x.closes_at)) + "</b>" : " while it is open") + ". " + (x.retake_policy === "latest" ? "Your latest attempt counts." : "Your highest marked attempt counts.") + "</div>" : "";
     var r = null;
     var published = r || x.result_ready || x.state === "published";
-    var result = published ? '<div class="ex-portal-note"><p><b>Your result is published.</b> Sign in to your Student Portal to view and print it.</p><a class="btn s" href="portal.html#results">View result in Student Portal</a></div>'
+    var result = published ? '<div class="ex-portal-note"><p><b>Your result is published.</b> Sign in to your Student Portal to view and print it.</p><a class="btn s" href="/portal#results">View result in Student Portal</a></div>'
       : x.attempt_status && x.attempt_status !== "in_progress" ? '<p class="sub">Submitted ' + esc(when(x.submitted_at)) + ". When your tutor publishes the result, view it in your Student Portal.</p>" : "";
     var histHtml = hist.length > 1 || Number(x.retakes_allowed) > 0 ? historyHtml(x) : "";
     return '<article class="ex-card panel is-' + st[0] + '"><div class="ex-card-top"><div><h3>' + esc(x.title) + "</h3>" + (x.course_name || x.course_code ? '<p class="sub">' + esc(x.course_name || x.course_code) + "</p>" : "") + '</div><span class="ex-state is-' + st[0] + '">' + esc(x.can_retake ? "Retake available" : st[1]) + "</span></div>" +
@@ -235,8 +235,8 @@
     var side = candidateHtml(data.name) +
       '<dl class="ex-side-sum"><div><dt>Available now</dt><dd>' + now_.length + "</dd></div><div><dt>Upcoming</dt><dd>" + soon.length + "</dd></div><div><dt>Completed</dt><dd>" + done.length + "</dd></div></dl>" +
       (running ? '<div class="ex-side-note"><b>Exam in progress:</b> ' + esc(running.title) + '. <button class="btn s" type="button" data-start="' + esc(running.id) + '">Resume</button></div>' : "") +
-      '<div class="ex-side-actions"><button class="btn g s" id="exRefresh" type="button">Refresh</button><a class="btn g s" href="portal.html#results">My results (Student Portal)</a></div>';
-    var main = '<div class="ex-head"><h1 class="ex-page-title">My exams</h1><p class="sub">Welcome, ' + esc((data.name || "").split(" ")[0] || "candidate") + '. Start an exam while it is open. Your results are in your <a href="portal.html#results">Student Portal</a>.</p></div>' +
+      '<div class="ex-side-actions"><button class="btn g s" id="exRefresh" type="button">Refresh</button><a class="btn g s" href="/portal#results">My results (Student Portal)</a></div>';
+    var main = '<div class="ex-head"><h1 class="ex-page-title">My exams</h1><p class="sub">Welcome, ' + esc((data.name || "").split(" ")[0] || "candidate") + '. Start an exam while it is open. Your results are in your <a href="/portal#results">Student Portal</a>.</p></div>' +
       (notice ? '<div class="notice s" role="status">' + esc(notice) + "</div>" : "") +
       (exams.length > 8 ? '<label class="ex-filter"><input class="in" type="search" id="exFilter" aria-label="Find an exam" placeholder="Find an exam by title or course" autocomplete="off"></label>' : "") +
       (exams.length ? group("Available now", now_, "No exam is open for you right now.", "is-now") + group("Upcoming", soon, "No upcoming exams.", "is-soon") + group("Completed and closed", done, "Nothing completed yet.", "is-done")
@@ -533,7 +533,7 @@
     var e = paper.exam; store(PAPER, null); paper = null; endSupervision(); var w = document.querySelector(".px-warn"); if (w) w.remove();
     root.innerHTML = '<section class="ex-done panel"><div class="ex-done-icon" aria-hidden="true">✓</div><h1>Exam submitted</h1><p><b>' + esc(e.title) + "</b> was submitted " + esc(when(r.submitted_at)) + (r.reason ? " automatically " + esc(r.reason) : auto || r.auto_submitted ? " automatically when time ran out" : "") + ".</p>" +
       '<p class="sub">When your tutor publishes the result, you can view and print it in your <b>Student Portal</b>. Sign in with your email address; first-time students use the temporary password from the training office, then choose their own.</p>' +
-      '<div class="row"><a class="btn" href="portal.html#results">Go to Student Portal</a><button class="btn g" id="exBack" type="button">Back to my exams</button><button class="btn g" id="exOut" type="button">Log out</button></div></section>';
+      '<div class="row"><a class="btn" href="/portal#results">Go to Student Portal</a><button class="btn g" id="exBack" type="button">Back to my exams</button><button class="btn g" id="exOut" type="button">Log out</button></div></section>';
     document.getElementById("exBack").onclick = backToList; document.getElementById("exOut").onclick = signOut;
   }
   function endSupervision() { if (proctor) proctor.stop(); proctor = null; if (supervised && supervised.stream) supervised.stream.getTracks().forEach(function (t) { t.stop(); }); supervised = null; }
@@ -552,8 +552,8 @@
       '<li>Select <b>Sign in to the Student Portal</b>.</li>' +
       '<li>Sign in with the email address you used for this exam. First time? Use the temporary password your training office gave you, then choose your own password.</li>' +
       '<li>Open <b>Results</b> to view and print your result slip.</li></ol>' +
-      '<div class="row"><a class="btn" href="portal.html#results">Sign in to the Student Portal</a><button class="btn g" type="button" id="exToList">Back to my exams</button></div>' +
-      '<p class="sub">Forgot your password? <a href="forgot-password.html">Reset it here</a>.</p></section>';
+      '<div class="row"><a class="btn" href="/portal#results">Sign in to the Student Portal</a><button class="btn g" type="button" id="exToList">Back to my exams</button></div>' +
+      '<p class="sub">Forgot your password? <a href="/forgot-password">Reset it here</a>.</p></section>';
     var about = '<h2 class="ex-box-title">About results</h2><ul class="ex-rules"><li>Results appear once your tutor has marked and published them.</li><li>For your privacy, scores are shown only after you sign in to the Student Portal.</li></ul>' + (list && list.exams ? upcomingHtml(list.exams) : "");
     root.innerHTML = frame("results", candidateHtml((list && list.name) || ""), about, main);
     document.getElementById("exToList").onclick = backToList;

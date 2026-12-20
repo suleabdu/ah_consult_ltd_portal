@@ -10,7 +10,7 @@ const pages = readdirSync('frontend').filter((f) => f.endsWith('.html'));
 for (const f of ['ah-logo.png', 'favicon-64.png', 'apple-touch-icon.png', 'hero-default.jpg'])
   assert.ok(existsSync('frontend/assets/brand/' + f), f + ' is self-hosted');
 for (const f of pages) assert.doesNotMatch(read('frontend/' + f), /1Qp_nbC6oekgdzjJqGBHwHw125t1ABYUf|1j4e1Rx5igtD7_4GTuVhz7WlQ3lCyrF68/, f + ' uses the local logo');
-assert.match(read('frontend/apply.html'), /<img class="lg" src="assets\/brand\/ah-logo.png"/, 'no broken-image box on the application page');
+assert.match(read('frontend/apply.html'), /<img class="lg" src="\/assets\/brand\/ah-logo.png"/, 'no broken-image box on the application page');
 
 // Readable buttons and headings.
 assert.match(read('frontend/css/home.css'), /\.public-v18 \.btn-primary,\.public-v18 \.hiring-notice-link\{background:#B5531C;border-color:#B5531C;color:#fff\}/);
@@ -20,15 +20,15 @@ assert.match(read('frontend/css/site-typography.css'), /body\.ahds \.side input\
 
 // Public navigation.
 assert.equal(read('frontend/careers.html'), read('frontend/recruitment.html'));
-assert.match(read('frontend/careers.html'), /<a href="index\.html#about">About<\/a><a href="index\.html#services">Services<\/a><a href="index\.html#projects">Projects<\/a>/, 'careers uses the corporate menu');
+assert.match(read('frontend/careers.html'), /<a href="\/#about">About<\/a><a href="\/#services">Services<\/a><a href="\/#projects">Projects<\/a>/, 'careers uses the corporate menu');
 const hub = read('frontend/student-hub.html');
 // V19.3: each course in the admissions catalogue has its own "Apply now" button (requested); other wordings stay retired.
 assert.doesNotMatch(hub, />(Start an application|Register for training)</, 'one name for applying');
 assert.match(hub, /<nav class="hub-jump" aria-label="Jump to a section">/);
 const nf = read('frontend/404.html');
 assert.match(nf, /<h1 id="nfTitle">Page not found<\/h1>/);
-assert.match(nf, /href="\/index\.html"><b>AH Consult services<\/b>/);
-assert.match(nf, /href="\/student-hub\.html"><b>AH Student Hub<\/b>/);
+assert.match(nf, /href="\/"><b>AH Consult services<\/b>/);
+assert.match(nf, /href="\/student-hub"><b>AH Student Hub<\/b>/);
 assert.match(read('frontend/payment-success.html'), /<title>Payment status \| AH Student Hub<\/title>/);
 
 // Application portal: no unused second deferral screen; next step right under the status.
@@ -37,7 +37,7 @@ assert.doesNotMatch(apply, /defermentView/);
 assert.match(apply, /return 'Not admitted'/, 'same status words as the Student Portal');
 assert.match(apply, /<p>\$\{esc\(b\[2\]\)\}<\/p><\/div><\/section>\$\{a\?nextAction:''\}/);
 assert.match(apply, /Open your Student Portal\?/);
-assert.match(applyHtml, /<a class="hbrand" href="student-hub\.html"/);
+assert.match(applyHtml, /<a class="hbrand" href="\/student-hub"/);
 assert.match(applyHtml, /Need help\? Contact us/);
 
 // Student portal: names match headings, one Results page, a working History page.

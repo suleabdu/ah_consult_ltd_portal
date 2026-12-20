@@ -96,7 +96,7 @@
       pkgs.map(function (p) { return '<option value="p:' + esc(p.code) + '">' + esc(p.name) + " (Full Package)</option>"; }).join("") + "</select></label>" +
       '<label>Course details document<input class="in" type="file" id="cdeFile" accept=".docx,.txt,.md,.pdf,application/pdf,text/plain,text/markdown,application/vnd.openxmlformats-officedocument.wordprocessingml.document" disabled></label></div>' +
       '<p class="sub" id="cdeState" role="status"></p><div id="cdeForm"></div></div>' +
-      '<div class="panel cde" id="htaEditor"><h3>How to apply page</h3><p class="sub">The public guide at <a href="how-to-apply.html" target="_blank" rel="noopener">How to apply</a>. It always lists every published course and category automatically.</p><div id="htaForm"><p class="sub">Loading…</p></div></div>';
+      '<div class="panel cde" id="htaEditor"><h3>How to apply page</h3><p class="sub">The public guide at <a href="/how-to-apply" target="_blank" rel="noopener">How to apply</a>. It always lists every published course and category automatically.</p><div id="htaForm"><p class="sub">Loading…</p></div></div>';
     var sel = host.querySelector("#cdeCourse"), file = host.querySelector("#cdeFile"), state = host.querySelector("#cdeState"), form = host.querySelector("#cdeForm");
     var current = null, pendingDoc = null;
     function item() { var v = sel.value; if (!v) return null; var code = v.slice(2); return v[0] === "p" ? { pkg: true, row: pkgs.filter(function (p) { return p.code === code; })[0] } : { pkg: false, row: courses.filter(function (c) { return c.code === code; })[0] }; }
@@ -108,7 +108,7 @@
         '<p class="sub">Write one point per line; lines starting with "-" show as a list. The fee itself and the step-by-step application guide are shown automatically if you leave them blank.</p>' +
         (it.row.details_document_path ? '<label class="chk"><input type="checkbox" id="cdeKeep" checked> Keep the current document: ' + esc(it.row.details_document_name || "Course document") + "</label>" : "") +
         (same.length ? '<label class="chk"><input type="checkbox" id="cdeAll"> Also use these details for the other levels of ' + esc(it.row.name) + " (" + same.map(function (c) { return esc(c.category); }).join(", ") + ")</label>" : "") +
-        '<div class="row"><button class="btn" type="button" id="cdeSave">Publish course details</button><a class="btn g" href="student-hub.html?course=' + encodeURIComponent(it.row.code) + '#register" target="_blank" rel="noopener">Preview on Student Hub</a></div>';
+        '<div class="row"><button class="btn" type="button" id="cdeSave">Publish course details</button><a class="btn g" href="/student-hub?course=' + encodeURIComponent(it.row.code) + '#register" target="_blank" rel="noopener">Preview on Student Hub</a></div>';
       form.querySelector("#cdeSave").onclick = save;
     }
     sel.onchange = function () {

@@ -1,9 +1,9 @@
 (async function () {
  const {esc,dt,toast,modal}=PC,root=document.getElementById('root');
- let ctx; try {ctx=await PC.boot({role:'staff',loginUrl:'staff-login.html'});} catch(e){root.textContent=e.message;return;} if(!ctx)return;
+ let ctx; try {ctx=await PC.boot({role:'staff',loginUrl:'/staff-login'});} catch(e){root.textContent=e.message;return;} if(!ctx)return;
  const {sb,user}=ctx;
  const assurance=await sb.auth.mfa.getAuthenticatorAssuranceLevel();
- if(assurance.error||(assurance.data?.nextLevel==='aal2'&&assurance.data?.currentLevel!=='aal2')){location.replace('staff-login.html');return;}
+ if(assurance.error||(assurance.data?.nextLevel==='aal2'&&assurance.data?.currentLevel!=='aal2')){location.replace('/staff-login');return;}
  const [staffResult,recruitmentPermission,recruitmentWrite,activityWrite,teamRead,teamWrite,rolesRead,rolesWrite,auditRead,healthRead,inviteWrite]=await Promise.all([
   sb.from('staff').select('full_name,status,role').eq('id',user.id).maybeSingle(),
   sb.rpc('can_read',{m:'recruitment'}),
@@ -149,5 +149,5 @@
  try{await load()}catch(e){root.innerHTML='<div class="gate">Could not load HR workspace: '+esc(e.message)+'</div>';return;}
  ui=PC.shell({cap:'HR workspace',who:staff.full_name,footer:'HR Workspace',calendar:{sb,role:'staff'},nav,start:'home',render:id=>views[id](),wire,signOut:ctx.signOut});
  if (PC.autoRefresh) PC.autoRefresh({name:'hr',ui,load,every:180000,skip:['calendar'],snapshot:()=>[vacancies,questions,applications,activities,team,permissions,roleRows,deletionRequests,assignableRoles.map(r=>r.code)]});
- if(superAdmin){const header=root.querySelector('.top'),adminLink=document.createElement('a');adminLink.className='btn g';adminLink.href='admin-dashboard.html';adminLink.textContent='Admin workspace';header.insertBefore(adminLink,header.querySelector('#so'));}
+ if(superAdmin){const header=root.querySelector('.top'),adminLink=document.createElement('a');adminLink.className='btn g';adminLink.href='/admin-dashboard';adminLink.textContent='Admin workspace';header.insertBefore(adminLink,header.querySelector('#so'));}
 })();

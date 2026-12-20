@@ -44,16 +44,16 @@ const $ = (d, s) => d.querySelector(s), $$ = (d, s) => [...d.querySelectorAll(s)
   ok('original logo present (data-slot=logo, theme-controllable)', !!$(d, 'header img[data-slot=logo][src$="assets/brand/ah-logo.png"]'));
   ok('no student names, marks or grades on the public page', !/Abbass|Bajama|Grade:|\/100|Examination Record/i.test(html));
   const hrefs = $$(d, 'a[href]').map((a) => a.getAttribute('href'));
-  for (const h of ['#register', 'apply.html#signin', 'how-to-apply.html', 'staff-login.html']) ok('link to ' + h + ' present', hrefs.includes(h));
-  ok('all local page links exist on disk', hrefs.filter((h) => /\.html(\?|$)/.test(h)).every((h) => existsSync(new URL(h.split('?')[0], ROOT))));
+  for (const h of ['#register', '/apply#signin', '/how-to-apply', '/staff-login']) ok('link to ' + h + ' present', hrefs.includes(h));
+  ok('all local page links exist on disk', hrefs.filter((h) => /^\/[a-z0-9-]*(?:[?#]|$)/.test(h)).every((h) => existsSync(new URL((h.split(/[?#]/)[0].slice(1) || 'index') + '.html', ROOT))));
   ok('all in-page anchors resolve', hrefs.filter((h) => h.startsWith('#') && h.length > 1).every((h) => d.getElementById(h.slice(1))));
   ok('skip link target exists', !!d.getElementById('main'));
   ok('Student Hub landing page owns academic catalogue', !!$(d,'#training #programs-list'));
   ok('Student Hub training image remains theme-manageable', !!$(d, 'img[data-slot=training]'));
   ok('student contact details preserved', hrefs.includes('mailto:ahconsultltd02@gmail.com') && hrefs.some((h)=>h.startsWith('https://wa.me/')));
-  ok('student hub has a clear return path to corporate services', hrefs.includes('index.html'));
-  ok('portal access has application, student login and How to apply entry points', ['#register', 'apply.html#signin', 'how-to-apply.html'].every(h => $$(d, '#portal-access a[href]').some(a => a.getAttribute('href') === h)));
-  ok('staff login is only in the header (V19.3)', $$(d, 'a[href="staff-login.html"]').length > 0 && $$(d, 'a[href="staff-login.html"]').every(a => a.closest('header')));
+  ok('student hub has a clear return path to corporate services', hrefs.includes('/'));
+  ok('portal access has application, student login and How to apply entry points', ['#register', '/apply#signin', '/how-to-apply'].every(h => $$(d, '#portal-access a[href]').some(a => a.getAttribute('href') === h)));
+  ok('staff login is only in the header (V19.3)', $$(d, 'a[href="/staff-login"]').length > 0 && $$(d, 'a[href="/staff-login"]').every(a => a.closest('header')));
   ok('every form control has a label', $$(d, '#consultForm input, #consultForm select, #consultForm textarea').every((c) => d.querySelector('label[for="' + c.id + '"]')));
   ok('mobile menu button is labelled and wired', $(d, '#menuBtn').getAttribute('aria-controls') === 'siteMenu' && $(d, '#menuBtn').getAttribute('aria-expanded') === 'false');
   ok('social + SEO metadata present', ['og:title', 'og:image', 'og:description'].every((p) => $(d, `meta[property="${p}"]`)) && !!$(d, 'meta[name=description]') && !!$(d, 'meta[name="twitter:card"]') && !!$(d, 'link[rel=icon]'));
@@ -68,10 +68,10 @@ const $ = (d, s) => d.querySelector(s), $$ = (d, s) => [...d.querySelectorAll(s)
  const d = new JSDOM(corporateHtml).window.document;
  const corporateHrefs = $$(d, 'a[href]').map(a=>a.getAttribute('href'));
  ok('corporate homepage has only one h1', $$(d, 'h1').length === 1);
- ok('corporate homepage offers professional and learning paths immediately', $$(d,'.corporate-hero .journey-choice').length === 1 && !!$(d,'.corporate-hero .hero-media .hero-hub-card[href="student-hub.html"]') && corporateHrefs.includes('student-hub.html') && corporateHrefs.includes('#services'));
- ok('corporate homepage contains no direct apply or login links', !corporateHrefs.some(h=>/^(apply|student-login|staff-login)\.html/.test(h)));
+ ok('corporate homepage offers professional and learning paths immediately', $$(d,'.corporate-hero .journey-choice').length === 1 && !!$(d,'.corporate-hero .hero-media .hero-hub-card[href="/student-hub"]') && corporateHrefs.includes('/student-hub') && corporateHrefs.includes('#services'));
+ ok('corporate homepage contains no direct apply or login links', !corporateHrefs.some(h=>/^\/(apply|student-login|staff-login)(?:[?#]|$)/.test(h)));
  ok('corporate homepage retains professional-service enquiry', !!$(d,'#consultForm'));
- ok('corporate homepage retains four focused service pages', $$(d,'.corp-card a[href^=services-]').length === 4);
+ ok('corporate homepage retains four focused service pages', $$(d,'.corp-card a[href^="/services-"]').length === 4);
 }
 
 /* ---------- Learning Impact ---------- */
@@ -79,7 +79,7 @@ const $ = (d, s) => d.querySelector(s), $$ = (d, s) => [...d.querySelectorAll(s)
   const { d, calls } = boot({ 'rpc/recruitment_featured_vacancies': { body: [{ id: '11111111-1111-4111-8111-111111111111',title:'Architect',location:'Bauchi' }] } });
   await tick();
   const notice = $(d, '#hiring-notice');
-  ok('hiring notice: opens for current vacancies and links to the position', notice && !notice.hidden && $(notice, 'a[href="careers.html?job=11111111-1111-4111-8111-111111111111"]') && $(notice,'.hiring-notice-heading').textContent==='Architect');
+  ok('hiring notice: opens for current vacancies and links to the position', notice && !notice.hidden && $(notice, 'a[href="/careers?job=11111111-1111-4111-8111-111111111111"]') && $(notice,'.hiring-notice-heading').textContent==='Architect');
   ok('hiring notice: checks public availability by POST', calls.some(c => c.url.endsWith('/rpc/recruitment_featured_vacancies') && c.method === 'POST'));
   $(notice, '.hiring-notice-close').click();
   ok('hiring notice: can be dismissed', notice.hidden);
@@ -128,7 +128,7 @@ const $ = (d, s) => d.querySelector(s), $$ = (d, s) => [...d.querySelectorAll(s)
   ok('programmes: built from approved database catalogue only', rows.map((r) => r.querySelector('h3').textContent).join('|') === 'AutoCAD|Lumion/Animation|Revit');
   ok('programmes: levels sorted Beginner < Intermediate < Professional', $$(rows[0], '.chip').map((c) => c.textContent).join('|') === 'Beginner|Intermediate|Professional');
   const u = new URL($$(rows[0], '.chip')[1].getAttribute('href'), 'https://x.test/');
-  ok('programmes: deep link carries course + level', u.pathname === '/apply.html' && u.searchParams.get('course') === 'AutoCAD' && u.searchParams.get('category') === 'Intermediate');
+  ok('programmes: deep link carries course + level', u.pathname === '/apply' && u.searchParams.get('course') === 'AutoCAD' && u.searchParams.get('category') === 'Intermediate');
   const l = new URL($$(rows[1], '.chip')[0].getAttribute('href'), 'https://x.test/');
   ok('programmes: slash in names is URL-encoded safely', l.searchParams.get('course') === 'Lumion/Animation');
 }
