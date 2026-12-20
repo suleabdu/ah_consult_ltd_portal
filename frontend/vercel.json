@@ -21,19 +21,19 @@
     },
     {
       "source": "/services/architecture",
-      "destination": "/services-architecture.html"
+      "destination": "/services-architecture"
     },
     {
       "source": "/services/construction",
-      "destination": "/services-construction.html"
+      "destination": "/services-construction"
     },
     {
       "source": "/services/interior-design",
-      "destination": "/services-interior.html"
+      "destination": "/services-interior"
     },
     {
       "source": "/services/consultancy",
-      "destination": "/services-consultancy.html"
+      "destination": "/services-consultancy"
     },
     {
       "source": "/services-consultancy",
