@@ -59,3 +59,81 @@ footer.site-footer, body.ahds footer.site-footer { padding: clamp(36px, 5vw, 64p
 .site-footer .foot-contact { grid-column: 1 / -1; padding-top: 4px; }
 .site-footer .foot-contact ul { display: flex; flex-wrap: wrap; gap: 4px 22px; }
 .site-footer .foot-contact li { padding: 0; overflow-wrap: anywhere; }
+
+/* ======================================================================================
+   V19.4 company pages (home and services), matching the Student Hub: facts, numbered steps,
+   included-items cards and links to the other services. Phone first.
+   ====================================================================================== */
+.pr-facts { list-style: none; margin: 22px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; max-width: 560px; }
+.pr-facts li { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--c-line, #dcdcd8); border-radius: 10px; background: #fff; }
+.pr-facts b { font-size: .9375rem; color: var(--c-char, #252525); }
+.pr-facts span { font-size: .8125rem; line-height: 1.4; color: var(--c-mute, #5b5b5b); }
+
+.pr-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; counter-reset: pr; }
+.pr-steps li { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 18px 18px 18px 60px; border: 1px solid var(--c-line, #dcdcd8); border-radius: 12px; background: #fff; counter-increment: pr; }
+.pr-steps li::before { content: counter(pr); position: absolute; left: 18px; top: 16px; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--c-orange, #C95E20); color: #fff; font-weight: 700; font-size: .9375rem; }
+.pr-steps b { font-size: 1rem; color: var(--c-char, #252525); }
+.pr-steps span { font-size: .875rem; line-height: 1.5; color: var(--c-mute, #5b5b5b); }
+.pr-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; margin-top: 22px; }
+
+.pr-scope { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.pr-scope li { display: flex; align-items: flex-start; gap: 12px; padding: 18px; border: 1px solid var(--c-line, #dcdcd8); border-radius: 12px; background: #fff; }
+.pr-scope li::before { content: ""; flex: none; width: 10px; height: 10px; margin-top: 7px; border-radius: 2px; background: var(--c-orange, #C95E20); }
+.pr-scope b { font-size: 1rem; line-height: 1.45; color: var(--c-char, #252525); }
+
+.pr-others { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.pr-other { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding: 18px; border: 1px solid var(--c-line, #dcdcd8); border-radius: 12px; background: #fff; text-decoration: none; color: inherit; transition: border-color .2s; }
+.pr-other:hover, .pr-other:focus-visible { border-color: var(--c-orange, #C95E20); }
+.pr-other b { font-size: 1.0625rem; color: var(--c-char, #252525); }
+.pr-other span:not(.pr-other-go) { grid-column: 1; font-size: .875rem; line-height: 1.5; color: var(--c-mute, #5b5b5b); }
+.pr-other-go { grid-column: 2; grid-row: 1 / span 2; align-self: center; font-size: 1.375rem; color: var(--c-orange-ink, #99420e); }
+
+/* Home: welcome, service cards, Student Hub band */
+.corporate-page .corporate-hero { padding-block: clamp(28px, 5vw, 72px) clamp(40px, 6vw, 88px) !important; }
+.corporate-page .corporate-hero h1 { max-width: 14ch; }
+.corporate-page .journey-choices { margin-top: 18px; }
+.corporate-page .journey-choice, .corporate-page .hiring-hero-card { border-radius: 12px; }
+.corporate-page .hero-media img { border-radius: 14px; }
+.corporate-page .hero-hub-card { border-radius: 14px; }
+.corporate-page .hero-hub-card strong { font-size: clamp(1.9rem, 1.2rem + 2.6vw, 3rem) !important; }
+.corp-services { gap: 12px !important; background: none !important; border: 0 !important; }
+.corp-card { min-height: 0 !important; gap: 10px !important; border: 1px solid var(--c-line, #dcdcd8); border-radius: 12px; overflow: hidden; }
+.corp-card .num { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--c-soft, #F6F5F3); letter-spacing: 0 !important; font-size: .8125rem !important; }
+.corp-card h3 { font-size: 1.125rem !important; }
+.corp-card p { font-size: .9375rem !important; }
+.corp-card .theme-card-img { margin: -22px -22px 6px !important; width: calc(100% + 44px) !important; }
+.hub-teaser h2 { font-size: clamp(1.9rem, 1.2rem + 2.6vw, 3rem) !important; }
+.hub-teaser-mark { border-radius: 14px; max-width: 280px; justify-self: end; width: 100%; }
+
+/* Services pages */
+.service-page .crumbs { padding-block: 14px 0; font-size: .8125rem; }
+.service-page .service-hero { padding-top: 18px !important; }
+.service-page .detail-grid h1 { font-size: clamp(1.95rem, 1.25rem + 2.8vw, 3.1rem) !important; }
+.service-page .service-art { border-radius: 14px; min-height: 340px; }
+.service-page .service-action h2 { font-size: clamp(1.6rem, 1.2rem + 1.8vw, 2.3rem) !important; }
+
+@media (max-width: 980px) {
+  .pr-steps, .pr-scope, .pr-others { grid-template-columns: 1fr; gap: 10px; }
+}
+@media (max-width: 720px) {
+  .corporate-page .hero-grid { grid-template-columns: 1fr; }
+  .corporate-page .hero-media img { aspect-ratio: 4 / 3; max-height: 300px; width: 100%; }
+  .corporate-page .hero-hub-card { gap: 6px; padding: 18px; }
+  .corporate-page .hero-hub-card > span:nth-of-type(2) { font-size: .9375rem !important; }
+  .corporate-page .hero-hub-card .journey-action { min-height: 44px; margin-top: 6px; }
+  .corp-card { padding: 18px !important; }
+  .corp-card .theme-card-img { margin: -18px -18px 6px !important; width: calc(100% + 36px) !important; height: 150px !important; }
+  .pr-steps li { padding: 14px 14px 14px 56px; } .pr-steps li::before { left: 14px; top: 14px; }
+  .pr-scope li, .pr-other { padding: 14px 16px; }
+  .service-page .service-art { min-height: 200px; }
+  .service-page .cta-row .btn, .corporate-page .pr-foot .btn { flex: 1 1 100%; justify-content: center; text-align: center; }
+}
+/* Home service cards on phones: number beside the title, so four services fit in about one screen. */
+@media (max-width: 720px) {
+  .corp-card { display: grid !important; grid-template-columns: 34px 1fr; column-gap: 12px; row-gap: 4px !important; }
+  .corp-card > * { grid-column: 2; }
+  .corp-card .num { grid-column: 1; grid-row: 1 / span 3; align-self: start; }
+  .corp-card .theme-card-img { grid-column: 1 / -1; grid-row: auto; }
+  .corp-card h3 { margin: 4px 0 0; }
+  .corp-card .link-arrow { padding-top: 6px; }
+}
