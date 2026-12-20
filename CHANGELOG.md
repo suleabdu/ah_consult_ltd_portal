@@ -1,3 +1,20 @@
+## V20.1 — Attendance register and course materials library (21 December 2026)
+
+- **Attendance register (migration 092).** Tutors open **Attendance → Take a register** for any lecture that has taken place and mark each admitted student Present, Late, Absent or Excused, with an optional note (for example the reason for an absence).
+  - One tap per student, "Mark everyone not yet marked as present", and a save bar that stays in view on phones; only changed marks are sent.
+  - Registers open on the lecture date, list only students admitted to that course and intake, and every save is written to the activity log.
+  - Attendance % = (present + late) ÷ marked lectures that were not excused.
+- **Students see their attendance** on a new **Attendance** page in the Student Portal: percentage per course, counts, and their recent lectures with each mark.
+- **Course summary and export.** Tutors (Attendance → Course summary) and staff (Admin dashboard → Teaching → **Attendance**: administrators, academic, registrar, operations and viewer roles) see each student's percentage for a course and intake, with students below 75% counted, and can export it to Excel (CSV, with formula-like cells made safe).
+- **Course materials library.** Tutors publish notes, slides and files (up to 10 MB: PDF, Word, PowerPoint, Excel, images, CAD, ZIP) for a course, for all intakes or one intake, on a new **Course materials** page; administrators and academic staff can do the same for any course from the Admin dashboard.
+  - Students admitted to the course open them from **Course materials** in the Student Portal, grouped by course, through links that last 10 minutes.
+  - Files stay in the existing private `materials` bucket. The existing file-access check now also covers the library, so students of other courses or intakes, applicants and other tutors cannot open them.
+  - The publisher (or administrators and academic staff) can remove a material; the file is removed too.
+- **Page cache refreshed** (`sw.js` version `ah-pages-v7`) so returning users get the new menus on their first visit.
+- **Student Portal menu:** "Lectures and materials" is now **Lectures**, next to the new **Course materials** and **Attendance** pages.
+- **Dark theme and phones:** all new screens were checked at 375px and at laptop width in light and dark themes, with no sideways scrolling.
+- **Tests:** `tests/sql/v20_1_attendance_materials_regression.sql` (38 checks: who can open and mark registers, future lectures, enrolment, intakes, file access, reports and grants) and `tests/unit/v20_1_attendance_materials.test.mjs`. The SQL test database stand-in now has `auth.users.last_sign_in_at` and `auth.mfa_factors`, and the reviewed public `public_pages` table (How to apply) is on the security-posture allow-list, so the full SQL suite runs again.
+
 ## V20.0 — Allowed website for server functions, staff two-factor overview, next-upgrades plan (20 December 2026)
 
 - **Upgrade plan.** [`docs/UPGRADE_PLAN_V20.md`](docs/UPGRADE_PLAN_V20.md) sets out the next big upgrades after a full review: V20.0 security, V20.1 attendance register and course materials, V20.2 end-to-end tests and dashboard split, V20.3 failure alerts and uptime checks, V20.4 self-service data export, plus the owner actions code cannot do.

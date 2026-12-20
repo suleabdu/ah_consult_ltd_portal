@@ -146,3 +146,18 @@ html[data-ah-app][data-ah-theme="dark"] .mxr-card{background:var(--dk-surface)!i
 html[data-ah-app][data-ah-theme="dark"] .mxr-score b small{color:var(--dk-muted)}
 html[data-ah-app][data-ah-theme="dark"] .mxr-score>span:not(.pill){color:var(--dk-text)}
 html[data-ah-app][data-ah-theme="dark"] .slip-host .ex-slip-tools .btn:not([data-slip-print]){background:var(--dk-raised)!important;border-color:var(--dk-line)!important;color:var(--dk-text)!important}
+/* V20.1 attendance and course materials */
+html[data-ah-app][data-ah-theme="dark"] .alm-card,html[data-ah-app][data-ah-theme="dark"] .alm-save{background:var(--dk-surface)!important;border-color:var(--dk-line)!important;color:var(--dk-text)}
+html[data-ah-app][data-ah-theme="dark"] .alm-meta{color:var(--dk-muted)}
+html[data-ah-app][data-ah-theme="dark"] .alm-tabs button,html[data-ah-app][data-ah-theme="dark"] .alm-seg button{background:var(--dk-raised);border-color:var(--dk-line);color:var(--dk-text)}
+html[data-ah-app][data-ah-theme="dark"] .alm-tabs button[aria-selected="true"]{background:#2f6f9f;border-color:#2f6f9f;color:#fff}
+html[data-ah-app][data-ah-theme="dark"] .alm-seg button[aria-pressed="true"][data-v="present"]{background:#1f7a4d;border-color:#2e9e66;color:#fff}
+html[data-ah-app][data-ah-theme="dark"] .alm-seg button[aria-pressed="true"][data-v="late"]{background:#9a6417;border-color:#c98a2b;color:#fff}
+html[data-ah-app][data-ah-theme="dark"] .alm-seg button[aria-pressed="true"][data-v="absent"]{background:#a3261c;border-color:#d0463b;color:#fff}
+html[data-ah-app][data-ah-theme="dark"] .alm-seg button[aria-pressed="true"][data-v="excused"]{background:#4b5563;border-color:#6b7280;color:#fff}
+html[data-ah-app][data-ah-theme="dark"] .alm-bar{background:var(--dk-raised)}
+html[data-ah-app][data-ah-theme="dark"] .alm-save{box-shadow:0 -4px 14px rgba(0,0,0,.4)}
+html[data-ah-app][data-ah-theme="dark"] .alm-chip{background:var(--dk-raised);color:var(--dk-text)}
+html[data-ah-app][data-ah-theme="dark"] .alm-chip.present{background:#163b2a;color:#7fd8a8}
+html[data-ah-app][data-ah-theme="dark"] .alm-chip.late{background:#3d2e12;color:#f2c46d}
+html[data-ah-app][data-ah-theme="dark"] .alm-chip.absent{background:#43201d;color:#f59a91}

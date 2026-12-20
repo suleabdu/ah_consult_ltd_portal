@@ -27,7 +27,11 @@ This plan follows a full review of the repository, the live site
 3. An administrator can reset a lost authenticator for a staff member (recorded in the audit log).
 4. Still to do: move the recruitment AI key onto the shared AI settings; upgrade `supabase-js`.
 
-### V20.1 Learning: attendance register and course materials
+### V20.1 Learning: attendance register and course materials (done)
+Built as described below, with an Excused mark as well (not counted against the student). Migration 092;
+screens in `frontend/js/attendance-materials.js`. Still an owner decision: whether attendance should count
+towards exam eligibility.
+
 1. **Attendance:** tutors open a lecture and tick present, late or absent for each student;
    students see their attendance percentage per course; admins see a course report and can
    export it. Attendance can be required for exam eligibility later (owner decision).

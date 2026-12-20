@@ -43,7 +43,7 @@ assert.match(applyHtml, /Need help\? Contact us/);
 // Student portal: names match headings, one Results page, a working History page.
 const portal = read('frontend/js/pages/portal.js');
 assert.match(portal, /\['courses', 'My courses', ''\]/); assert.match(portal, /<h1>My courses<\/h1>/);
-assert.match(portal, /\['lectures', 'Lectures and materials', ''\]/); assert.match(portal, /<h1>Lectures and materials<\/h1>/);
+assert.match(portal, /\['lectures', 'Lectures', ''\], \['materials', 'Course materials', ''\]/); assert.match(portal, /<h1>Lectures<\/h1>/); // V20.1: course materials have their own page
 assert.match(portal, /\['tutors', 'My tutors', ''\]/); assert.match(portal, /<h1>My tutors<\/h1>/);
 assert.match(portal, /\['defer','Defer a course',''\]/); assert.match(portal, /<h1>Defer a course<\/h1>/);
 assert.match(portal, /\['timeline','History',''\]/); assert.match(portal, /V\.timeline = \(\) =>/, 'History has a page');

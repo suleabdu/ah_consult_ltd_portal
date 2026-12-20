@@ -18,4 +18,5 @@ echo "designer  document_designer_posture.sql"; psql -f tests/sql/document_desig
 echo "native   native_document_studio_posture.sql"; psql -f tests/sql/native_document_studio_posture.sql
 echo "exams    exam_portal_regression.sql"; psql -At -f tests/sql/exam_portal_regression.sql | grep -E "^(PASS|FAIL)"
 echo "v19.2    v19_2_course_exams_calendar_regression.sql"; psql -At -f tests/sql/v19_2_course_exams_calendar_regression.sql | grep -E "^(PASS|FAIL)"
+echo "v20.1    v20_1_attendance_materials_regression.sql"; psql -At -f tests/sql/v20_1_attendance_materials_regression.sql | grep -E "^(PASS|FAIL)"
 echo "ALL SQL TESTS PASSED"
