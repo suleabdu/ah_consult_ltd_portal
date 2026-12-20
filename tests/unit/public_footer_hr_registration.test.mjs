@@ -71,8 +71,8 @@ let response=await reg(request());assert.equal(response.status,200);assert.equal
 allowed=false;response=await reg(request());assert.equal(response.status,403);assert.equal(created,1,'wrong role code cannot create an account');
 
 const settings=await compile('supabase/functions/admin-settings/index.ts',
- ['admin','json','safe','userFrom','encryptText','sha256Hex','loadProvider','testProvider'],
- [()=>db,json,fn=>fn,async()=>({id:'admin'}),async()=>'',async()=> 'hash',async()=>null,async()=>({})]);
+ ['admin','json','safe','userFrom','encryptText','sha256Hex','loadProvider','testProvider','sessionAal'],
+ [()=>db,json,fn=>fn,async()=>({id:'admin'}),async()=>'',async()=> 'hash',async()=>null,async()=>({}),()=>'aal1']);
 const codeRequest=()=>new Request('https://example.test',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'code_create',label:'HR',allowedRoles:['hr'],custom:'HR-CODE-123'})});
 response=await settings(codeRequest());assert.equal(response.status,200);assert.deepEqual(codeRow.allowed_roles,['hr']);
 actorRole='hr';codeRow=null;response=await settings(codeRequest());assert.equal(response.status,403);assert.equal(codeRow,null,'HR cannot create access codes without administrator authority');

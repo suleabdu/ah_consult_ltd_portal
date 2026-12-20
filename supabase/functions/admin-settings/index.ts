@@ -1,5 +1,5 @@
-// Administrator-only: payment methods (secrets encrypted), staff access codes.
-import { admin, json, safe, userFrom } from "../_shared/lib.ts";
+// Administrator-only: payment methods (secrets encrypted), staff access codes, staff authenticator reset.
+import { admin, json, safe, userFrom, sessionAal } from "../_shared/lib.ts";
 import { encryptText, sha256Hex } from "../_shared/crypto.ts";
 import { loadProvider, testProvider } from "../_shared/pay.ts";
 const CONFIG_KEYS: Record<string, string[]> = { manual: ["bank_name", "account_name", "account_number"], monnify: ["contract_code", "base_url"], upperlink: ["merchant_id", "init_url", "verify_url", "verify_method", "auth_style", "auth_header", "redirect_url"] };
@@ -52,5 +52,25 @@ Deno.serve(safe(async (req) => {
   }
   if (b.action === "code_toggle") { await db.from("access_codes").update({ active: !!b.active }).eq("id", b.id); await audit("access_code_toggle", String(b.id), b.active ? "enabled" : "disabled"); return json({ ok: true }); }
   if (b.action === "code_delete") { await db.from("access_codes").delete().eq("id", b.id); await audit("access_code_deleted", String(b.id)); return json({ ok: true }); }
+  // Lost authenticator: remove a staff member's authenticator so they set up a new one at their next
+  // sign-in. Sensitive, so the administrator's own session must have passed the authenticator code.
+  if (b.action === "mfa_reset") {
+    if (sessionAal(req) !== "aal2") return json({ error: "Sign in with your own authenticator code before resetting someone else's." }, 403);
+    const id = String(b.staff_id ?? "");
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) return json({ error: "Choose a staff member." }, 422);
+    if (id === me.id) return json({ error: "You cannot reset your own authenticator here. Ask another administrator." }, 422);
+    const { data: target } = await db.from("staff").select("id,full_name").eq("id", id).maybeSingle();
+    if (!target) return json({ error: "Staff member not found." }, 404);
+    const listed = await db.auth.admin.mfa.listFactors({ userId: id });
+    if (listed.error) return json({ error: "The authenticator list could not be loaded. Please try again." }, 503);
+    let removed = 0;
+    for (const factor of listed.data?.factors ?? []) {
+      const r = await db.auth.admin.mfa.deleteFactor({ userId: id, id: factor.id });
+      if (r.error) return json({ error: "The authenticator could not be removed. Please try again." }, 503);
+      removed++;
+    }
+    await audit("staff_two_factor_reset", id, `${target.full_name}: ${removed} authenticator(s) removed`);
+    return json({ ok: true, removed });
+  }
   return json({ error: "Unknown request." }, 400);
 }));

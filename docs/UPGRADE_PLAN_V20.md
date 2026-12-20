@@ -1,0 +1,61 @@
+# Next big upgrades: V20 plan (December 2026)
+
+This plan follows a full review of the repository, the live site
+(https://ahconsultportal.vercel.app), the [production master plan](PRODUCTION_MASTER_PLAN.md)
+(about 61% ready for launch), the [December assessment](ASSESSMENT_2026_12.md) and the
+[UX assessment](UX_ASSESSMENT_2026_12.md).
+
+## Where the system stands
+
+| Area | State |
+| --- | --- |
+| Public site and Student Hub | Redesigned (V19.4); clean addresses; phone-first; fast page cache. |
+| Admissions, payments, results, documents, Exam Portal | Built and in use (Phase 0, 95%). |
+| Usability | Phase 1 and 1b done (95%). |
+| Security | 65%. Row-level security everywhere, strict script policy, webhook checks, rate limits. Staff two-factor sign-in is offered and optional (owner decision). Allowed website for server functions set to `https://ahconsultportal.vercel.app` (V20.0). |
+| Learning delivery | Courses, lectures, assignments, exams and results exist. There is **no attendance register** and **no course materials library**: tutors cannot record who attended, and students cannot download notes or slides from their portal. |
+| Code health | `admin-dashboard.js` is about 210 KB in one file. |
+| Testing | 59 unit test files, SQL suites, one browser smoke test; no end-to-end journeys or visual baselines. |
+| Operations | Health page and audit trail; no alerts when payments, workers or functions fail. |
+
+## The upgrades, in order
+
+### V20.0 Security (done)
+1. `ALLOWED_ORIGINS` set to the live site.
+2. Two-factor sign-in for staff **stays optional** (owner decision, 20 December 2026). A panel shows
+   administrators which staff have set up an authenticator app.
+3. An administrator can reset a lost authenticator for a staff member (recorded in the audit log).
+4. Still to do: move the recruitment AI key onto the shared AI settings; upgrade `supabase-js`.
+
+### V20.1 Learning: attendance register and course materials
+1. **Attendance:** tutors open a lecture and tick present, late or absent for each student;
+   students see their attendance percentage per course; admins see a course report and can
+   export it. Attendance can be required for exam eligibility later (owner decision).
+2. **Course materials:** tutors upload notes, slides and files per course and level; only
+   students admitted to that course can download them, from a new **Materials** page in the
+   Student Portal.
+
+### V20.2 Quality: tests that protect the next changes
+1. Playwright journeys on synthetic data: apply and pay, approve, student sign-in, tutor
+   marking and attendance, exam sitting, document verification.
+2. Visual baselines at phone, tablet and laptop widths, in light and dark themes; axe
+   accessibility checks in CI.
+3. Split `admin-dashboard.js` into modules, one area at a time, under those tests.
+
+### V20.3 Operations: know when something fails
+1. Alerts to the super admin (email or WhatsApp) for failed payments, stuck outbox workers
+   and repeated function errors.
+2. Uptime checks for the public site, Exam Portal and payment webhook.
+3. A recorded backup-and-restore drill.
+
+### V20.4 Privacy: self-service records
+1. Students and applicants download a copy of their own data after re-entering their password.
+2. Retention rules applied automatically once the owner approves the schedule.
+
+## Owner actions (code cannot do these)
+- A separate staging Supabase project and Vercel preview with synthetic data.
+- Payment provider sandbox details; a verified email sender (SMTP).
+- Approve an AI provider before AI Suggest is switched on.
+- Real project photos, a "what you receive" list per service, and fees, duration and start
+  dates for every course.
+- Revoke and rotate the credentials listed in `SECURITY.md`.

@@ -9,6 +9,17 @@ export async function userFrom(req: Request) {
   const c = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } } });
   const { data } = await c.auth.getUser(); return data.user;
 }
+// Reads the "aal" claim of the caller's token (already verified by userFrom()): "aal2" means the
+// session passed an authenticator code. Used for sensitive actions such as resetting another
+// staff member's authenticator (admin-settings "mfa_reset").
+export function sessionAal(req: Request): string {
+  try {
+    const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+    const part = token.split(".")[1] ?? "";
+    const payload = JSON.parse(atob(part.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(part.length / 4) * 4, "=")));
+    return String(payload?.aal ?? "");
+  } catch { return ""; }
+}
 // Request-aware CORS. Works the same on a developer machine and on the live site, with no code change:
 //  - ALLOWED_ORIGINS (comma list) or ALLOWED_ORIGIN is REQUIRED in production. Unset = only localhost/private-network origins are allowed (secure default). "*" must be set explicitly.
 //  - localhost / 127.0.0.1 / private-network origins are always accepted unless ALLOW_LOCALHOST=false.

@@ -1,3 +1,11 @@
+## V20.0 — Allowed website for server functions, staff two-factor overview, next-upgrades plan (20 December 2026)
+
+- **Upgrade plan.** [`docs/UPGRADE_PLAN_V20.md`](docs/UPGRADE_PLAN_V20.md) sets out the next big upgrades after a full review: V20.0 security, V20.1 attendance register and course materials, V20.2 end-to-end tests and dashboard split, V20.3 failure alerts and uptime checks, V20.4 self-service data export, plus the owner actions code cannot do.
+- **Allowed website for the server functions.** The `ALLOWED_ORIGINS` secret is set to `https://ahconsultportal.vercel.app`, so browsers on other websites cannot call the Edge Functions (localhost stays allowed for local testing).
+- **Two-factor sign-in for staff stays optional** (owner decision). Staff are offered an authenticator app at sign-in and can skip it, as before.
+  - New panel in Admin dashboard → Users & accounts: which staff have set up an authenticator, and since when (migration 091, `staff_two_factor_status()`, administrators only).
+  - **Reset** removes a staff member's lost authenticator so they can set up a new one (admin-settings `mfa_reset`). Administrators only, from a session that passed their own authenticator code, never for themselves; recorded in the audit log.
+
 ## V19.4 — Calmer, clearer public pages: no flicker, redesigned Student Hub, compact footers (20 December 2026)
 
 - **Flicker removed from the public pages.** Three causes were found on the live Student Hub:
