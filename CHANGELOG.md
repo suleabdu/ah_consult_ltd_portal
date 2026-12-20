@@ -1,3 +1,13 @@
+## V19.4 — Calmer, clearer public pages: no flicker, redesigned Student Hub, compact footers (20 December 2026)
+
+- **Flicker removed from the public pages.** Three causes were found on the live Student Hub:
+  - the full-screen "Loading…" card appeared after 0.45 seconds on slower phones and then faded out, so the page flashed on every visit. Public reading pages (home, Student Hub, How to apply, services, careers, recruitment, privacy, terms, 404) now open straight away; sign-in pages and dashboards keep the card;
+  - the header slid away or back after only 6 pixels of scrolling, so finger movement and the bounce at either end of a page made it flicker. It now moves only after a deliberate scroll (56px down to hide, 28px up to show) and ignores the bounce;
+  - the gallery blurred and dimmed seven photographs with filters and animated them every few seconds, which phones repaint on every frame. It now moves with size and transparency only.
+- **Student Hub redesigned (`student-hub.html`, `css/student-hub.css`).** A clear order: welcome with three key facts, "What would you like to do?" (apply, student login, how to apply), courses at a glance, the full course catalogue, how it works in four steps, key dates, gallery, about and contact. On a phone the page is about 40% shorter, the jump row is one scrolling line without duplicates, and buttons are full width.
+- **Compact footer on every public page.** On phones the links sit in three short columns under the logo, about 440 pixels tall instead of more than a full screen (1,057 pixels). The link groups were tidied: AH Consult (About, Services, Projects, Careers), Student Hub (Courses, How to apply, Student login, Exam Portal) and Support (Contact, Verify a document, Privacy, Terms). Website contact details appear as their own row.
+- **Medium type across public pages (`css/public-refresh.css`).** 16px body text, headings of about 30px on phones and up to 48px on computers, and shorter section spacing on phones.
+
 ## V19.3 — Student Hub course catalogue, one-window application, How to apply page and results in the Student Portal (20 December 2026)
 
 - **Published courses show again on the Student Hub (`#training`).** Visitors who are not signed in were refused with "permission denied for function can_read", because the course read rule called a staff-only check. Migration 090 splits it: anyone may read published, active courses; staff still read every course through their permissions.

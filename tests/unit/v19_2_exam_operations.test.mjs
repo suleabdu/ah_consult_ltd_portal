@@ -160,7 +160,14 @@ console.log('v19.2 exam operations: all checks passed');
   const m83 = read('supabase/migrations/083_exam_admin_time_extension.sql');
   assert.match(m83, /Only an administrator can extend exam time/); assert.match(m83, /portal_exam_time_extended/);
   const pages = fsm.readdirSync(new URL('../../frontend/', import.meta.url)).filter(f => f.endsWith('.html'));
-  for (const f of pages) { const h = read('frontend/' + f); assert.ok(h.includes('id="ahLoader"') && h.includes('dashboard-loader.js?v=4') && /dashboard-loader\.css\?v=([5-9]|\d{2,})\b/.test(h), f + ' has the loading screen'); }
+  // V19.4: public reading pages open straight away. Their full-screen loading card appeared after
+  // 0.45 s on slower phones and then faded out, which made the page flash on every visit.
+  const reading = new Set(['index.html', 'student-hub.html', 'how-to-apply.html', 'services-architecture.html', 'services-construction.html', 'services-consultancy.html', 'services-interior.html', 'careers.html', 'recruitment.html', 'privacy.html', 'terms.html', '404.html']);
+  for (const f of pages) {
+    const h = read('frontend/' + f);
+    if (reading.has(f)) { assert.ok(!h.includes('id="ahLoader"'), f + ' opens without the loading screen'); continue; }
+    assert.ok(h.includes('id="ahLoader"') && h.includes('dashboard-loader.js?v=4') && /dashboard-loader\.css\?v=([5-9]|\d{2,})\b/.test(h), f + ' has the loading screen');
+  }
   assert.match(read('frontend/exams.html'), /data-kind="page" data-ready="#exRoot"/);
   for (const f of ['admin-dashboard.html', 'tutor.html', 'portal.html', 'hr-dashboard.html', 'exams.html']) assert.ok(read('frontend/' + f).includes('js/ah-refresh.js'), f + ' loads ah-refresh.js');
   console.log('v19.2 refresh, loader and admin controls: all checks passed');
@@ -327,8 +334,13 @@ console.log('v19.2 exam operations: all checks passed');
   const dir = new URL('../../frontend/', import.meta.url);
   const js = fsn.readFileSync(new URL('js/header-nav.js', dir), 'utf8');
   const css = fsn.readFileSync(new URL('css/header-flow.css', dir), 'utf8');
-  assert.match(js, /if \(dy >= STEP\) apply\(h, true\)/); assert.match(js, /else if \(dy <= -STEP\) apply\(h, false\)/);
-  assert.match(js, /isOpen\(h\)\) return apply\(h, false\)/, 'never hides while a menu is open');
+  // V19.4: the header moves only after a deliberate scroll (56px down hides it, 28px up shows it)
+  // and ignores the bounce past either end of the page, so it no longer flickers on phones.
+  assert.match(js, /var HIDE = 56, SHOW = 28/);
+  assert.match(js, /if \(!hidden && run >= HIDE\) \{ hidden = true; apply\(h, true\); \}/);
+  assert.match(js, /else if \(hidden && run <= -SHOW\) \{ hidden = false; apply\(h, false\); \}/);
+  assert.match(js, /if \(raw < 0 \|\| raw > max \+ 1\) return;/, 'overscroll bounce is ignored');
+  assert.match(js, /isOpen\(h\)\) \{ hidden = false; return apply\(h, false\); \}/, 'never hides while a menu is open');
   assert.match(js, /addEventListener\("focusin"/, 'keyboard focus brings it back');
   assert.match(css, /\.hf-hidden[^{]*\{transform:translateY\(-100%\)\}/);
   assert.match(css, /top:var\(--hf-top,0px\)!important/, 'the dashboard side menu sits under the bar');

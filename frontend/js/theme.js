@@ -102,7 +102,7 @@
       var previous = grid.querySelector("[data-public-contact-details]"); if (previous) previous.remove();
       if (!contacts.emails.length && !contacts.phones.length && !contacts.addresses.length) return;
       var section = document.createElement("div"), heading = document.createElement("h2"), list = document.createElement("ul");
-      section.dataset.publicContactDetails = ""; heading.textContent = "Contact details"; section.appendChild(heading); addEntries(list); section.appendChild(list); (grid.lastElementChild || grid).appendChild(section);
+      section.dataset.publicContactDetails = ""; section.className = "foot-contact"; heading.textContent = "Contact details"; section.appendChild(heading); addEntries(list); section.appendChild(list); grid.appendChild(section);   // its own full-width row, so phones keep three tidy columns
     });
     document.querySelectorAll('a[href="mailto:ahconsultltd02@gmail.com"]:not([data-public-contact-entry]), a[data-website-contact-email]').forEach(function (a) {
       a.dataset.websiteContactEmail = ""; a.hidden = !contacts.emails.length;

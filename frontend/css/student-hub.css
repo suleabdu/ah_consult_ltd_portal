@@ -1,0 +1,66 @@
+/* css/student-hub.css  -  V19.4 Student Hub layout: welcome, quick start, courses, catalogue,
+   how it works, dates, gallery, about, contact. Phone first; two columns from 860px. */
+
+/* ---------- Welcome ---------- */
+.sh-hero .hero-grid { align-items: center; }
+.sh-hero .cta-row { margin-top: 22px; gap: 10px; }
+.sh-hero .cta-row .btn { min-height: 48px; white-space: nowrap; letter-spacing: .06em; }
+.sh-facts { list-style: none; margin: 26px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.sh-facts li { display: flex; flex-direction: column; gap: 3px; padding: 12px 14px; border: 1px solid var(--c-line, #dcdcd8); border-radius: 10px; background: #fff; }
+.sh-facts b { font-size: .9375rem; color: var(--c-char, #252525); }
+.sh-facts span { font-size: .8125rem; line-height: 1.4; color: var(--c-mute, #5b5b5b); }
+.sh-hero .hero-media img { border-radius: 14px; }
+@media (max-width: 860px) {
+  .sh-hero .hero-grid { grid-template-columns: 1fr; }
+  .sh-hero .hero-media { order: -1; }
+  .sh-hero .hero-media img { aspect-ratio: 16 / 9; max-height: 240px; width: 100%; }
+}
+@media (max-width: 520px) {
+  .sh-hero .cta-row .btn { flex: 1 1 140px; justify-content: center; }
+  .sh-facts { grid-template-columns: 1fr; gap: 8px; }
+  .sh-facts li { flex-direction: row; align-items: baseline; gap: 10px; padding: 10px 12px; }
+  .sh-facts b { flex: none; min-width: 104px; }
+}
+
+/* ---------- Start here: three compact cards ---------- */
+.sh-start { padding-top: 0 !important; }
+.sh-start .sec-head { margin-bottom: 16px; }
+.sh-start .portal-entry { border-radius: 12px; gap: 6px; padding: 18px 20px; }
+.sh-start .portal-entry strong { font-size: 1.125rem; }
+.sh-start .portal-entry .journey-action { margin-top: auto; padding-top: 6px; font-weight: 700; font-size: .875rem; color: var(--c-orange-ink, #99420e); }
+@media (max-width: 800px) {
+  .sh-start .portal-entry-grid { gap: 10px; }
+  .sh-start .portal-entry { display: grid; grid-template-columns: 1fr auto; column-gap: 12px; row-gap: 2px; padding: 14px 16px; }
+  .sh-start .portal-entry > * { grid-column: 1; }
+  .sh-start .portal-entry .journey-action { grid-column: 2; grid-row: 1 / span 3; align-self: center; padding: 0; margin: 0; font-size: 0 !important; }
+  .sh-start .portal-entry .journey-action::after { content: "→"; font-size: 1.375rem; color: var(--c-orange-ink, #99420e); }
+  .sh-start .portal-entry > span:nth-last-child(2) { font-size: .875rem; }
+}
+
+/* ---------- Courses at a glance ---------- */
+.sh-courses .prog-list { border-top: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.sh-courses .prog { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 18px; border: 1px solid var(--c-line, #dcdcd8); border-radius: 12px; background: #fff; }
+.sh-courses .prog h3 { font-size: 1.0625rem !important; }
+.sh-courses .prog .levels { gap: 8px; }
+.sh-courses .chip { min-height: 38px; padding: .4rem .8rem; border-radius: 999px; font-size: .75rem; letter-spacing: .04em; }
+.sh-courses .prog .hint { font-size: .8125rem; }
+
+/* ---------- Catalogue section ---------- */
+.sh-catalogue .sec-head p { max-width: 60ch; }
+
+/* ---------- How it works ---------- */
+.sh-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; counter-reset: sh; }
+.sh-steps li { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 18px 18px 18px 60px; border: 1px solid var(--c-line, #dcdcd8); border-radius: 12px; background: #fff; counter-increment: sh; }
+.sh-steps li::before { content: counter(sh); position: absolute; left: 18px; top: 16px; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--c-orange, #C95E20); color: #fff; font-weight: 700; font-size: .9375rem; }
+.sh-steps b { font-size: 1rem; color: var(--c-char, #252525); }
+.sh-steps span { font-size: .875rem; line-height: 1.5; color: var(--c-mute, #5b5b5b); }
+.sh-how-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; margin-top: 22px; }
+@media (max-width: 1000px) { .sh-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .sh-steps { grid-template-columns: 1fr; gap: 8px; } .sh-steps li { padding: 14px 14px 14px 56px; } .sh-steps li::before { left: 14px; top: 14px; } }
+
+/* ---------- About and contact: lighter on phones ---------- */
+@media (max-width: 720px) {
+  .student-hub-page .diff li { padding: 14px 0; }
+  .student-hub-page .gal-current-caption { font-size: .875rem; }
+  .student-hub-page .gal-grid { height: clamp(230px, 70vw, 320px); }
+}
