@@ -80,7 +80,7 @@ async function start(){
  const stat=a=>{if(a.status==='expired')return['none','Expired'];if(a.status==='pending_payment')return a.payment_review==='rejected'?['bad','Payment queried']:a.payment_claimed_at?['wait','Verify payment']:['none','Awaiting payment'];
   if(a.status==='paid')return['info','Paid, form pending'];return a.admission_decision==='approved'?['ok','Admitted']:a.admission_decision==='rejected'?['bad','Not admitted']:a.admission_decision==='under_review'?['wait','Under review']:['info','Submitted']};
  const pill=a=>{const s=stat(a);return`<span class="pill ${s[0]}">${s[1]}</span>`+(a.form_data?.source==='internal_registration'?' <span class="pill info" title="Registered by staff from the exam manager; approve to issue the student ID and admission letter">Internally registered</span>':'')};
- // After an admission approval: internally registered students get their student ID as their first Student Portal password (migration 087).
+ // After an admission approval: office-registered students get the temporary password 12345678, changed at first sign-in (migration 090).
  const activateStudents=()=>sb.functions.invoke('exam-portal',{body:{action:'activate_students'}}).catch(()=>null);
  const live=()=>D.apps.filter(a=>a.status!=='expired'&&!a.admin_archived_at),submitted=a=>['submitted','under_review','approved'].includes(a.status),verify=()=>D.apps.filter(a=>!a.admin_archived_at&&a.status==='pending_payment'&&a.payment_claimed_at&&a.payment_review==='pending');
  const tbl=(h,rows,cls='')=>`<div class="tw"><table class="rt ${cls}"><thead><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.length?rows.join(''):`<tr><td colspan="${h.length}" style="text-align:center;color:#9ca3af;padding:24px">Nothing to show yet.</td></tr>`}</tbody></table></div>`;
@@ -346,9 +346,10 @@ async function start(){
   <label class="chk"><input type="checkbox" id="coursePackage"> Request Full Package inclusion (administrator must confirm separately after publication)</label>
   <p id="coursePreview" class="sub" role="status">Code preview: ACAD1</p>
   <button class="btn" id="courseCreate">Save course draft</button></div>`:''}
-  <div class="panel"><h3>Registered courses</h3>${tbl(['Code','Course','Level / fee','Status','Full Package','Actions'],rows)}</div>`;
+  <div class="panel"><h3>Registered courses</h3>${tbl(['Code','Course','Level / fee','Status','Full Package','Actions'],rows)}</div>${allowed?'<div id="courseDetailsHost"></div>':''}`;
  };
  function wireCourses(M){
+  const cdHost=M.querySelector('#courseDetailsHost');if(cdHost&&window.AHCourseEditor)sb.from('packages').select('*').then(r=>window.AHCourseEditor.mount(cdHost,{sb,toast,courses:D.courses,packages:r.data||[]}));
   const name=M.querySelector('#courseName'),letters=M.querySelector('#courseLetters'),level=M.querySelector('#courseLevel'),all=M.querySelector('#courseAll');
   if(name){
     const preview=()=>{letters.value=letters.value.toUpperCase().replace(/[^A-Z]/g,'').slice(0,4);const val=letters.value||'XXXX';

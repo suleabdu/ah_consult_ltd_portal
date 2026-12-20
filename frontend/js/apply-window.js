@@ -1,0 +1,409 @@
+/* =============================================================================
+   js/apply-window.js  -  the Student Hub "Apply now" window (V19.3).
+   One window, no separate sign-up page:
+     1. Your details  - course and category prefilled, applicant details, passport
+                        (shrunk to 10 KB by js/passport-photo.js) and a password.
+     2. Summary       - everything checked once, with the total to pay.
+     3. Payment       - the configured payment gateway or a manual bank transfer.
+     4. Verify        - once the payment is verified the applicant is taken, signed in,
+                        to their application profile (apply.html).
+   It uses the same database calls as apply.html (start_application, save_application_form,
+   create-application, verify-payment, claim_payment, submit_application), so both routes
+   produce the same application.
+   AHApplyWindow.open({ code, mode })  mode: 'course' (default) | 'package' | 'status'
+   ============================================================================= */
+(function () {
+  "use strict";
+  var C = window.APPLY_CONFIG || {}, sb = null;
+  var STATES = ["Abia","Adamawa","Akwa Ibom","Anambra","Bauchi","Bayelsa","Benue","Borno","Cross River","Delta","Ebonyi","Edo","Ekiti","Enugu","FCT","Gombe","Imo","Jigawa","Kaduna","Kano","Katsina","Kebbi","Kogi","Kwara","Lagos","Nasarawa","Niger","Ogun","Ondo","Osun","Oyo","Plateau","Rivers","Sokoto","Taraba","Yobe","Zamfara"];
+  var RANK = ["beginner", "intermediate", "advanced", "professional"];
+  var FORM_KEY = "ahct_aw_form";
+  var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
+  var naira = function (n) { return "₦" + Number(n || 0).toLocaleString("en-NG"); };
+  var rk = function (c) { var i = RANK.indexOf(String(c).toLowerCase()); return i < 0 ? 99 : i; };
+  var ngPhone = function (s) { var d = String(s || "").trim().replace(/[\s().-]/g, ""); if (/^234[789][01]\d{8}$/.test(d)) d = "+" + d; return d; };
+  var maxDob = function () { var d = new Date(); return new Date(Date.UTC(d.getUTCFullYear() - 16, d.getUTCMonth(), d.getUTCDate())).toISOString().slice(0, 10); };
+  var validDob = function (v) { if (!/^\d{4}-\d{2}-\d{2}$/.test(v || "")) return false; var d = new Date(v + "T00:00:00Z"); return Number.isFinite(d.getTime()) && d.toISOString().slice(0, 10) === v && v <= maxDob(); };
+  var uid = function () { return window.crypto && crypto.randomUUID ? crypto.randomUUID() : "aw-" + Date.now() + "-" + Math.random().toString(36).slice(2, 12); };
+
+  // ---------- state ----------
+  var S = { dlg: null, body: null, foot: null, step: 1, mode: "course", courses: [], pkgs: [], intakes: [], intake: "", cat: "", picked: [], user: null, app: null, photo: null, photoUrl: null, form: {} };
+
+  function client() {
+    if (sb) return sb;
+    if (!window.supabase || !/^https:\/\//.test(C.SUPABASE_URL || "") || !C.SUPABASE_ANON_KEY) return null;
+    sb = window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY);
+    return sb;
+  }
+  async function call(fn, body) {
+    var s = await sb.auth.getSession(), session = s.data && s.data.session;
+    if (!session) return { ok: false, error: "Please sign in again to continue." };
+    var ctl = new AbortController(), t = setTimeout(function () { ctl.abort(); }, 45000);
+    try {
+      var r = await fetch(C.SUPABASE_URL + "/functions/v1/" + fn, { method: "POST", signal: ctl.signal, headers: { "Content-Type": "application/json", apikey: C.SUPABASE_ANON_KEY, Authorization: "Bearer " + session.access_token }, body: JSON.stringify(body) });
+      var j = await r.json().catch(function () { return {}; }); j.ok = r.ok && !j.error; return j;
+    } catch (e) { return { ok: false, error: e && e.name === "AbortError" ? "This is taking too long. Check your connection and try again." : "We could not reach the server. Check your internet connection and try again." }; }
+    finally { clearTimeout(t); }
+  }
+  function friendly(m) {
+    m = String(m || "");
+    if (/duplicate key|unique constraint|already exists/i.test(m)) return "You already have an application. Open your application profile to continue it.";
+    if (/jwt|session|not signed in/i.test(m)) return "Your session has expired. Please sign in again.";
+    if (/network|fetch|timeout/i.test(m)) return "We could not reach the server. Your details are kept on this device; check your connection and try again.";
+    if (/not open|intake/i.test(m)) return "This intake is no longer open. Choose an available intake.";
+    return m || "Something went wrong. Please try again.";
+  }
+
+  // ---------- catalogue ----------
+  async function loadCatalogue() {
+    var r = await Promise.all([
+      sb.from("courses").select("code,name,category,fee_ngn,in_full_package").eq("is_active", true).eq("workflow_status", "published"),
+      sb.from("packages").select("code,name,fee_ngn,max_courses").eq("is_active", true),
+      sb.from("intakes").select("id,label,opens_at,closes_at,is_active").eq("is_active", true)
+    ]);
+    if (r[0].error) throw new Error("The course list could not be loaded. Please try again.");
+    S.courses = (r[0].data || []).sort(function (a, b) { return rk(a.category) - rk(b.category) || a.name.localeCompare(b.name); });
+    S.pkgs = r[1].data || [];
+    var now = Date.now();
+    S.intakes = (r[2].data || []).filter(function (x) { return (!x.opens_at || now >= +new Date(x.opens_at)) && (!x.closes_at || now <= +new Date(x.closes_at)); });
+    if (!S.intake || !S.intakes.some(function (x) { return x.id === S.intake; })) S.intake = S.intakes[0] ? S.intakes[0].id : "";
+  }
+  var cats = function () { var seen = []; S.courses.forEach(function (c) { if (seen.indexOf(c.category) < 0) seen.push(c.category); }); return seen.sort(function (a, b) { return rk(a) - rk(b); }); };
+  var pkgCats = function () { var seen = []; S.courses.filter(function (c) { return c.in_full_package; }).forEach(function (c) { if (seen.indexOf(c.category) < 0) seen.push(c.category); }); return seen.sort(function (a, b) { return rk(a) - rk(b); }); };
+  var course = function (code) { return S.courses.filter(function (c) { return c.code === code; })[0] || null; };
+  var pkg = function () { return S.mode === "package" ? S.pkgs[0] || null : null; };
+  var picked = function () { return S.picked.map(course).filter(Boolean); };
+  var total = function () { var p = pkg(); return p ? Number(p.fee_ngn || 0) : picked().reduce(function (s, c) { return s + Number(c.fee_ngn || 0); }, 0); };
+  function selectionValid() {
+    if (S.mode === "package") { var cs = pkgCats(); return cs.length > 0 && cs.every(function (cat) { return picked().some(function (c) { return c.category === cat && c.in_full_package; }); }) && S.picked.length === cs.length; }
+    return S.picked.length > 0 && picked().every(function (c) { return c.category === S.cat; });
+  }
+
+  // ---------- window frame ----------
+  function frame() {
+    if (S.dlg) return;
+    var d = document.createElement("dialog"); d.className = "aw"; d.setAttribute("aria-labelledby", "awTitle");
+    d.innerHTML = '<div class="aw-shell"><header class="aw-head"><div><p class="aw-eyebrow" id="awEyebrow">AH STUDENT HUB · APPLICATION</p><h2 id="awTitle">Apply for training</h2></div>' +
+      '<button type="button" class="aw-x" data-aw-close aria-label="Close the application window">✕</button></header>' +
+      '<ol class="aw-steps" id="awSteps" aria-label="Application steps"><li>Details</li><li>Summary</li><li>Payment</li><li>Done</li></ol>' +
+      '<div class="aw-body" id="awBody" tabindex="-1"></div><footer class="aw-foot" id="awFoot"></footer></div>';
+    document.body.appendChild(d);
+    S.dlg = d; S.body = d.querySelector("#awBody"); S.foot = d.querySelector("#awFoot");
+    d.querySelector("[data-aw-close]").onclick = close;
+    d.addEventListener("cancel", function (e) { e.preventDefault(); close(); });
+  }
+  function close() { keepForm(); if (S.dlg && S.dlg.open) S.dlg.close(); document.documentElement.classList.remove("aw-lock"); }
+  function steps(n, title) {
+    S.step = n; S.dlg.querySelector("#awTitle").textContent = title; S.dlg.querySelector("#awSteps").hidden = false;
+    S.dlg.querySelectorAll("#awSteps li").forEach(function (li, i) { li.className = i + 1 < n ? "done" : i + 1 === n ? "on" : ""; if (i + 1 === n) li.setAttribute("aria-current", "step"); else li.removeAttribute("aria-current"); });
+    S.body.scrollTop = 0;
+  }
+  function say(msg, kind) { var n = S.body.querySelector(".aw-note"); if (!n) { n = document.createElement("div"); S.body.prepend(n); } n.className = "aw-note " + (kind || "e"); n.setAttribute("role", kind === "e" || !kind ? "alert" : "status"); n.innerHTML = msg; n.scrollIntoView({ block: "nearest" }); }
+  function busy(b, t) { if (!b) return; b.dataset.label = b.innerHTML; b.disabled = true; b.innerHTML = '<span class="aw-spin" aria-hidden="true"></span>' + esc(t); }
+  function idle(b) { if (!b) return; b.disabled = false; if (b.dataset.label) b.innerHTML = b.dataset.label; }
+  function loading(t) { S.body.innerHTML = '<div class="aw-loading"><span class="aw-spin" aria-hidden="true"></span>' + esc(t) + "</div>"; S.foot.innerHTML = ""; }
+
+  // ---------- open ----------
+  async function open(opts) {
+    opts = opts || {};
+    if (!client()) { location.href = "apply.html" + (opts.code ? "?" + new URLSearchParams({ code: opts.code }) : ""); return; }
+    frame(); document.documentElement.classList.add("aw-lock");
+    if (!S.dlg.open) S.dlg.showModal();
+    loading("Opening the application…");
+    try {
+      var s = await sb.auth.getSession(); S.user = s.data && s.data.session ? s.data.session.user : null;
+      await loadCatalogue();
+    } catch (e) { S.body.innerHTML = '<div class="aw-note e" role="alert">' + esc(e.message) + "</div>"; footer([["Close", close, "g"]]); return; }
+    if (opts.mode === "status") return statusStep();
+    if (!S.intakes.length) { S.body.innerHTML = '<div class="aw-empty"><h3>Applications are closed right now</h3><p>There is no open intake at the moment. Please check the academic calendar or contact the admissions office for the next intake date.</p></div>'; footer([["Close", close, "g"]]); return; }
+    S.mode = opts.mode === "package" ? "package" : "course";
+    var c = course(opts.code);
+    if (S.mode === "course") {
+      if (!c) c = S.courses[0];
+      S.cat = c ? c.category : ""; S.picked = c ? [c.code] : [];
+    } else { S.cat = ""; S.picked = pkgCats().map(function (cat) { var first = S.courses.filter(function (x) { return x.category === cat && x.in_full_package; })[0]; return first && first.code; }).filter(Boolean); }
+    try { S.form = JSON.parse(sessionStorage.getItem(FORM_KEY) || "{}") || {}; } catch (_) { S.form = {}; }
+    if (S.user) await loadMine();
+    if (S.app && S.app.status && S.app.status !== "draft") return existingStep();
+    detailsStep();
+  }
+  async function loadMine() {
+    var r = await Promise.all([
+      sb.from("profiles").select("full_name,phone,email").eq("id", S.user.id).maybeSingle(),
+      sb.from("applications").select("*").eq("user_id", S.user.id).not("status", "in", "(expired,rejected)").order("created_at", { ascending: false }).limit(1)
+    ]);
+    var p = r[0].data || {}, a = (r[1].data || [])[0] || null; S.app = a;
+    var fd = (a && a.form_data) || {}, parts = String(p.full_name || "").trim().split(/\s+/).filter(Boolean);
+    var base = { firstName: parts[0] || "", surname: parts.length > 1 ? parts[parts.length - 1] : "", otherNames: parts.length > 2 ? parts.slice(1, -1).join(" ") : "", phone: p.phone || "", email: S.user.email };
+    S.form = Object.assign({}, base, fd, S.form, { email: S.user.email });
+  }
+
+  // ---------- step 1: details ----------
+  function field(id, label, control, req, wide) { return '<div class="aw-field' + (wide ? " wide" : "") + '"><label for="aw_' + id + '">' + label + (req === false ? ' <small>(optional)</small>' : ' <span class="req">*</span>') + "</label>" + control + '<p class="aw-err" id="awe_' + id + '"></p></div>'; }
+  function inp(id, type, ac, extra) { var v = S.form[id]; return '<input id="aw_' + id + '" type="' + type + '" autocomplete="' + ac + '" value="' + esc(v == null ? "" : v) + '"' + (extra || "") + ">"; }
+  function courseCardHtml() {
+    var it = S.intakes, intakeCtl = it.length > 1 ? '<select id="aw_intake">' + it.map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === S.intake ? " selected" : "") + ">" + esc(x.label) + "</option>"; }).join("") + "</select>" : '<b>' + esc((it[0] || {}).label || "") + "</b>";
+    var choose;
+    if (S.mode === "package") {
+      var p = pkg() || { name: "Full Package", fee_ngn: 0 };
+      choose = '<div class="aw-prog"><span class="aw-chip">Full Package</span><b>' + esc(p.name) + "</b><span>" + naira(p.fee_ngn) + "</span></div>" +
+        '<p class="aw-help">Choose one course for each category included in the Full Package.</p><div class="aw-grid">' +
+        pkgCats().map(function (cat) {
+          var list = S.courses.filter(function (c) { return c.category === cat && c.in_full_package; }), cur = picked().filter(function (c) { return c.category === cat; })[0];
+          return field("pkg_" + cat.replace(/\W/g, ""), esc(cat) + " course", '<select data-aw-pkgcat="' + esc(cat) + '">' + list.map(function (c) { return '<option value="' + esc(c.code) + '"' + (cur && cur.code === c.code ? " selected" : "") + ">" + esc(c.name) + "</option>"; }).join("") + "</select>");
+        }).join("") + "</div>";
+    } else {
+      var inCat = S.courses.filter(function (c) { return c.category === S.cat; }), cur1 = picked()[0];
+      choose = '<div class="aw-prog"><span class="aw-chip">' + esc(S.cat) + '</span><b>' + esc(cur1 ? cur1.name : "") + "</b><span>" + naira(cur1 && cur1.fee_ngn) + "</span></div>" +
+        '<div class="aw-grid">' + field("cat", "Category", '<select id="aw_cat">' + cats().map(function (c) { return '<option' + (c === S.cat ? " selected" : "") + ">" + esc(c) + "</option>"; }).join("") + "</select>") +
+        field("course", "Course", '<select id="aw_course">' + inCat.map(function (c) { return '<option value="' + esc(c.code) + '"' + (cur1 && cur1.code === c.code ? " selected" : "") + ">" + esc(c.name) + " · " + naira(c.fee_ngn) + "</option>"; }).join("") + "</select>") + "</div>";
+    }
+    return '<section class="aw-card aw-course"><h3>Your programme</h3>' + choose + '<div class="aw-intake"><span>Intake</span>' + intakeCtl + "</div></section>";
+  }
+  function detailsStep() {
+    steps(1, "Apply for training");
+    var f = S.form, signedIn = !!S.user;
+    S.body.innerHTML = courseCardHtml() +
+      '<section class="aw-card"><h3>Your details</h3><p class="aw-help">Use your names exactly as they should appear on your letters and certificates.</p><div class="aw-grid">' +
+      field("surname", "Surname", inp("surname", "text", "family-name", ' maxlength="60"')) +
+      field("firstName", "First name", inp("firstName", "text", "given-name", ' maxlength="60"')) +
+      field("otherNames", "Other names", inp("otherNames", "text", "additional-name", ' maxlength="80"'), false) +
+      field("email", "Email address", inp("email", "email", "email", ' maxlength="254"' + (signedIn ? " readonly" : ""))) +
+      field("phone", "WhatsApp number", inp("phone", "tel", "tel", ' inputmode="tel" placeholder="08012345678" maxlength="20"')) +
+      field("dob", "Date of birth", inp("dob", "date", "bday", ' max="' + maxDob() + '"')) +
+      field("gender", "Gender", '<select id="aw_gender"><option value="">Select gender</option>' + ["Male", "Female"].map(function (g) { return "<option" + (f.gender === g ? " selected" : "") + ">" + g + "</option>"; }).join("") + "</select>") +
+      field("state", "State of residence", '<select id="aw_state"><option value="">Select state</option>' + STATES.map(function (x) { return "<option" + (f.state === x ? " selected" : "") + ">" + x + "</option>"; }).join("") + "</select>") +
+      field("address", "Home address", '<textarea id="aw_address" rows="2" autocomplete="street-address" maxlength="300">' + esc(f.address || "") + "</textarea>", true, true) +
+      '<div class="aw-field wide"><label class="aw-check" for="aw_whatsappConsent"><input id="aw_whatsappConsent" type="checkbox"' + (f.whatsappConsent || f.whatsapp_consent ? " checked" : "") + '><span><b>Use this WhatsApp number for my application updates.</b> AH Consult may send payment notices, admission updates and practical guidance to this number.</span></label><p class="aw-err" id="awe_whatsappConsent"></p></div>' +
+      "</div></section>" +
+      '<section class="aw-card"><h3>Passport photograph</h3><div class="aw-photo"><div class="aw-photo-box" id="awPhotoBox">' + (S.photoUrl ? '<img src="' + S.photoUrl + '" alt="Your passport photograph">' : (S.app && S.app.passport_path ? '<span>Saved</span>' : '<span>Photo</span>')) + '</div><div>' +
+      '<label class="aw-upload" for="aw_photo">' + (S.photo || (S.app && S.app.passport_path) ? "Change photo" : "Upload photo") + '</label><input id="aw_photo" type="file" accept="image/jpeg,image/png" class="aw-file">' +
+      '<p class="aw-help" id="awPhotoInfo">' + (S.photo ? "Ready · " + Math.max(1, Math.round(S.photo.size / 1024)) + " KB" : S.app && S.app.passport_path ? "Your saved photo will be used. Upload a new one to replace it." : "A clear, front-facing photo on a plain background. JPEG or PNG, up to 15 MB. We shrink it to 10 KB and keep it sharp.") + '</p><p class="aw-err" id="awe_photo"></p></div></div></section>' +
+      (signedIn ? '<section class="aw-card aw-signed"><p>Signed in as <b>' + esc(S.user.email) + '</b>. Your application is saved to this account.</p></section>'
+        : '<section class="aw-card"><h3>Create your password</h3><p class="aw-help">You will use your email address and this password to follow your application, pay and open your student profile.</p><div class="aw-grid">' +
+          field("pw", "Password", '<div class="aw-pw"><input id="aw_pw" type="password" autocomplete="new-password" minlength="8" maxlength="72"><button type="button" class="aw-eye" data-aw-eye="aw_pw">Show</button></div><div class="aw-meter"><i id="awMeter"></i></div><p class="aw-help" id="awMeterText">At least 8 characters, with letters and numbers.</p>') +
+          field("pw2", "Confirm password", '<div class="aw-pw"><input id="aw_pw2" type="password" autocomplete="new-password" maxlength="72"><button type="button" class="aw-eye" data-aw-eye="aw_pw2">Show</button></div>') +
+          '</div><p class="aw-help">Already have an account? Enter your existing password here and we will sign you in.</p></section>');
+    footer([["Cancel", close, "g"], ["Next: review summary →", toSummary, "", "awNext"]]);
+    wireDetails();
+  }
+  function wireDetails() {
+    var b = S.body;
+    var cat = b.querySelector("#aw_cat"), cs = b.querySelector("#aw_course"), it = b.querySelector("#aw_intake");
+    if (it) it.onchange = function () { S.intake = it.value; };
+    if (cat) cat.onchange = function () { keepForm(); S.cat = cat.value; var first = S.courses.filter(function (c) { return c.category === S.cat; })[0]; S.picked = first ? [first.code] : []; detailsStep(); };
+    if (cs) cs.onchange = function () { keepForm(); S.picked = [cs.value]; detailsStep(); };
+    b.querySelectorAll("[data-aw-pkgcat]").forEach(function (sel) { sel.onchange = function () { var catName = sel.dataset.awPkgcat; S.picked = picked().filter(function (c) { return c.category !== catName; }).map(function (c) { return c.code; }).concat([sel.value]); }; });
+    b.querySelectorAll("input,select,textarea").forEach(function (el) { el.addEventListener("change", keepForm); });
+    b.querySelectorAll("[data-aw-eye]").forEach(function (x) { x.onclick = function () { var i = b.querySelector("#" + x.dataset.awEye); i.type = i.type === "password" ? "text" : "password"; x.textContent = i.type === "password" ? "Show" : "Hide"; }; });
+    var pw = b.querySelector("#aw_pw");
+    if (pw) pw.oninput = function () { var v = pw.value, sc = (v.length >= 8) + (v.length >= 12) + (/[A-Za-z]/.test(v) && /\d/.test(v)) + (/[^A-Za-z0-9]/.test(v)); b.querySelector("#awMeter").style.width = (sc * 25) + "%"; b.querySelector("#awMeter").dataset.s = sc; b.querySelector("#awMeterText").textContent = ["At least 8 characters, with letters and numbers.", "Weak", "Fair", "Good", "Strong"][sc]; };
+    var file = b.querySelector("#aw_photo");
+    file.onchange = async function () {
+      var fl = file.files && file.files[0], info = b.querySelector("#awPhotoInfo"), err = b.querySelector("#awe_photo"); if (!fl) return;
+      err.textContent = ""; info.innerHTML = '<span class="aw-spin" aria-hidden="true"></span>Preparing your photo…';
+      try {
+        var blob = await window.AHPassport.compress(fl);
+        if (S.photoUrl) URL.revokeObjectURL(S.photoUrl);
+        S.photo = blob; S.photoUrl = URL.createObjectURL(blob);
+        b.querySelector("#awPhotoBox").innerHTML = '<img src="' + S.photoUrl + '" alt="Your passport photograph">';
+        info.textContent = "Ready · " + Math.max(1, Math.round(blob.size / 1024)) + " KB, " + blob.width + " × " + blob.height + " pixels, sharp.";
+        b.querySelector(".aw-upload").textContent = "Change photo";
+      } catch (e) { info.textContent = ""; err.textContent = e.message; S.photo = null; }
+    };
+  }
+  function readForm() {
+    var b = S.body, v = function (id) { var el = b.querySelector("#aw_" + id); return el ? String(el.value || "").trim() : (S.form[id] || ""); };
+    var consent = b.querySelector("#aw_whatsappConsent");
+    return { surname: v("surname"), firstName: v("firstName"), otherNames: v("otherNames"), email: (S.user ? S.user.email : v("email")).toLowerCase(), phone: ngPhone(v("phone")),
+      whatsappConsent: consent ? consent.checked : !!S.form.whatsappConsent, dob: v("dob"), gender: v("gender"), state: v("state"), address: v("address") };
+  }
+  function keepForm() {
+    if (!S.body || S.step !== 1 || !S.body.querySelector("#aw_surname")) return;
+    S.form = Object.assign({}, S.form, readForm());
+    try { sessionStorage.setItem(FORM_KEY, JSON.stringify(S.form)); } catch (_) { /* private mode */ }
+  }
+  function detailErrors(f) {
+    var e = {};
+    if (!f.surname) e.surname = "Enter your surname."; if (!f.firstName) e.firstName = "Enter your first name.";
+    if (!/^\S+@\S+\.\S+$/.test(f.email)) e.email = "Enter a valid email address.";
+    if (!/^(\+234|0)[789][01]\d{8}$/.test(f.phone)) e.phone = "Enter a valid Nigerian WhatsApp number, e.g. 08012345678.";
+    if (!validDob(f.dob)) e.dob = "Applicants must be at least 16 years old. Enter a valid date of birth.";
+    if (["Male", "Female"].indexOf(f.gender) < 0) e.gender = "Select your gender.";
+    if (STATES.indexOf(f.state) < 0) e.state = "Select your state.";
+    if (f.address.length < 3) e.address = "Enter your home address.";
+    if (!f.whatsappConsent) e.whatsappConsent = "Confirm that we may contact this WhatsApp number about your application.";
+    if (!S.photo && !(S.app && S.app.passport_path)) e.photo = "Upload your passport photograph.";
+    if (!S.user) {
+      var pw = S.body.querySelector("#aw_pw").value, pw2 = S.body.querySelector("#aw_pw2").value;
+      if (pw.length < 8 || !/[A-Za-z]/.test(pw) || !/\d/.test(pw)) e.pw = "Use at least 8 characters with letters and numbers.";
+      else if (pw !== pw2) e.pw2 = "The two passwords do not match.";
+    }
+    if (!selectionValid()) e.course = "Choose your course.";
+    return e;
+  }
+  function showErrors(e) {
+    S.body.querySelectorAll(".aw-err").forEach(function (x) { x.textContent = ""; });
+    S.body.querySelectorAll(".bad").forEach(function (x) { x.classList.remove("bad"); });
+    var first = null;
+    Object.keys(e).forEach(function (k) { var x = S.body.querySelector("#awe_" + k); if (x) x.textContent = e[k]; var i = S.body.querySelector("#aw_" + k); if (i) { i.classList.add("bad"); first = first || i; } });
+    if (first) first.focus(); else { var any = S.body.querySelector(".aw-err:not(:empty)"); if (any) any.scrollIntoView({ block: "center" }); }
+  }
+  async function signInOrUp(f, btn) {
+    var pw = S.body.querySelector("#aw_pw").value, name = [f.firstName, f.otherNames, f.surname].filter(Boolean).join(" ");
+    busy(btn, "Creating your account…");
+    var up = await sb.auth.signUp({ email: f.email, password: pw, options: { emailRedirectTo: new URL("apply.html", location.href).href, data: { full_name: name, phone: f.phone } } });
+    var m = up.error ? String(up.error.message || "") : "";
+    if (up.error && /already registered|already been registered|exists/i.test(m)) {
+      busy(btn, "Signing you in…");
+      var si = await sb.auth.signInWithPassword({ email: f.email, password: pw });
+      if (si.error) throw new Error('This email already has an account, and that password does not match it. Enter your existing password, or <a href="forgot-password.html?next=apply">reset your password</a>.');
+      S.user = si.data.user; await loadMine(); return;
+    }
+    if (up.error) throw new Error(/rate limit|too many/i.test(m) ? "Too many attempts. Please wait a few minutes and try again." : /password/i.test(m) ? "Choose a stronger password: " + esc(m) : esc(m));
+    if (!up.data.session) throw new Error("Your account was created. Check your inbox for the confirmation link, then sign in at the application page to continue.");
+    S.user = up.data.session.user; S.app = null;
+  }
+  async function toSummary(e) {
+    var btn = e.currentTarget, f = readForm(), errs = detailErrors(f);
+    if (Object.keys(errs).length) { showErrors(errs); return; }
+    S.form = Object.assign({}, S.form, f); keepForm();
+    try {
+      if (!S.user) await signInOrUp(f, btn);
+      if (S.app && S.app.status && S.app.status !== "draft") { idle(btn); return existingStep(); }
+      busy(btn, "Saving your application…");
+      if (!S.app || S.app.status !== "draft" || S.app.intake_id !== S.intake) {
+        var st = await sb.rpc("start_application", { p_intake: S.intake });
+        if (st.error) throw new Error(esc(friendly(st.error.message)));
+        S.app = st.data;
+      }
+      var path = S.app.passport_path;
+      if (S.photo) {
+        busy(btn, "Saving your photo…");
+        path = S.user.id + "/" + S.app.id + "/passport.jpg";
+        var upl = await sb.storage.from("passports").upload(path, S.photo, { contentType: "image/jpeg", upsert: true });
+        if (upl.error) throw new Error("Your photo could not be saved: " + esc(upl.error.message));
+      }
+      var form = { surname: f.surname, firstName: f.firstName, otherNames: f.otherNames, phone: f.phone, whatsappConsent: f.whatsappConsent, dob: f.dob, gender: f.gender, state: f.state, address: f.address, education: S.form.education || "", occupation: S.form.occupation || "", skills: S.form.skills || "", laptop: S.form.laptop || "", battery: S.form.battery || "" };
+      var sv = await sb.rpc("save_application_form", { p_app: S.app.id, p_form: form, p_passport: path });
+      if (sv.error) throw new Error(esc(friendly(sv.error.message)));
+      S.app = Object.assign({}, S.app, sv.data || {}, { form_data: form, passport_path: path });
+      // The application page (apply.html) picks up exactly where this window stops.
+      try {
+        localStorage.setItem("ahct_draft_" + S.app.id, JSON.stringify(form));
+        localStorage.setItem("ahct_flow_" + S.user.id, JSON.stringify({ n: 3, intake: S.intake, mode: S.mode === "package" ? "pkg" : "cat", cat: S.mode === "package" ? "" : S.cat, picked: S.picked.slice(), appId: S.app.id }));
+        sessionStorage.removeItem(FORM_KEY);
+      } catch (_) { /* storage unavailable */ }
+      summaryStep();
+    } catch (err) { idle(btn); say(err.message); }
+  }
+
+  // ---------- step 2: summary ----------
+  async function summaryStep() {
+    steps(2, "Check your application");
+    if (!S.photoUrl && S.app && S.app.passport_path) { try { var su = await sb.storage.from("passports").createSignedUrl(S.app.passport_path, 1800); if (su.data) S.photoUrl = su.data.signedUrl; } catch (_) { /* preview only */ } }
+    var f = S.app.form_data || S.form, it = S.intakes.filter(function (x) { return x.id === S.intake; })[0], p = pkg();
+    var rows = picked().map(function (c) { return '<li><span><b>' + esc(c.name) + "</b><small>" + esc(c.category) + "</small></span><b>" + (p ? "Included" : naira(c.fee_ngn)) + "</b></li>"; }).join("");
+    S.body.innerHTML = '<section class="aw-card aw-sum-person">' + (S.photoUrl ? '<img src="' + esc(S.photoUrl) + '" alt="Your passport photograph">' : '<div class="aw-photo-box"><span>Photo</span></div>') +
+      '<dl><div><dt>Full name</dt><dd>' + esc([f.firstName, f.otherNames, f.surname].filter(Boolean).join(" ")) + '</dd></div><div><dt>Email</dt><dd>' + esc(S.user.email) + '</dd></div><div><dt>WhatsApp</dt><dd>' + esc(f.phone) + '</dd></div><div><dt>Date of birth</dt><dd>' + esc(f.dob) + '</dd></div><div><dt>Gender</dt><dd>' + esc(f.gender) + '</dd></div><div><dt>State</dt><dd>' + esc(f.state) + '</dd></div><div class="wide"><dt>Address</dt><dd>' + esc(f.address) + "</dd></div></dl>" +
+      '<button type="button" class="aw-link" data-aw-edit>Edit details</button></section>' +
+      '<section class="aw-card"><h3>' + (p ? esc(p.name) : "Programme") + '</h3><p class="aw-help">Intake: <b>' + esc(it ? it.label : "") + '</b></p><ul class="aw-lines">' + rows + '</ul><div class="aw-total"><span>Total to pay</span><b>' + naira(total()) + "</b></div></section>" +
+      '<section class="aw-card"><label class="aw-check" for="aw_confirm"><input type="checkbox" id="aw_confirm"><span>I confirm these details are correct. I understand my application is submitted automatically once my payment is verified.</span></label></section>';
+    S.body.querySelector("[data-aw-edit]").onclick = detailsStep;
+    footer([["← Edit details", detailsStep, "g"], ["Make payment", makePayment, "", "awPay"]]);
+    var pay = S.foot.querySelector("#awPay"); pay.disabled = true;
+    S.body.querySelector("#aw_confirm").onchange = function (e) { pay.disabled = !e.target.checked; };
+  }
+  async function makePayment(e) {
+    var btn = e.currentTarget; busy(btn, "Preparing secure payment…");
+    var p = pkg();
+    var r = await call("create-application", { applicationId: S.app.id, intakeId: S.intake, courseCodes: S.picked.slice(), packageCode: p ? p.code : null, key: uid(), returnUrl: new URL("payment-success", location.href).href });
+    if (!r.ok) { idle(btn); return say(esc(friendly(r.error || "We could not prepare your payment. Please try again."))); }
+    S.app = r.application || S.app;
+    if (S.app.status !== "pending_payment" && S.app.status !== "draft") return verifyDone();
+    paymentStep();
+  }
+
+  // ---------- step 3: payment ----------
+  function paymentStep(notice) {
+    steps(3, "Make your payment");
+    var a = S.app, gateway = !!a.pay_url;
+    S.body.innerHTML = (notice ? '<div class="aw-note i" role="status">' + notice + "</div>" : "") +
+      '<section class="aw-card aw-pay"><div class="aw-total big"><span>Amount to pay</span><b>' + naira(a.total_ngn || total()) + "</b></div>" +
+      (gateway
+        ? '<p>Pay securely online. The payment page opens in a new tab; keep this window open, then come back and select <b>Verify payment</b>.</p><a class="aw-btn" href="' + esc(a.pay_url) + '" target="_blank" rel="noopener" id="awGateway">Pay securely online</a>'
+        : '<p>Pay by bank transfer to the account below. Use the payment reference exactly as shown so we can match your payment.</p><dl class="aw-bank"><div><dt>Bank</dt><dd>' + esc(a.pay_bank || "Shown after setup") + '</dd></div><div><dt>Account number</dt><dd>' + esc(a.pay_account || "—") + '</dd></div><div><dt>Payment reference</dt><dd><b>' + esc(a.pay_reference || "—") + '</b> <button type="button" class="aw-link" data-aw-copy>Copy</button></dd></div></dl>' +
+          '<p class="aw-help">After you transfer, select <b>Verify payment</b>. We will notify the accounts office and confirm your payment.</p>') +
+      '<p class="aw-help" id="awPayState" role="status"></p></section>' +
+      '<section class="aw-card aw-signed"><p>Your application is saved. You can close this window and continue later from <a href="apply.html">your application profile</a>.</p></section>';
+    var cp = S.body.querySelector("[data-aw-copy]");
+    if (cp) cp.onclick = function () { (navigator.clipboard ? navigator.clipboard.writeText(a.pay_reference || "") : Promise.reject()).then(function () { cp.textContent = "Copied"; }, function () { cp.textContent = "Copy it manually"; }); };
+    footer([["Open my application profile", function () { location.href = "apply.html"; }, "g"], ["Verify payment", verifyPayment, "", "awVerify"]]);
+  }
+  async function refreshApp() { var r = await sb.from("applications").select("*").eq("id", S.app.id).single(); if (!r.error && r.data) S.app = r.data; return S.app; }
+  var paidish = function (a) { return a && (a.status === "paid" || a.status === "submitted" || a.status === "under_review" || a.admission_decision === "approved"); };
+  async function verifyPayment(e) {
+    var btn = e.currentTarget, state = S.body.querySelector("#awPayState"); busy(btn, "Checking your payment…");
+    if (S.app.pay_url) { var v = await call("verify-payment", { applicationId: S.app.id }); if (!v.ok && v.error && !/not.*(paid|confirmed|complete)/i.test(v.error)) state.textContent = friendly(v.error); }
+    else { var c = await sb.rpc("claim_payment", { p_app: S.app.id }); if (c.error) state.textContent = "We could not send your payment notice. Please try again."; }
+    await refreshApp();
+    if (paidish(S.app)) return verifyDone();
+    idle(btn);
+    state.textContent = S.app.pay_url ? "Your payment is not confirmed yet. If you have just paid, wait a minute and select Verify payment again."
+      : "Thank you. The accounts office has been notified and will confirm your transfer. You will see the update in your application profile; you can also check again here.";
+  }
+
+  // ---------- step 4: verified, open the profile ----------
+  async function verifyDone() {
+    steps(4, "Payment verified");
+    loading("Payment verified. Submitting your application…");
+    try { if (S.app.status === "paid") { var s = await sb.rpc("submit_application", { p_app: S.app.id }); if (!s.error && s.data) S.app = s.data; } } catch (_) { /* the profile page retries */ }
+    try { localStorage.removeItem("ahct_draft_" + S.app.id); localStorage.removeItem("ahct_flow_" + S.user.id); } catch (_) { /* ignore */ }
+    S.body.innerHTML = '<div class="aw-done"><div class="aw-done-icon" aria-hidden="true">✓</div><h3>Your payment is verified</h3><p>Your application has been submitted. Opening your application profile, where you can see your details, receipts and progress…</p></div>';
+    S.foot.innerHTML = '<a class="aw-btn" href="apply.html">Open my application profile</a>';
+    setTimeout(function () { location.href = "apply.html"; }, 1800);
+  }
+
+  // ---------- existing applicant / status check ----------
+  function existingStep() {
+    steps(3, "Your application");
+    var a = S.app || {}, label = a.admission_decision === "approved" ? "Admitted" : a.status === "pending_payment" ? "Awaiting payment" : a.status === "paid" ? "Payment verified" : a.status === "submitted" || a.status === "under_review" ? "Under review" : a.status || "In progress";
+    S.body.innerHTML = '<section class="aw-card"><p class="aw-eyebrow">SIGNED IN AS ' + esc(S.user.email) + '</p><h3>You already have an application</h3><div class="aw-status"><span>Status</span><b>' + esc(label) + "</b></div>" +
+      (a.total_ngn ? '<div class="aw-status"><span>Amount</span><b>' + naira(a.total_ngn) + "</b></div>" : "") +
+      '<p class="aw-help">One application is open per intake. Continue it below, or open your application profile for everything else.</p></section>';
+    var btns = [["Open my application profile", function () { location.href = "apply.html"; }, a.status === "pending_payment" ? "g" : ""]];
+    if (a.status === "pending_payment") btns.push(["Continue to payment", function () { paymentStep(); }, ""]);
+    footer(btns);
+  }
+  async function statusStep() {
+    if (S.user) { await loadMine(); if (S.app && S.app.status !== "draft") return existingStep(); }
+    steps(1, "Check your payment status");
+    S.dlg.querySelector("#awSteps").hidden = true;
+    S.body.innerHTML = S.user
+      ? '<section class="aw-card"><h3>No submitted application yet</h3><p class="aw-help">You are signed in as <b>' + esc(S.user.email) + '</b>, but there is no application awaiting or past payment. Choose a course and select <b>Apply now</b> to start.</p></section>'
+      : '<section class="aw-card"><h3>Sign in to see your payment status</h3><p class="aw-help">Use the email address and password you created when you applied.</p><div class="aw-grid">' +
+        field("semail", "Email address", '<input id="aw_semail" type="email" autocomplete="username">') +
+        field("spw", "Password", '<div class="aw-pw"><input id="aw_spw" type="password" autocomplete="current-password"><button type="button" class="aw-eye" data-aw-eye="aw_spw">Show</button></div>') +
+        '</div><p class="aw-help"><a href="forgot-password.html?next=apply">Forgot your password?</a></p></section>';
+    var eye = S.body.querySelector("[data-aw-eye]"); if (eye) eye.onclick = function () { var i = S.body.querySelector("#aw_spw"); i.type = i.type === "password" ? "text" : "password"; eye.textContent = i.type === "password" ? "Show" : "Hide"; };
+    footer(S.user ? [["Close", close, "g"]] : [["Close", close, "g"], ["Check status", async function (e) {
+      var btn = e.currentTarget, em = S.body.querySelector("#aw_semail").value.trim(), pw = S.body.querySelector("#aw_spw").value;
+      if (!/^\S+@\S+\.\S+$/.test(em) || !pw) return say("Enter your email address and password.");
+      busy(btn, "Signing in…");
+      var r = await sb.auth.signInWithPassword({ email: em, password: pw });
+      if (r.error) { idle(btn); return say(/invalid/i.test(r.error.message) ? "Email or password is incorrect." : esc(r.error.message)); }
+      S.user = r.data.user; S.dlg.querySelector("#awSteps").hidden = false; statusStep();
+    }, ""]]);
+    S.body.querySelectorAll("input").forEach(function (i) { i.addEventListener("keydown", function (ev) { if (ev.key === "Enter") { var b = S.foot.querySelector(".aw-btn:not(.g)"); if (b) b.click(); } }); });
+  }
+
+  function footer(list) {
+    S.foot.innerHTML = "";
+    list.forEach(function (x) {
+      var b = document.createElement("button"); b.type = "button"; b.className = "aw-btn" + (x[2] ? " " + x[2] : ""); b.innerHTML = esc(x[0]); if (x[3]) b.id = x[3];
+      b.onclick = x[1]; S.foot.appendChild(b);
+    });
+  }
+
+  window.AHApplyWindow = { open: open };
+})();

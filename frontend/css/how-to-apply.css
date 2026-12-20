@@ -1,0 +1,25 @@
+/* css/how-to-apply.css - the How to apply page (V19.3). Phone first. */
+.hta-hero{padding-top:clamp(2rem,5vw,4rem);padding-bottom:clamp(1.5rem,4vw,3rem)}
+.hta-hero h1{font-size:clamp(2rem,6vw,3.4rem);margin:.4rem 0 .8rem}
+.hta-hero .lede{max-width:720px}
+.hta-steps{list-style:none;margin:0;padding:0;display:grid;gap:12px;counter-reset:none}
+.hta-steps li{display:grid;grid-template-columns:44px 1fr;gap:14px;align-items:start;padding:16px;border:1px solid var(--c-line,#dcdcd8);border-radius:16px;background:#fff}
+.hta-n{width:44px;height:44px;border-radius:50%;background:var(--c-orange,#e67e22);color:var(--c-char,#1a1a1a);display:grid;place-items:center;font:800 1.1rem var(--f-head)}
+.hta-steps h3{font-size:1.08rem;margin:.55rem 0 .25rem}.hta-steps p{margin:.25rem 0;color:var(--c-ink,#262626);line-height:1.6}
+.hta-courses{display:grid;gap:12px}
+.hta-cat{background:#fff;border:1px solid var(--c-line,#dcdcd8);border-radius:16px;overflow:hidden}
+.hta-cat h3{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:14px 16px;margin:0;background:var(--c-soft,#f4f4f2);font-size:1.08rem}
+.hta-cat h3 small{font:600 .85rem var(--f-body);color:var(--c-mute,#5b5b5b)}
+.hta-cat ul{list-style:none;margin:0;padding:0}
+.hta-cat li+li{border-top:1px solid var(--c-line,#dcdcd8)}
+.hta-cat a{display:flex;justify-content:space-between;gap:12px;align-items:center;min-height:54px;padding:10px 16px;text-decoration:none;color:var(--c-char,#1a1a1a);font-weight:600}
+.hta-cat a:hover,.hta-cat a:focus-visible{background:#fffaf4}
+.hta-cat a b{color:var(--c-orange-ink,#a55a18);white-space:nowrap}
+.hta-cat a::after{content:"›";font-size:1.4rem;color:var(--c-mute,#5b5b5b);margin-left:4px}
+.hta-pkg h3{background:linear-gradient(90deg,rgba(230,126,34,.16),rgba(230,126,34,.04))}
+.hta-info{display:grid;gap:12px}
+.hta-box{padding:16px;border:1px solid var(--c-line,#dcdcd8);border-radius:16px;background:#fff}
+.hta-box h3{font-size:1.05rem;margin:0 0 6px}.hta-box p{margin:.3rem 0;line-height:1.6}.hta-box ul{margin:.3rem 0;padding-left:1.2rem;display:grid;gap:4px;list-style:disc}
+.hta-updated{margin:14px 0 0;color:var(--c-mute,#5b5b5b);font-size:.9rem}
+@media (min-width:760px){.hta-steps{grid-template-columns:1fr 1fr}.hta-courses{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}.hta-info{grid-template-columns:1fr 1fr}}
+@media (min-width:1100px){.hta-steps{grid-template-columns:repeat(3,1fr)}}

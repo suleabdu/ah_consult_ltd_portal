@@ -333,3 +333,12 @@ html[data-ah-theme="dark"] body.ex-page .site-header .menu{background:#11141a}
 .ex-filter{display:block;margin:0 0 16px}.ex-filter .in{width:100%}
 .ex-more{margin-top:10px}
 .ex-group[hidden],.ex-card[hidden]{display:none!important}
+
+/* ---------- results live in the Student Portal (V19.3) ---------- */
+.ex-portal-note{margin:10px 0 0;padding:12px 14px;border-radius:12px;background:#fff7ed;border:1px solid #fed7aa;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.ex-portal-note p{margin:0;flex:1 1 220px;font-size:14px}
+.ex-portal-card{padding:20px}.ex-portal-card h2{margin:0 0 10px;font-size:19px}
+.ex-steps{margin:0 0 16px;padding-left:22px;display:grid;gap:8px;line-height:1.5}
+.ex-portal-card .row{display:flex;gap:10px;flex-wrap:wrap}
+@media (max-width:520px){.ex-portal-card .row .btn,.ex-portal-note .btn{width:100%;justify-content:center;text-align:center}}
+html[data-theme="dark"] .ex-portal-note{background:rgba(234,88,12,.12);border-color:rgba(234,88,12,.35)}

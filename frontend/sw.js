@@ -9,9 +9,9 @@
    - only plain GET requests with a successful answer are saved, and never an answer marked
      no-store; changing VERSION removes every older copy. */
 "use strict";
-var VERSION = "ah-pages-v2";
+var VERSION = "ah-pages-v3";
 // The main public pages are saved when the worker is installed, so the first click is fast too.
-var CORE = ["/", "/student-hub", "/apply", "/exams", "/student-login", "/staff-login", "/careers",
+var CORE = ["/", "/student-hub", "/how-to-apply", "/apply", "/exams", "/student-login", "/staff-login", "/careers",
   "/services/architecture", "/services/construction", "/services/interior-design", "/services/consultancy"];
 
 self.addEventListener("install", function (event) {

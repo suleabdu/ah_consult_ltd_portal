@@ -1,0 +1,40 @@
+/* =============================================================================
+   js/exam-slip.js  -  printable Exam Portal result slips, shown only inside the
+   signed-in Student Portal and application profile (V19.3).
+   AHExamSlip.open(exam, set)  - exam: one entry of my_exam_results().sets[i].exams,
+                                 set: { name, candidate_ref, institution }.
+   ============================================================================= */
+(function () {
+  "use strict";
+  var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
+  var when = function (x) { return x ? new Date(x).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : ""; };
+  var KIND = { single: "Multiple choice", multiple: "Multiple answer", true_false: "True / False", short: "Short answer", essay: "Essay" };
+  function html(x, data) {
+    var r = x.result || {}, inst = data.institution || {}, design = inst.stationery_style || "ah_consult_diagonal";
+    return '<article class="ex-slip design-' + esc(design) + " accent-" + esc(inst.accent_color || "brand_orange") + (inst.show_watermark === false ? "" : " has-watermark") + '" aria-label="Result slip">' +
+      '<header class="ex-slip-head">' + (inst.logo_url ? '<img src="' + esc(inst.logo_url) + '" alt="" class="ex-slip-logo">' : '<span class="ex-slip-mark" aria-hidden="true">AH</span>') +
+      '<div><h2>' + esc(inst.organisation_name || "AH Consult Ltd") + "</h2>" + (inst.organisation_tagline ? '<p class="ex-slip-tag">' + esc(inst.organisation_tagline) + "</p>" : "") +
+      '<p class="ex-slip-contact">' + esc([inst.postal_address, inst.phone, inst.email, inst.website].filter(function (v) { return v && String(v).trim(); }).join(" · ")) + "</p></div></header>" +
+      '<h1 class="ex-slip-title">Examination Result Slip</h1>' +
+      '<dl class="ex-slip-grid"><div><dt>Candidate</dt><dd>' + esc(data.name) + "</dd></div><div><dt>Candidate ID</dt><dd>" + esc(data.candidate_ref) + "</dd></div>" +
+      "<div><dt>Examination</dt><dd>" + esc(x.title) + "</dd></div><div><dt>Course</dt><dd>" + esc(x.course_name || x.course_code || "—") + "</dd></div>" +
+      "<div><dt>Date sat</dt><dd>" + esc(when(x.submitted_at)) + "</dd></div><div><dt>Slip reference</dt><dd>" + esc(r.slip_ref) + "</dd></div></dl>" +
+      '<table class="ex-slip-table"><thead><tr><th>Section</th><th>Questions</th><th>Marks available</th><th>Marks scored</th></tr></thead><tbody>' +
+      (r.sections || []).map(function (s) { return "<tr><td>" + esc(KIND[s.kind] || s.kind) + "</td><td>" + esc(s.questions) + "</td><td>" + esc(s.marks) + "</td><td>" + esc(Math.round(Number(s.score) * 100) / 100) + "</td></tr>"; }).join("") +
+      '</tbody><tfoot><tr><th colspan="2">Total</th><th>' + esc(r.max_score) + "</th><th>" + esc(r.score) + "</th></tr></tfoot></table>" +
+      '<div class="ex-slip-summary"><div><span>Percentage</span><b>' + esc(r.percent != null ? r.percent + "%" : "—") + "</b></div>" + (r.pass_mark != null ? "<div><span>Pass mark</span><b>" + esc(r.pass_mark) + "</b></div><div><span>Outcome</span><b class=\"" + (r.passed ? "is-pass" : "is-fail") + "\">" + (r.passed ? "PASS" : "BELOW PASS MARK") + "</b></div>" : "") + "</div>" +
+      (r.feedback ? '<div class="ex-slip-feedback"><b>Examiner\'s comments</b><p>' + esc(r.feedback) + "</p></div>" : "") +
+      '<footer class="ex-slip-foot"><div><span>Marked by</span><b>' + esc(r.marked_by || "Examiner") + "</b></div><div><span>Published</span><b>" + esc(when(r.published_at)) + "</b></div><div><span>Printed</span><b>" + esc(when(new Date().toISOString())) + '</b></div><p>This result slip was produced by the AH Student Hub Exam Portal. Check its authenticity with the institution using the slip reference.</p></footer></article>';
+  }
+  function open(x, data) {
+    var host = document.createElement("div"); host.className = "slip-host"; host.setAttribute("role", "dialog"); host.setAttribute("aria-modal", "true"); host.setAttribute("aria-label", "Result slip");
+    host.innerHTML = '<div class="ex-slip-tools"><button class="btn g s" type="button" data-slip-close>← Back to results</button><button class="btn" type="button" data-slip-print>Print or save as PDF</button></div>' + html(x, data);
+    document.body.appendChild(host); document.body.classList.add("slip-open");
+    var close = function () { host.remove(); document.body.classList.remove("slip-open"); document.removeEventListener("keydown", key); };
+    var key = function (e) { if (e.key === "Escape") close(); };
+    host.querySelector("[data-slip-close]").onclick = close;
+    host.querySelector("[data-slip-print]").onclick = function () { window.print(); };
+    document.addEventListener("keydown", key); host.scrollTop = 0; host.querySelector("[data-slip-close]").focus();
+  }
+  window.AHExamSlip = { html: html, open: open };
+})();

@@ -22,7 +22,8 @@ assert.match(read('frontend/css/site-typography.css'), /body\.ahds \.side input\
 assert.equal(read('frontend/careers.html'), read('frontend/recruitment.html'));
 assert.match(read('frontend/careers.html'), /<a href="index\.html#about">About<\/a><a href="index\.html#services">Services<\/a><a href="index\.html#projects">Projects<\/a>/, 'careers uses the corporate menu');
 const hub = read('frontend/student-hub.html');
-assert.doesNotMatch(hub, />(Apply now|Start an application|Register for training)</, 'one name for applying');
+// V19.3: each course in the admissions catalogue has its own "Apply now" button (requested); other wordings stay retired.
+assert.doesNotMatch(hub, />(Start an application|Register for training)</, 'one name for applying');
 assert.match(hub, /<nav class="hub-jump" aria-label="Jump to a section">/);
 const nf = read('frontend/404.html');
 assert.match(nf, /<h1 id="nfTitle">Page not found<\/h1>/);

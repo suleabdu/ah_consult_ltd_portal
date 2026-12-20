@@ -63,14 +63,15 @@ assert.match(m82, /missing_doc := e\.document_required and prev\.document_path i
 // ---------- staff function: add candidates via email + student ID ----------
 const fn = read('supabase/functions/exam-portal/index.ts');
 assert.match(fn, /action === "add_candidates"/);
-assert.match(fn, /createUser\(\{ email, email_confirm: false/, 'no password and no email for created students');
+assert.match(fn, /created_from: "exam_portal", must_change_password: true/, 'created students must change their first password');
+assert.match(fn, /student_set_temporary_password/, 'created students get the temporary first password 12345678');
 {
-  // Adding candidates never sets a password; the only password the function sets is the issued
-  // student ID after an admission approval, with a forced change at first sign-in (migration 087).
-  const addBlock = fn.slice(fn.indexOf('if (action === "add_candidates")'), fn.indexOf('if (action === "register_student")'));
-  assert.doesNotMatch(addBlock, /password/, 'adding candidates never sets a password');
-  assert.equal((fn.match(/[{,] password:/g) || []).length, 1, 'one place sets a password');
-  assert.match(fn, /password: row\.student_id, email_confirm: true,\s*user_metadata: \{ \.\.\.\(u\.data\.user\.user_metadata \|\| \{\}\), must_change_password: true \}/);
+  // V19.3 (migration 090): every office-created student account gets the same temporary first
+  // password, 12345678, set only through student_set_temporary_password (never in the function
+  // itself) and replaced by the student at first sign-in (must_change_password).
+  assert.equal((fn.match(/[{,] password:/g) || []).length, 0, 'no password is written by the function itself');
+  assert.equal((fn.match(/student_set_temporary_password/g) || []).length, 3, 'exam candidates, internal registration and activation use the temporary password');
+  assert.match(read('supabase/migrations/090_student_hub_catalogue.sql'), /crypt\('12345678'/);
 }
 assert.match(fn, /portal_exam_candidate_precheck/);
 

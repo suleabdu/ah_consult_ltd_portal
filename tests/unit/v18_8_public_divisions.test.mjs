@@ -19,7 +19,7 @@ assert.ok(read('index.html').includes('class="journey-choices"'));
 assert.ok(read('index.html').includes('FOR CLIENTS AND PROJECTS'));
 assert.ok(read('index.html').includes('FOR LEARNERS AND APPLICANTS'));
 const hubLinks = hrefs(hub);
-for (const href of ['apply.html', 'apply.html#signin', 'staff-login.html'])
+for (const href of ['#register', 'apply.html#signin', 'how-to-apply.html', 'staff-login.html'])
   assert.ok(hubLinks.includes(href), `Student Hub provides ${href}`);
 assert.ok(hub.includes('id="portal-access"'));
 assert.equal((hub.match(/class="portal-entry"/g) || []).length, 3);

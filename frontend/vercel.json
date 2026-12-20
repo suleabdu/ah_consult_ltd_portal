@@ -106,6 +106,10 @@
     {
       "source": "/terms",
       "destination": "/terms.html"
+    },
+    {
+      "source": "/how-to-apply",
+      "destination": "/how-to-apply.html"
     }
   ],
   "headers": [

@@ -144,12 +144,14 @@ Deno.serve(safe(async (req) => {
       let uid=row.invited_user_id;
       try{
         if(!uid){
-          // Supabase sends its configured invite email; do NOT generate shared passwords.
-          const {data:invite,error:inviteErr}=await db.auth.admin.inviteUserByEmail(row.email,{
-            data:{full_name:row.data.first_name+' '+row.data.surname,phone:row.data.phone,manual_import:true}
+          // Office-created students sign in with the temporary password 12345678 and must replace it at first sign-in.
+          const {data:invite,error:inviteErr}=await db.auth.admin.createUser({email:row.email,email_confirm:true,
+            user_metadata:{full_name:row.data.first_name+' '+row.data.surname,phone:row.data.phone,manual_import:true,must_change_password:true}
           });
-          if(inviteErr||!invite.user)throw new Error('Could not invite applicant. Check whether this email already exists and whether Auth email delivery is configured.');
+          if(inviteErr||!invite.user)throw new Error('Could not create the student account. Check whether this email already has an account.');
           uid=invite.user.id;
+          const {error:pwErr}=await db.rpc('student_set_temporary_password',{p_user:uid});
+          if(pwErr)throw new Error('The account was created but its temporary password could not be set. Retry this row.');
           const {error:saveErr}=await db.from('manual_import_rows').update({invited_user_id:uid,status:'invited',updated_at:new Date().toISOString()}).eq('id',row.id);
           if(saveErr)throw new Error('Account invitation was sent but staging could not be updated. Contact support before retrying.');
         }

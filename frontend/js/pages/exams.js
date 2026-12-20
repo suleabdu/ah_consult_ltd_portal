@@ -62,12 +62,8 @@
     if (paper && !confirm("You are in the middle of an exam. Your answers are saved, and you can sign in again to continue before time runs out. Log out?")) return;
     signOut();
   }
-  // Sign-in loads the exam list and the results together, so one screen shows what can be
-  // started now, what is coming up and the status or result of everything already sat.
-  function loadBoth() {
-    return Promise.all([call({ action: "login", email: creds.email, id: creds.id }), call({ action: "results", email: creds.email, id: creds.id }).catch(function () { return null; })])
-      .then(function (r) { if (r[1]) results = r[1]; return r[0]; });
-  }
+  // Sign-in loads the exam list. Results are never shown here: students view them in the Student Portal.
+  function loadBoth() { return call({ action: "login", email: creds.email, id: creds.id }); }
   function store(k, v) { try { if (v == null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* private mode */ } }
   function load(k) { try { return JSON.parse(sessionStorage.getItem(k) || "null"); } catch (e) { return null; } }
   function toast(m, bad) { var t = document.createElement("div"); t.className = "toast" + (bad ? " e" : ""); t.setAttribute("role", bad ? "alert" : "status"); t.textContent = m; document.body.appendChild(t); setTimeout(function () { t.remove(); }, bad ? 7000 : 3500); }
@@ -194,12 +190,10 @@
     var h = x.history || [], allowed = Number(x.attempts_allowed) || 1, used = Number(x.attempts_used) || h.length;
     return '<div class="ex-history"><b>Attempts: ' + used + " of " + allowed + " used</b>" + (used > 1 ? ' <span class="pill info">Retaken ' + (used - 1) + " time" + (used - 1 === 1 ? "" : "s") + "</span>" : "") + (allowed > 1 ? ' <span class="sub">(' + (x.retake_policy === "latest" ? "your latest attempt counts" : "your highest marked attempt counts") + "; a retake is offered only if an attempt was submitted automatically, and only while the exam is open)</span>" : "") +
       (h.length ? '<ol class="ex-attempts">' + h.map(function (a) {
-        var s = a.status === "in_progress" ? "In progress" : a.score != null ? "Score " + a.score + " / " + a.max_score : a.status === "graded" ? "Marked, result not published" : "Submitted, being marked";
+        var s = a.status === "in_progress" ? "In progress" : a.status === "graded" ? "Marked" : "Submitted, being marked";
         return "<li><span>Attempt " + esc(a.attempt_no) + "</span><span>" + esc(a.submitted_at ? when(a.submitted_at) : when(a.started_at)) + "</span><span>" + esc(s) + (a.auto_submitted ? " · submitted automatically" : "") + "</span>" + (a.counts && h.length > 1 ? '<span class="ex-counts">Counts</span>' : "") + "</li>";
       }).join("") + "</ol>" : "") + "</div>";
   }
-  // The published result (if any) for an exam on the board, from the results already loaded.
-  function resultFor(x) { var rs = (results && results.exams) || []; return rs.filter(function (y) { return (y.id && y.id === x.id) || (!y.id && y.title === x.title); })[0] || null; }
   function examCard(x, busy) {
     var st = stateOf(x), id = esc(x.id), hist = x.history || [], last = hist[hist.length - 1], other = busy && busy !== x.id;
     var lockBtn = '<button class="btn" type="button" disabled title="Submit the exam you are sitting first">Finish your current exam first</button>';
@@ -208,11 +202,10 @@
       : st[0] === "open" ? (other ? lockBtn : '<button class="btn" data-start="' + id + '">Start exam</button>')
       : st[0] === "soon" ? '<button class="btn g" type="button" disabled>Opens ' + esc(when(x.opens_at)) + "</button>" : "";
     var retakeNote = x.can_retake ? '<div class="ex-retake-note" role="note"><b>Retake available.</b> ' + (last && last.auto_submitted ? "Your last attempt was submitted automatically" : "Your last attempt was voided") + ", so you may sit this exam again" + (x.closes_at ? " until <b>" + esc(when(x.closes_at)) + "</b>" : " while it is open") + ". " + (x.retake_policy === "latest" ? "Your latest attempt counts." : "Your highest marked attempt counts.") + "</div>" : "";
-    var res = resultFor(x), r = res && res.result;
-    var result = r ? '<p class="ex-result"><b>Result:</b> ' + esc(r.score) + " / " + esc(r.max_score) + (r.percent != null ? " (" + esc(r.percent) + "%)" : "") + (r.passed != null ? " · " + (r.passed ? "Pass" : "Below pass mark") : "") + '</p><button class="btn g s" type="button" data-slipfor="' + id + '">View and print result slip</button>'
-      : x.result_ready ? '<p class="ex-result"><b>Result:</b> ' + esc(x.graded_score) + " / " + esc(x.total_marks) + '</p><button class="btn g s" type="button" data-results>View and print result slip</button>'
-      : x.score != null ? '<p class="ex-result"><b>Score:</b> ' + esc(x.score) + " / " + esc(x.total_marks) + "</p>"
-      : x.attempt_status && x.attempt_status !== "in_progress" ? '<p class="sub">Submitted ' + esc(when(x.submitted_at)) + ". Your result will appear here once your tutor publishes it.</p>" : "";
+    var r = null;
+    var published = r || x.result_ready || x.state === "published";
+    var result = published ? '<div class="ex-portal-note"><p><b>Your result is published.</b> Sign in to your Student Portal to view and print it.</p><a class="btn s" href="portal.html#results">View result in Student Portal</a></div>'
+      : x.attempt_status && x.attempt_status !== "in_progress" ? '<p class="sub">Submitted ' + esc(when(x.submitted_at)) + ". When your tutor publishes the result, view it in your Student Portal.</p>" : "";
     var histHtml = hist.length > 1 || Number(x.retakes_allowed) > 0 ? historyHtml(x) : "";
     return '<article class="ex-card panel is-' + st[0] + '"><div class="ex-card-top"><div><h3>' + esc(x.title) + "</h3>" + (x.course_name || x.course_code ? '<p class="sub">' + esc(x.course_name || x.course_code) + "</p>" : "") + '</div><span class="ex-state is-' + st[0] + '">' + esc(x.can_retake ? "Retake available" : st[1]) + "</span></div>" +
       '<dl class="ex-facts"><div><dt>Time allowed</dt><dd>' + esc(mins(x.duration_minutes)) + "</dd></div><div><dt>Questions</dt><dd>" + esc(x.question_count) + " · " + esc(marks(x.total_marks)) + "</dd></div>" +
@@ -242,8 +235,8 @@
     var side = candidateHtml(data.name) +
       '<dl class="ex-side-sum"><div><dt>Available now</dt><dd>' + now_.length + "</dd></div><div><dt>Upcoming</dt><dd>" + soon.length + "</dd></div><div><dt>Completed</dt><dd>" + done.length + "</dd></div></dl>" +
       (running ? '<div class="ex-side-note"><b>Exam in progress:</b> ' + esc(running.title) + '. <button class="btn s" type="button" data-start="' + esc(running.id) + '">Resume</button></div>' : "") +
-      '<div class="ex-side-actions"><button class="btn g s" id="exRefresh" type="button">Refresh</button><button class="btn g s" type="button" data-results>Results and slips</button></div>';
-    var main = '<div class="ex-head"><h1 class="ex-page-title">My exams</h1><p class="sub">Welcome, ' + esc((data.name || "").split(" ")[0] || "candidate") + '. Start an exam while it is open. Your results are under <b>Results and slips</b>.</p></div>' +
+      '<div class="ex-side-actions"><button class="btn g s" id="exRefresh" type="button">Refresh</button><a class="btn g s" href="portal.html#results">My results (Student Portal)</a></div>';
+    var main = '<div class="ex-head"><h1 class="ex-page-title">My exams</h1><p class="sub">Welcome, ' + esc((data.name || "").split(" ")[0] || "candidate") + '. Start an exam while it is open. Your results are in your <a href="portal.html#results">Student Portal</a>.</p></div>' +
       (notice ? '<div class="notice s" role="status">' + esc(notice) + "</div>" : "") +
       (exams.length > 8 ? '<label class="ex-filter"><input class="in" type="search" id="exFilter" aria-label="Find an exam" placeholder="Find an exam by title or course" autocomplete="off"></label>' : "") +
       (exams.length ? group("Available now", now_, "No exam is open for you right now.", "is-now") + group("Upcoming", soon, "No upcoming exams.", "is-soon") + group("Completed and closed", done, "Nothing completed yet.", "is-done")
@@ -262,7 +255,6 @@
       });
     };
     root.querySelectorAll("[data-results]").forEach(function (b) { b.onclick = loadResults; });
-    root.querySelectorAll("[data-slipfor]").forEach(function (b) { b.onclick = function () { var x = exams.filter(function (e) { return e.id === b.dataset.slipfor; })[0], res = x && resultFor(x); if (res && results) showSlip(res, results); else loadResults(); }; });
     root.querySelectorAll("[data-start]").forEach(function (b) { b.onclick = function () { confirmStart(exams.filter(function (x) { return x.id === b.dataset.start; })[0]); }; });
   }
   // After signing in to sit an exam: if nothing is left to sit (every registered exam is
@@ -271,7 +263,7 @@
   function listOrStatus(data) {
     var exams = data.exams || [], actionable = exams.filter(function (x) { var st = stateOf(x)[0]; return x.can_retake || st === "open" || st === "progress" || st === "soon"; });
     var n = exams.filter(finished).length;
-    showList(data, exams.length && !actionable.length && n ? "You have submitted " + (n === 1 ? "your exam" : "all " + n + " of your exams") + ", so there is nothing left to sit. Your status and results are below; results appear once your tutor publishes them." : null);
+    showList(data, exams.length && !actionable.length && n ? "You have submitted " + (n === 1 ? "your exam" : "all " + n + " of your exams") + ", so there is nothing left to sit. Your exam status is below. Published results are in your Student Portal." : null);
   }
   // Refreshing the exam list keeps the current list on screen and repaints only if something
   // changed (quiet = background refresh: no messages at all, even on errors).
@@ -540,8 +532,8 @@
   function done(r, auto) {
     var e = paper.exam; store(PAPER, null); paper = null; endSupervision(); var w = document.querySelector(".px-warn"); if (w) w.remove();
     root.innerHTML = '<section class="ex-done panel"><div class="ex-done-icon" aria-hidden="true">✓</div><h1>Exam submitted</h1><p><b>' + esc(e.title) + "</b> was submitted " + esc(when(r.submitted_at)) + (r.reason ? " automatically " + esc(r.reason) : auto || r.auto_submitted ? " automatically when time ran out" : "") + ".</p>" +
-      (r.score != null ? '<p class="ex-result">Score: <b>' + esc(r.score) + " / " + esc(r.max_score) + "</b></p>" : '<p class="sub">Your tutor will review your answers and publish the result. Sign in any time with your email and ID to see its status and result.</p>') +
-      '<div class="row"><button class="btn" id="exBack" type="button">Back to my exams</button><button class="btn g" id="exOut" type="button">Log out</button></div></section>';
+      '<p class="sub">When your tutor publishes the result, you can view and print it in your <b>Student Portal</b>. Sign in with your email address; first-time students use the temporary password from the training office, then choose their own.</p>' +
+      '<div class="row"><a class="btn" href="portal.html#results">Go to Student Portal</a><button class="btn g" id="exBack" type="button">Back to my exams</button><button class="btn g" id="exOut" type="button">Log out</button></div></section>';
     document.getElementById("exBack").onclick = backToList; document.getElementById("exOut").onclick = signOut;
   }
   function endSupervision() { if (proctor) proctor.stop(); proctor = null; if (supervised && supervised.stream) supervised.stream.getTracks().forEach(function (t) { t.stop(); }); supervised = null; }
@@ -550,50 +542,21 @@
   window.addEventListener("beforeunload", function (e) { if (paper && !submitting) { if (dirty) { try { navigator.sendBeacon && save(); } catch (_) { /* best effort */ } } e.preventDefault(); e.returnValue = ""; } });
   document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden" && paper && dirty) save(); });
 
-  // ---------------- results and result slip ----------------
+  // ---------------- results: only in the Student Portal ----------------
   function loadResults(notice) {
     if (!creds) return showLogin();
-    root.innerHTML = '<div class="gate">Loading your results…</div>';
-    call({ action: "results", email: creds.email, id: creds.id }).then(function (r) { results = r; showResults(r, typeof notice === "string" ? notice : null); }).catch(function (e) { showLogin(e.message); });
-  }
-  var STATE = { not_started: ["closed", "Not taken"], in_progress: ["progress", "In progress"], being_marked: ["submitted", "Being marked"], published: ["graded", "Result published"] };
-  function showResults(data, notice) {
-    stopTimers(); paper = null; who.textContent = data.name || ""; signOutBtn.hidden = false; results = data;
-    var exams = data.exams || [];
-    var mainHtml = '<div class="ex-head"><div><h1 class="ex-page-title">Results and result slips</h1><p class="sub">The status of every exam you are registered for.</p></div></div>' +
-      (notice ? '<div class="notice s" role="status">' + esc(notice) + "</div>" : "") +
-      (exams.length ? '<div class="ex-list">' + exams.map(function (x, i) {
-        var st = STATE[x.state] || ["closed", x.state], r = x.result;
-        return '<article class="ex-card panel"><div class="ex-card-top"><div><h2>' + esc(x.title) + "</h2>" + (x.course_name || x.course_code ? '<p class="sub">' + esc(x.course_name || x.course_code) + "</p>" : "") + '</div><span class="ex-state is-' + st[0] + '">' + esc(st[1]) + "</span></div>" +
-          (r ? '<dl class="ex-facts"><div><dt>Score</dt><dd>' + esc(r.score) + " / " + esc(r.max_score) + "</dd></div><div><dt>Percentage</dt><dd>" + esc(r.percent != null ? r.percent + "%" : "—") + "</dd></div>" + (r.passed != null ? "<div><dt>Outcome</dt><dd>" + (r.passed ? "Pass" : "Below pass mark") + "</dd></div>" : "") + "<div><dt>Published</dt><dd>" + esc(when(r.published_at)) + '</dd></div></dl><div class="ex-actions"><button class="btn" type="button" data-slip="' + i + '">View and print result slip</button></div>'
-            : x.state === "being_marked" ? '<p class="sub">Submitted ' + esc(when(x.submitted_at)) + ". Your answers are being marked. Check again later.</p>" : x.state === "in_progress" ? '<p class="sub">You have started this exam. Go back to <b>My exams</b> to continue before time runs out.</p>' : '<p class="sub">You have not taken this exam.</p>') + ((x.history || []).length > 1 ? historyHtml({ history: x.history, attempts_used: x.attempts_used, attempts_allowed: x.history.length, retake_policy: x.retake_policy }) : "") + "</article>";
-      }).join("") + "</div>" : '<div class="notice i">No exam records were found for these details.</div>');
-    var aboutResults = '<h2 class="ex-box-title">About results</h2><ul class="ex-rules"><li>Results appear once your tutor has marked and published them.</li><li>Select <b>View and print result slip</b> on a published result.</li></ul>' + (list && list.exams ? upcomingHtml(list.exams) : "");
-    root.innerHTML = frame("results", candidateHtml(data.name) + '<div class="ex-side-actions"><button class="btn s" type="button" id="exToList">Back to my exams</button><button class="btn g s" type="button" id="exReload">Refresh</button></div>', aboutResults, mainHtml);
-    document.getElementById("exToList").onclick = backToList; document.getElementById("exReload").onclick = loadResults;
-    root.querySelectorAll("[data-slip]").forEach(function (b) { b.onclick = function () { showSlip(exams[Number(b.dataset.slip)], data); }; });
-  }
-  var KIND = { single: "Multiple choice", multiple: "Multiple answer", true_false: "True / False", short: "Short answer", essay: "Essay" };
-  function showSlip(x, data) {
-    var r = x.result, inst = data.institution || {}, design = inst.stationery_style || "ah_consult_diagonal";
-    root.innerHTML = '<div class="ex-slip-tools"><button class="btn g s" type="button" id="exSlipBack">← Back to results</button><button class="btn" type="button" id="exPrint">Print or save as PDF</button></div>' +
-      '<article class="ex-slip design-' + esc(design) + " accent-" + esc(inst.accent_color || "brand_orange") + (inst.show_watermark === false ? "" : " has-watermark") + '" aria-label="Result slip">' +
-      '<header class="ex-slip-head">' + (inst.logo_url ? '<img src="' + esc(inst.logo_url) + '" alt="" class="ex-slip-logo">' : '<span class="ex-slip-mark" aria-hidden="true">AH</span>') +
-      '<div><h2>' + esc(inst.organisation_name || "AH Consult Ltd") + "</h2>" + (inst.organisation_tagline ? '<p class="ex-slip-tag">' + esc(inst.organisation_tagline) + "</p>" : "") +
-      '<p class="ex-slip-contact">' + esc([inst.postal_address, inst.phone, inst.email, inst.website].filter(function (v) { return v && String(v).trim(); }).join(" · ")) + "</p></div></header>" +
-      '<h1 class="ex-slip-title">Examination Result Slip</h1>' +
-      '<dl class="ex-slip-grid"><div><dt>Candidate</dt><dd>' + esc(data.name) + "</dd></div><div><dt>Candidate ID</dt><dd>" + esc(data.candidate_ref) + "</dd></div>" +
-      "<div><dt>Examination</dt><dd>" + esc(x.title) + "</dd></div><div><dt>Course</dt><dd>" + esc(x.course_name || x.course_code || "—") + "</dd></div>" +
-      "<div><dt>Date sat</dt><dd>" + esc(when(x.submitted_at)) + "</dd></div><div><dt>Slip reference</dt><dd>" + esc(r.slip_ref) + "</dd></div></dl>" +
-      '<table class="ex-slip-table"><thead><tr><th>Section</th><th>Questions</th><th>Marks available</th><th>Marks scored</th></tr></thead><tbody>' +
-      (r.sections || []).map(function (s) { return "<tr><td>" + esc(KIND[s.kind] || s.kind) + "</td><td>" + esc(s.questions) + "</td><td>" + esc(s.marks) + "</td><td>" + esc(Math.round(Number(s.score) * 100) / 100) + "</td></tr>"; }).join("") +
-      '</tbody><tfoot><tr><th colspan="2">Total</th><th>' + esc(r.max_score) + "</th><th>" + esc(r.score) + "</th></tr></tfoot></table>" +
-      '<div class="ex-slip-summary"><div><span>Percentage</span><b>' + esc(r.percent != null ? r.percent + "%" : "—") + "</b></div>" + (r.pass_mark != null ? "<div><span>Pass mark</span><b>" + esc(r.pass_mark) + "</b></div><div><span>Outcome</span><b class=\"" + (r.passed ? "is-pass" : "is-fail") + "\">" + (r.passed ? "PASS" : "BELOW PASS MARK") + "</b></div>" : "") + "</div>" +
-      (r.feedback ? '<div class="ex-slip-feedback"><b>Examiner\'s comments</b><p>' + esc(r.feedback) + "</p></div>" : "") +
-      '<footer class="ex-slip-foot"><div><span>Marked by</span><b>' + esc(r.marked_by || "Examiner") + "</b></div><div><span>Published</span><b>" + esc(when(r.published_at)) + "</b></div><div><span>Printed</span><b>" + esc(when(new Date().toISOString())) + '</b></div><p>This result slip was produced by the AH Student Hub Exam Portal. Check its authenticity with the institution using the slip reference.</p></footer></article>';
-    document.getElementById("exSlipBack").onclick = function () { showResults(data); };
-    document.getElementById("exPrint").onclick = function () { window.print(); };
-    window.scrollTo(0, 0);
+    stopTimers(); paper = null;
+    var main = '<div class="ex-head"><div><h1 class="ex-page-title">Results</h1><p class="sub">Exam results and result slips are kept safely in your Student Portal.</p></div></div>' +
+      (typeof notice === "string" && notice ? '<div class="notice s" role="status">' + esc(notice) + "</div>" : "") +
+      '<section class="ex-portal-card panel"><h2>View your results in the Student Portal</h2><ol class="ex-steps">' +
+      '<li>Select <b>Sign in to the Student Portal</b>.</li>' +
+      '<li>Sign in with the email address you used for this exam. First time? Use the temporary password your training office gave you, then choose your own password.</li>' +
+      '<li>Open <b>Results</b> to view and print your result slip.</li></ol>' +
+      '<div class="row"><a class="btn" href="portal.html#results">Sign in to the Student Portal</a><button class="btn g" type="button" id="exToList">Back to my exams</button></div>' +
+      '<p class="sub">Forgot your password? <a href="forgot-password.html">Reset it here</a>.</p></section>';
+    var about = '<h2 class="ex-box-title">About results</h2><ul class="ex-rules"><li>Results appear once your tutor has marked and published them.</li><li>For your privacy, scores are shown only after you sign in to the Student Portal.</li></ul>' + (list && list.exams ? upcomingHtml(list.exams) : "");
+    root.innerHTML = frame("results", candidateHtml((list && list.name) || ""), about, main);
+    document.getElementById("exToList").onclick = backToList;
   }
   var results = null;
 

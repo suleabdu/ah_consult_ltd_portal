@@ -52,6 +52,21 @@ const MESSAGES: Record<string, [string, number]> = {
 async function sha(value: string) {
   return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)))).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
+// Scores are never shown on the public Exam Portal; students see them in the Student Portal.
+// deno-lint-ignore no-explicit-any
+function withoutScores(data: any): any {
+  if (!data || typeof data !== "object") return data;
+  // deno-lint-ignore no-explicit-any
+  const strip = (x: any) => {
+    if (!x || typeof x !== "object") return x;
+    const y = { ...x }; delete y.score; delete y.graded_score; delete y.final_score; delete y.percent; delete y.result; delete y.sections;
+    if (Array.isArray(y.history)) y.history = y.history.map(strip);
+    return y;
+  };
+  const out = strip(data);
+  if (Array.isArray(data.exams)) out.exams = data.exams.map(strip);
+  return out;
+}
 function randomToken() { const b = new Uint8Array(32); crypto.getRandomValues(b); return Array.from(b).map((x) => x.toString(16).padStart(2, "0")).join(""); }
 async function bounded(req: Request, max: number): Promise<Uint8Array> {
   if (Number(req.headers.get("content-length") || "0") > max || !req.body) throw Error("too large");
@@ -139,7 +154,7 @@ Deno.serve(safe(async (req: Request) => {
         if (check.error) throw Error(check.error.message);
         if (check.data?.action === "create") {
           let uid: string | null = null;
-          const made = await db.auth.admin.createUser({ email, email_confirm: false, user_metadata: { full_name: name, created_from: "exam_portal" } });
+          const made = await db.auth.admin.createUser({ email, email_confirm: true, user_metadata: { full_name: name, created_from: "exam_portal", must_change_password: true } });
           if (made.error || !made.data.user) {
             const found = await db.from("profiles").select("id").ilike("email", email).maybeSingle();
             uid = found.data?.id ?? null;
@@ -147,6 +162,8 @@ Deno.serve(safe(async (req: Request) => {
           } else uid = made.data.user.id;
           const reg = await db.rpc("portal_exam_register_student", { p_actor: staff.id, p_exam: examId, p_user: uid, p_name: name, p_email: email, p_ref: ref });
           if (reg.error) { if (!made.error && made.data.user) await db.auth.admin.deleteUser(made.data.user.id); throw Error(reg.error.message); }
+          // First sign-in: the temporary password 12345678, replaced by the student at first sign-in.
+          if (!made.error && made.data.user) await db.rpc("student_set_temporary_password", { p_user: uid });
           out.created_student = true;
         }
         const ins = await me.from("portal_exam_candidates").insert({ exam_id: examId, full_name: name, email, candidate_ref: ref }).select("id,enrolment,student_id").single();
@@ -179,14 +196,15 @@ Deno.serve(safe(async (req: Request) => {
     const found = await db.from("profiles").select("id").ilike("email", email).maybeSingle();
     if (found.data?.id) uid = found.data.id;
     else {
-      const c = await db.auth.admin.createUser({ email, email_confirm: true, user_metadata: { full_name: name, created_from: "internal_registration" } });
+      const c = await db.auth.admin.createUser({ email, email_confirm: true, user_metadata: { full_name: name, created_from: "internal_registration", must_change_password: true } });
       if (c.error || !c.data.user) return json({ error: "A Student Hub account could not be created for this email." }, 400);
       uid = c.data.user.id; made = true;
     }
     const reg = await db.rpc("internal_register_student", { p_actor: staff.id, p_exam: examId, p_user: uid, p_name: name, p_email: email,
       p_phone: phone || null, p_category: category || null, p_courses: courses, p_intake: intake });
     if (reg.error) { if (made && uid) await db.auth.admin.deleteUser(uid); return json({ error: reg.error.message.replace(/^.*?ERROR:\s*/, "") }, 400); }
-    return json({ ok: true, application_id: reg.data?.application_id });
+    if (made && uid) await db.rpc("student_set_temporary_password", { p_user: uid });
+    return json({ ok: true, application_id: reg.data?.application_id, temporary_password: made });
   }
 
   if (action === "activate_students") {
@@ -202,9 +220,9 @@ Deno.serve(safe(async (req: Request) => {
         // The person already uses their own password: keep it.
         await db.rpc("student_activation_done", { p_user: row.user_id, p_outcome: "kept existing password" }); kept++; continue;
       }
-      const upd = await db.auth.admin.updateUserById(row.user_id, { password: row.student_id, email_confirm: true,
-        user_metadata: { ...(u.data.user.user_metadata || {}), must_change_password: true } });
-      await db.rpc("student_activation_done", { p_user: row.user_id, p_outcome: upd.error ? "failed: " + upd.error.message : "student ID set as first password" });
+      // The shared temporary password 12345678; the student must replace it at first sign-in.
+      const upd = await db.rpc("student_set_temporary_password", { p_user: row.user_id });
+      await db.rpc("student_activation_done", { p_user: row.user_id, p_outcome: upd.error ? "failed: " + upd.error.message : "temporary password 12345678 set" });
       if (!upd.error) activated++;
     }
     return json({ activated, kept });
@@ -218,28 +236,9 @@ Deno.serve(safe(async (req: Request) => {
     return r.error ? dbError(r.error) : json(r.data);
   }
   if (action === "results") {
-    const email = String(body.email || "").trim().toLowerCase(), ref = String(body.id || "").trim();
-    if (!EMAIL.test(email) || email.length > 254 || ref.length < 2 || ref.length > 64) return json({ error: "Enter the email address and ID you used for the exam." }, 400);
-    const limits = await Promise.all([
-      db.rpc("check_rate_limit", { p_key: "exam-results:ip:" + ipHash, p_max: IP_LIMIT, p_window_seconds: 900 }),
-      db.rpc("check_rate_limit", { p_key: "exam-results:email:" + await sha(email), p_max: 20, p_window_seconds: 900 }),
-    ]);
-    if (limits.some((r) => r.error)) return json({ error: "Result checking is temporarily unavailable. Please try again." }, 503);
-    if (limits.some((r) => r.data !== true)) return json({ error: "Too many attempts. Please wait 15 minutes and try again." }, 429);
-    const [r, id] = await Promise.all([db.rpc("portal_exam_results", { p_email: email, p_ref: ref }), db.rpc("portal_exam_slip_identity")]);
-    if (r.error) return dbError(r.error);
-    if (!r.data) return json({ error: "We could not find exam records for that email and ID." }, 401);
-    // deno-lint-ignore no-explicit-any
-    const identity: any = id.data || {};
-    let logo: string | null = null;
-    if (identity.logo_path) {
-      const signed = await db.storage.from("institution-document-logos").createSignedUrl(identity.logo_path, 900);
-      logo = signed.data?.signedUrl || null;
-    }
-    delete identity.logo_path; delete identity.logo_mime;
-    return json({ ...r.data, institution: { ...identity, logo_url: logo } });
+    // Results are shown only inside the Student Portal, after the student signs in.
+    return json({ error: "Results are available in the Student Portal. Sign in to the Student Portal to view and print your result.", portal: true }, 403);
   }
-
   if (action === "login" || action === "start") {
     const email = String(body.email || "").trim().toLowerCase(), ref = String(body.id || "").trim();
     if (!EMAIL.test(email) || email.length > 254 || ref.length < 2 || ref.length > 64) return json({ error: "Enter the email address and ID your tutor registered." }, 400);
@@ -253,7 +252,7 @@ Deno.serve(safe(async (req: Request) => {
       const r = await db.rpc("portal_exam_candidate_exams", { p_email: email, p_ref: ref });
       if (r.error) return dbError(r.error);
       if (!r.data) return json({ error: "We could not find an exam for that email and ID. Check them against the details your tutor gave you." }, 401);
-      return json(r.data);
+      return json(withoutScores(r.data));
     }
     const examId = String(body.exam_id || "");
     if (!UUID.test(examId)) return json({ error: "Choose an exam." }, 400);
@@ -286,7 +285,7 @@ Deno.serve(safe(async (req: Request) => {
   }
   if (action === "submit") {
     const r = await db.rpc("portal_exam_submit", { p_session_hash: hash, p_answers: body.answers ?? null, p_auto: body.auto === true });
-    return r.error ? dbError(r.error) : json(r.data);
+    return r.error ? dbError(r.error) : json(withoutScores(r.data));
   }
   return json({ error: "Unknown action." }, 400);
 }));

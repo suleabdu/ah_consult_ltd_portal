@@ -44,7 +44,7 @@ const $ = (d, s) => d.querySelector(s), $$ = (d, s) => [...d.querySelectorAll(s)
   ok('original logo present (data-slot=logo, theme-controllable)', !!$(d, 'header img[data-slot=logo][src$="assets/brand/ah-logo.png"]'));
   ok('no student names, marks or grades on the public page', !/Abbass|Bajama|Grade:|\/100|Examination Record/i.test(html));
   const hrefs = $$(d, 'a[href]').map((a) => a.getAttribute('href'));
-  for (const h of ['apply.html', 'apply.html#signin', 'staff-login.html']) ok('link to ' + h + ' present', hrefs.includes(h));
+  for (const h of ['#register', 'apply.html#signin', 'how-to-apply.html', 'staff-login.html']) ok('link to ' + h + ' present', hrefs.includes(h));
   ok('all local page links exist on disk', hrefs.filter((h) => /\.html(\?|$)/.test(h)).every((h) => existsSync(new URL(h.split('?')[0], ROOT))));
   ok('all in-page anchors resolve', hrefs.filter((h) => h.startsWith('#') && h.length > 1).every((h) => d.getElementById(h.slice(1))));
   ok('skip link target exists', !!d.getElementById('main'));
@@ -52,7 +52,8 @@ const $ = (d, s) => d.querySelector(s), $$ = (d, s) => [...d.querySelectorAll(s)
   ok('Student Hub training image remains theme-manageable', !!$(d, 'img[data-slot=training]'));
   ok('student contact details preserved', hrefs.includes('mailto:ahconsultltd02@gmail.com') && hrefs.some((h)=>h.startsWith('https://wa.me/')));
   ok('student hub has a clear return path to corporate services', hrefs.includes('index.html'));
-  ok('portal access has application, student and staff entry points', ['apply.html', 'apply.html#signin', 'staff-login.html'].every(h => $$(d, '#portal-access a[href]').some(a => a.getAttribute('href') === h)));
+  ok('portal access has application, student login and How to apply entry points', ['#register', 'apply.html#signin', 'how-to-apply.html'].every(h => $$(d, '#portal-access a[href]').some(a => a.getAttribute('href') === h)));
+  ok('staff login is only in the header (V19.3)', $$(d, 'a[href="staff-login.html"]').length > 0 && $$(d, 'a[href="staff-login.html"]').every(a => a.closest('header')));
   ok('every form control has a label', $$(d, '#consultForm input, #consultForm select, #consultForm textarea').every((c) => d.querySelector('label[for="' + c.id + '"]')));
   ok('mobile menu button is labelled and wired', $(d, '#menuBtn').getAttribute('aria-controls') === 'siteMenu' && $(d, '#menuBtn').getAttribute('aria-expanded') === 'false');
   ok('social + SEO metadata present', ['og:title', 'og:image', 'og:description'].every((p) => $(d, `meta[property="${p}"]`)) && !!$(d, 'meta[name=description]') && !!$(d, 'meta[name="twitter:card"]') && !!$(d, 'link[rel=icon]'));

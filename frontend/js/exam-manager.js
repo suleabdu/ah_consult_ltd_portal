@@ -692,7 +692,7 @@
         var r = await sb.functions.invoke("exam-portal", { body: { action: "register_student", exam_id: current.id, name: f.elements.name.value, email: f.elements.email.value, phone: f.elements.phone.value, category: cat, courses: courses, intake_id: f.elements.intake.value } });
         var msg = r.error ? ((r.data && r.data.error) || (r.error.context && await r.error.context.json().then(function (j) { return j.error; }).catch(function () { return ""; })) || r.error.message) : "";
         if (msg) { btn.disabled = false; btn.textContent = "Register and send for approval"; return say(msg); }
-        m.remove(); toast("Registered. The application is now in Applications for admission approval.");
+        m.remove(); toast("Registered. The student signs in with their email and the temporary password 12345678, then chooses their own. The application is now in Applications for admission approval.");
         open(current.id, "candidates");
       };
     }
@@ -766,6 +766,7 @@
         var enrolled = ok.filter(function (x) { return x.enrolment === "enrolled"; }).length;
         toast(ok.length + " added (" + enrolled + " enrolled student" + (enrolled === 1 ? "" : "s") + (made.length ? ", " + made.length + " new student record" + (made.length > 1 ? "s" : "") + " created" : "") + ")" + (no.length ? "; " + no.length + " not added" : "") + (bad ? "; " + bad + " skipped" : "") + ".", no.length ? 1 : 0);
         await open(current.id, "candidates");
+        if (made.length) { var hostM = root.querySelector("[data-cand]"); if (hostM) hostM.closest(".panel").insertAdjacentHTML("beforeend", '<div class="notice s xm-addfail"><b>' + made.length + ' new Student Hub account' + (made.length > 1 ? "s" : "") + ' created.</b> Tell each student to sign in to the Student Portal with their email address and the temporary password <b>12345678</b>. They will choose their own password straight away and can then open <b>Results</b>.</div>'); }
         if (no.length) {
           var host = root.querySelector("[data-cand]"); if (host) host.closest(".panel").insertAdjacentHTML("beforeend", '<div class="notice e xm-addfail"><b>Not added:</b><ul>' + no.map(function (x) { return "<li>" + esc(x.name || x.email) + " (" + esc(x.email) + "): " + esc(x.error) + "</li>"; }).join("") + "</ul></div>");
         }

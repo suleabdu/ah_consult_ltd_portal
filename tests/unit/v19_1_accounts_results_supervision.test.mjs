@@ -33,10 +33,13 @@ console.log('PASS administrator account creation is restricted, audited and enfo
 // ---------- results and slips ----------
 const ex = read('supabase/functions/exam-portal/index.ts');
 assert.match(ex, /action === "results"|action==="results"|"results"/);
-assert.match(ex, /portal_exam_results/);
-assert.match(ex, /createSignedUrl/, 'the slip logo is a short-lived signed link');
+// V19.3: the public Exam Portal no longer returns results; students see them in the Student Portal (my_exam_results).
+assert.match(ex, /Results are available in the Student Portal/);
+assert.match(ex, /withoutScores/, 'scores are removed from public Exam Portal responses');
+assert.match(read('supabase/migrations/090_student_hub_catalogue.sql'), /function public\.my_exam_results\(\)/);
 assert.doesNotMatch(read('frontend/js/pages/exams.js'), /\.from\(['"]portal_exam/);
-assert.match(read('frontend/js/pages/exams.js'), /showSlip/, 'candidates can open a printable result slip');
+assert.match(read('frontend/js/exam-slip.js'), /Examination Result Slip/, 'students can open a printable result slip in the Student Portal');
+assert.match(read('frontend/js/pages/exams.js'), /portal\.html#results/, 'the Exam Portal sends students to the Student Portal for results');
 assert.match(read('frontend/js/exam-manager.js'), /portal_exam_publish_results/, 'tutors publish results deliberately');
 assert.match(read('frontend/css/exams.css'), /@media print/);
 console.log('PASS results are published by tutors and checked without signing in');

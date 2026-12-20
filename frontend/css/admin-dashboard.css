@@ -56,3 +56,14 @@ footer{padding:14px;text-align:center;color:var(--muted);font-size:12px}
 .doc-revision-info{flex:1;min-width:210px;font-size:12.5px}
 #docTemplateEditor:focus-visible{outline:2px solid var(--orange);outline-offset:5px}
 @media(max-width:760px){.doc-template-swipe-hint{display:block}.doc-template-tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;padding-bottom:12px}.doc-template-tab{flex:0 0 auto}.doc-template-revision .btn{white-space:normal}}
+
+/* Student Hub course details and How to apply editors (js/course-details-editor.js, V19.3) */
+.cde .grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+.cde-grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));margin:10px 0}
+.cde-f{display:grid;gap:6px;font-weight:600}
+.cde-f textarea,.cde-step textarea{resize:vertical;min-height:70px}
+.cde .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+.cde-steps{display:grid;gap:10px;margin:8px 0}
+.cde-step{display:grid;gap:8px;padding:12px;border:1px solid #e5e7eb;border-radius:12px}
+.cde h4{margin:14px 0 4px}
+@media (max-width:560px){.cde .row .btn{flex:1 1 100%}}
