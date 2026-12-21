@@ -85,7 +85,7 @@
   for(const doc of docs){
    const row=document.createElement('div');row.className='official-document-row';row.style.cssText='display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;border-top:1px solid #e5e7eb;padding:12px 0';
    const info=document.createElement('div'),strong=document.createElement('strong'),meta=document.createElement('small');
-   strong.textContent=displayTitle(doc);meta.style.cssText='display:block;color:#6b7280;margin-top:4px';
+   strong.textContent=displayTitle(doc);meta.style.cssText='display:block;color:var(--muted,#6b7280);margin-top:4px';
    meta.textContent=(doc.status==='available'?'Issued '+(doc.issued_at?new Date(doc.issued_at).toLocaleDateString('en-GB'):'—'):normalKey(doc)==='payment_receipt'?'Verified payment · preparing receipt PDF':'Official document being prepared')+(doc.metadata?.payment_reference?' · '+doc.metadata.payment_reference:'');
    info.append(strong,meta);
    const payment=options.receiptsOnly?(options.payments||[]).find(p=>String(p.id)===String(doc.metadata?.payment_id)):null;

@@ -2,7 +2,7 @@
 .website-settings-content{min-width:0}
 .website-settings-section{scroll-margin-top:calc(var(--website-header-height,55px) + 20px)}
 .website-settings-index{position:sticky;top:calc(var(--website-header-height,55px) + 18px);align-self:start;min-width:0;padding:4px 0}
-.website-settings-index-title{margin:0 0 8px;color:#6b7280;font-size:11px;font-weight:800;letter-spacing:.07em;text-transform:uppercase}
+.website-settings-index-title{margin:0 0 8px;color:#4b5563;font-size:11px;font-weight:800;letter-spacing:.07em;text-transform:uppercase}
 .website-settings-index-links{display:flex;flex-direction:column;border-left:2px solid #e5e7eb}
 .website-settings-index-links a{display:block;margin-left:-2px;border-left:2px solid transparent;padding:7px 10px;color:#4b5563;font-size:13px;line-height:1.35;text-decoration:none}
 .website-settings-index-links a:hover{color:#9a3412;background:#fff7ed}

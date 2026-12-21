@@ -109,7 +109,8 @@ header.top.ta-open .ta-caret{transform:rotate(-135deg) translateY(-1px)}
   background:transparent!important;color:#f8fafc!important;font:600 13px/1 var(--font,'Roboto',Arial,sans-serif)!important;text-decoration:none!important;cursor:pointer}
 .ta-items>a:hover,.ta-items>button:hover{background:rgba(255,255,255,.1)!important}
 html body header.top .ta-items>#so{border:1px solid #fdba74!important;color:#fdba74!important;background:transparent!important}
-@media (max-width:900px){.ta-btn .ta-id{display:none}.ta-btn{padding:4px 8px 4px 4px!important}}
+.ta-sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
+@media (max-width:900px){.ta-btn .ta-id{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}.ta-btn{padding:4px 8px 4px 4px!important}}
 /* Phones: the search gets its own full-width row under the brand. */
 @media (max-width:700px){
   header.top.top #globalSearch{order:50;flex:1 1 100%!important;width:100%!important;max-width:none!important}

@@ -75,3 +75,18 @@ jobs:
       - run: npm run build
       - name: Fail if committed assets differ from a clean build
         run: git diff --exit-code -- frontend/vendor
+
+  portals-browser:
+    name: Portals on phone, tablet and laptop, light and dark, with accessibility checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Student, tutor and admin portals with synthetic data
+        run: npm run test:portals
+        env:
+          CI: "1"
+          SHOTS: "0"

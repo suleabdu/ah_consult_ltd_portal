@@ -28,7 +28,7 @@
     var id = "taPanel" + (++seq), me = top.querySelector(".me");
     var btn = document.createElement("button");
     btn.type = "button"; btn.className = "ta-btn"; btn.setAttribute("aria-expanded", "false"); btn.setAttribute("aria-controls", id);
-    btn.innerHTML = '<span class="ta-av" aria-hidden="true"></span><span class="ta-id"><span class="ta-name"></span><span class="ta-role"></span></span><span class="ta-caret" aria-hidden="true"></span>';
+    btn.innerHTML = '<span class="ta-av" aria-hidden="true"></span><span class="ta-id"><span class="ta-name"></span><span class="ta-role"></span></span><span class="ta-sr">, account menu</span><span class="ta-caret" aria-hidden="true"></span>';
     var panel = document.createElement("div");
     panel.className = "ta-panel"; panel.id = id; panel.hidden = true; panel.setAttribute("role", "group"); panel.setAttribute("aria-label", "Account");
     panel.innerHTML = '<div class="ta-who"><span class="ta-av ta-av-lg" aria-hidden="true"></span><span><b class="ta-name"></b><small class="ta-role"></small></span></div><div class="ta-items"></div>';
@@ -43,7 +43,7 @@
       [].forEach.call(top.querySelectorAll(".ta-name"), function (n) { n.textContent = name; });
       [].forEach.call(top.querySelectorAll(".ta-role"), function (n) { n.textContent = w.role; n.hidden = !w.role; });
       [].forEach.call(top.querySelectorAll(".ta-av"), function (n) { n.textContent = initials(w.name) || "•"; });
-      btn.setAttribute("aria-label", "Account menu for " + name);
+      btn.removeAttribute("aria-label"); // the name comes from the visible name and role plus a hidden ", account menu" (WCAG 2.5.3)
     }
     function set(open) { panel.hidden = !open; btn.setAttribute("aria-expanded", String(open)); top.classList.toggle("ta-open", open); }
     btn.addEventListener("click", function () { set(panel.hidden); });

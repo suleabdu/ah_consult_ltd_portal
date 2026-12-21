@@ -63,6 +63,8 @@
     }
     return cur;
   }
+  // Shared with the admin colour preview, so it shows the button colour visitors will really see.
+  window.AHReadableOnWhite = function (hex) { return /^#[0-9a-f]{6}$/i.test(String(hex || "")) ? readableOnWhite(hex) : hex; };
   function applyCss(t) {
     if (!t) return;
     var css = ":root{", r;

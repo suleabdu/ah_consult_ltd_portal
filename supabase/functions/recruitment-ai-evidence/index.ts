@@ -33,19 +33,21 @@ Deno.serve(safe(async(req:Request)=>{
  let body:Record<string,unknown>;try{body=await requestBody(req);}catch{return json({error:"Invalid request."},400);}
  const applicationId=String(body?.application_id||"");
  if(!UUID.test(applicationId)||body?.acknowledge_external_processing!==true)return json({error:"Select an application and acknowledge external processing."},400);
- // One AI key for the whole portal: use the super administrator's OpenAI key from
- // Integrations → AI Suggest (Supabase Vault). OPENAI_API_KEY remains a fallback.
- let key=Deno.env.get("OPENAI_API_KEY")||"";const defaultModel=Deno.env.get("RECRUITMENT_AI_MODEL");
- if(!key){const shared=await admin().rpc("ai_assist_runtime").then((r:any)=>r.data,()=>null);
-  if(shared?.provider==="openai"&&typeof shared.api_key==="string"&&shared.api_key)key=shared.api_key;}
- if(Deno.env.get("RECRUITMENT_AI_REVIEW_ENABLED")!=="true"||!key||!defaultModel||!/^[a-zA-Z0-9._:-]{1,80}$/.test(defaultModel))return json({error:"AI evidence review is not configured. Contact an administrator."},503);
+ // One key and one model, from the shared AI settings (Admin > Communications & AI settings) when the provider is
+ // OpenAI; the older Edge Function secrets still work as a fallback. RECRUITMENT_AI_REVIEW_ENABLED=false is an emergency off switch.
+ const shared=await admin().rpc("ai_assist_runtime").then((r:any)=>r.error?null:r.data,()=>null);
+ const sharedOpenAi=shared?.provider==="openai"&&typeof shared.api_key==="string"&&shared.api_key?shared:null;
+ const key=sharedOpenAi?sharedOpenAi.api_key:(Deno.env.get("OPENAI_API_KEY")||"");
+ const okModel=(m:unknown)=>typeof m==="string"&&/^[a-zA-Z0-9._:-]{1,80}$/.test(m);
+ const defaultModel=okModel(sharedOpenAi?.model)?sharedOpenAi.model:Deno.env.get("RECRUITMENT_AI_MODEL");
+ if(Deno.env.get("RECRUITMENT_AI_REVIEW_ENABLED")==="false"||!key||!okModel(defaultModel))return json({error:"AI evidence review is not configured. Contact an administrator."},503);
  const sb=createClient(Deno.env.get("SUPABASE_URL")!,Deno.env.get("SUPABASE_ANON_KEY")!,{global:{headers:{Authorization:req.headers.get("Authorization")||""}},auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
  const [permission,action]=await Promise.all([sb.rpc("can_write",{m:"recruitment"}),sb.rpc("action_allowed",{p_action:"recruitment.ai_review"})]);
  if(permission.error||permission.data!==true||action.error||action.data!==true)return json({error:"Career application review access is required."},403);
  const db=admin();
  let runtime;try{runtime=await db.rpc("recruitment_ai_runtime_settings");}catch{return json({error:"AI evidence review is not configured. Contact an administrator."},503);}
- const model=runtime?.data?.model;
- const allowedModels=[defaultModel,...String(Deno.env.get("RECRUITMENT_AI_ALLOWED_MODELS")||"").split(",").map((x:string)=>x.trim()).filter((x:string)=>/^[a-zA-Z0-9._:-]{1,80}$/.test(x))];
+ const model=runtime?.data?.model||defaultModel;
+ const allowedModels=[defaultModel,Deno.env.get("RECRUITMENT_AI_MODEL"),...String(Deno.env.get("RECRUITMENT_AI_ALLOWED_MODELS")||"").split(",").map((x:string)=>x.trim()).filter((x:string)=>/^[a-zA-Z0-9._:-]{1,80}$/.test(x))].filter(okModel);
  if(runtime?.error||runtime?.data?.enabled!==true||typeof model!=="string"||!allowedModels.includes(model))return json({error:"AI evidence review is not configured. Contact an administrator."},503);
  const limits=await Promise.all([
   db.rpc("check_rate_limit",{p_key:"recruitment-ai:actor:"+user.id,p_max:60,p_window_seconds:3600}),

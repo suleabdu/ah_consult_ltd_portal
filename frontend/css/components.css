@@ -58,8 +58,8 @@ html{scroll-behavior:smooth}body.ahds.v18{background:var(--v18-bg);color:var(--v
 .v18 .who{background:#fff!important;border:1px solid #ebe7e2!important;border-radius:12px!important;line-height:1.55;padding:14px 18px!important}
 .v18 .role{background:#efe8e3!important;color:#8b3e1b!important;text-transform:none!important;letter-spacing:0!important}
 .v18 .mbox{max-width:735px!important;border-radius:17px!important;padding:clamp(18px,3vw,28px)!important}
-.v18 .kv{max-height:55vh;overflow:auto}.v18 .kv div{gap:18px;padding:11px 0}.v18 .kv b{font-weight:550!important}
-.v18 .notice{line-height:1.6}.v18 footer{color:#8d8781!important;font-size:11px!important}
+.v18 .kv{max-height:55vh;overflow:auto}.kv:focus-visible{outline:3px solid rgba(195,91,37,.35);outline-offset:2px}.v18 .kv div{gap:18px;padding:11px 0}.v18 .kv b{font-weight:550!important}
+.v18 .notice{line-height:1.6}.v18 footer{color:#6b6560!important;font-size:11px!important}
 /* applicant application: focused stage on a narrow reading column */
 .v18 #app .shell{grid-template-columns:220px minmax(0,1fr)!important}
 .v18 #app #side{background:#fff!important;border-right:1px solid var(--v18-border)!important;padding:24px 14px!important;gap:5px}

@@ -25,7 +25,7 @@ assert.match(css, /@media \(min-width:1100px\)\{\s*\.xm-split\{display:grid/);
 for (const f of ['admin-dashboard.html', 'tutor.html']) {
   const h = read('frontend/' + f);
   assert.match(h, /exam-manager\.js\?v=1[1-9]/, f + ' loads the new manager');
-  assert.match(h, /staff-ui\.css\?v=19\.[5-9]/, f + ' loads the new styles');
+  assert.match(h, /staff-ui\.css\?v=(19\.[5-9]|2[0-9]\.[0-9]+)/, f + ' loads the new styles');
 }
 
 // Behaviour: the list renders, filters by status, opens an exam and remembers it.

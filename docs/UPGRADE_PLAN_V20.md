@@ -25,7 +25,8 @@ This plan follows a full review of the repository, the live site
 2. Two-factor sign-in for staff **stays optional** (owner decision, 20 December 2026). A panel shows
    administrators which staff have set up an authenticator app.
 3. An administrator can reset a lost authenticator for a staff member (recorded in the audit log).
-4. Still to do: move the recruitment AI key onto the shared AI settings; upgrade `supabase-js`.
+4. Done in V20.2: the HR evidence review uses the shared AI key and model; the browser `supabase-js` is
+   upgraded to 2.120.1.
 
 ### V20.1 Learning: attendance register and course materials (done)
 Built as described below, with an Excused mark as well (not counted against the student). Migration 092;
@@ -39,7 +40,13 @@ towards exam eligibility.
    students admitted to that course can download them, from a new **Materials** page in the
    Student Portal.
 
-### V20.2 Quality: tests that protect the next changes
+### V20.2 Quality: tests that protect the next changes (in progress)
+Done: `npm run test:portals` opens every page of the Student Portal, Tutor Portal and Admin dashboard
+on synthetic data at phone, tablet and laptop widths in light and dark themes, and fails on sideways
+scrolling, script errors, a missing page heading or a serious axe accessibility finding (1,120 checks,
+also run in CI). Still to do: journeys that save data (apply and pay, approve, marking, exam sitting),
+which need a staging Supabase project with synthetic data (owner action), and step 3.
+
 1. Playwright journeys on synthetic data: apply and pay, approve, student sign-in, tutor
    marking and attendance, exam sitting, document verification.
 2. Visual baselines at phone, tablet and laptop widths, in light and dark themes; axe

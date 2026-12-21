@@ -40,6 +40,7 @@
 #main .sub,#main p.sub{color:#4b5563;font-size:14.5px;line-height:1.6}
 #main table th,#main table td{font-size:14px}
 #main small{font-size:13px}
+#main .dd-head small{font-size:.85em} /* document previews scale with the page, not the dashboard */
 #nav button,nav#nav button{font-size:14.5px;min-height:44px}
 #nav .nav-group-toggle{min-height:38px;font-size:12.5px}
 #main .btn{min-height:40px}

@@ -1,3 +1,17 @@
+## V20.2 — Portal checks on every page, accessibility and dark-theme fixes (21 December 2026)
+
+- **Every portal page checked automatically.** `npm run test:portals` opens all pages of the Student Portal (16), Tutor Portal (11) and Admin dashboard (29) with synthetic data, at phone, tablet and laptop widths, in light and dark themes (1,120 checks). A page fails on sideways scrolling, a script error, a missing page heading, a theme that did not apply, or a serious or critical accessibility finding (axe, WCAG 2 A and AA). The check also runs in CI (`portals-browser` job).
+- **Accessibility fixes found by the checks:**
+  - Form fields without a visible label now have one for screen readers (tutor score, lecture, assessment and filter fields; admin filters; student deferral form).
+  - The account button reads its name and "account menu" instead of only "account menu"; on phones the name stays available to screen readers.
+  - Scrollable detail boxes in the Student Portal can be reached with the keyboard.
+  - Low-contrast grey text was darkened (footers, "none" badges, "No image" placeholders, the website settings index).
+- **Dark theme fixes:** muted text, card numbers, exam tabs, step markers, calendar labels, document designer cards, integration guide code, image thumbnails, the website settings index, retention hints and activity log details now have readable contrast. The theme preview button picks a text colour that stays readable on the chosen colour.
+- **Document designer:** small text inside the design thumbnails and live preview now shrinks with the page instead of overflowing it.
+- **HR evidence review uses the shared AI settings.** When Admin dashboard → AI assistant has an OpenAI key and model, the recruitment AI evidence review uses them; the server secret remains the fallback.
+- **Browser library updated:** `supabase-js` 2.118.0 → 2.120.1.
+- **Page cache refreshed** (`sw.js` version `ah-pages-v8`) and changed styles and scripts load at `?v=20.2`.
+
 ## V20.1 — Attendance register and course materials library (21 December 2026)
 
 - **Attendance register (migration 092).** Tutors open **Attendance → Take a register** for any lecture that has taken place and mark each admitted student Present, Late, Absent or Excused, with an optional note (for example the reason for an absence).
