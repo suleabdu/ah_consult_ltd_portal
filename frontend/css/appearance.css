@@ -64,6 +64,7 @@ html[data-ah-app][data-ah-theme="dark"] tr.cl:hover td,html[data-ah-app][data-ah
 html[data-ah-app][data-ah-theme="dark"] :is(.btn.g,.btn.g:hover,.wrap>.side .pw button,.ah-ap-reset){background:var(--dk-raised)!important;color:var(--dk-text)!important;border-color:var(--dk-line)!important}
 html[data-ah-app][data-ah-theme="dark"] .btn.r{background:#3a1d1d!important;color:#fca5a5!important;border-color:#5b2626!important}
 html[data-ah-app][data-ah-theme="dark"] .chips span,html[data-ah-app][data-ah-theme="dark"] .bar i{background:var(--dk-raised)!important;color:var(--dk-text)!important}
+html[data-ah-app][data-ah-theme="dark"] .chips span{border-color:var(--dk-line)!important}
 html[data-ah-app][data-ah-theme="dark"] .pill.ok{background:#12301f!important;color:#86efac!important}
 html[data-ah-app][data-ah-theme="dark"] .pill.wait{background:#33280f!important;color:#fcd34d!important}
 html[data-ah-app][data-ah-theme="dark"] .pill.bad{background:#3a1d1d!important;color:#fca5a5!important}

@@ -1,3 +1,11 @@
+## V20.2.4 — Admin dashboard split: Tutors (21 December 2026)
+
+- **Tutors page moved to its own file** (`frontend/js/admin/tutors.js`), the fourth area taken out of `admin-dashboard.js` (now about 980 lines). It works the same: staff with lecturer access link a registered tutor account or add a new tutor, assign courses, plan a lecture, activate or deactivate (with access blocked when inactive) and delete (with a warning); everyone with access sees each tutor's students, lectures, assignments, rating and comments. The page now only looks inside its own area of the screen.
+  - The dashboard shows "This page did not load. Refresh the page to try again." if the file is missing.
+  - The "Search registered tutor" box now has the same style as the other fields and a label for screen readers, and course tags whose names wrap onto several lines keep their text clear of the edge (softer corners; dark-theme border).
+- **Tests:** `tests/unit/v20_2_admin_split_tutors.test.mjs` checks the figures per tutor, escaping of names and comments, read-only access, linking versus adding, course assignment, lecture planning checks, activate, delete and a refused change.
+- **Page cache refreshed** (`sw.js` version `ah-pages-v12`); `admin-dashboard.css` and `appearance.css` load at `?v=20.2.4`.
+
 ## V20.2.3 — Admin dashboard split: Start dates (21 December 2026)
 
 - **Start dates (intakes) page moved to its own file** (`frontend/js/admin/intakes.js`), the third area taken out of `admin-dashboard.js` (now just under 1,000 lines). It works the same: staff with intake access create a start date, change its dates, close it now (with a warning) or reopen it once the closing date is in the future; read-only staff see the dates locked. The page now only looks inside its own area of the screen.

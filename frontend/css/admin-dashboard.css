@@ -28,7 +28,7 @@ td{padding:10px 12px;border-top:1px solid #f3f4f6;vertical-align:middle}tr.cl{cu
 textarea,.in{width:100%;padding:9px 10px;border:1px solid #d1d5db;border-radius:8px;font:inherit}.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}
 .photo{width:84px;height:84px;border-radius:50%;object-fit:cover;border:3px solid var(--orange);background:#ffedd5}
 .toast{position:fixed;right:14px;bottom:14px;background:#111827;color:#fff;padding:11px 16px;border-radius:10px;z-index:200;max-width:86vw;font-weight:500;box-shadow:0 8px 20px rgba(0,0,0,.3)}.toast.e{background:#991b1b}
-.chips span{display:inline-block;background:#ffedd5;color:var(--orange-d);border-radius:99px;padding:1px 9px;font-size:12px;font-weight:600;margin:1px 3px 1px 0}
+.chips span{display:inline-block;background:#ffedd5;color:var(--orange-d);border-radius:10px;padding:1px 9px;font-size:12px;font-weight:600;margin:1px 3px 1px 0}
 .act li{list-style:none;padding:6px 0;border-bottom:1px solid #f3f4f6;font-size:13px}.act{margin:0;padding:0}.act small{color:var(--muted)}
 .role{display:inline-block;background:#1f2937;color:#fdba74;border-radius:6px;padding:2px 8px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
 .sel{padding:6px 8px;border:1px solid #d1d5db;border-radius:8px;font:inherit;font-size:12.5px;background:#fff}
