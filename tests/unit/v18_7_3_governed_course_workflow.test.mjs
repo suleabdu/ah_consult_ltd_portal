@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 const read = name => fs.readFileSync(new URL('../../'+name,import.meta.url),'utf8');
 const sql=read('supabase/migrations/042_governed_course_catalogue_and_media.sql');
-const admin=read('frontend/js/pages/admin-dashboard.js');
+// The Courses page moved to js/admin/courses.js in V20.2.2; the dashboard and its page files are checked together.
+const admin=read('frontend/js/pages/admin-dashboard.js')+'\n'+read('frontend/js/admin/courses.js');
 const home=read('frontend/js/home.js');
 const apply=read('frontend/js/pages/apply.js');
 const create=read('supabase/functions/create-application/index.ts');

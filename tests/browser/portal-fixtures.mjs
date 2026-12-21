@@ -67,7 +67,10 @@ export const tutorRpc = {
 export const adminTables = {
   staff: [{ id: AID, full_name: 'Grace Admin', email: 'grace.admin@example.test', role: 'administrator', status: 'approved', created_at: day(400) },
     { id: TID, full_name: 'Tunde Tutor', email: 'tunde.tutor@example.test', role: 'tutor', status: 'approved', created_at: day(200) }],
-  courses: COURSES, intakes: INTAKES,
+  courses: [...COURSES,
+    { code: 'ARCD1', name: 'Architectural Design', category: 'Beginner', fee_ngn: 50000, workflow_status: 'draft', created_by: TID, package_requested: true },
+    { code: 'BIM2', name: 'BIM Coordination', category: 'Intermediate', fee_ngn: 120000, workflow_status: 'approved', created_by: TID }],
+  intakes: INTAKES,
   applications: [{ id: 'app1', user_id: '00000000-0000-4000-8000-0000000000a1', student_id: 'AHS-2027-001', status: 'paid', admission_decision: 'approved', intake_id: 'i1', total_ngn: 165000, created_at: day(40),
     form_data: { surname: 'Student', firstName: 'Ada', phone: '08000000001', email: 'ada.student@example.test' }, application_courses: [{ course_code: 'CAD-B', fee_ngn: 75000 }] }],
   lecturers: tutorTables.lecturers, lecturer_courses: tutorTables.lecturer_courses, lectures: tutorTables.lectures,

@@ -10,7 +10,7 @@ const html = read('frontend/admin-dashboard.html');
 const dash = read('frontend/js/pages/admin-dashboard.js');
 const src = read('frontend/js/admin/payment-methods.js');
 
-assert.match(html, /<script src="\/js\/admin\/payment-methods\.js\?v=\d+"><\/script><script src="\/js\/pages\/admin-dashboard\.js\?v=[0-9.]+"><\/script>/, 'module loads right before the dashboard');
+assert.match(html, /<script src="\/js\/admin\/payment-methods\.js\?v=\d+"><\/script>(<script src="\/js\/admin\/[a-z-]+\.js\?v=\d+"><\/script>)*<script src="\/js\/pages\/admin-dashboard\.js\?v=[0-9.]+"><\/script>/, 'module loads before the dashboard');
 for (const name of ['function provForm', 'function editProvider', 'const cfgSummary', 'const KINDS']) assert.ok(!dash.includes(name), 'dashboard no longer defines ' + name);
 assert.match(dash, /V\.payset=\(\)=>payMethods\?payMethods\.view\(\):/, 'dashboard renders the page through the module, with a fallback');
 assert.match(dash, /if\(view==='payset'&&payMethods\)payMethods\.wire\(M\);/, 'dashboard wires the page through the module');

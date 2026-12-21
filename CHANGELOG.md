@@ -1,3 +1,11 @@
+## V20.2.2 — Admin dashboard split: Courses (21 December 2026)
+
+- **Courses page moved to its own file** (`frontend/js/admin/courses.js`), the second area taken out of `admin-dashboard.js` (now about 1,000 lines, down from 1,100). The governed course catalogue works the same: officers save drafts with the code preview and fee checks, only the author edits a draft, an independent administrator approves or rejects (with a reason), publishes and retires, and administrators confirm Full Package eligibility. The database still enforces every rule.
+  - The dashboard shows "This page did not load. Refresh the page to try again." if the file is missing.
+  - Fixed a capital letter in the page introduction ("New codes have one to four letters…").
+- **Tests:** `tests/unit/v20_2_admin_split_courses.test.mjs` checks who sees which button, escaping of course names, the code preview, form checks, each database call (create, edit draft, review, reject with reason, publish, retire, Full Package) and a refused call. `v18_7_3_governed_course_workflow` now reads the dashboard and the Courses file together. The portal browser checks now include a draft and an approved course.
+- **Page cache refreshed** (`sw.js` version `ah-pages-v10`).
+
 ## V20.2.1 — Admin dashboard split begins: Payment methods (21 December 2026)
 
 - **Payment methods page moved to its own file** (`frontend/js/admin/payment-methods.js`), the first step in splitting the 1,100-line `admin-dashboard.js` into smaller files that are easier to change safely. The page looks and works the same: add, edit, test, make active (with the live-money warning), enable/disable and delete still go through the `admin-settings` function, and other roles still see it read-only.
