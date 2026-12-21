@@ -478,17 +478,9 @@ V.calendar=()=>'<h1>Academic calendar</h1><p class="sub">'+((isAdmin||me.role===
    m.querySelector('#close').onclick=()=>m.remove();m.querySelector('#back').onclick=()=>{m.remove();openStudent360(queryFromParent(parent)||'')};m.querySelectorAll('[data-doc]').forEach(b=>b.onclick=()=>printDocument(d,b.dataset.doc));m.querySelectorAll('[data-reopen-result]').forEach(b=>b.onclick=async()=>{const reason=await askNote('Reopen result for correction','Explain the correction reason (at least 10 characters).','Reopen result');if(!reason)return;const rr=await sb.rpc('reopen_result_for_correction',{p_result:b.dataset.reopenResult,p_reason:reason});if(rr.error)return toast(rr.error.message,1);toast('Result reopened. The corrected result must be saved and published again.');m.remove();await student360Detail(id,parent);});
  }
  const queryFromParent=p=>p?.querySelector?.('#s360q')?.value?.trim()||'';
- V.documents=()=>{const rows=D.apps.filter(a=>a.admission_decision==='approved'&&!a.admin_archived_at).slice(0,250);
-   const H=['Student','Student ID','Programme / intake','Current admission','Documents'];
-   return `<h1>Student documents</h1><p class="sub">Admitted students appear below automatically. Select a student to inspect issued documents and eligibility; use the search to find other applicants.</p>
-   <div class="panel"><div class="tools"><input id="documentSearch" aria-label="Search student records" placeholder="Search by name, student ID or email" autocomplete="off"><button class="btn" id="documentFind">Find student</button></div>
-   <p class="sub">${rows.length} admitted student(s) listed${D.apps.length>=1000?' (first 1000 applications fetched; refine the search for older records)':''}.</p>
-   ${tbl(H,rows.map(a=>trow(H,[`<b>${esc(name(a))}</b><br><small>${esc(a.profiles?.email||'')}</small>`,esc(a.student_id||'Pending'),esc(a.intakes?.label||''),'<span class="pill ok">Admitted</span>',`<button type="button" class="btn s g" data-doc-student="${a.id}">Open documents</button>`])))}</div>
-   <div class="panel"><h3>Academic issuance authorization</h3><p class="sub">An academic officer reviews published results first. A different registrar must approve before a final transcript or statement may be issued. Administrators cannot approve academic awards by default.</p>
-   <div class="grid"><label>Student / application<select id="docApprovalApplication" class="in"><option value="">Select student</option>${rows.map(a=>`<option value="${a.id}">${esc(name(a))} · ${esc(a.student_id||String(a.id).slice(0,8))}</option>`).join('')}</select></label><label>Document<select class="in" id="docApprovalType"><option value="result_statement">Statement of results (published results only)</option><option value="academic_transcript">Final academic transcript (all courses)</option></select></label></div>
-   <label>Evidence and decision note<textarea id="docApprovalNote" class="in" maxlength="600" rows="2" placeholder="Record source records reviewed (minimum 10 characters)"></textarea></label>
-   <div class="row"><button type="button" id="docCheckEligibility" class="btn g">Check eligibility</button><button type="button" id="docApproveIssuance" class="btn" ${['academic','registrar'].includes(me.role)?'':'disabled'}>${me.role==='academic'?'Record academic review':me.role==='registrar'?'Approve as registrar':'Requires academic / registrar account'}</button></div><p class="sub" id="docEligibilityFeedback" role="status">Certificates remain on hold pending a formally approved completion and award policy.</p></div>
-   <div class="panel"><h3>Official document safeguards</h3><p class="sub">Print or download only issued PDF copies. Academic records require authorization, a verified grade scope and student portal enrolment. Every generated official copy is archived with an integrity fingerprint.</p></div>`};
+ /* ======== Student documents: js/admin/documents.js ======== */
+ const documentsPage=window.AHAdminDocuments?window.AHAdminDocuments.make({sb,D,me,esc,name,tbl,trow,toast,student360Detail:(id,q)=>student360Detail(id,q),openStudent360:q=>openStudent360(q)}):null;
+ V.documents=()=>documentsPage?documentsPage.view():'<h1>Student documents</h1><div class="warnbox">This page did not load. Refresh the page to try again.</div>';
  let ddStep='look';
  V.docTemplates=()=>`<h1>Document designer</h1><p class="sub">Design how official PDFs look, then set the wording and who signs them. Changes apply to newly issued documents only.</p>
   <div class="dd-steps" role="group" aria-label="Document designer steps"><button type="button" data-dd-step="look" aria-pressed="true"><b>1</b> Look &amp; branding<small>Design, colour, logo and contact details</small></button><button type="button" data-dd-step="words" aria-pressed="false"><b>2</b> Wording &amp; signatories<small>Text for each document and who signs it</small></button></div>
@@ -902,24 +894,7 @@ V.calendar=()=>'<h1>Academic calendar</h1><p class="sub">'+((isAdmin||me.role===
   }catch(err){$('#maintenanceResult').textContent=err.message||'Maintenance refused';toast(err.message,1)}finally{b.disabled=false}
  });
   if(view==='danger'){$('#dq').oninput=e=>{DQ=e.target.value;clearTimeout(wire.t);wire.t=setTimeout(()=>{render(true);const i=$('#dq');i.focus();i.setSelectionRange(99,99)},200)};M.querySelectorAll('[data-del-app]').forEach(b=>b.onclick=()=>delDialog('application',b.dataset.delApp))}
-  if(view==='documents'){
-    const a=$('#docApprovalApplication'),k=$('#docApprovalType'),note=$('#docApprovalNote'),feedback=$('#docEligibilityFeedback');
-    const getEligibility=async()=>{
-      if(!a.value)throw Error('Select a student first.');
-      const res=await sb.rpc('ahct_academic_document_eligibility',{p_application:a.value,p_key:k.value});
-      if(res.error)throw res.error;const v=res.data||{};
-      feedback.textContent=v.eligible?'Eligible based on published grades. Academic review and independent registrar approval are still required.':(v.reason||'Not eligible');
-      return v;
-    };
-    $('#docCheckEligibility').onclick=async()=>{try{await getEligibility()}catch(err){feedback.textContent=err.message||'Eligibility check unavailable'}};
-    $('#docApproveIssuance').onclick=async(e)=>{const b=e.currentTarget;b.disabled=true;try{
-       const eligibility=await getEligibility();if(!eligibility.eligible)throw Error(eligibility.reason||'Record is not eligible');
-       if(note.value.trim().length<10)throw Error('Enter at least 10 characters describing the evidence reviewed');
-       if(!confirm('Record your official academic/registrar decision in the audit trail?'))return;
-       const rr=await sb.rpc('ahct_review_document_issuance',{p_application:a.value,p_key:k.value,p_note:note.value.trim()});
-       if(rr.error)throw rr.error;feedback.textContent='Recorded: '+(rr.data?.stage||'review')+'. A distinct registrar must complete approval before issuance.';toast('Academic document decision recorded.');
-     }catch(err){feedback.textContent=err.message||'Document authorization failed';toast(feedback.textContent,1)}finally{b.disabled=false}};
-    M.querySelectorAll('[data-doc-student]').forEach(b=>b.onclick=()=>student360Detail(b.dataset.docStudent,null));const go=()=>openStudent360($('#documentSearch')?.value.trim()||'');$('#documentFind')?.addEventListener('click',go);$('#documentSearch')?.addEventListener('keydown',e=>{if(e.key==='Enter')go()})}
+  if(view==='documents'&&documentsPage)documentsPage.wire(M);
   if(view==='attendance'){const r=M.querySelector('#attRoot');if(window.AHLearning)window.AHLearning.report({root:r,sb,toast,esc,courses:(D.courses||[]).map(c=>({code:c.code,name:c.name,category:c.category})),intakes:D.intakes||[]});else r.textContent='Attendance could not load. Refresh the page.'}
 if(view==='materials'){const r=M.querySelector('#matRoot');if(window.AHLearning)window.AHLearning.tutorMaterials({root:r,sb,toast,esc,bare:true,userId:me.id,canRemoveAll:true,courses:(D.courses||[]).map(c=>({code:c.code,name:c.name,category:c.category})),intakes:D.intakes||[]});else r.textContent='Course materials could not load. Refresh the page.'}
 if(view==='calendar'){if(window.AHCalendar)window.AHCalendar.view({root:M.querySelector('#calRoot'),sb,toast,role:me.role,canEdit:isAdmin||me.role==='academic'});else M.querySelector('#calRoot').innerHTML='<div class="notice e">The calendar module did not load. Refresh the page.</div>'}

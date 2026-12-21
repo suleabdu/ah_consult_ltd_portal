@@ -1,3 +1,10 @@
+## V20.2.6 — Admin dashboard split: Student documents (21 December 2026)
+
+- **Student documents page moved to its own file** (`frontend/js/admin/documents.js`), the fifth area taken out of `admin-dashboard.js` (now about 955 lines). It works the same: admitted students are listed with a link to their documents in Student 360, the search opens Student 360, and academic officers and registrars check eligibility and record issuance decisions (an ineligible record, a missing evidence note or a declined confirmation records nothing). Administrators still cannot approve academic awards by default. The shared Student 360 panel stays in the dashboard; the page now only looks inside its own area of the screen.
+  - The dashboard shows "This page did not load. Refresh the page to try again." if the file is missing.
+- **Tests:** `tests/unit/v20_2_admin_split_documents.test.mjs` checks the student list (admitted, not archived, escaped), opening Student 360, the decision button by role, the eligibility check, the evidence-note and confirmation guards, the recorded decision and a refused decision. The shared test helper `tests/unit/source.mjs` now includes the page files a page loads from `frontend/js/admin/`, so older checks follow code that has moved there.
+- **Page cache refreshed** (`sw.js` version `ah-pages-v14`).
+
 ## V20.2.5 — Tutor courses saved in one step (21 December 2026)
 
 - **Fixed: saving a tutor's courses could leave them with none.** Admin dashboard → Tutors → Assign courses used to remove all of a tutor's courses and then add the ticked ones back as two separate requests. If the second request failed or the connection dropped, the tutor kept no courses, and a failed removal went unnoticed.
