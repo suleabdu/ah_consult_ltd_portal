@@ -1,3 +1,11 @@
+## V20.2.1 — Admin dashboard split begins: Payment methods (21 December 2026)
+
+- **Payment methods page moved to its own file** (`frontend/js/admin/payment-methods.js`), the first step in splitting the 1,100-line `admin-dashboard.js` into smaller files that are easier to change safely. The page looks and works the same: add, edit, test, make active (with the live-money warning), enable/disable and delete still go through the `admin-settings` function, and other roles still see it read-only.
+  - The dashboard passes the page only what it needs, and shows "This page did not load. Refresh the page to try again." if the file is missing.
+  - The "(write-only)" note next to secret key fields is now darker for readability.
+- **Tests:** `tests/unit/v20_2_admin_split_payments.test.mjs` checks rendering, escaping of provider text, each button's server action, secrets kept out of saved settings, and view-only access. The portal browser checks now include two sample payment methods.
+- **Page cache refreshed** (`sw.js` version `ah-pages-v9`).
+
 ## V20.2 — Portal checks on every page, accessibility and dark-theme fixes (21 December 2026)
 
 - **Every portal page checked automatically.** `npm run test:portals` opens all pages of the Student Portal (16), Tutor Portal (11) and Admin dashboard (29) with synthetic data, at phone, tablet and laptop widths, in light and dark themes (1,120 checks). A page fails on sideways scrolling, a script error, a missing page heading, a theme that did not apply, or a serious or critical accessibility finding (axe, WCAG 2 A and AA). The check also runs in CI (`portals-browser` job).

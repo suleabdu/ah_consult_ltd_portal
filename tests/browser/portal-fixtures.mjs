@@ -71,6 +71,9 @@ export const adminTables = {
   applications: [{ id: 'app1', user_id: '00000000-0000-4000-8000-0000000000a1', student_id: 'AHS-2027-001', status: 'paid', admission_decision: 'approved', intake_id: 'i1', total_ngn: 165000, created_at: day(40),
     form_data: { surname: 'Student', firstName: 'Ada', phone: '08000000001', email: 'ada.student@example.test' }, application_courses: [{ course_code: 'CAD-B', fee_ngn: 75000 }] }],
   lecturers: tutorTables.lecturers, lecturer_courses: tutorTables.lecturer_courses, lectures: tutorTables.lectures,
+  payment_providers: [
+    { id: 'pp1', kind: 'upperlink', label: 'Upperlink (test)', mode: 'test', enabled: true, is_default: true, config: { merchant_id: 'TEST-123', init_url: 'https://pay.example.test/init', verify_url: 'https://pay.example.test/verify/{reference}' }, secret_hints: { secret_key: '…9f2a' }, updated_at: day(3) },
+    { id: 'pp2', kind: 'manual', label: 'Bank transfer', mode: 'live', enabled: false, is_default: false, config: { bank_name: 'Example Bank', account_name: 'AH Consult Ltd', account_number: '0000000000' }, secret_hints: {}, updated_at: day(9) }],
   course_materials: [], site_settings: [], audit_log: [{ id: 1, actor_name: 'Grace Admin', action: 'staff_approved', target: TID, note: 'Tunde Tutor', created_at: day(1) }]
 };
 export const adminRpc = {

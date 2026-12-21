@@ -52,6 +52,12 @@ which need a staging Supabase project with synthetic data (owner action), and st
 2. Visual baselines at phone, tablet and laptop widths, in light and dark themes; axe
    accessibility checks in CI.
 3. Split `admin-dashboard.js` into modules, one area at a time, under those tests.
+   Started (V20.2.1): the Payment methods page moved to `frontend/js/admin/payment-methods.js`.
+   Pattern for the next areas: one file per page under `frontend/js/admin/`, loaded before the
+   dashboard; `make(ctx)` receives only what the page needs (data, role, toast, dialog, server call,
+   reload and redraw) and returns `view()` and `wire(root)`; the dashboard keeps a fallback message
+   if the file fails to load. Each move gets a unit test for its buttons and runs under
+   `npm run test:portals`.
 
 ### V20.3 Operations: know when something fails
 1. Alerts to the super admin (email or WhatsApp) for failed payments, stuck outbox workers
