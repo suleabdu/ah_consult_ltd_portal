@@ -1,3 +1,11 @@
+## V20.2.3 — Admin dashboard split: Start dates (21 December 2026)
+
+- **Start dates (intakes) page moved to its own file** (`frontend/js/admin/intakes.js`), the third area taken out of `admin-dashboard.js` (now just under 1,000 lines). It works the same: staff with intake access create a start date, change its dates, close it now (with a warning) or reopen it once the closing date is in the future; read-only staff see the dates locked. The page now only looks inside its own area of the screen.
+  - Shows "1 application" instead of "1 applications".
+  - The dashboard shows "This page did not load. Refresh the page to try again." if the file is missing.
+- **Tests:** `tests/unit/v20_2_admin_split_intakes.test.mjs` checks Open, Scheduled and Closed states, counts, escaping, read-only access, the create checks (required fields, closing after opening), saving dates, close and reopen, and a refused change. The portal browser checks now include a scheduled and a closed start date.
+- **Page cache refreshed** (`sw.js` version `ah-pages-v11`).
+
 ## V20.2.2 — Admin dashboard split: Courses (21 December 2026)
 
 - **Courses page moved to its own file** (`frontend/js/admin/courses.js`), the second area taken out of `admin-dashboard.js` (now about 1,000 lines, down from 1,100). The governed course catalogue works the same: officers save drafts with the code preview and fee checks, only the author edits a draft, an independent administrator approves or rejects (with a reason), publishes and retires, and administrators confirm Full Package eligibility. The database still enforces every rule.

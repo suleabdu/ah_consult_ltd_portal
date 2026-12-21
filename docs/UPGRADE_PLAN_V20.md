@@ -53,7 +53,10 @@ which need a staging Supabase project with synthetic data (owner action), and st
    accessibility checks in CI.
 3. Split `admin-dashboard.js` into modules, one area at a time, under those tests.
    Started (V20.2.1): the Payment methods page moved to `frontend/js/admin/payment-methods.js`;
-   V20.2.2 moved Courses to `frontend/js/admin/courses.js` (the dashboard is now about 1,000 lines).
+   V20.2.2 moved Courses to `frontend/js/admin/courses.js`; V20.2.3 moved Start dates to
+   `frontend/js/admin/intakes.js` (the dashboard is now just under 1,000 lines). Pages whose code existing
+   tests cut out of the dashboard source (Role permissions, Document designer, Website settings with the
+   gallery) need those tests reworked first.
    Pattern for the next areas: one file per page under `frontend/js/admin/`, loaded before the
    dashboard; `make(ctx)` receives only what the page needs (data, role, toast, dialog, server call,
    reload and redraw) and returns `view()` and `wire(root)`; the dashboard keeps a fallback message
