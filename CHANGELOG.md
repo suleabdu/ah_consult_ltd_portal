@@ -1,3 +1,12 @@
+## V20.2.5 — Tutor courses saved in one step (21 December 2026)
+
+- **Fixed: saving a tutor's courses could leave them with none.** Admin dashboard → Tutors → Assign courses used to remove all of a tutor's courses and then add the ticked ones back as two separate requests. If the second request failed or the connection dropped, the tutor kept no courses, and a failed removal went unnoticed.
+  - New database function `admin_set_lecturer_courses` (migration 093) saves the whole set in one step: either everything is saved or nothing changes. It removes only unticked courses, adds new ones, ignores duplicates and blanks, and refuses unknown courses or tutors.
+  - Same permission as before (write access to Tutors: administrators and academic staff by default). Every change is written to the activity log with the tutor's name and the courses; saving an unchanged set is not logged.
+  - If a save is refused, the dialog stays open with the ticks kept so it can be corrected and saved again.
+- **Tests:** `tests/sql/v20_2_lecturer_courses_regression.sql` (18 checks: replacing the set, refused saves leave courses in place, viewer and tutor refused, audit entries, grants) runs in the SQL suite; the Tutors unit test now checks that courses are saved in one call and never by direct table writes.
+- **Page cache refreshed** (`sw.js` version `ah-pages-v13`).
+
 ## V20.2.4 — Admin dashboard split: Tutors (21 December 2026)
 
 - **Tutors page moved to its own file** (`frontend/js/admin/tutors.js`), the fourth area taken out of `admin-dashboard.js` (now about 980 lines). It works the same: staff with lecturer access link a registered tutor account or add a new tutor, assign courses, plan a lecture, activate or deactivate (with access blocked when inactive) and delete (with a warning); everyone with access sees each tutor's students, lectures, assignments, rating and comments. The page now only looks inside its own area of the screen.

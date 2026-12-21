@@ -12,6 +12,7 @@ const src = read('frontend/js/admin/tutors.js');
 
 assert.match(html, /<script src="\/js\/admin\/tutors\.js\?v=\d+"><\/script>(<script src="\/js\/admin\/[a-z-]+\.js\?v=\d+"><\/script>)*<script src="\/js\/pages\/admin-dashboard\.js\?v=[0-9.]+"><\/script>/, 'module loads before the dashboard');
 for (const name of ['const lstats', 'data-la=', 'admin_add_lecturer', 'admin_delete_lecturer', "from('lecturer_courses')"]) assert.ok(!dash.includes(name), 'dashboard no longer contains ' + name);
+assert.ok(!src.includes("from('lecturer_courses')"), 'tutor courses are saved only through admin_set_lecturer_courses');
 assert.match(dash, /V\.lecturers=\(\)=>tutorsPage\?tutorsPage\.view\(\):/, 'dashboard renders the page through the module, with a fallback');
 assert.match(dash, /if\(view==='lecturers'&&tutorsPage\)tutorsPage\.wire\(M\);/, 'dashboard wires the page through the module');
 assert.ok(!/\$\(/.test(src), 'the page only looks inside its own area, not the whole document');
@@ -114,9 +115,21 @@ const cells = tr => [...tr.querySelectorAll('td')].map(td => td.textContent.trim
   const m = t.w.document.querySelector('.mdl');
   assert.ok(m.querySelector('input[value="CAD-B"]').checked && !m.querySelector('input[value="REV-B"]').checked, 'current courses ticked');
   m.querySelector('input[value="REV-B"]').checked = true;
+  const before = t.calls.length;
   m.querySelector('#sv').click(); await tick();
-  assert.deepEqual(J(t.calls.slice(-2)), [['delete', 'lecturer_courses', 'lecturer_id', 'l1'], ['insert', 'lecturer_courses', [{ lecturer_id: 'l1', course_code: 'CAD-B' }, { lecturer_id: 'l1', course_code: 'REV-B' }]]]);
+  assert.deepEqual(J(t.calls.slice(before)), [['rpc', 'admin_set_lecturer_courses', { p_lecturer: 'l1', p_courses: ['CAD-B', 'REV-B'] }]], 'one database step, no separate delete and insert');
   assert.ok(!t.w.document.querySelector('.mdl'));
+}
+
+{ // a refused course save keeps the dialog open so nothing is lost
+  const t = setup({ error: 'Unknown course: REV-B' });
+  btn(t.M, 'l1', 'assign').click();
+  const m = t.w.document.querySelector('.mdl');
+  m.querySelector('#sv').click(); await tick();
+  assert.deepEqual(t.toasts.at(-1), ['Unknown course: REV-B', true]);
+  assert.ok(t.w.document.querySelector('.mdl') && !m.querySelector('#sv').disabled, 'dialog stays open and Save can be pressed again');
+  assert.ok(!t.calls.some(c => c[0] === 'delete' || c[0] === 'insert'), 'no direct table writes');
+  assert.equal(t.loads, 0);
 }
 
 { // plan a lecture: needs a course, a title and a time
