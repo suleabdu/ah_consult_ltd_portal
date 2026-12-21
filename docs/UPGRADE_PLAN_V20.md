@@ -81,3 +81,13 @@ which need a staging Supabase project with synthetic data (owner action), and st
 - Real project photos, a "what you receive" list per service, and fees, duration and start
   dates for every course.
 - Revoke and rotate the credentials listed in `SECURITY.md`.
+
+## V20.3 — Card-based navigation (in progress)
+
+Each sidebar entry becomes an area that opens a hub of cards (one level only), using `js/hub-cards.js`.
+
+1. Admin dashboard: done in V20.3 (29 entries reduced to 7 areas).
+2. Student Portal (16 entries to 4: Home, Learning, Results, My account; applicants not yet admitted keep their short menu): next.
+3. Tutor Portal (11 entries to 3: Home, Teaching, Account): after the Student Portal.
+
+The admin dashboard split resumes afterwards. Simplifying forms is a separate later pass.

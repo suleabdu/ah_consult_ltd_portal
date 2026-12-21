@@ -1,6 +1,6 @@
 // Synthetic records for tests/browser/portals.browser.mjs. Every name, email and number is invented.
 const day = (d) => new Date(Date.now() - d * 864e5).toISOString();
-const SID = '00000000-0000-4000-8000-0000000000a1', TID = '00000000-0000-4000-8000-0000000000b1', AID = '00000000-0000-4000-8000-0000000000c1';
+const SID = '00000000-0000-4000-8000-0000000000a1', TID = '00000000-0000-4000-8000-0000000000b1', AID = '00000000-0000-4000-8000-0000000000c1', FID = '00000000-0000-4000-8000-0000000000c2';
 const COURSES = [
   { code: 'CAD-B', name: 'AutoCAD Essentials', category: 'Beginner', fee_ngn: 75000, is_active: true, status: 'published' },
   { code: 'REV-B', name: 'Revit Basics', category: 'Beginner', fee_ngn: 90000, is_active: true, status: 'published' }
@@ -10,7 +10,8 @@ const INTAKES = [{ id: 'i1', label: 'January 2027', year: 2027, month: 1, is_act
 export const users = {
   student: { id: SID, email: 'ada.student@example.test', name: 'Ada Student' },
   tutor: { id: TID, email: 'tunde.tutor@example.test', name: 'Tunde Tutor' },
-  admin: { id: AID, email: 'grace.admin@example.test', name: 'Grace Admin' }
+  admin: { id: AID, email: 'grace.admin@example.test', name: 'Grace Admin' },
+  finance: { id: FID, email: 'femi.finance@example.test', name: 'Femi Finance' }
 };
 
 const application = {
@@ -66,7 +67,8 @@ export const tutorRpc = {
 
 export const adminTables = {
   staff: [{ id: AID, full_name: 'Grace Admin', email: 'grace.admin@example.test', role: 'administrator', status: 'approved', created_at: day(400) },
-    { id: TID, full_name: 'Tunde Tutor', email: 'tunde.tutor@example.test', role: 'tutor', status: 'approved', created_at: day(200) }],
+    { id: TID, full_name: 'Tunde Tutor', email: 'tunde.tutor@example.test', role: 'tutor', status: 'approved', created_at: day(200) },
+    { id: FID, full_name: 'Femi Finance', email: 'femi.finance@example.test', role: 'finance', status: 'approved', created_at: day(100) }],
   courses: [...COURSES,
     { code: 'ARCD1', name: 'Architectural Design', category: 'Beginner', fee_ngn: 50000, workflow_status: 'draft', created_by: TID, package_requested: true },
     { code: 'BIM2', name: 'BIM Coordination', category: 'Intermediate', fee_ngn: 120000, workflow_status: 'approved', created_by: TID }],

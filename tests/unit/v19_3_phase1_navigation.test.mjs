@@ -11,13 +11,19 @@ const hr = readFileSync('frontend/js/pages/hr-dashboard.js', 'utf8');
 const perms = readFileSync('frontend/js/role-permission-editor.js', 'utf8');
 const css = readFileSync('frontend/css/staff-ui.css', 'utf8');
 
-// Menu order: daily work first; system tools together in Settings, folded by default.
+// Menu order: daily work first; system tools together in Settings. V20.3: 7 areas, each opening a hub of cards.
 const groups = admin.match(/const NAV_GROUPS=\[([\s\S]*?)\n \];/)[1];
 const labels = [...groups.matchAll(/label:'([^']+)'/g)].map((m) => m[1]);
-assert.deepEqual(labels, ['Home', 'Admissions', 'Students', 'Teaching', 'Finance', 'Website', 'Reports', 'Settings']);
-assert.match(groups, /key:'settings',label:'Settings',ids:\['team','perms','integrations','docTemplates','sync','health','release','archives','recruitmentDeletion','danger'\]/);
+assert.deepEqual(labels, ['Home', 'Admissions', 'Students', 'Teaching', 'Finance', 'Reports', 'Settings']);
+assert.match(groups, /key:'settings',label:'Settings',ids:\['team','perms','site','media','docTemplates','integrations','sync','health','release','recruitmentDeletion','danger'\]/);
+assert.match(groups, /key:'students',label:'Students',ids:\['documents','enrolment','archives'\]/);
 assert.match(groups, /key:'reports',label:'Reports',ids:\['intelligence','audit'\]/, 'activity log lives in Reports');
-assert.match(admin, /navGroupState\[group\.key\]===true:group\.key!=='settings'/, 'groups start open except Settings');
+// Settings cards are grouped under headings, and every Settings page has exactly one card.
+const settingsIds = groups.match(/key:'settings'[^\n]*ids:\[([^\]]*)\]/)[1].split(',').map(s => s.replace(/'/g, ''));
+const sectionIds = [...groups.match(/sections:\[([\s\S]*?)\]\]\}/)[1].matchAll(/\['[^']+',\[([^\]]*)\]/g)].flatMap(m => m[1].split(',').map(s => s.replace(/'/g, '')));
+assert.deepEqual([...sectionIds].sort(), [...settingsIds].sort(), 'each Settings page appears under exactly one heading');
+assert.match(admin, /const hubAreas=\(\)=>NAV_GROUPS\.filter\(g=>g\.key!=='overview'&&areaPages\(g\)\.length>1\)/, 'an area opens a hub only when it holds two or more pages for this person');
+assert.match(admin, /target=g\.key==='overview'\?'overview':pages\.length===1\?pages\[0\]:areaId\(g\.key\)/, 'an area with one page links straight to it');
 assert.doesNotMatch(admin, /hasWebsiteWorkspace&&siteSectionIds\.includes\(x\[0\]\)/, 'areas are no longer hidden from the menu for website editors');
 
 // Every NAV2 page sits in exactly one group.
@@ -37,7 +43,8 @@ assert.match(admin, /lecturer:'Tutor',lecturers:'Tutors'/, 'one word for tutors'
 assert.match(admin, /<nav class="crumbs" aria-label="You are here">/);
 assert.match(admin, /history\.pushState\(\{v\},'','#'\+v\)/);
 assert.match(admin, /window\.addEventListener\('popstate'/);
-assert.match(admin, /view=h&&navf\(\)\.some\(n=>n\[0\]===h\)\?h:landing\(\)/, 'a #page address opens that page only if the role may see it');
+assert.match(admin, /view=h&&isView\(h\)\?h:landing\(\)/, 'a #page address opens that page (or area) only if the role may see it');
+assert.match(admin, /const isView=v=>navf\(\)\.some\(n=>n\[0\]===v\)\|\|hubAreas\(\)\.some\(g=>areaId\(g\.key\)===v\)/);
 assert.match(admin, /id="navFind" type="search"/);
 assert.match(admin, /No page matches\. Try another word\./);
 const purposes = admin.match(/const PURPOSE=\{([^}]*)\}/)[1];

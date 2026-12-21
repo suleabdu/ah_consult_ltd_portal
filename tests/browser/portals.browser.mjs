@@ -25,7 +25,7 @@ const MOCK = 'https://mock.supabase.test';
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.ico': 'image/x-icon', '.woff2': 'font/woff2' };
 const list = (v, all) => (v ? v.split(',').map((x) => x.trim()).filter(Boolean) : all);
 const WIDTHS = { phone: { width: 375, height: 812, isMobile: true, hasTouch: true }, tablet: { width: 820, height: 1180, hasTouch: true }, laptop: { width: 1366, height: 800 } };
-const want = { portals: list(process.env.PORTALS, ['student', 'tutor', 'admin']), widths: list(process.env.WIDTHS, Object.keys(WIDTHS)), themes: list(process.env.THEMES, ['light', 'dark']), shots: process.env.SHOTS !== '0' };
+const want = { portals: list(process.env.PORTALS, ['student', 'tutor', 'admin', 'finance']), widths: list(process.env.WIDTHS, Object.keys(WIDTHS)), themes: list(process.env.THEMES, ['light', 'dark']), shots: process.env.SHOTS !== '0' };
 if (want.shots) mkdirSync(OUT, { recursive: true });
 
 // ---- static server with clean addresses (/portal -> portal.html), like the live site ----
@@ -51,8 +51,12 @@ function session(u) {
 const PORTALS = {
   student: { path: '/portal', user: users.student, rpc: studentRpc, tables: { courses: studentRpc.portal_data.catalog, intakes: studentRpc.portal_data.open_intakes } },
   tutor: { path: '/tutor', user: users.tutor, rpc: tutorRpc, tables: tutorTables },
-  admin: { path: '/admin-dashboard', user: users.admin, rpc: adminRpc, tables: adminTables }
+  admin: { path: '/admin-dashboard', user: users.admin, rpc: adminRpc, tables: adminTables },
+  // The same dashboard signed in as finance staff: checks the cards follow the role.
+  finance: { path: '/admin-dashboard', user: users.finance, rpc: adminRpc, tables: adminTables }
 };
+// V20.3: pages only an administrator may open; none may appear for finance staff.
+const ADMIN_ONLY = ['team', 'perms', 'site', 'docTemplates', 'integrations', 'sync', 'payset', 'archives', 'recruitmentDeletion', 'danger'];
 
 function mockSupabase(route, portal, s, seen) {
   const req = route.request(), url = new URL(req.url()), p = url.pathname, accept = req.headers()['accept'] || '';
@@ -110,8 +114,11 @@ for (const key of want.portals) {
     await page.waitForFunction(() => document.querySelectorAll('[data-v]').length > 0, null, { timeout: 15000 }).catch(() => {});
     const label = `${key} ${wname} ${theme}`;
     if (!(await page.evaluate(() => document.querySelectorAll('[data-v]').length > 0))) { check(label + ': portal opens', false, (await page.evaluate(() => (document.querySelector('#gate:not([hidden])') || document.querySelector('#root') || document.body).innerText).catch(() => '')).slice(0, 200) + ' @' + page.url() + ' ' + errors.join('; ')); await ctx.close(); continue; }
+    // Start from the menu; on the admin dashboard also follow every hub card (V20.3) to its page.
     const views = await page.evaluate(() => [...new Set([...document.querySelectorAll('[data-v]')].filter((b) => b.getAttribute('aria-disabled') !== 'true').map((b) => b.dataset.v))]);
-    for (const v of views) {
+    let tried = false;
+    for (let vi = 0; vi < views.length; vi++) {
+      const v = views[vi];
       errors.length = 0;
       // Portals use PCgo(); the admin dashboard follows the #page address (popstate).
       await page.evaluate((id) => { if (typeof window.PCgo === 'function') return window.PCgo(id); history.pushState({ v: id }, '', '#' + id); dispatchEvent(new PopStateEvent('popstate', { state: { v: id } })); }, v);
@@ -130,8 +137,34 @@ for (const key of want.portals) {
         }
       }
       if (want.shots) await page.screenshot({ path: join(OUT, `${key}_${v}_${wname}_${theme}.png`), fullPage: wname === 'phone' });
+      const hash = await page.evaluate(() => location.hash);
+      if (portal.path === '/admin-dashboard') check(`${label} ${v}: opens at its own address`, hash === '#' + v, hash);
+      const cards = await page.evaluate(() => [...document.querySelectorAll('#main [data-hub-go]')].map((a) => [a.dataset.hubGo, a.querySelector('.hub-card-title').firstChild.textContent]));
+      for (const [c] of cards) if (!views.includes(c)) views.push(c);
+      if (cards.length && !tried && wname === want.widths[0]) { // a real click on a card, then the trail link back
+        tried = true;
+        await page.click(`#main [data-hub-go="${cards[0][0]}"]`); await page.waitForTimeout(300);
+        const after = await page.evaluate(() => ({ hash: location.hash, h1: document.querySelector('#main h1')?.textContent.trim(), back: document.querySelector('#main .crumbs a[data-crumb^="area-"]')?.dataset.crumb }));
+        check(`${label} ${v}: a card opens its page`, after.hash === '#' + cards[0][0] && after.h1 === cards[0][1], JSON.stringify(after));
+        check(`${label} ${v}: the trail links back to the area`, after.back === v, String(after.back));
+        if (after.back) { await page.click('#main .crumbs a[data-crumb^="area-"]'); await page.waitForTimeout(300); check(`${label}: the trail link returns to the area`, (await page.evaluate(() => location.hash)) === '#' + v); }
+      }
     }
-    console.log(`  ${label}: ${views.length} pages checked`);
+    if (key === 'admin' && wname === want.widths[0]) { // Find a page searches every page, not only the 7 areas
+      if (wname === 'phone') await page.click('#burger', { timeout: 3000 }).catch(() => {});
+      await page.fill('#navFind', 'gallery'); await page.waitForTimeout(150);
+      const found = await page.evaluate(() => [...document.querySelectorAll('#navFindResults [data-find]')].map((b) => b.dataset.find));
+      check(`${label}: Find a page lists a page inside an area`, found.includes('media'), found.join(','));
+      await page.press('#navFind', 'Enter'); await page.waitForTimeout(300);
+      check(`${label}: Enter opens the first match`, (await page.evaluate(() => location.hash)) === '#media');
+      if (wname === 'phone') { check(`${label}: the phone menu closes after opening a page`, await page.evaluate(() => !document.getElementById('nav').classList.contains('open'))); await page.click('#burger', { timeout: 3000 }).catch(() => {}); }
+      await page.fill('#navFind', 'zzzz'); await page.waitForTimeout(150);
+      check(`${label}: Find a page says when nothing matches`, await page.evaluate(() => !document.getElementById('navFindNone').hidden));
+    }
+    const pages = views.filter((v) => !v.startsWith('area-'));
+    if (key === 'admin') check(`${label}: every admin page is reachable from the menu and cards`, pages.length === 29, pages.length + ' pages');
+    if (key === 'finance') check(`${label}: no administrator-only page is offered`, !pages.some((v) => ADMIN_ONLY.includes(v)), pages.filter((v) => ADMIN_ONLY.includes(v)).join(', '));
+    console.log(`  ${label}: ${pages.length} pages and ${views.length - pages.length} hubs checked`);
     await ctx.close();
   }
 }

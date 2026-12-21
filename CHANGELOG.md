@@ -1,3 +1,20 @@
+## V20.3 — Admin dashboard: 7 areas with card hubs (22 December 2026)
+
+- **Shorter admin sidebar.** The menu now lists 7 areas instead of about 29 pages: Home, Admissions, Students, Teaching, Finance, Reports and Settings. The Website group moved into Settings, and Application archives moved to Students.
+- **Hub pages.** An area with two or more pages for the signed-in person opens a page of cards, one per page. Each card shows an icon, the page name, its one-line purpose and a count when work is waiting (payments, forms, deferral requests, extra courses, staff approvals). The sidebar area shows the total. Settings cards are grouped under People & access, Website, Documents & messages, and System & data.
+  - If a role can see only one page in an area, the area link opens that page directly.
+  - Cards are real links to each page's own address (`#apps`, `#payset`, …), so existing bookmarks and deep links still work, and Ctrl-click opens a new tab.
+  - The page trail links back to the area hub (Home › Teaching › Tutors).
+  - "Find a page" still searches every page by name or purpose and lists the matches under the box; Enter opens the first match.
+  - Roles and permissions are unchanged: cards follow the same rules as the old menu.
+  - Cards are one column on phones and two or three on wider screens. They support the keyboard, the dark theme and reduced motion.
+- **Shared component** `frontend/js/hub-cards.js` and `frontend/css/hub-cards.css`, to be reused for the Student and Tutor portals.
+- **Tests:**
+  - New `tests/unit/v20_3_hub_cards.test.mjs`.
+  - The portal browser run now also follows every hub card, clicks a card and the trail link back, checks Find a page, and signs in as finance staff to confirm no administrator-only page is offered.
+  - It confirms all 29 admin pages are reachable (1,846 checks, all passing).
+- **Page cache refreshed** (`sw.js` version `ah-pages-v15`).
+
 ## V20.2.6 — Admin dashboard split: Student documents (21 December 2026)
 
 - **Student documents page moved to its own file** (`frontend/js/admin/documents.js`), the fifth area taken out of `admin-dashboard.js` (now about 955 lines). It works the same: admitted students are listed with a link to their documents in Student 360, the search opens Student 360, and academic officers and registrars check eligibility and record issuance decisions (an ineligible record, a missing evidence note or a declined confirmation records nothing). Administrators still cannot approve academic awards by default. The shared Student 360 panel stays in the dashboard; the page now only looks inside its own area of the screen.

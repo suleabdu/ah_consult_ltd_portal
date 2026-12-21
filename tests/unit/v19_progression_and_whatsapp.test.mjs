@@ -45,8 +45,9 @@ assert.match(dashboard,/data-add-fin/);
 assert.match(dashboard,/data-add-approval/);
 assert.match(dashboard,/NAV_GROUPS/);
 assert.match(dashboard,/aria-labelledby/);
-assert.match(dashboard,/data-nav-toggle/);
-assert.match(dashboard,/hasActive\|\|/,'the active Admin section must remain visible even when its group was previously collapsed');
+// V20.3: the admin sidebar lists areas; each area with several pages opens a hub of cards.
+assert.match(dashboard,/class="nav-area/);assert.match(dashboard,/AHHub\.html\(/);
+assert.match(dashboard,/const activeArea=areaOf\(view\)\?\.key;/,'the area holding the open page is always shown and highlighted');
 assert.match(portalCore,/nav-group-toggle/);
 assert.match(portalCore,/aria-expanded/);
 assert.match(portalCore,/expandActiveGroup/);
