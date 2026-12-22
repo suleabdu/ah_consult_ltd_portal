@@ -56,13 +56,14 @@
     load(o.sb).then(function (d) {
       if (!d.calendar) { if (o.showEmpty) { el.hidden = false; el.innerHTML = '<div class="cal-bar-in"><span class="cal-bar-session">Academic calendar</span><span class="cal-bar-now">No academic calendar has been published yet.</span></div>'; } return; }
       var w = where(d), role = o.role || "public", c = d.calendar;
+      if (!w.current.length && !w.next.length) return; // nothing running or coming up: no empty strip (the full calendar stays in the menu)
       var now = w.current.length ? w.current.map(function (p) {
         return '<span class="cal-chip" style="--k:' + (KINDS[p.kind] || [0, "#475569"])[1] + '"><b>' + esc(kindLabel(p.kind)) + "</b> " + esc(p.title) + " · until " + esc(short(p.ends_at)) + " (" + esc(daysLeft(p.ends_at, w.now)) + ")</span>";
-      }).join("") : '<span class="cal-chip is-quiet">No period is running today</span>';
+      }).join("") : "";
       var next = w.next[0] ? '<span class="cal-bar-next">Next: <b>' + esc(kindLabel(w.next[0].kind)) + "</b> " + esc(w.next[0].title) + " from " + esc(short(w.next[0].starts_at)) + "</span>" : "";
       var req = w.current.map(function (p) { return duty(p.kind, role); }).filter(Boolean).filter(function (x, i, a) { return a.indexOf(x) === i; });
       el.innerHTML = '<div class="cal-bar-in"><span class="cal-bar-session" title="' + esc(c.title) + '">' + esc(c.session_label) + (w.progress != null ? ' <span class="cal-prog" role="img" aria-label="' + w.progress + '% of the session complete"><i style="width:' + w.progress + '%"></i></span>' : "") + "</span>" +
-        '<span class="cal-bar-now">' + now + "</span>" + next +
+        (now ? '<span class="cal-bar-now">' + now + "</span>" : "") + next +
         (req.length ? '<span class="cal-bar-req"><b>For you:</b> ' + esc(req.join(" ")) + "</span>" : "") +
         (o.href ? '<a class="cal-bar-link" href="' + esc(o.href) + '"' + (o.onOpen ? ' data-cal-open' : "") + ">Full calendar</a>" : "") + "</div>";
       if (o.onOpen) { var a = el.querySelector("[data-cal-open]"); if (a) a.onclick = function (e) { e.preventDefault(); o.onOpen(); }; }

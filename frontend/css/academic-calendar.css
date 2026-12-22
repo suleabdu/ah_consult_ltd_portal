@@ -4,13 +4,13 @@
 .cal-bar[hidden]{display:none}
 .cal-bar-in{display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px;max-width:1440px;margin:0 auto;padding:7px clamp(14px,2.6vw,30px)}
 .cal-bar-session{display:inline-flex;align-items:center;gap:8px;font-weight:800;white-space:nowrap}
-.cal-prog{display:inline-block;width:64px;height:6px;border-radius:99px;background:#fed7aa;overflow:hidden;vertical-align:middle}.cal-prog i{display:block;height:100%;background:#c2410c;border-radius:inherit}
+.cal-prog{display:inline-block;width:64px;height:6px;border-radius:99px;background:#fed7aa;overflow:hidden;vertical-align:middle}.cal-prog i{display:block;height:100%;background:#ae4c1d;border-radius:inherit}
 .cal-prog.big{width:180px;height:8px}
 .cal-bar-now{display:flex;flex-wrap:wrap;gap:6px}
 .cal-chip{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:99px;background:#fff;border:1px solid color-mix(in srgb,var(--k,#475569) 35%,#fff);color:#1f2937}
 .cal-chip b{color:var(--k,#475569)}.cal-chip.is-quiet{color:#6b7280}
 .cal-bar-next{color:#7c2d12}.cal-bar-req{flex:1 1 280px;color:#7c2d12}
-.cal-bar-link{margin-left:auto;font-weight:700;color:#c2410c;white-space:nowrap}
+.cal-bar-link{margin-left:auto;font-weight:700;color:#ae4c1d;white-space:nowrap}
 .cal-bar-host:empty{display:none}
 @media (max-width:720px){.cal-bar-in{gap:5px 10px}.cal-bar-req{flex-basis:100%}.cal-bar-link{margin-left:0}}
 @media print{.cal-bar{display:none!important}}
@@ -26,7 +26,7 @@
 #calPeriods{margin-top:16px}
 @media (max-width:640px){.cal-item{grid-template-columns:1fr;gap:4px}}
 /* Student Hub section */
-.cal-public .t-cat{margin:18px 0 8px;font:700 .75rem/1.2 Montserrat,'Helvetica Neue',Arial,sans-serif;text-transform:uppercase;letter-spacing:.12em;color:#c2410c}
+.cal-public .t-cat{margin:18px 0 8px;font:700 .75rem/1.2 Montserrat,'Helvetica Neue',Arial,sans-serif;text-transform:uppercase;letter-spacing:.12em;color:#ae4c1d}
 .cal-public .cal-head h3{font-size:1.15rem}.cal-public .pill{display:inline-block;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:700;background:#dcfce7;color:#166534}
 html[data-ah-theme="dark"] .cal-bar{background:#2a1f17;border-color:#4a3424;color:#fde7d3}html[data-ah-theme="dark"] .cal-chip{background:#1b1f27;color:#e5e7eb;border-color:#3a404c}
 html[data-ah-theme="dark"] .cal-bar-next,html[data-ah-theme="dark"] .cal-bar-req{color:#fdba74}

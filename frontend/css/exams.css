@@ -11,7 +11,7 @@
 .ex-login{display:flex;justify-content:center;padding:24px 0}
 .ex-login-card{width:min(440px,100%);padding:28px!important}
 .ex-login-card h1{font-size:1.6rem;margin:0 0 6px}
-.ex-kicker{margin:0 0 4px;color:var(--ah-orange,#c2410c);font-weight:800;font-size:12px;letter-spacing:.1em;text-transform:uppercase}
+.ex-kicker{margin:0 0 4px;color:var(--ah-orange,#ae4c1d);font-weight:800;font-size:12px;letter-spacing:.1em;text-transform:uppercase}
 .ex-login-card .f{display:block;margin:14px 0 6px;font-weight:600;font-size:13px}
 .ex-login-card .in{width:100%}
 .ex-pass{display:flex;gap:8px}.ex-pass .in{flex:1}
@@ -49,12 +49,12 @@
 .ex-nav a.is-done{background:#dcfce7;border-color:#86efac;color:#166534}
 .ex-q{padding:18px 20px!important;margin-bottom:14px;scroll-margin-top:140px}
 .ex-q-head{display:flex;justify-content:space-between;gap:10px;margin-bottom:8px}
-.ex-q-no{font-weight:800;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--ah-orange-dark,#c2410c)}
+.ex-q-no{font-weight:800;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--ah-orange-dark,#ae4c1d)}
 .ex-q-marks{font-size:12px;color:#71717a;font-weight:600}
 .ex-q-text{font-size:15px;line-height:1.55;margin:0 0 12px;white-space:pre-line}
 .ex-opts{display:grid;gap:8px}
 .ex-opt{display:flex;gap:10px;align-items:flex-start;border:1px solid #e4e4e7;border-radius:10px;padding:10px 12px;cursor:pointer}
-.ex-opt:has(input:checked){border-color:var(--ah-orange,#c2410c);background:#fff7ed}
+.ex-opt:has(input:checked){border-color:var(--ah-orange,#ae4c1d);background:#fff7ed}
 .ex-opt input{margin-top:3px}
 .ex-hint{margin:0 0 6px}
 .ex-answer{width:100%}
@@ -66,7 +66,7 @@ textarea.ex-answer{min-height:160px;resize:vertical}
 .ex-done .row{justify-content:center}
 html[data-ah-theme="dark"] .ex-bar,html[data-ah-theme="dark"] .ex-nav a,html[data-ah-theme="dark"] .ex-opt{background:#171a21;border-color:#2c313c;color:#e6e8ec}
 html[data-ah-theme="dark"] .ex-req{background:#2a1f17!important;border-color:#4a3424!important}
-html[data-ah-theme="dark"] .ex-opt:has(input:checked){background:#2a1f17;border-color:#c2410c}
+html[data-ah-theme="dark"] .ex-opt:has(input:checked){background:#2a1f17;border-color:#ae4c1d}
 html[data-ah-theme="dark"] .ex-nav a.is-done{background:#12301f;border-color:#1c4a2f;color:#86efac}
 html[data-ah-theme="dark"] .ex-foot{border-color:#2c313c}
 @media (max-width:760px){
@@ -79,14 +79,14 @@ html[data-ah-theme="dark"] .ex-foot{border-color:#2c313c}
 /* ---------- sign-in tabs ---------- */
 .ex-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:#f4f4f5;border-radius:12px;padding:4px;margin:14px 0 4px}
 .ex-tabs button{border:0;background:transparent;border-radius:9px;padding:9px 10px;font:700 13px var(--font,inherit);color:#52525b;cursor:pointer}
-.ex-tabs button[aria-selected="true"]{background:#fff;color:var(--ah-orange-dark,#c2410c);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.ex-tabs button[aria-selected="true"]{background:#fff;color:var(--ah-orange-dark,#ae4c1d);box-shadow:0 1px 3px rgba(0,0,0,.12)}
 html[data-ah-theme="dark"] .ex-tabs{background:#1f232b}html[data-ah-theme="dark"] .ex-tabs button[aria-selected="true"]{background:#2c313c;color:#fdba74}
 
 /* ---------- supervision (js/exam-proctor.js) ---------- */
 .px-box{width:min(880px,96vw);max-height:92vh;overflow:auto}
 .px-steps{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:12px}
 .px-steps span{font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:#a1a1aa;border-top:3px solid #e4e4e7;padding-top:6px}
-.px-steps span.is-on{color:var(--ah-orange-dark,#c2410c);border-color:var(--ah-orange,#c2410c)}
+.px-steps span.is-on{color:var(--ah-orange-dark,#ae4c1d);border-color:var(--ah-orange,#ae4c1d)}
 .px-list{padding-left:20px;line-height:1.6;font-size:14px}.px-err{color:#b91c1c;font-weight:600}
 .px-grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:18px;align-items:start}
 .px-video{position:relative;border-radius:14px;overflow:hidden;background:#0b0d12;aspect-ratio:4/3}
@@ -111,7 +111,7 @@ html[data-ah-theme="dark"] .px-checks li.is-ok{background:#12301f;border-color:#
 
 /* ---------- result slip ---------- */
 .ex-slip-tools{display:flex;justify-content:space-between;gap:10px;margin-bottom:14px;flex-wrap:wrap}
-.ex-slip{--acc:#c2410c;--ink:#111827;position:relative;background:#fff;color:#111827;max-width:820px;margin:0 auto;padding:40px 44px;border-radius:6px;box-shadow:0 10px 40px rgba(0,0,0,.08);overflow:hidden}
+.ex-slip{--acc:#ae4c1d;--ink:#111827;position:relative;background:#fff;color:#111827;max-width:820px;margin:0 auto;padding:40px 44px;border-radius:6px;box-shadow:0 10px 40px rgba(0,0,0,.08);overflow:hidden}
 .ex-slip.accent-navy{--acc:#1e3a8a}.ex-slip.accent-emerald{--acc:#047857}.ex-slip.accent-burgundy{--acc:#881337}.ex-slip.accent-charcoal{--acc:#374151}.ex-slip.accent-royal_blue{--acc:#1d4ed8}
 .ex-slip.has-watermark::after{content:"AH";position:absolute;left:50%;top:55%;transform:translate(-50%,-50%) rotate(-18deg);font:900 220px/1 system-ui,sans-serif;color:var(--ink);opacity:.035;pointer-events:none}
 .ex-slip-head{display:flex;gap:16px;align-items:center;padding-bottom:14px;border-bottom:2px solid var(--acc)}
@@ -152,7 +152,7 @@ html[data-ah-theme="dark"] .ex-sched li{background:#1b1f27;border-color:#2c313c}
 
 /* ---------- public brand skin (V19.2): the same type, colour and button language as the
    homepage and Student Hub (home.css tokens), scoped to the Exam Portal page ---------- */
-body.ex-page{--xb-orange:rgb(var(--brand-rgb,230 126 34));--xb-orange-ink:#a55a18;--xb-char:rgb(var(--black-rgb,26 26 26));--xb-line:#dcdcd8;--xb-soft:#f4f4f2;
+body.ex-page{--xb-orange:rgb(var(--brand-rgb,174 76 29));--xb-orange-ink:#99420e;--xb-char:rgb(var(--black-rgb,26 26 26));--xb-line:#dcdcd8;--xb-soft:#f4f4f2;
   --xb-head:var(--font-heading,'Montserrat'),'Helvetica Neue',Arial,sans-serif;--xb-body:var(--font-body,'Open Sans'),'Helvetica Neue',Arial,sans-serif;
   background:var(--xb-soft);color:#262626;font-family:var(--xb-body)}
 .ex-page :is(h1,h2,h3){font-family:var(--xb-head);letter-spacing:-.01em;color:var(--xb-char)}
@@ -165,13 +165,13 @@ body.ex-page:has(.ex-login) .ex-hero{display:block}
 .ex-hero p:not(.eyebrow){max-width:44rem;margin:.9rem 0 0;color:#cfcfcb;font-size:1.02rem;line-height:1.6}
 .ex-page .ex-main .panel,.ex-page .ex-card,.ex-page .ex-login-card,.ex-page .ex-schedule{border-radius:4px;border:1px solid var(--xb-line);box-shadow:0 1px 0 rgba(0,0,0,.02)}
 .ex-page .ex-login-title{font-size:1.35rem;margin:0 0 .4rem}
-.ex-page .ex-main .btn{border-radius:2px!important;background:var(--xb-orange)!important;color:var(--xb-char)!important;border:1.5px solid var(--xb-orange)!important;font:700 .75rem/1 var(--xb-head)!important;letter-spacing:.08em!important;text-transform:uppercase!important;padding:.8rem 1.1rem!important}
+.ex-page .ex-main .btn{border-radius:2px!important;background:var(--btn-bg,#ae4c1d)!important;color:#fff!important;border:1.5px solid var(--xb-orange)!important;font:700 .75rem/1 var(--xb-head)!important;letter-spacing:.08em!important;text-transform:uppercase!important;padding:.8rem 1.1rem!important}
 .ex-page .ex-main .btn:hover:not(:disabled){background:var(--xb-char)!important;border-color:var(--xb-char)!important;color:#fff!important}
 .ex-page .ex-main .btn.g{background:#fff!important;color:var(--xb-char)!important;border-color:var(--xb-char)!important}
 .ex-page .ex-main .btn.g:hover:not(:disabled){background:var(--xb-char)!important;color:#fff!important}
 .ex-page .ex-main .btn.s{padding:.6rem .85rem!important;font-size:.6875rem!important}
 .ex-page .ex-tabs button[aria-selected="true"]{border-bottom-color:var(--xb-orange);color:var(--xb-char)}
-.ex-page .in:focus{border-color:var(--xb-orange);box-shadow:0 0 0 3px rgb(var(--brand-rgb,230 126 34) / .22);outline:0}
+.ex-page .in:focus{border-color:var(--xb-orange);box-shadow:0 0 0 3px rgb(var(--brand-rgb,174 76 29) / .22);outline:0}
 .ex-page .ex-head h1{font-size:clamp(1.5rem,3vw,2rem)}
 .ex-page .mbox .btn{border-radius:2px!important;font-family:var(--xb-head)!important;letter-spacing:.06em!important;text-transform:uppercase!important;font-size:.75rem!important}
 html[data-ah-theme="dark"] body.ex-page{background:#0f1115;color:#e5e7eb}
@@ -189,7 +189,7 @@ html[data-ah-theme="dark"] .ex-page .ex-main .btn.g{background:transparent!impor
 .ex-q.is-missing{border-color:#f87171!important;box-shadow:0 0 0 3px rgba(248,113,113,.18)}
 /* Start-of-exam briefing (item 23) */
 .ex-brief .ex-confirm{max-width:620px;max-height:92vh;overflow:auto}
-.ex-brief-kicker{margin:0 0 2px;font-size:.78rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#c2410c}
+.ex-brief-kicker{margin:0 0 2px;font-size:.78rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#ae4c1d}
 .ex-brief h3{margin:0 0 10px}
 .ex-brief-facts{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}
 .ex-brief-h{margin:14px 0 4px;font-size:.95rem}
@@ -237,7 +237,7 @@ html[data-ah-theme="dark"] .ex-allow{background:#052e16;border-color:#166534}htm
 .ex-page .in[aria-invalid="true"]{border-color:#b91c1c!important;box-shadow:0 0 0 2px rgba(185,28,28,.15)}
 .ex-steps{list-style:none;counter-reset:st;margin:0 0 18px;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .ex-steps li{counter-increment:st;position:relative;padding:14px 14px 14px 52px;border:1px solid var(--xb-line,#e4e4e7);border-radius:6px;background:#fafaf9;display:flex;flex-direction:column;gap:3px;line-height:1.45}
-.ex-steps li::before{content:counter(st);position:absolute;left:14px;top:14px;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:#c2410c;color:#fff;font-weight:800;font-size:13px}
+.ex-steps li::before{content:counter(st);position:absolute;left:14px;top:14px;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:#ae4c1d;color:#fff;font-weight:800;font-size:13px}
 .ex-steps span{color:#57534e;font-size:.92rem}
 .ex-placeholder{display:grid;place-items:center;min-height:120px;margin:0 0 14px;padding:18px;border:2px dashed var(--xb-line,#e4e4e7);border-radius:6px;color:#78716c;text-align:center;font-size:.95rem}
 .ex-work .ex-help{margin:0;font-size:.92rem;line-height:1.55}

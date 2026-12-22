@@ -81,7 +81,7 @@ html[data-ah-theme="dark"] body #main p.sub,html[data-ah-theme="dark"] body #mai
 /* Student portal History page */
 .history-list{list-style:none;margin:0;padding:0;border-left:2px solid #e7e5e4}
 .history-list li{position:relative;display:grid;gap:2px;padding:10px 0 12px 18px}
-.history-list li::before{content:"";position:absolute;left:-7px;top:15px;width:12px;height:12px;border-radius:50%;background:#c2410c}
+.history-list li::before{content:"";position:absolute;left:-7px;top:15px;width:12px;height:12px;border-radius:50%;background:#ae4c1d}
 .history-list span{color:#374151}.history-list small{color:#57534e}
 html[data-ah-theme="dark"] .history-list{border-color:#3a404c}html[data-ah-theme="dark"] .history-list span,html[data-ah-theme="dark"] .history-list small{color:#d6d3d1}
 
@@ -108,7 +108,7 @@ html[data-ah-theme="dark"] .history-list{border-color:#3a404c}html[data-ah-theme
 .al-cards{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
 @media (min-width:560px){.al-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (min-width:1100px){.al-cards{grid-template-columns:repeat(3,minmax(0,1fr))}}
-.al-card{display:flex;flex-direction:column;gap:4px;padding:12px 14px;border:1px solid #e7e5e4;border-left:3px solid #c2410c;border-radius:6px;background:#fff;min-width:0}
+.al-card{display:flex;flex-direction:column;gap:4px;padding:12px 14px;border:1px solid #e7e5e4;border-left:3px solid #ae4c1d;border-radius:6px;background:#fff;min-width:0}
 .al-card-type{font-size:12.5px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#9a3412}
 .al-card-target{font-size:15px;overflow-wrap:anywhere}
 .al-card-meta{font-size:13px;color:#78716c}
@@ -140,7 +140,7 @@ html[data-ah-theme="dark"] .al-target,html[data-ah-theme="dark"] .al-note,html[d
 .xm-kpi{display:flex;flex-direction:column;gap:2px;padding:7px 8px;border:1px solid var(--ui-line,#e5e7eb);border-radius:10px;background:#fff;min-width:0}
 .xm-kpi b{font-size:18px;line-height:1.15;color:#111827}
 .xm-kpi span{font-size:11.5px;line-height:1.2;color:#4b5563;font-weight:600}
-.xm-kpi.ok b{color:#15803d}.xm-kpi.warn{border-color:#fdba74;background:#fff7ed}.xm-kpi.warn b{color:#c2410c}
+.xm-kpi.ok b{color:#15803d}.xm-kpi.warn{border-color:#fdba74;background:#fff7ed}.xm-kpi.warn b{color:#ae4c1d}
 .xm-findbar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:flex-end;margin:0 0 10px}
 .xm-segs{display:flex;gap:4px;flex:1 1 100%;overflow-x:auto;scrollbar-width:none;padding:1px}
 .xm-segs::-webkit-scrollbar{display:none}
@@ -156,8 +156,8 @@ html[data-ah-theme="dark"] .al-target,html[data-ah-theme="dark"] .al-note,html[d
 .xm-list li+li{border-top:1px solid #f0f1f4}
 .xm-item{display:flex;flex-direction:column;gap:6px;width:100%;padding:12px 14px;border:0;background:none;text-align:left;font:inherit;color:inherit;cursor:pointer;min-height:56px}
 .xm-item:hover{background:#fffaf5}
-.xm-item:focus-visible{outline:2px solid #c2410c;outline-offset:-2px}
-.xm-item.is-on{background:#fff7ed;box-shadow:inset 4px 0 0 #c2410c}
+.xm-item:focus-visible{outline:2px solid #ae4c1d;outline-offset:-2px}
+.xm-item.is-on{background:#fff7ed;box-shadow:inset 4px 0 0 #ae4c1d}
 .xm-item-main{display:flex;flex-direction:column;gap:2px;min-width:0}
 .xm-item-main b{font-size:15px;line-height:1.3;overflow-wrap:anywhere}
 .xm-item-main small,.xm-item-side small{color:#6b7280;font-size:12.5px;line-height:1.35}
@@ -192,7 +192,7 @@ html[data-ah-theme="dark"] .al-target,html[data-ah-theme="dark"] .al-note,html[d
 .xm-more-menu .btn{width:100%;justify-content:flex-start}
 .xm-tabs.xm-tabs-exam{position:sticky;top:var(--hf-top,0px);z-index:15;display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:0 0 12px;padding:6px;background:#f3f4f6;border:0;border-radius:12px;overflow:visible}
 .xm-tabs.xm-tabs-exam button{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px;min-height:44px;padding:8px 10px;border:0;border-radius:9px;background:transparent;color:#374151;font:700 14px/1.2 inherit;white-space:normal;text-align:center;cursor:pointer}
-.xm-tabs.xm-tabs-exam button[aria-selected="true"]{background:#fff;color:#c2410c;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.xm-tabs.xm-tabs-exam button[aria-selected="true"]{background:#fff;color:#ae4c1d;box-shadow:0 1px 3px rgba(0,0,0,.12)}
 .xm-addpanel>summary{list-style:none;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;cursor:pointer}
 .xm-addpanel>summary::-webkit-details-marker{display:none}
 .xm-addpanel[open]>summary{margin-bottom:12px}
@@ -219,7 +219,7 @@ html[data-ah-theme="dark"] .xm-seg.is-on{background:#f3f4f6;color:#111827}
 html[data-ah-theme="dark"] .xm-tabs.xm-tabs-exam{background:#1c2130}html[data-ah-theme="dark"] .xm-tabs.xm-tabs-exam button{color:#d1d5db}html[data-ah-theme="dark"] .xm-tabs.xm-tabs-exam button[aria-selected="true"]{background:#0f1218;color:#fdba74}
 html[data-ah-theme="dark"] .xm-search input{background-color:#0f1218}
 .xm-adminbar{padding:12px 14px}.xm-adminbar h3{font-size:14px}
-.xm-adminhelp>summary{cursor:pointer;font-size:13px;font-weight:700;color:#c2410c;min-height:32px;display:flex;align-items:center}
+.xm-adminhelp>summary{cursor:pointer;font-size:13px;font-weight:700;color:#ae4c1d;min-height:32px;display:flex;align-items:center}
 .xm-findbar .xm-search{flex:2 1 260px}
 /* While an exam not yet in memory opens: its title and tabs show at once, the content shimmers. */
 .xm-skel{display:grid;gap:12px;padding:4px 0}

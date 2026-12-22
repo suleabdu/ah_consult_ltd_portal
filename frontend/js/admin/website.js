@@ -7,7 +7,7 @@
   const {sb,D,me,esc,toast,uploadAsset}=ctx;
   const SLOTS=[['hero','AH Consult corporate hero','Featured corporate photograph'],['auth','Apply / login side photo','Photo beside the sign-in forms'],['training','Student Hub landing-page hero','Student training photograph'],['materials','Materials hub card',''],['printing3d','3D printing & modelling card',''],['svc_real_estate','Service: Real estate',''],['svc_design','Service: Architectural design',''],['svc_construction','Service: Building construction',''],['svc_interior','Service: Interior design',''],['svc_consultancy','Service: Consultancy',''],['svc_general','Service: General services','']];
   const FONTS=['Montserrat','Roboto','Open Sans','Poppins','Lato','Inter','Nunito','Raleway','Playfair Display','Merriweather','Source Sans 3'];
-  const THEME0={primary:'#ea580c',primaryDark:'#c2410c',dark:'#111827',fontHeading:'Montserrat',fontBody:'Roboto',baseSize:'14',headingScale:'1'};
+  const THEME0={primary:'#ae4c1d',primaryDark:'#8f3c14',dark:'#111827',fontHeading:'Montserrat',fontBody:'Roboto',baseSize:'14',headingScale:'1'};
   const saveSite=async(key,value)=>{const r=await sb.from('site_settings').upsert({key,value,updated_by:me.id});if(r.error)throw new Error(r.error.message);D.site[key]=value;try{localStorage.removeItem('ahct_site')}catch(e){}};
   const loadFont=f=>{if(!f||document.getElementById('gf_'+f.replace(/\W/g,'')))return;const l=document.createElement('link');l.id='gf_'+f.replace(/\W/g,'');l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family='+encodeURIComponent(f).replace(/%20/g,'+')+':wght@400;700;900&display=swap';document.head.appendChild(l)};
   const view=()=>{const b=D.site.branding||{},t={...THEME0,...(D.site.theme||{})},im=D.site.images||{};

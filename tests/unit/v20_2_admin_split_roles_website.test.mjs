@@ -47,7 +47,7 @@ function site({ error = null, ok = true } = {}) {
 let s = site(); assert.equal(s.q('#b_org').value, 'AH <b>', 'saved text is escaped and restored'); assert.equal(s.log.contacts, 1);
 s.q('#b_tag').value = ' Build '; s.q('#saveBrand').click(); await tick();
 assert.deepEqual(s.log.saved, [{ key: 'branding', value: { org: 'AH <b>', logo: 'https://x/l.png', tagline: 'Build' }, updated_by: 'me' }], 'the logo is kept when names change'); assert.equal(s.w.localStorage.getItem('ahct_site'), null, 'the saved copy is refreshed');
-s.q('#saveTheme').click(); await tick(); assert.deepEqual(s.log.saved[1].value, { primary: '#112233', primaryDark: '#c2410c', dark: '#111827', fontHeading: 'Montserrat', fontBody: 'Roboto', baseSize: '14', headingScale: '1' });
+s.q('#saveTheme').click(); await tick(); assert.deepEqual(s.log.saved[1].value, { primary: '#112233', primaryDark: '#8f3c14', dark: '#111827', fontHeading: 'Montserrat', fontBody: 'Roboto', baseSize: '14', headingScale: '1' });
 s.q('#resetTheme').click(); await tick(); assert.deepEqual(s.log.removed, [['key', 'theme']]); assert.equal(s.D.site.theme, undefined);
 s = site({ error: { message: 'Not allowed' } }); s.q('#resetTheme').click(); await tick();
 assert.deepEqual(s.log.toasts, [['Not allowed', true]], 'a refused reset is not reported as saved'); assert.ok(s.D.site.theme);

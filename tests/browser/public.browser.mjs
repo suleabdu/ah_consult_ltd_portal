@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * V20.4.2 real-browser checks of every public page on invented data: nothing is wider than the screen, nothing jumps
- * while loading, text is readable, the course guide loads and the payment page shows each result.
+ * V20.4.3 real-browser checks of every public page on invented data: nothing is wider than the screen, nothing jumps
+ * while loading, text is readable, buttons and headers match, the course guide loads and the payment page shows each result.
  * Every Supabase request is answered here; no real project, account or payment is touched.
  * Run: npm run test:public     Options: WIDTHS=phone  PAGES=/exams,/careers  SHOTS=1 (pictures go to tests/browser/out/public/)
  */
@@ -63,11 +63,26 @@ async function look(page, errors, label, wname, shot) {
 async function publicPage(p, wname) {
   const { ctx, page, errors } = await open(wname), label = `${wname} ${p}`; await page.goto(base + p, { waitUntil: 'load' }); await page.waitForTimeout(1100);
   await look(page, errors, label, wname, p.slice(1) || 'home');
+  // One orange, one button shape and one header everywhere.
+  const d = await page.evaluate(() => {
+    const seen = (e) => e.getClientRects().length > 0, css = (e) => getComputedStyle(e);
+    const main = [...document.querySelectorAll('.btn-primary,.cta,.ex-main .btn:not(.g):not(.ex-eye),.side button:not(.lnk):not(.eye),#reqView button.btn,.site-header .btn')].filter((e) => seen(e) && e.offsetHeight > 30 && !e.closest('.ln') && !e.closest('.pw'));
+    const h = document.querySelector('header.site-header');
+    return { odd: main.filter((e) => css(e).backgroundColor !== 'rgb(174, 76, 29)' || css(e).color !== 'rgb(255, 255, 255)' || css(e).borderRadius !== '10px' || css(e).textTransform !== 'none').map((e) => [e.textContent.trim().slice(0, 25), css(e).backgroundColor, css(e).borderRadius, css(e).textTransform].join(' ')),
+      header: h && { links: [...h.querySelectorAll('.links a')].map((a) => a.textContent.trim()).join(), buttons: [...h.querySelectorAll('.btn')].filter(seen).length, wraps: innerWidth > 1180 && h.offsetHeight > 90 } };
+  });
+  check(`${label}: main buttons share one colour and shape`, !d.odd.length, d.odd.slice(0, 4).join(' | '));
+  if (d.header) { const company = /^\/($|services-|careers|privacy|terms)/.test(p); check(`${label}: the standard header menu`, d.header.links === (company ? 'About,Services,Projects,Student Hub,Careers,Contact' : 'AH Consult,Courses,How to apply,Gallery,Exam Portal,Verify a document,Contact'), d.header.links); check(`${label}: one header button at most, on one row`, d.header.buttons <= 1 && !d.header.wraps, JSON.stringify(d.header)); }
   if (p === '/how-to-apply') { const t = await page.innerText('main'); check(`${label}: the course list loads`, /AutoCAD/.test(t) && /Full Package/.test(t) && !/could not load/.test(t)); check(`${label}: the guide saved by staff is shown`, /Saved step from staff/.test(t)); }
   if (p === '/student-hub' && WIDTHS[wname].width < 700) { await page.locator('.hub-jump a').last().scrollIntoViewIfNeeded(); const b = await page.locator('.hub-jump a').last().boundingBox(); check(`${label}: the last shortcut can be reached`, b.x >= 0 && b.x + b.width <= WIDTHS[wname].width + 1, JSON.stringify(b)); }
   const ap = await page.evaluate(() => [...document.querySelectorAll('[data-ah-appearance]')].filter((e) => e.getClientRects().length).map((e) => getComputedStyle(e).position)); check(`${label}: the appearance button never floats over text`, !ap.includes('fixed') && ap.length <= 1, ap.join());
   if (p === '/exams') { check(`${label}: the appearance button is beside the menu`, !!(await page.$('.ln-row [data-ah-appearance]'))); await page.click('.ln-row [data-ah-appearance]'); check(`${label}: and opens the settings`, await page.isVisible('.ah-ap-backdrop')); }
   await ctx.close();
+}
+async function signIn(wname) {
+  const { ctx, page, errors } = await open(wname), label = `${wname} returning student`; await page.goto(base + '/apply#signin'); await page.waitForSelector('#go'); await page.waitForTimeout(900);
+  const t = await page.innerText('#auth'); check(`${label}: is welcomed back, not asked to start`, /Welcome back to your Student Hub/i.test(t) && !/next chapter/i.test(t)); check(`${label}: the tab says sign in`, (await page.title()) === 'Student sign in | AH Student Hub', await page.title());
+  await look(page, errors, label, wname, 'signin'); await page.click('[data-m="up"]'); check(`${label}: Create account shows the applicant's welcome`, /next chapter/i.test(await page.innerText('#auth')) && (await page.title()) === 'Apply for training | AH Student Hub'); await ctx.close();
 }
 async function payment(wname) {
   const APP = (status) => ({ id: 'a1a1a1a1', user_id: user.id, status, pay_reference: 'AHC-TEST-1', created_at: iso });
@@ -77,7 +92,7 @@ async function payment(wname) {
     check(`${label}: a tidy card with a proper button`, m.card <= 560 && m.button >= 44 && !m.old, JSON.stringify(m)); await look(page, errors, label, wname, 'payment_' + what.replace(' ', '_')); await ctx.close();
   }
 }
-const jobs = widths.flatMap((w) => [...pages.map((p) => [`${w} ${p}`, () => publicPage(p, w)]), ...(pages.includes('/payment-success') ? [[`${w} payment`, () => payment(w)]] : [])]);
+const jobs = widths.flatMap((w) => [...pages.map((p) => [`${w} ${p}`, () => publicPage(p, w)]), ...(pages.includes('/payment-success') ? [[`${w} payment`, () => payment(w)]] : []), ...(pages.includes('/apply') ? [[`${w} sign in`, () => signIn(w)]] : [])]);
 await Promise.all(Array.from({ length: Number(process.env.JOBS) || 4 }, async () => { while (jobs.length) { const [name, run] = jobs.shift(); await run().catch((e) => check(`${name}: can be checked`, false, e.message.split('\n')[0])); } }));
 await browser.close(); server.close();
 console.log(failures ? `\n${failures} of ${checks} public page check(s) failed` : `\nAll ${checks} public page checks passed`); process.exit(failures ? 1 : 0);

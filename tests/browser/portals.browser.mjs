@@ -129,6 +129,8 @@ for (const key of want.portals) {
       const m = await page.evaluate(() => ({ overflow: document.documentElement.scrollWidth - window.innerWidth, h1: [...document.querySelectorAll('#root h1, main h1, #main h1')].filter((h) => h.getClientRects().length).length, theme: document.documentElement.getAttribute('data-ah-theme') }));
       check(`${label} ${v}: no sideways scrolling`, m.overflow <= 1, m.overflow + 'px');
       check(`${label} ${v}: has a page heading`, m.h1 >= 1);
+      if (wname === 'phone') { const f = await page.evaluate(() => { const n = document.querySelector('.dash-footer-links'); if (!n) return null; const c = getComputedStyle(n), box = c.backgroundColor !== 'rgba(0, 0, 0, 0)', r = [...n.querySelectorAll('a')].map((a) => a.getBoundingClientRect()); return { box, line: parseFloat(c.borderLeftWidth) + parseFloat(c.borderRightWidth), rows: new Set(r.map((x) => Math.round(x.top))).size, off: Math.abs((Math.min(...r.map((x) => x.left)) + Math.max(...r.map((x) => x.right))) / 2 - innerWidth / 2) }; }); if (f) check(`${label} ${v}: footer links sit centred on one row`, !f.box && !f.line && f.rows === 1 && f.off < 12, JSON.stringify(f)); }
+      check(`${label} ${v}: no empty calendar strip`, !(await page.evaluate(() => /No period is running/.test((document.querySelector('.cal-bar:not([hidden])') || {}).innerText || ''))));
       check(`${label} ${v}: no script errors`, errors.length === 0, errors.slice(0, 3).join('; '));
       if (wname === 'phone' || want.widths.length === 1) {
         check(`${label} ${v}: ${theme} theme applied`, m.theme === theme, String(m.theme));

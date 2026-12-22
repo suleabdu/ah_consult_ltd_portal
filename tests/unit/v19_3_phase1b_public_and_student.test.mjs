@@ -13,7 +13,7 @@ for (const f of pages) assert.doesNotMatch(read('frontend/' + f), /1Qp_nbC6oekgd
 assert.match(read('frontend/apply.html'), /<img class="lg" src="\/assets\/brand\/ah-logo.png"/, 'no broken-image box on the application page');
 
 // Readable buttons and headings.
-assert.match(read('frontend/css/home.css'), /\.public-v18 \.btn-primary,\.public-v18 \.hiring-notice-link\{background:#B5531C;border-color:#B5531C;color:#fff\}/);
+assert.match(read('frontend/css/home.css'), /\.public-v18 \.btn-primary,\.public-v18 \.hiring-notice-link\{background:var\(--btn-bg,#ae4c1d\);border-color:var\(--btn-bg,#ae4c1d\);color:#fff\}/);
 assert.match(read('frontend/css/components.css'), /\.v18 main \.hero h1,\.v18 \.hero h1\{color:#fff!important\}/, 'staff invitation heading visible');
 assert.match(read('frontend/js/theme.js'), /function readableOnWhite\(hex\)/, 'admin-chosen brand colours stay readable');
 assert.match(read('frontend/css/site-typography.css'), /body\.ahds \.side input\[type=checkbox\]\{width:20px;height:20px/);

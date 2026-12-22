@@ -1,0 +1,25 @@
+/* css/brand.css - one brand orange and one button shape for every page (V20.4.3).
+   --btn-bg is the only button colour. A brand colour chosen in Admin Dashboard > Website & Branding replaces it (js/theme.js),
+   and so does a personal accent colour on signed-in pages (css/appearance.css). Loaded on every page, just before header-flow.css. */
+:root{--btn-bg:#ae4c1d;--btn-radius:10px}
+html[data-ah-app]:not([data-ah-accent="brand"]){--btn-bg:var(--ah-accent-d)}
+
+/* Shape and lettering: rounded corners, ordinary sentence case. */
+html body :is(.btn,.aw-btn,.cta,.hc-tool,.hiring-notice-link,.menu-btn,.journey-action):not(.sg-chip){border-radius:var(--btn-radius)!important;text-transform:none!important;letter-spacing:0!important}
+html body:is(.public-v18,.ex-page) main .btn{font-size:.9375rem!important;font-weight:700!important;line-height:1.25!important}
+html body .site-header .btn{border-radius:var(--btn-radius)!important;background:var(--btn-bg);border-color:var(--btn-bg);color:#fff}
+html body .ex-eye,html body.ex-page main button.btn.g{text-transform:none!important}
+html body.v18 .wrap>.side button:not(.lnk),html body.v18 #reqView button,html body.v18 #setView button{border-radius:var(--btn-radius);text-transform:none!important;letter-spacing:0!important;font-size:15px;font-weight:700;min-height:48px}
+/* Text links that act as directions read as sentences too. */
+html body .link-arrow{text-transform:none!important;letter-spacing:0!important;font-size:.9375rem!important}
+/* Small headings on the dark exam banner stay readable. */
+.ex-page .ex-hero .eyebrow{color:#f0a06a}
+/* Exam Portal: its own button rules are more specific, so they are answered here. */
+html body.ex-page :is(.ex-main,.mbox,aside,main) :is(.btn,button.btn,.btn.g,.ex-eye){border-radius:var(--btn-radius)!important;text-transform:none!important;letter-spacing:0!important}
+html body.ex-page .ex-main .btn:not(.ex-eye){font-size:.9375rem!important}
+/* On dark bands: the main button stays filled, and large orange lettering is lightened. */
+html body.public-v18 .dark-band .btn-primary{background:var(--btn-bg);border-color:var(--btn-bg);color:#fff}
+html body.public-v18 .dark-band .btn-primary:hover{background:#fff;border-color:#fff;color:#252525}
+html body .hub-teaser-mark span{color:#f0a06a}
+html body.public-v18 .link-arrow{justify-self:start;align-self:flex-start}
+html:not([data-ah-theme="dark"]) body.ex-page .ex-help a{color:#99420e}

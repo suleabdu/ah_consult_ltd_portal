@@ -1,3 +1,13 @@
+## V20.4.3 — One consistent design (22 December 2026)
+
+- **One orange, one button shape** on every page (`css/brand.css`): the same tone with white text, rounded corners and sentence case. A brand colour saved under Website & Branding, or a personal accent colour, still replaces it.
+- **Two header menus only:** one for AH Consult pages (button "Start an enquiry") and one for Student Hub pages (Student login, Staff login, "Apply for training"). Careers no longer shows two similar buttons.
+- **Portal footer on phones** is centred on one row; the stray line is gone.
+- **Calendar strip** stays hidden when nothing is running or coming up.
+- **Returning students** get their own sign-in welcome and tab title on `/apply#signin`.
+- **Tests:** browser checks now cover button colour and shape, header menus, the sign-in page, the portal footer and the calendar strip.
+- Page cache refreshed (`sw.js` version `ah-pages-v31`).
+
 ## V20.4.2 — Public page fixes (22 December 2026)
 
 - **Student Hub on phones:** the "Jump to" row scrolls inside itself again, so the page fits the screen and every shortcut can be reached.

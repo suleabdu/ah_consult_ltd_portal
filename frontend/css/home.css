@@ -5,8 +5,8 @@
    are the original AH Consult values. No framework, no build step.
    ============================================================================= */
 :root {
-  --c-orange: rgb(var(--brand-rgb, 230 126 34));               /* brand accent: fills, rules, large display type */
-  --c-orange-ink: #a55a18;                                    /* darker tone for small orange TEXT on white (AA contrast) */
+  --c-orange: rgb(var(--brand-rgb, 174 76 29));               /* brand accent: fills, rules, large display type */
+  --c-orange-ink: #99420e;                                    /* darker tone for small orange TEXT on white (AA contrast) */
   --c-char: rgb(var(--black-rgb, 26 26 26));                   /* charcoal */
   --c-ink: #262626;
   --c-mute: #5b5b5b;                                          /* secondary text, 6.9:1 on white */
@@ -44,7 +44,7 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--s2); min-height: 48px; padding: .7rem 1.4rem; border: 1.5px solid var(--c-char);
   background: transparent; color: var(--c-char); font: 700 .8125rem/1 var(--f-head); letter-spacing: .08em; text-transform: uppercase; text-decoration: none; cursor: pointer; border-radius: 2px; }
 .btn:hover { background: var(--c-char); color: #fff; }
-.btn-primary { background: var(--c-orange); border-color: var(--c-orange); color: var(--c-char); }          /* charcoal on orange: 6:1 */
+.btn-primary { background: var(--btn-bg); border-color: var(--btn-bg); color: #fff; }
 .btn-primary:hover { background: var(--c-char); border-color: var(--c-char); color: #fff; }
 .dark-band .btn { border-color: #fff; color: #fff; }
 .dark-band .btn:hover { background: #fff; color: var(--c-char); }
@@ -273,9 +273,9 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 
 /* Consolidated homepage refinements (formerly home-v18.css). */
 /* V18 public experience. Complements existing home.css; never imports remote code. */
-.public-v18 { --c-orange: #C95E20; --c-orange-ink: #99420e; --c-char: #252525; --c-soft: #F6F5F3; }
-/* Main buttons: white text on a deeper brand orange (5:1 contrast; charcoal on #C95E20 was 3.7:1). */
-.public-v18 .btn-primary,.public-v18 .hiring-notice-link{background:#B5531C;border-color:#B5531C;color:#fff}
+.public-v18 { --c-orange: #ae4c1d; --c-orange-ink: #99420e; --c-char: #252525; --c-soft: #F6F5F3; }
+/* Main buttons: white text on a deeper brand orange (5:1 contrast; charcoal on #ae4c1d was 3.7:1). */
+.public-v18 .btn-primary,.public-v18 .hiring-notice-link{background:var(--btn-bg,#ae4c1d);border-color:var(--btn-bg,#ae4c1d);color:#fff}
 .public-v18 .btn-primary:hover,.public-v18 .hiring-notice-link:hover{background:var(--c-char);border-color:var(--c-char);color:#fff}
 .public-v18 .site-header { box-shadow: none; }
 .public-v18 .hero { padding-top: clamp(3.5rem,7vw,6.5rem); }

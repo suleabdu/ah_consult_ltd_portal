@@ -68,7 +68,7 @@
   function applyCss(t) {
     if (!t) return;
     var css = ":root{", r;
-    if (t.primary) { var btn = readableOnWhite(t.primary); css += "--orange:" + btn + ";--brand:" + btn + ";"; if ((r = rgb(t.primary))) css += "--brand-rgb:" + r + ";"; }
+    if (t.primary) { var btn = readableOnWhite(t.primary); css += "--orange:" + btn + ";--brand:" + btn + ";--btn-bg:" + btn + ";"; if ((r = rgb(t.primary))) css += "--brand-rgb:" + r + ";"; }
     if (t.primaryDark) css += "--orange-d:" + t.primaryDark + ";";
     if (t.dark) { css += "--black:" + t.dark + ";"; if ((r = rgb(t.dark))) css += "--black-rgb:" + r + ";"; }
     if (t.fontBody) css += "--font:'" + t.fontBody + "',Arial,sans-serif;--font-body:'" + t.fontBody + "',Arial,sans-serif;";

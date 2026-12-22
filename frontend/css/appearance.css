@@ -45,7 +45,7 @@ html[data-ah-app][data-ah-theme="dark"] body,html[data-ah-app][data-ah-theme="da
 }
 html[data-ah-app][data-ah-theme="dark"] :is(h1,h2,h3,h4,h5,b,strong,label,legend,th){color:var(--dk-text)}
 html[data-ah-app][data-ah-theme="dark"] :is(.sub,small,.muted,.nav-guide,p.sub){color:var(--dk-muted)}
-html[data-ah-app][data-ah-theme="dark"] :is(nav,#nav,#app #side,.wrap>.side){background:var(--dk-surface)!important;border-color:var(--dk-line)!important}
+html[data-ah-app][data-ah-theme="dark"] :is(nav:not(.dash-footer-links),#nav,#app #side,.wrap>.side){background:var(--dk-surface)!important;border-color:var(--dk-line)!important}
 html[data-ah-app][data-ah-theme="dark"] :is(nav,#nav) button{color:var(--dk-text)}
 html[data-ah-app][data-ah-theme="dark"] :is(nav,#nav) :is(button:hover,.nav-group-toggle:hover){background:var(--dk-raised)!important;color:var(--dk-text)!important}
 html[data-ah-app][data-ah-theme="dark"][data-ah-accent="brand"] :is(nav,#nav) button.act{background:#2a1f17!important;color:#fdba74!important}
@@ -109,7 +109,7 @@ html[data-ah-theme="dark"] .ah-ap-fab{background:#1e222b;color:#fff;border-color
 .ah-ap-option{position:relative;display:inline-flex}
 .ah-ap-option input{position:absolute;opacity:0;width:1px;height:1px}
 .ah-ap-option span{display:inline-block;padding:7px 11px;border:1px solid #d4d4d8;border-radius:999px;cursor:pointer;font-size:13px;background:#fafafa}
-.ah-ap-option input:checked+span{border-color:#ea580c;background:#fff7ed;color:#c2410c;font-weight:700}
+.ah-ap-option input:checked+span{border-color:#ea580c;background:#fff7ed;color:#ae4c1d;font-weight:700}
 .ah-ap-option input:focus-visible+span{outline:3px solid rgba(234,88,12,.4);outline-offset:1px}
 .ah-ap-swatches .ah-ap-option span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px;background:var(--sw,#ea580c)}
 [data-swatch="blue"]{--sw:#2563eb}[data-swatch="green"]{--sw:#16a34a}[data-swatch="purple"]{--sw:#7c3aed}[data-swatch="teal"]{--sw:#0d9488}[data-swatch="rose"]{--sw:#e11d48}
@@ -125,7 +125,7 @@ html[data-ah-theme="dark"] .ah-ap-option input:checked+span{background:#2a1f17;c
 /* ---------- AI "Suggest" chip (see js/ai-suggest.js) ---------- */
 .ah-sg-chip{position:absolute;z-index:900;display:inline-flex;gap:2px;padding:2px;border-radius:999px;background:#fff;border:1px solid #fed7aa;box-shadow:0 4px 14px rgba(0,0,0,.12)}
 .ah-sg-chip[hidden]{display:none!important}
-.ah-sg-chip button{border:0;border-radius:999px;padding:3px 10px;font:700 11.5px/1.4 var(--font,Arial,sans-serif);cursor:pointer;background:transparent;color:#c2410c;white-space:nowrap}
+.ah-sg-chip button{border:0;border-radius:999px;padding:3px 10px;font:700 11.5px/1.4 var(--font,Arial,sans-serif);cursor:pointer;background:transparent;color:#ae4c1d;white-space:nowrap}
 .ah-sg-chip .ah-sg-one{background:#fff7ed}
 .ah-sg-chip button:hover,.ah-sg-chip button:focus-visible{background:#ffedd5;outline:none}
 .ah-sg-chip .ah-sg-all{color:#52525b;font-weight:600}
