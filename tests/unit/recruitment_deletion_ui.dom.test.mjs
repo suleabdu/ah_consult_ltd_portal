@@ -35,17 +35,23 @@ async function run(writeAccess){
  dom.window.close();
 }
 await run(true);await run(false);
-// Exercise the actual administrator queue wiring against a controlled backend.
-const adminSource=readFileSync('frontend/js/pages/admin-dashboard.js','utf8');
-const start=adminSource.indexOf("  if(view==='recruitmentDeletion'&&isAdmin){"),end=adminSource.indexOf("  if(view==='release'",start);
-assert.ok(start>=0&&end>start,'super administrator deletion queue is wired');
-const adminDom=new JSDOM('<main><div id="recruitmentDeletionQueue"></div></main>',{url:'https://example.org/admin-dashboard.html'}),d=adminDom.window.document;
+// Exercise the actual administrator queue page (js/admin/careers-deletion.js) against a controlled backend.
+const adminSource=readFileSync('frontend/js/pages/admin-dashboard.js','utf8'),adminHtml=readFileSync('frontend/admin-dashboard.html','utf8');
+assert.ok(adminSource.includes("if(view==='recruitmentDeletion'&&careersDeletionPage)careersDeletionPage.wire(M);"),'super administrator deletion queue is wired');
+assert.ok(adminSource.includes('AHAdminCareersDeletion.make({sb,isAdmin,'),'the page receives the real administrator check');
+assert.ok(!adminSource.includes('recruitment-delete')&&!adminSource.includes('recruitment_reject_deletion'),'dashboard no longer carries the page code');
+assert.ok(adminHtml.includes('/js/admin/careers-deletion.js?v=')&&adminHtml.indexOf('/js/admin/careers-deletion.js')<adminHtml.indexOf('/js/pages/admin-dashboard.js'),'page file loads before the dashboard');
+const adminDom=new JSDOM('<main></main>',{url:'https://example.org/admin-dashboard.html',runScripts:'outside-only'}),d=adminDom.window.document;
+adminDom.window.eval(readFileSync('frontend/js/admin/careers-deletion.js','utf8'));
 let allow=false;const adminCalls=[],notices=[];
 const rows=[{id:'request-1',application_id:'application-1',requested_by_name:'HR',reason:'Duplicate application',status:'pending',requested_at:'2026-01-01'},{id:'request-2',application_id:'application-2',requested_by_name:'HR',reason:'Requested by applicant',status:'approved',requested_at:'2026-01-01'}];
 const adminDb={from(table){const q={select(){return q},in(){return q},order(){return Promise.resolve({data:rows.filter(x=>['pending','approved'].includes(x.status)),error:null})},then(ok,fail){const value=table==='recruitment_applications'?[{id:'application-1',full_name:'Amina',vacancy_id:'vacancy-1'},{id:'application-2',full_name:'Bala',vacancy_id:'vacancy-1'}]:[{id:'vacancy-1',title:'Architect'}];return Promise.resolve({data:value,error:null}).then(ok,fail)}};return q},async rpc(name,args){adminCalls.push([name,args]);rows.find(x=>x.id===args.p_request).status='rejected';return {data:{}}},functions:{async invoke(name,args){adminCalls.push([name,args]);rows.find(x=>x.id===args.body.request_id).status='completed';return {data:{status:'completed'}}}}};
 const adminEsc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const wireAdmin=new Function('view','M','isAdmin','sb','esc','fmtDate','toast','confirm','askNote',adminSource.slice(start,end));
-wireAdmin('recruitmentDeletion',d.querySelector('main'),true,adminDb,adminEsc,x=>x,x=>notices.push(x),()=>allow,async()=> 'The record should be retained.');
+adminDom.window.confirm=()=>allow;
+const openAdmin=(isAdmin,sb)=>{const page=adminDom.window.AHAdminCareersDeletion.make({isAdmin,sb,esc:adminEsc,fmtDate:x=>x,toast:x=>notices.push(x),askNote:async()=>'The record should be retained.'}),main=d.querySelector('main');main.innerHTML=page.view();page.wire(main)};
+openAdmin(false,{from(){throw new Error('must not load')}});await new Promise(r=>setTimeout(r,10));
+assert.equal(d.querySelectorAll('[data-confirm-recruitment-deletion]').length,0,'other staff load nothing and get no buttons');
+openAdmin(true,adminDb);
 await new Promise(r=>setTimeout(r,30));
 assert.match(d.querySelector('main').textContent,/awaiting super administrator decision/i);
 assert.match(d.querySelector('main').textContent,/cleanup needs to be retried/i);

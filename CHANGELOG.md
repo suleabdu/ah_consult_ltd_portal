@@ -1,3 +1,11 @@
+## V20.3.6 — Admin dashboard split: Activity log, Careers data deletion requests, Application archives (22 December 2026)
+
+- **Three pages moved to their own files:** `frontend/js/admin/activity.js`, `careers-deletion.js` and `archives.js`, the eleventh to thirteenth areas taken out of `admin-dashboard.js`. They work the same, for the same roles, and show "This page did not load. Refresh the page to try again." if a file is missing.
+  - Permanent deletion still needs an administrator, a confirmation, and the `recruitment-delete` function; nothing about who may delete has changed.
+  - Activity log now explains itself if a role may not open it or its list file did not load, instead of staying on "Loading activity…".
+- **Tests:** new `tests/unit/v20_2_admin_split_archives_activity.test.mjs`; `recruitment_deletion_ui.dom.test.mjs` now runs the real page file and also checks that other staff load nothing.
+- **Page cache refreshed** (`sw.js` version `ah-pages-v21`).
+
 ## V20.3.5 — Admin dashboard split: Release checks, Reports & analytics, Google Sheet copy (22 December 2026)
 
 - **Three pages moved to their own files:** `frontend/js/admin/release-checks.js`, `reports.js` and `sheet-sync.js`, the eighth to tenth areas taken out of `admin-dashboard.js`. They work the same, for the same roles, and show "This page did not load. Refresh the page to try again." if a file is missing.

@@ -90,6 +90,6 @@ Each sidebar entry becomes an area that opens a hub of cards (one level only), u
 2. Student Portal: done in V20.3.1 (16 entries reduced to 4: Home, Learning, Results, My account; applicants keep Home, Applications, My account). Card mode is the opt-in `hubs` setting of `PC.shell` in `portal-core.js`.
 3. Tutor Portal: done in V20.3.2 (11 entries reduced to 3: Home, Teaching, Account).
 
-The HR workspace keeps its grouped menu (it is short). The admin dashboard split resumed afterwards: Deferral requests (V20.3.3) System health (V20.3.4), then Release checks, Reports & analytics and Google Sheet copy (V20.3.5) moved.
+The HR workspace keeps its grouped menu (it is short). The admin dashboard split resumed afterwards: Deferral requests (V20.3.3) System health (V20.3.4), then Release checks, Reports & analytics and Google Sheet copy (V20.3.5), then Activity log, Careers data deletion requests and Application archives (V20.3.6) moved.
 
 The admin dashboard split resumes afterwards. Simplifying forms is a separate later pass.

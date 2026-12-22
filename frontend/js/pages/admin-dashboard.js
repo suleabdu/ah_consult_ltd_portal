@@ -132,7 +132,9 @@ async function start(){
   return`<h1>Users &amp; accounts</h1><p class="sub">Create accounts, approve new staff, choose what each person can do, and suspend or remove accounts. Changes take effect the next time they open the dashboard.</p>${isAdmin?'<div id="accRoot"></div>':''}${sync}
   <h3>Waiting for approval (${pend.length})</h3>${pc||'<p class="sub">No pending registrations.</p>'}<h3 style="margin-top:18px">Team members</h3>${tbl(H,rows)}${codesPanel()}<div id="twoFactorRoot"></div><div class="panel" style="margin-top:16px"><h3>What each role can do</h3><ul class="act">${guide}</ul></div>`};
  /* ---- Administrative Archive — reversible and audit logged ---- */
- V.archives=()=>{const a=D.apps.filter(x=>x.admin_archived_at).sort((x,y)=>String(y.admin_archived_at).localeCompare(String(x.admin_archived_at)));const H=['Applicant','Reference','Date archived','Reason','Action'];return `<h1>Application archives</h1><p class="sub">Archived records are hidden from the active admissions queue, but payment, admissions, student and audit history remain intact. You can restore them at any time.</p><div class="panel">${tbl(H,a.map(x=>trow(H,[`<b>${esc(name(x))}</b>`,esc(x.student_id||x.pay_reference||String(x.id).slice(0,8)),day(x.admin_archived_at),esc(x.admin_archive_reason||'—'),`<button type="button" class="btn s g" data-restore="${x.id}">Restore</button>`])))}</div>`};
+ /* ======== Application archives: js/admin/archives.js ======== */
+ const archivesPage=window.AHAdminArchives?window.AHAdminArchives.make({sb,D,esc,name,day,tbl,trow,toast,load:()=>load(),render:k=>render(k)}):null;
+ V.archives=()=>archivesPage?archivesPage.view():'<h1>Application archives</h1><div class="warnbox">This page did not load. Refresh the page to try again.</div>';
  /* ---- Data & deletion (Administrator) ---- */
  V.danger=()=>{const q=DQ.toLowerCase(),res=D.apps.filter(a=>a.admission_decision!=='approved'&&!a.admin_archived_at).filter(a=>!q||(name(a)+' '+(a.student_id||'')+' '+(a.profiles?.email||'')+' '+a.pay_reference).toLowerCase().includes(q)).slice(0,15);
   const H=['Name','Reference / ID','Status','Action'],rows=res.map(a=>trow(H,[`<b>${esc(name(a))}</b><br><small>${esc(a.profiles?.email||'')}</small>`,`<span class="code">${esc(a.student_id||a.pay_reference)}</span>`,pill(a),`<button class="btn s r" data-del-app="${a.id}">Permanently delete&hellip;</button>`]));
@@ -536,34 +538,26 @@ V.calendar=()=>'<h1>Academic calendar</h1><p class="sub">'+((isAdmin||me.role===
  V.release=()=>releasePage?releasePage.view():'<h1>Release checks</h1><div class="warnbox">This page did not load. Refresh the page to try again.</div>';
  /* ======== Release checks: js/admin/release-checks.js ======== */
  const releasePage=window.AHAdminRelease?window.AHAdminRelease.make({sb,esc,canSee:()=>isAdmin||me.role==='academic'}):null;
- V.audit=()=>`<h1>Activity log</h1><div id="auditBox" class="panel al-panel"><p class="sub">Loading activity…</p></div>`;
+ /* ======== Activity log: js/admin/activity.js ======== */
+ const activityPage=window.AHAdminActivity?window.AHAdminActivity.make({sb,canSee:()=>lvl('governance_audit')!=='none'}):null;
+ V.audit=()=>activityPage?activityPage.view():'<h1>Activity log</h1><div class="warnbox">This page did not load. Refresh the page to try again.</div>';
  /* ======== System health: js/admin/health.js ======== */
  const healthPage=window.AHAdminHealth?window.AHAdminHealth.make({sb,esc,swr:(...a)=>swr(...a),canSee:()=>lvl('governance_health')!=='none'}):null;
  V.health=()=>healthPage?healthPage.view():'<h1>System health</h1><div class="warnbox">This page did not load. Refresh the page to try again.</div>';
- V.recruitmentDeletion=()=>`<h1>Careers data deletion requests</h1><p class="sub">Only a super administrator can approve permanent deletion. Review each request carefully; approved deletion removes the application and its uploaded documents.</p><div id="recruitmentDeletionQueue" class="panel" aria-live="polite"><p class="sub">Loading requests…</p></div>`;
+ /* ======== Careers data deletion requests: js/admin/careers-deletion.js ======== */
+ const careersDeletionPage=window.AHAdminCareersDeletion?window.AHAdminCareersDeletion.make({sb,isAdmin,esc,toast,askNote,fmtDate:x=>fmtDate(x)}):null;
+ V.recruitmentDeletion=()=>careersDeletionPage?careersDeletionPage.view():'<h1>Careers data deletion requests</h1><div class="warnbox">This page did not load. Refresh the page to try again.</div>';
  V.sync=()=>syncPage?syncPage.view():'<h1>Google Sheet copy</h1><div class="warnbox">This page did not load. Refresh the page to try again.</div>';
  /* ======== Google Sheet copy: js/admin/sheet-sync.js ======== */
  const syncPage=window.AHAdminSync?window.AHAdminSync.make({sb,isAdmin,esc,api,modal,toast,fmtDate:x=>fmtDate(x),swr:(...a)=>swr(...a),load:()=>load(),render:k=>render(k)}):null;
 
  function wireNew(M){
   if(view==='bulkImport')window.AHCTBulkRegistration?.mount({root:M,api,toast,load,render});
-  if(view==='recruitmentDeletion'&&isAdmin){
-   const box=M.querySelector('#recruitmentDeletionQueue');
-   const draw=async()=>{box.innerHTML='<p class="sub">Loading requests…</p>';try{
-    const result=await sb.from('recruitment_deletion_requests').select('id,application_id,application_ref,requested_by_name,reason,status,requested_at').in('status',['pending','approved']).order('requested_at',{ascending:true});if(result.error)throw result.error;
-    const requests=result.data||[],ids=[...new Set(requests.map(r=>r.application_id).filter(Boolean))];
-    let apps=[];if(ids.length){const r=await sb.from('recruitment_applications').select('id,full_name,vacancy_id').in('id',ids);if(r.error)throw r.error;apps=r.data||[];}
-    const vacancyIds=[...new Set(apps.map(a=>a.vacancy_id).filter(Boolean))];let vacancies=[];if(vacancyIds.length){const r=await sb.from('recruitment_vacancies').select('id,title').in('id',vacancyIds);if(r.error)throw r.error;vacancies=r.data||[];}
-    if(!box.isConnected)return;
-    box.innerHTML=requests.map(r=>{const app=apps.find(a=>a.id===r.application_id),vacancy=vacancies.find(v=>v.id===app?.vacancy_id),pending=r.status==='pending';return `<div class="item"><b>${esc(app?.full_name||'Application unavailable')}</b> · ${esc(vacancy?.title||'Career application')}<p>Requested by ${esc(r.requested_by_name||'Staff')} · ${esc(fmtDate(r.requested_at))}</p><p><strong>Reason:</strong> ${esc(r.reason)}</p><p class="notice ${pending?'w':'i'}">${pending?'Awaiting super administrator decision.':'Approved; deletion or document cleanup needs to be retried.'}</p><div class="row"><button type="button" class="btn s r" data-confirm-recruitment-deletion="${esc(r.id)}">${pending?'Approve permanent deletion':'Retry permanent deletion'}</button>${pending?`<button type="button" class="btn s g" data-reject-recruitment-deletion="${esc(r.id)}">Reject request</button>`:''}</div></div>`}).join('')||'<p class="sub">No career application deletion requests are awaiting action.</p>';
-    box.querySelectorAll('[data-confirm-recruitment-deletion]').forEach(b=>b.onclick=async()=>{if(!confirm('Permanently delete this career application and its uploaded documents? This cannot be undone.'))return;b.disabled=true;try{const result=await sb.functions.invoke('recruitment-delete',{body:{request_id:b.dataset.confirmRecruitmentDeletion}});if(result.error){let detail;try{detail=await result.error.context?.json()}catch(_){}throw new Error(detail?.error||'Deletion could not be confirmed. Check the request before retrying.')}if(result.data?.status!=='completed')throw new Error(result.data?.error||'Deletion has not completed. Check the request before retrying.');toast('Application and documents permanently deleted.')}catch(e){toast(e.message||'Deletion could not be confirmed.',1)}finally{await draw()}});
-    box.querySelectorAll('[data-reject-recruitment-deletion]').forEach(b=>b.onclick=async()=>{const reason=await askNote('Reject deletion request','Explain why the application should be retained (10–500 characters).','Reject request');if(reason===null)return;if(reason.length<10||reason.length>500)return toast('Enter a reason between 10 and 500 characters.',1);b.disabled=true;try{const r=await sb.rpc('recruitment_reject_deletion',{p_request:b.dataset.rejectRecruitmentDeletion,p_reason:reason});if(r.error)throw r.error;toast('Request rejected; application retained.')}catch(e){toast(e.message||'Could not reject the request.',1)}finally{await draw()}});
-   }catch(e){if(box.isConnected)box.innerHTML=`<div class="warnbox">${esc(e.message||'Requests could not be loaded. Please try again.')}</div>`;}};draw();
-  }
+  if(view==='recruitmentDeletion'&&careersDeletionPage)careersDeletionPage.wire(M);
   if(view==='release'&&releasePage)releasePage.wire(M);
   if(view==='health'&&healthPage)healthPage.wire(M);
   if(view==='intelligence'&&reportsPage)reportsPage.wire(M);
-  if(view==='audit'&&lvl('governance_audit')!=='none'&&window.AHActivityLog)window.AHActivityLog.mount($('#auditBox'),sb);
+  if(view==='audit'&&activityPage)activityPage.wire(M);
   if(view==='sync'&&syncPage)syncPage.wire(M);
   M.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
   if(view==='payset'&&payMethods)payMethods.wire(M);
@@ -899,7 +893,7 @@ V.calendar=()=>'<h1>Academic calendar</h1><p class="sub">'+((isAdmin||me.role===
    M.querySelectorAll('[data-st2]').forEach(b=>b.onclick=()=>setStaff(b.dataset.id,b.dataset.st2,null));
    M.querySelectorAll('[data-del-staff]').forEach(b=>b.onclick=()=>delDialog('staff',b.dataset.delStaff));
        M.querySelectorAll('[data-sync]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{if(b.dataset.sync==='all'){const r=await sb.rpc('admin_resync_sheet');if(r.error)throw new Error(r.error.message);toast(r.data+' records queued.')}const r=await api('admin-sync',{});toast(r.message||'Sync worker completed.');setTimeout(async()=>{await load();render()},1800)}catch(e){b.disabled=false;toast(e.message||'Sync failed. Check the sync status and function logs.',1)}})}
-  if(view==='archives'){M.querySelectorAll('[data-restore]').forEach(b=>b.onclick=async()=>{if(!confirm('Restore this record to the active admissions queue?'))return;b.disabled=true;const r=await sb.rpc('admin_restore_application',{p_application:b.dataset.restore});if(r.error){b.disabled=false;return toast(r.error.message,1)}toast('Application restored.');await load();render()})}
+  if(view==='archives'&&archivesPage)archivesPage.wire(M);
   if(view==='danger')M.querySelectorAll('[data-maint]').forEach(b=>b.onclick=async()=>{
   const kind=b.dataset.maint,reason=$('#maintenanceReason').value.trim(),intake=$('#maintenanceIntake').value;
   if(reason.length<12)return toast('Maintenance reason must be at least 12 characters.',1);
