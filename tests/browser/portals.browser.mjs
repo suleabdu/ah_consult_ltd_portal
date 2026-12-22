@@ -123,6 +123,9 @@ for (const key of want.portals) {
       // Portals use PCgo(); the admin dashboard follows the #page address (popstate).
       await page.evaluate((id) => { if (typeof window.PCgo === 'function') return window.PCgo(id); history.pushState({ v: id }, '', '#' + id); dispatchEvent(new PopStateEvent('popstate', { state: { v: id } })); }, v);
       await page.waitForTimeout(350);
+      // Some pages (Exam Portal) draw their heading once their data arrives; on a busy computer that can take
+      // longer than the pause above. A page that never shows a heading still fails the check below.
+      await page.waitForFunction(() => [...document.querySelectorAll('#root h1, main h1, #main h1')].some((h) => h.getClientRects().length), null, { timeout: 5000 }).catch(() => {});
       const m = await page.evaluate(() => ({ overflow: document.documentElement.scrollWidth - window.innerWidth, h1: [...document.querySelectorAll('#root h1, main h1, #main h1')].filter((h) => h.getClientRects().length).length, theme: document.documentElement.getAttribute('data-ah-theme') }));
       check(`${label} ${v}: no sideways scrolling`, m.overflow <= 1, m.overflow + 'px');
       check(`${label} ${v}: has a page heading`, m.h1 >= 1);

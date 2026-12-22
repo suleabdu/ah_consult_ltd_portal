@@ -1,3 +1,13 @@
+## V20.3.7 — Admin dashboard split: Users & accounts, Restricted deletion (22 December 2026)
+
+- **Two pages moved to their own files:** `frontend/js/admin/users.js` (staff approval, roles, suspension, access codes, Sheet sync and the optional two-factor panel) and `restricted-deletion.js`. They are the fourteenth and fifteenth areas taken out of `admin-dashboard.js`.
+  - Safeguards are unchanged: both pages are for administrators only, you cannot change or delete your own account, and every deletion goes through the same dialog (typed confirmation and a written reason).
+- **Fixed: a refused role change stayed on screen.** If the server refuses a new role, the list now goes back to the person's real role instead of showing the one that was not saved.
+- **Fixed:** a search still pending on Restricted deletion no longer redraws the page after you leave it, the search box has a label for screen readers, and the page now points to "Users & accounts" by its current name.
+- **Tests:** `tests/unit/v20_2_admin_split_users_deletion.test.mjs` covers staff decisions, access codes, sync errors, who can be deleted, search and guarded maintenance.
+- **Browser checks steadier:** they now wait up to 5 seconds for a page heading, because the Exam Portal draws its heading after its data arrives and a busy computer could miss it.
+- **Page cache refreshed** (`sw.js` version `ah-pages-v22`).
+
 ## V20.3.6 — Admin dashboard split: Activity log, Careers data deletion requests, Application archives (22 December 2026)
 
 - **Three pages moved to their own files:** `frontend/js/admin/activity.js`, `careers-deletion.js` and `archives.js`, the eleventh to thirteenth areas taken out of `admin-dashboard.js`. They work the same, for the same roles, and show "This page did not load. Refresh the page to try again." if a file is missing.
