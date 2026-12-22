@@ -1,3 +1,9 @@
+## V20.3.13 — Safer exam results export (22 December 2026)
+
+- **Security: the exam results CSV has the same protection as the applications export.** A candidate name, email, ID or feedback that a spreadsheet would run as a formula is exported as plain text. Scores and ordinary text are unchanged.
+- **Tests:** `tests/unit/csv_export_safety.test.mjs` runs the exam export with hostile text, and fails if a new CSV export is added without protection.
+- **Page cache refreshed** (`exam-manager.js?v=14`, `sw.js` version `ah-pages-v27`).
+
 ## V20.3.12 — Admin dashboard split: Applications (22 December 2026)
 
 - **Applications moved to its own file,** `frontend/js/admin/applications.js`: the list, details window, bulk actions and export. It is the twenty-second area and the last large page taken out of `admin-dashboard.js`.

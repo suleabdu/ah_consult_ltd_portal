@@ -1101,7 +1101,8 @@
     // CSV: one row per candidate (the same submission record as on screen), with the number of
     // retakes, the attempt that counts and a short history of every attempt.
     function downloadCsv(R, byId) {
-      var cell = function (v) { v = String(v == null ? "" : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+      // Text a spreadsheet would run as a formula is exported as plain text; numbers and phone numbers stay as they are.
+      var cell = function (v) { v = String(v == null ? "" : v); if (/^[=+\-@\t\r]/.test(v) && !/^[+-]?[\d\s().-]+$/.test(v)) v = "'" + v; return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
       var how = function (a) { return a.status === "in_progress" ? "sitting" : a.auto_submit_reason && !/time ran out/i.test(a.auto_submit_reason) ? "auto-submitted (supervision)" : a.auto_submitted ? "time ran out" : "submitted by candidate"; };
       var lines = [["Name", "Email", "ID", "Attempts", "Retaken (times)", "Counted attempt", "Submitted", "How submitted", "Score", "Out of", "Status", "Feedback", "Attempt history"].join(",")].concat(R.filter(function (r) { return r.counted; }).map(function (r) {
         var c = byId[r.cid] || {}, a = r.counted;
