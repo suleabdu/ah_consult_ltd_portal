@@ -2,9 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {JSDOM} from 'jsdom';
 
-const source=readFileSync('frontend/js/pages/admin-dashboard.js','utf8');
-const start=source.indexOf(' function roleDialog(role){'),end=source.indexOf(' function editAdministratorProfile()',start);
-assert.ok(start>=0&&end>start,'role editor can be exercised');
+const source=readFileSync('frontend/js/admin/roles.js','utf8');
 async function run({existing,repair=false,hide=false,moduleHidden=false,upgrade=false,expectConflict=true,roleCode='operations',module='website_settings',level='write',target='admin.site',hiddenTabs=['admin.site']}){
  const dom=new JSDOM('<!doctype html><body></body>',{url:'https://example.test',runScripts:'outside-only'}),w=dom.window;
  w.eval(readFileSync('frontend/js/role-permission-editor.js','utf8'));w.eval(readFileSync('frontend/js/role-duties.js','utf8'));
@@ -14,8 +12,9 @@ async function run({existing,repair=false,hide=false,moduleHidden=false,upgrade=
  const sb={from(table){return {select(){return this},eq(){return Promise.resolve({data:table==='role_dashboard_hidden_tabs'?hiddenTabs.map(tab=>({tab})):[],error:null})}}},async rpc(name,args){assert.equal(name,'admin_save_role_with_profile');saved=args;return {data:{},error:null}}};
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const modal=html=>{const m=w.document.createElement('div');m.innerHTML='<div class="mbox">'+html+'</div>';w.document.body.append(m);return m};
- const roleDialog=new Function('window','document','modal','esc','D','MODS','sb','toast','load','render',source.slice(start,end)+';return roleDialog;')(w,w.document,modal,esc,D,[[module,module,'Permission']],sb,()=>{},async()=>{},()=>{});
- roleDialog(role);await new Promise(resolve=>setTimeout(resolve,20));
+ D.roles=[role];w.eval(source);
+ const page=w.AHAdminRoles.make({sb,D,esc,modal,toast(){},load:async()=>{},render(){}}),host=w.document.createElement('main');host.innerHTML=page.view();w.document.body.append(host);page.wire(host);
+ host.querySelector('[data-edit-role]').click();await new Promise(resolve=>setTimeout(resolve,20));
  if(existing){if(expectConflict)assert.ok(w.document.querySelector(`[data-reveal-area="${module}"]`),'existing conflict has an explicit repair action');if(repair)w.document.querySelector(`[data-reveal-area="${module}"]`).click();if(upgrade){const field=w.document.querySelector(`[data-role-level="${module}"]`);field.value='write';field.dispatchEvent(new w.Event('change'));}}
  else {w.document.querySelector('[data-role-add]').click();w.document.querySelector(`[data-role-include="${module}"]`).click();if(level==='write'&&module!=='website_settings'){const field=w.document.querySelector(`[data-role-level="${module}"]`);field.value='write';field.dispatchEvent(new w.Event('change'));}}
  if(hide){const tab=w.document.querySelector(`[data-role-tab="${target}"]`);tab.checked=false;tab.dispatchEvent(new w.Event('change'));}

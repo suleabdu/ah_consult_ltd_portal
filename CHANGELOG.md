@@ -1,3 +1,12 @@
+## V20.3.8 — Admin dashboard split: Role permissions, Website settings, Homepage gallery (22 December 2026)
+
+- **Three pages moved to their own files:** `frontend/js/admin/roles.js`, `website.js` and `gallery.js`, the sixteenth to eighteenth areas taken out of `admin-dashboard.js`. The photo upload that Website settings and the gallery share is in `site-assets.js`.
+  - Permissions are unchanged: website controls still need an administrator or an explicit Operations grant, and the gallery still needs the gallery permission.
+- **Fixed: "Reset to defaults" could say "Saved" when it was refused.** Resetting colours and fonts now shows the server's error and keeps the current settings.
+- **Fixed:** if removing a page photo in Website settings fails, the reason is now shown.
+- **Tests:** `tests/unit/v20_2_admin_split_roles_website.test.mjs` is new. The role editor, gallery and Operations dashboard tests now run the real page files instead of code cut out of the dashboard.
+- **Page cache refreshed** (`sw.js` version `ah-pages-v23`).
+
 ## V20.3.7 — Admin dashboard split: Users & accounts, Restricted deletion (22 December 2026)
 
 - **Two pages moved to their own files:** `frontend/js/admin/users.js` (staff approval, roles, suspension, access codes, Sheet sync and the optional two-factor panel) and `restricted-deletion.js`. They are the fourteenth and fifteenth areas taken out of `admin-dashboard.js`.

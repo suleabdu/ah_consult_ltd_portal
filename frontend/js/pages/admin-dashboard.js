@@ -244,206 +244,18 @@ V.calendar=()=>'<h1>Academic calendar</h1><p class="sub">'+((isAdmin||me.role===
   const waiting=D.adds.filter(x=>x.status==='pending_payment').map(x=>additionRow(H,x,['none','Awaiting student payment'],'<small>No action yet</small>'));
   return`<h1>Course enrolment</h1><p class="sub">Finance confirms payment first. A separate authorised academic or registrar review then activates the course, updates the admission record and preserves the receipt trail.</p><h3>Finance review (${claimed.length})</h3>${tbl(H,claimed)}<h3 style="margin-top:20px">Academic approval (${awaiting.length})</h3>${tbl(H,awaiting)}<h3 style="margin-top:20px">Awaiting payment (${waiting.length})</h3>${tbl(H,waiting)}`};
  V.enrolment=()=>addsPanel();
- /* ======== Roles & permissions ======== */
- const MODS=[['applications','Applications','Admissions and student applications'],['payments','Payments','Payment review'],['intakes','Intakes','Intake management'],['courses','Courses','Course catalogue'],['media','Homepage gallery','Published media'],['website_settings','Website settings','Manage website appearance, contact information and images (Operations only)'],['lecturers','Lecturers','Teaching staff'],['recruitment','Careers','Vacancies and career applications'],['hr_activities','HR activities','Staff activities and learning'],['governance_team','Team & access','View or manage staff within delegated scope'],['governance_roles','Role management','View or manage custom roles within delegated scope'],['governance_user_invite','Invite users','Invite staff to permitted non-administrator roles'],['governance_audit','Audit centre','Read-only operational audit history'],['governance_health','System health','Read-only operational status']];
- V.perms=()=>`<h1>Role permissions</h1><p class="sub">Create roles, select their dashboard areas, and assign access. Sensitive operations may also require a designated institutional role.</p><div class="row"><button class="btn" id="roleCreate">Create role</button><button class="btn g" id="editAdminProfile">Edit administrator duties</button></div><div class="panel">${D.roles.filter(r=>r.code!=='administrator').map(r=>`<div class="item"><div class="hd"><div><b>${esc(r.name)}</b> <small>${esc(r.code)}</small><p>${esc(r.description||'No description provided.')}</p></div><div class="row"><button class="btn s g" data-edit-role="${esc(r.code)}">Edit</button>${r.is_system?'':`<button class="btn s r" data-delete-role="${esc(r.code)}">Delete</button>`}</div></div></div>`).join('')||'<p class="sub">Role catalogue unavailable. Apply migration 051.</p>'}</div><p class="sub">Administrator access is protected. Reassign staff before deleting a custom role.</p>`;
- function roleDialog(role){
-  const r=role||{code:'',name:'',description:'',dashboard_modules:[]};
-  const m=modal(`<h3>${role?'Edit role':'Create role'}</h3><label class="f">Role code<input class="in" id="roleCode" maxlength="40" value="${esc(r.code)}" ${role?'readonly':''} placeholder="e.g. training_support"></label><label class="f">Role name<input class="in" id="roleName" maxlength="80" value="${esc(r.name)}"></label><label class="f">Description<textarea id="roleDescription" maxlength="500">${esc(r.description||'')}</textarea></label>${window.AHRoleDuties.fields(r,esc)}<div id="rolePermissions"></div><div id="roleActionRestrictions"></div><div id="roleDashboardTabs"></div><div class="row"><button class="btn" id="roleSave">Save role</button><button class="btn g" id="roleClose">Cancel</button></div>`);
-  m.querySelector('.mbox').style.maxWidth='900px';
-  if(!window.AHRolePermissionEditor){m.querySelector('#rolePermissions').textContent='Permission editor is unavailable. Refresh and try again.';m.querySelector('#roleSave').disabled=true;m.querySelector('#roleClose').onclick=()=>m.remove();return;}
-  const editor=window.AHRolePermissionEditor.mount(m.querySelector('#rolePermissions'),MODS.filter(([id])=>id!=='website_settings'||r.code==='operations'),D.perms,r);
-  const actionRoot=m.querySelector('#roleActionRestrictions'),tabRoot=m.querySelector('#roleDashboardTabs'),saveButton=m.querySelector('#roleSave');let actions=null,tabs=null;
-  saveButton.disabled=true;actionRoot.textContent='Loading task restrictions and dashboard tabs…';
-  Promise.all([sb.from('role_action_restrictions').select('action').eq('role',r.code),sb.from('role_dashboard_hidden_tabs').select('tab').eq('role',r.code)]).then(([result,tabResult])=>{
-   if(!m.isConnected)return;
-   if(result.error||tabResult.error||!window.AHRolePermissionEditor.mountTabs){actionRoot.textContent='Task restrictions or dashboard tabs could not be loaded. Check the database setup and refresh before editing this role.';return;}
-   actions=window.AHRolePermissionEditor.mountActions(actionRoot,(result.data||[]).map(row=>row.action));tabs=window.AHRolePermissionEditor.mountTabs(tabRoot,(tabResult.data||[]).map(row=>row.tab));
-   const hiddenTabs=new Set(tabs.value());
-   const conflicts=MODS.filter(([id])=>{
-    const level=(D.perms.find(p=>p.role===r.code&&p.module===id)||{}).level||'none';
-    const related=window.AHRolePermissionEditor.tabsForModule(id,level,r.code);
-    return related.length&&(!(r.dashboard_modules||[]).includes(id)||related.some(tab=>hiddenTabs.has(tab)));
-   });
-   if(conflicts.length){
-    const notice=document.createElement('div');notice.className='notice w';notice.innerHTML='<p>Some granted areas or their tabs are hidden from this role. Reveal an area only if you intend staff to see it, then save the role.</p><div data-visibility-conflicts></div>';tabRoot.prepend(notice);
-    const list=notice.querySelector('[data-visibility-conflicts]');
-    conflicts.forEach(([id,label])=>{const button=document.createElement('button');button.type='button';button.className='btn s g';button.textContent='Enable '+label+' on dashboard';button.dataset.revealArea=id;button.onclick=()=>{const level=(D.perms.find(p=>p.role===r.code&&p.module===id)||{}).level;editor.show(id);window.AHRolePermissionEditor.tabsForModule(id,level,r.code).forEach(tab=>tabs.reveal(tab));button.remove();if(!list.children.length)notice.remove();toast(label+' selected. Save the role to apply.');};list.append(button);});
-   }
-   saveButton.disabled=false;
-  }).catch(()=>{if(m.isConnected)actionRoot.textContent='Task restrictions could not be loaded. Please refresh and try again.';});
-  m.querySelector('#roleClose').onclick=()=>m.remove();
-  m.querySelector('#roleSave').onclick=async e=>{
-   const {permissions,modules}=editor.value();if(modules.some(x=>permissions[x]==='none'))return toast('Give each visible dashboard area at least view access.',1);
-   e.currentTarget.disabled=true;
-   if(!actions||!tabs){e.currentTarget.disabled=false;return toast('Task restrictions or dashboard tabs are still loading.',1)}
-   // Reveal newly eligible tabs for newly shown areas or upgraded access,
-   // while respecting an explicit tab choice made in this editing session.
-   modules.forEach(id=>{const previous=(D.perms.find(p=>p.role===r.code&&p.module===id)||{}).level||'none';const oldTabs=(r.dashboard_modules||[]).includes(id)?window.AHRolePermissionEditor.tabsForModule(id,previous,r.code):[];window.AHRolePermissionEditor.tabsForModule(id,permissions[id],r.code).filter(tab=>!oldTabs.includes(tab)).forEach(tab=>tabs.revealIfUntouched(tab));});
-   const profile=window.AHRoleDuties.values(m);const out=await sb.rpc('admin_save_role_with_profile',{p_code:m.querySelector('#roleCode').value.trim(),p_name:m.querySelector('#roleName').value.trim(),p_description:m.querySelector('#roleDescription').value.trim(),p_dashboard_modules:modules,p_permissions:permissions,p_denied_actions:actions.value(),p_hidden_tabs:tabs.value(),p_duties:profile.duties,p_highlight:profile.highlight});
-   if(out.error){e.currentTarget.disabled=false;return toast(out.error.message,1)}
-   m.remove();toast('Role saved.');await load();render(true);
-  };
- }
- function editAdministratorProfile(){
-  const role=D.roles.find(item=>item.code==='administrator');if(!role||!window.AHRoleDuties)return toast('Role guidance is temporarily unavailable.',1);
-  const m=modal(`<h3>Administrator duties</h3><p class="sub">Edit role guidance without changing protected administrator access.</p>${window.AHRoleDuties.fields(role,esc)}<div class="row"><button class="btn" id="profileSave">Save duties</button><button class="btn g" id="profileClose">Cancel</button></div>`);
-  m.querySelector('#profileClose').onclick=()=>m.remove();m.querySelector('#profileSave').onclick=async event=>{const button=event.currentTarget,profile=window.AHRoleDuties.values(m);button.disabled=true;const result=await sb.rpc('admin_set_role_profile',{p_code:'administrator',p_duties:profile.duties,p_highlight:profile.highlight});if(result.error){button.disabled=false;return toast(result.error.message,1)}m.remove();toast('Administrator duties saved.');await load();render(true)};
- }
+ /* ======== Role permissions: js/admin/roles.js ======== */
+ const rolesPage=window.AHAdminRoles?window.AHAdminRoles.make({sb,D,esc,toast,modal,load:()=>load(),render:k=>render(k)}):null;
+ V.perms=()=>rolesPage?rolesPage.view():'<h1>Role permissions</h1><div class="warnbox">This page did not load. Refresh the page to try again.</div>';
  /* ======== Courses (governed course catalogue): js/admin/courses.js ======== */
  const coursesPage=window.AHAdminCourses?window.AHAdminCourses.make({sb,D,me,isAdmin,esc,naira,tbl,trow,toast,modal,askNote,can,load:()=>load(),render:k=>render(k)}):null;
  V.courses=()=>coursesPage?coursesPage.view():'<h1>Courses</h1><div class="warnbox">This page did not load. Refresh the page to try again.</div>';
- V.media=()=>`<h1>Homepage gallery</h1><p class="sub">Upload photos, choose the pages they appear on, and make them live. A photo is shown to visitors only when it is <b>Live</b> and at least one page is ticked.</p><div class="panel"><div id="galMgr"><p class="sub">Loading gallery…</p></div></div>`;
- /* ======== Website & branding ======== */
- const SLOTS=[['hero','AH Consult corporate hero','Featured corporate photograph'],['auth','Apply / login side photo','Photo beside the sign-in forms'],['training','Student Hub landing-page hero','Student training photograph'],['materials','Materials hub card',''],['printing3d','3D printing & modelling card',''],['svc_real_estate','Service: Real estate',''],['svc_design','Service: Architectural design',''],['svc_construction','Service: Building construction',''],['svc_interior','Service: Interior design',''],['svc_consultancy','Service: Consultancy',''],['svc_general','Service: General services','']];
- const FONTS=['Montserrat','Roboto','Open Sans','Poppins','Lato','Inter','Nunito','Raleway','Playfair Display','Merriweather','Source Sans 3'];
- const THEME0={primary:'#ea580c',primaryDark:'#c2410c',dark:'#111827',fontHeading:'Montserrat',fontBody:'Roboto',baseSize:'14',headingScale:'1'};
- async function shrink(file,max=1600){if(/svg|icon|gif/.test(file.type))return file;const bmp=await createImageBitmap(file),sc=Math.min(1,max/Math.max(bmp.width,bmp.height)),c=document.createElement('canvas');c.width=Math.round(bmp.width*sc);c.height=Math.round(bmp.height*sc);c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);
-  const type=file.type==='image/png'?'image/png':'image/jpeg';return new Promise(r=>c.toBlob(b=>r(b),type,.86))}
- async function uploadAsset(folder,file){if(folder==='gallery'&&!['image/jpeg','image/png','image/webp'].includes(file.type))throw new Error('Upload JPEG, PNG or WebP photos only.');if(file.size>8*1024*1024)throw new Error('That image is over 8 MB. Choose a smaller one.');const blob=await shrink(file),ext=/svg/.test(file.type)?'svg':/icon/.test(file.type)?'ico':blob.type==='image/png'?'png':/gif/.test(file.type)?'gif':'jpg',path=`${folder}/${Date.now()}-${Math.random().toString(36).slice(2,7)}.${ext}`;
-  const r=await sb.storage.from('site-assets').upload(path,blob,{contentType:blob.type||file.type,upsert:true});if(r.error)throw new Error(r.error.message);return sb.storage.from('site-assets').getPublicUrl(path).data.publicUrl}
- const saveSite=async(key,value)=>{const r=await sb.from('site_settings').upsert({key,value,updated_by:me.id});if(r.error)throw new Error(r.error.message);D.site[key]=value;try{localStorage.removeItem('ahct_site')}catch(e){}};
- const loadFont=f=>{if(!f||document.getElementById('gf_'+f.replace(/\W/g,'')))return;const l=document.createElement('link');l.id='gf_'+f.replace(/\W/g,'');l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family='+encodeURIComponent(f).replace(/%20/g,'+')+':wght@400;700;900&display=swap';document.head.appendChild(l)};
- V.site=()=>{const b=D.site.branding||{},t={...THEME0,...(D.site.theme||{})},im=D.site.images||{},g=D.site.gallery||[];
-  const thumb=u=>u?`<img src="${esc(u)}" alt="" style="width:100%;height:100%;object-fit:cover">`:'<span style="color:#4b5563;font-size:12px">No image</span>';
-  const slot=(k,l,h)=>`<div class="panel" style="margin:0"><div style="height:90px;background:#f3f4f6;border-radius:8px;display:grid;place-items:center;overflow:hidden" id="th_${k}">${thumb(im[k])}</div><div style="font-weight:700;font-size:13px;margin-top:6px">${l}</div><small style="color:#6b7280">${h}</small><div class="row" style="margin-top:6px"><label class="btn s g" style="cursor:pointer">Upload<input type="file" accept="image/*" data-slot="${k}" hidden></label>${im[k]?`<button class="btn s r" data-slotdel="${k}">Remove</button>`:''}</div></div>`;
-  return`<h1>Website settings</h1><p class="sub">Change the logo, images, colours and fonts for the whole website. Changes reach every page within about a minute (visitors' browsers keep a short-lived copy).</p>
-  ${D.errs.some(e=>/site settings/.test(e))?'<div class="warnbox">Website settings could not be loaded. Run <code>010_settings.sql</code>.</div>':''}
-  <div class="panel" data-settings-section="Identity"><h3>Identity</h3><div class="grid"><label style="font-size:12px;font-weight:700">Organisation name<input class="in" id="b_org" value="${esc(b.org||'')}" placeholder="AH Consult Ltd"></label><label style="font-size:12px;font-weight:700">Tagline<input class="in" id="b_tag" value="${esc(b.tagline||'')}" placeholder="Turning dreams into reality"></label></div>
-   <div class="grid" style="margin-top:12px"><div><div style="font-weight:700;font-size:12px">Logo</div><div style="height:70px;background:#e5e7eb;border-radius:8px;display:grid;place-items:center;padding:6px" id="th_logo">${b.logo?`<img src="${esc(b.logo)}" style="max-height:100%;max-width:100%" alt="">`:'<small>Using the default logo</small>'}</div><label class="btn s g" style="cursor:pointer;margin-top:6px;display:inline-block">Upload logo<input type="file" accept="image/*" data-brand="logo" hidden></label></div>
-   <div><div style="font-weight:700;font-size:12px">Browser icon (favicon)</div><div style="height:70px;background:#e5e7eb;border-radius:8px;display:grid;place-items:center" id="th_favicon">${b.favicon?`<img src="${esc(b.favicon)}" style="max-height:48px" alt="">`:'<small>Default</small>'}</div><label class="btn s g" style="cursor:pointer;margin-top:6px;display:inline-block">Upload icon<input type="file" accept="image/*" data-brand="favicon" hidden></label></div></div>
-   <div class="row"><button class="btn" id="saveBrand">Save identity</button></div></div>
-  <div id="contactsManager" data-settings-section="Contact details"></div><div class="panel" data-settings-section="Office address &amp; map"><h3>Published office address and map</h3><p class="sub">Enter address information manually or use your current device GPS. GPS is optional and requires browser permission. Check the pin before publishing.</p>
-   <div class="grid"><label>Street address<textarea class="in" id="locAddress" rows="2" placeholder="Building, street, landmark">${esc((D.site.location||{}).address||'')}</textarea></label>
-   <label>State<input class="in" id="locState" value="${esc((D.site.location||{}).state||'')}"></label>
-   <label>LGA<input class="in" id="locLga" value="${esc((D.site.location||{}).lga||'')}"></label>
-   <label>City / town<input class="in" id="locCity" value="${esc((D.site.location||{}).city||'')}"></label>
-   <label>Latitude (optional)<input type="number" step="any" class="in" id="locLat" value="${esc((D.site.location||{}).lat??'')}"></label>
-   <label>Longitude (optional)<input type="number" step="any" class="in" id="locLon" value="${esc((D.site.location||{}).lon??'')}"></label></div>
-   <div class="row"><button type="button" class="btn g" id="locGps">Use my GPS location</button><button type="button" class="btn g" id="locMap">Preview map pin</button><button type="button" class="btn" id="locPublish">Publish address</button><button type="button" class="btn g" id="locUnpublish">Remove published address</button></div>
-   <p class="sub" id="locFeedback" role="status">Only the published address and coordinates are shown on the public homepage.</p><div id="locPreview" hidden style="min-height:230px"></div></div>
-  <div class="panel" data-settings-section="Colours &amp; typography"><h3>Colours &amp; typography</h3><div class="grid">
-   <label style="font-size:12px;font-weight:700">Main colour<input type="color" class="in" id="t_primary" value="${esc(t.primary)}" style="height:40px;padding:2px"></label><label style="font-size:12px;font-weight:700">Main colour (hover)<input type="color" class="in" id="t_primaryDark" value="${esc(t.primaryDark)}" style="height:40px;padding:2px"></label><label style="font-size:12px;font-weight:700">Dark colour (headers)<input type="color" class="in" id="t_dark" value="${esc(t.dark)}" style="height:40px;padding:2px"></label>
-   <label style="font-size:12px;font-weight:700">Heading font<select class="in" id="t_fontHeading">${FONTS.map(f=>`<option ${f===t.fontHeading?'selected':''}>${f}</option>`).join('')}</select></label><label style="font-size:12px;font-weight:700">Body font<select class="in" id="t_fontBody">${FONTS.map(f=>`<option ${f===t.fontBody?'selected':''}>${f}</option>`).join('')}</select></label>
-   <label style="font-size:12px;font-weight:700">Text size<select class="in" id="t_baseSize">${[['13','Small'],['14','Standard'],['15','Comfortable'],['16','Large'],['18','Extra large']].map(([v,l])=>`<option value="${v}" ${v===String(t.baseSize)?'selected':''}>${l} (${v}px)</option>`).join('')}</select></label>
-   <label style="font-size:12px;font-weight:700">Heading size<select class="in" id="t_headingScale">${[['0.9','Smaller'],['1','Standard'],['1.15','Larger'],['1.3','Largest']].map(([v,l])=>`<option value="${v}" ${v===String(t.headingScale)?'selected':''}>${l}</option>`).join('')}</select></label></div>
-   <div id="tprev" style="margin-top:12px;border:1px solid #e5e7eb;border-radius:10px;overflow:hidden"><div id="tp_h" style="padding:10px 14px;color:#fff;font-weight:700">Header bar</div><div style="padding:14px"><div id="tp_t" style="font-weight:900;text-transform:uppercase">Heading preview</div><p id="tp_b" style="margin:6px 0 10px">Body text looks like this across the website.</p><span id="tp_btn" style="display:inline-block;color:#fff;border-radius:8px;padding:8px 16px;font-weight:700">Button</span></div></div>
-   <div class="row"><button class="btn" id="saveTheme">Save colours &amp; fonts</button><button class="btn g" id="resetTheme">Reset to defaults</button></div></div>
-  <div class="panel" data-settings-section="Images"><h3>Images</h3><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(190px,1fr))">${SLOTS.map(s=>slot(...s)).join('')}</div></div>
-  `};
- function wireSite(M){if(window.AHWebsiteContacts)window.AHWebsiteContacts.mount({root:M.querySelector('#contactsManager'),contacts:D.site.contacts,save:saveSite,toast});const prev=()=>{const g=id=>M.querySelector('#t_'+id).value;['fontHeading','fontBody'].forEach(k=>loadFont(g(k)));const p=M.querySelector('#tprev');M.querySelector('#tp_h').style.background=g('dark');M.querySelector('#tp_btn').style.background=(window.AHReadableOnWhite||(x=>x))(g('primary'));M.querySelector('#tp_t').style.cssText=`font-weight:900;text-transform:uppercase;color:${g('primary')};font-family:'${g('fontHeading')}',sans-serif;font-size:${1.2*g('headingScale')}rem`;M.querySelector('#tp_b').style.cssText=`margin:6px 0 10px;font-family:'${g('fontBody')}',sans-serif;font-size:${g('baseSize')}px`};
-  M.querySelectorAll('[id^=t_]').forEach(x=>x.oninput=prev);prev();
-  const theme=()=>({primary:M.querySelector('#t_primary').value,primaryDark:M.querySelector('#t_primaryDark').value,dark:M.querySelector('#t_dark').value,fontHeading:M.querySelector('#t_fontHeading').value,fontBody:M.querySelector('#t_fontBody').value,baseSize:M.querySelector('#t_baseSize').value,headingScale:M.querySelector('#t_headingScale').value});
-  const guard=fn=>async e=>{const b=e.target;b.disabled=true;try{await fn(e);toast('Saved. Visitors see it within about a minute.')}catch(err){toast(err.message,1)}b.disabled=false};
-  M.querySelector('#saveTheme').onclick=guard(()=>saveSite('theme',theme()));M.querySelector('#resetTheme').onclick=guard(async()=>{await sb.from('site_settings').delete().eq('key','theme');delete D.site.theme;try{localStorage.removeItem('ahct_site')}catch(e){}render(true)});
-  const coords=()=>{const lat=Number(M.querySelector('#locLat').value),lon=Number(M.querySelector('#locLon').value);return Number.isFinite(lat)&&Number.isFinite(lon)&&Math.abs(lat)<=90&&Math.abs(lon)<=180&&M.querySelector('#locLat').value!==''&&M.querySelector('#locLon').value!==''?{lat,lon}:null};
-  M.querySelector('#locGps').onclick=()=>{if(!navigator.geolocation)return toast('GPS is not available in this browser.',1);M.querySelector('#locFeedback').textContent='Requesting location permission…';navigator.geolocation.getCurrentPosition(pos=>{M.querySelector('#locLat').value=pos.coords.latitude.toFixed(6);M.querySelector('#locLon').value=pos.coords.longitude.toFixed(6);M.querySelector('#locFeedback').textContent='GPS coordinates captured; check the map and enter your full address before publishing.';M.querySelector('#locMap').click()},()=>M.querySelector('#locFeedback').textContent='GPS was denied or unavailable. Enter coordinates manually.',{enableHighAccuracy:false,timeout:12000});};
-  M.querySelector('#locMap').onclick=()=>{const c=coords();if(!c)return toast('Enter valid latitude and longitude coordinates.',1);const d=.01,p=M.querySelector('#locPreview');p.hidden=false;p.innerHTML=`<iframe title="Office location map" loading="lazy" referrerpolicy="no-referrer" style="width:100%;height:230px;border:1px solid #ddd;border-radius:12px" src="https://www.openstreetmap.org/export/embed.html?bbox=${c.lon-d}%2C${c.lat-d}%2C${c.lon+d}%2C${c.lat+d}&marker=${c.lat}%2C${c.lon}"></iframe>`;};
-  M.querySelector('#locPublish').onclick=guard(()=>{const c=coords(),a=M.querySelector('#locAddress').value.trim(),state=M.querySelector('#locState').value.trim(),city=M.querySelector('#locCity').value.trim(),lga=M.querySelector('#locLga').value.trim();if(!a||!state||!city)throw new Error('Street address, state and city/town are required.');if([a,state,lga,city].some(x=>x.length>240))throw new Error('An address field is too long.');if((M.querySelector('#locLat').value||M.querySelector('#locLon').value)&&!c)throw new Error('Enter both valid GPS coordinates, or leave both empty.');return saveSite('location',{address:a,state,lga,city,...(c||{}),published_at:new Date().toISOString()})});
-  M.querySelector('#locUnpublish').onclick=async e=>{if(!confirm('Remove the published office address and map from the website?'))return;const b=e.currentTarget;b.disabled=true;try{await saveSite('location',{});toast('Published office address removed.');render(true)}catch(err){toast(err.message,1);b.disabled=false}};
-  M.querySelector('#saveBrand').onclick=guard(()=>saveSite('branding',{...(D.site.branding||{}),org:M.querySelector('#b_org').value.trim(),tagline:M.querySelector('#b_tag').value.trim()}));
-  M.querySelectorAll('[data-brand]').forEach(i=>i.onchange=async()=>{const f=i.files[0];if(!f)return;try{toast('Uploading...');const u=await uploadAsset('branding',f);await saveSite('branding',{...(D.site.branding||{}),[i.dataset.brand]:u});render(true);toast('Saved.')}catch(err){toast(err.message,1)}});
-  M.querySelectorAll('[data-slot]').forEach(i=>i.onchange=async()=>{const f=i.files[0];if(!f)return;try{toast('Uploading...');const u=await uploadAsset('images',f);await saveSite('images',{...(D.site.images||{}),[i.dataset.slot]:u});render(true);toast('Saved.')}catch(err){toast(err.message,1)}});
-  M.querySelectorAll('[data-slotdel]').forEach(b=>b.onclick=async()=>{const im={...(D.site.images||{})};delete im[b.dataset.slotdel];await saveSite('images',im);render(true)});
-  }
- /* ===== Home page gallery manager (table: gallery_items). Row-level security allows administrators only. ===== */
- async function galleryManager(M){
-  const box=M.querySelector('#galMgr');if(!box)return;
-  const LOCATIONS=[['homepage','Homepage'],['student_hub','Student Hub'],['recruitment','Careers page'],['services','Service pages']];
-  const CATS=[['training','Training'],['projects','Projects'],['graduation','Graduation'],['events','Events'],['other','Other']],STAT=[['draft','Draft (hidden)'],['published','Live (published)'],['archived','Archived']];
-  let items=[],flt='all',upLoc=['student_hub','homepage'],upCat='other',upPub=false;
-  const th=u=>u?`<img src="${esc(u)}" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover" onerror="this.style.display='none'">`:'';
-  const opts=(list,v)=>list.map(([k,l])=>`<option value="${k}" ${k===v?'selected':''}>${l}</option>`).join('');
-  const shown=()=>items.filter(x=>flt==='all'||x.status===flt);
-  const nextOrder=()=>items.reduce((m,x)=>Math.max(m,x.sort_order||0),0)+10;
-  const load=async()=>{
-   const r=await sb.from('gallery_items').select('*').order('sort_order',{ascending:true}).order('created_at',{ascending:true});
-   if(r.error){box.innerHTML=`<p class="sub">Could not load the gallery: ${esc(r.error.message)} <button class="btn s" id="galRetry">Retry</button></p>`;box.querySelector('#galRetry').onclick=load;return}
-   items=r.data||[];
-   const seen=new Set();if(items.some(x=>seen.size===seen.add(x.sort_order).size)){for(let i=0;i<items.length;i++){items[i].sort_order=(i+1)*10;await sb.from('gallery_items').update({sort_order:items[i].sort_order}).eq('id',items[i].id)}}   // make order unambiguous once
-   draw();
-  };
-  const where=x=>x.status!=='published'?'':(x.display_locations||[]).length?'Published on selected pages':'Published, but no pages selected';
-  const badge=x=>x.status==='published'?((x.display_locations||[]).length?'<span class="pill ok">Live</span>':'<span class="pill warn">Live, but on no page</span>'):x.status==='draft'?'<span class="pill info">Draft</span>':'<span class="pill">Archived</span>';
-  const card=(x,i,list)=>`<article class="gal-card${x.status==='published'&&!(x.display_locations||[]).length?' is-nowhere':''}" data-id="${x.id}">
-    <div class="gal-thumb">${th(x.image_url)}${badge(x)}</div>
-    <div class="gal-body">
-     <input class="in" data-f="caption" value="${esc(x.caption||'')}" maxlength="240" placeholder="Caption shown to visitors" aria-label="Caption">
-     <label class="gal-status">Status <select class="in" data-f="status" aria-label="Status">${opts(STAT,x.status)}</select></label>
-     <fieldset class="gal-where"><legend>Show on</legend>${LOCATIONS.map(([value,label])=>`<label class="gal-chip"><input type="checkbox" data-location="${value}" ${(x.display_locations||[]).includes(value)?'checked':''}> ${label}</label>`).join('')}</fieldset>
-     <small class="gal-note">${x.status==='published'?where(x):x.status==='draft'?'Hidden: not published yet':'Hidden: archived'}</small>
-     <details class="gal-more"><summary>More options</summary>
-      <input class="in" data-f="alt_text" value="${esc(x.alt_text||'')}" maxlength="240" placeholder="Describe the photo for screen readers (optional)" aria-label="Photo description">
-      <div class="gal-row"><select class="in" data-f="category" aria-label="Category">${opts(CATS,x.category)}</select>
-      <label class="gal-chip"><input type="checkbox" data-f="featured" ${x.featured?'checked':''}> Featured</label></div>
-      <div class="gal-row"><button class="btn s g" data-act="up" ${i===0?'disabled':''} aria-label="Move earlier">↑ Earlier</button><button class="btn s g" data-act="down" ${i===list.length-1?'disabled':''} aria-label="Move later">↓ Later</button><button class="btn s r" data-act="del">Delete</button></div>
-     </details>
-    </div></article>`;
-  const draw=()=>{
-   const list=shown(),pub=items.filter(x=>x.status==='published').length,nowhere=items.filter(x=>x.status==='published'&&!(x.display_locations||[]).length);
-   const liveOn=k=>items.filter(x=>x.status==='published'&&(x.display_locations||[]).includes(k)).length;
-   box.innerHTML=`<div class="gal-upload" id="galDrop"><div><h3>Add photos</h3><p class="sub">Drag photos here or choose files. JPEG or PNG, one or many.</p>
-     <label class="btn" style="cursor:pointer">Choose photos<input type="file" id="galAdd" accept="image/*" multiple hidden></label></div>
-     <div class="gal-upload-opts"><fieldset class="gal-where"><legend>Show new photos on</legend>${LOCATIONS.map(([value,label])=>`<label class="gal-chip"><input type="checkbox" data-up-location="${value}" ${upLoc.includes(value)?'checked':''}> ${label}</label>`).join('')}</fieldset>
-     <div class="gal-row"><select class="in" id="galUpCat" aria-label="Category for new photos">${opts(CATS,upCat)}</select>
-     <label class="gal-chip"><input type="checkbox" id="galPubNow" ${upPub?'checked':''}> Publish immediately</label></div></div></div>
-    <div class="cards gal-stats">${LOCATIONS.map(([k,l])=>`<div class="card"><small>Live on ${l}</small><b>${liveOn(k)}</b>${k==='homepage'?'<span class="xm-note">The homepage shows the first 3</span>':''}</div>`).join('')}</div>
-    ${nowhere.length?`<div class="notice w gal-fix"><b>${nowhere.length} live photo${nowhere.length>1?'s are':' is'} not shown on any page.</b> Tick at least one page on each, or <button class="btn s" type="button" data-fix="nowhere">Show ${nowhere.length>1?'them':'it'} on the Student Hub and homepage</button></div>`:''}
-    <div class="gal-toolbar"><select class="in" id="galFilter" aria-label="Show"><option value="all">All photos</option>${opts(STAT,flt)}</select><span class="sub">${pub} published · ${items.length} total</span></div>
-    <div id="galList" class="gal-grid">${list.map((x,i)=>card(x,i,list)).join('')||'<p class="sub">No photos here yet. Use “Choose photos”.</p>'}</div>`;
-   box.querySelector('#galFilter').value=flt;
-  };
-  const patch=async(id,change)=>{const r=await sb.from('gallery_items').update(change).eq('id',id).select().single();if(r.error)throw new Error(r.error.message);const i=items.findIndex(x=>x.id===id);if(i>=0)items[i]=r.data;return r.data};
-  const upFiles=async files=>{
-   if(!files||!files.length)return;
-   try{toast('Uploading…');const pub=box.querySelector('#galPubNow').checked;let n=nextOrder();
-    for(const f of files){const url=await uploadAsset('gallery',f);const r=await sb.from('gallery_items').insert({image_url:url,caption:'',category:upCat,status:pub?'published':'draft',sort_order:n,display_locations:upLoc}).select().single();if(r.error)throw new Error(r.error.message);items.push(r.data);n+=10}
-    draw();toast(pub?(upLoc.length?'Uploaded and live.':'Uploaded and published, but no pages are ticked, so visitors cannot see them yet.'):'Uploaded as drafts. Add captions, then set them Live.')}catch(err){toast(err.message,1);load()}
-  };
-  box.addEventListener('dragover',e=>{if(e.target.closest('#galDrop')){e.preventDefault();box.querySelector('#galDrop').classList.add('is-over')}});
-  box.addEventListener('dragleave',e=>{const z=box.querySelector('#galDrop');if(z&&!z.contains(e.relatedTarget))z.classList.remove('is-over')});
-  box.addEventListener('drop',e=>{const z=e.target.closest('#galDrop');if(!z)return;e.preventDefault();z.classList.remove('is-over');upFiles([...e.dataTransfer.files].filter(f=>/^image\//.test(f.type)))});
-  box.addEventListener('change',async e=>{
-   const t=e.target;
-   if(t.id==='galFilter'){flt=t.value;draw();return}
-   if(t.dataset.upLocation){upLoc=[...box.querySelectorAll('[data-up-location]:checked')].map(el=>el.dataset.upLocation);return}
-   if(t.id==='galUpCat'){upCat=t.value;return}
-   if(t.id==='galPubNow'){upPub=t.checked;return}
-   if(t.id==='galAdd'){await upFiles(t.files);return}
-   const row=t.closest('[data-id]');if(!row)return;
-   if(t.dataset.location){try{const locations=[...row.querySelectorAll('[data-location]:checked')].map(el=>el.dataset.location);await patch(row.dataset.id,{display_locations:locations});toast('Photo placement saved.');draw()}catch(err){toast(err.message,1);load()}return}
-   const f=t.dataset.f;if(!f)return;
-   try{const v=t.type==='checkbox'?t.checked:t.value.trim();await patch(row.dataset.id,{[f]:v});toast('Saved.');if(f==='status')draw()}catch(err){toast(err.message,1);load()}
-  });
-  box.addEventListener('click',async e=>{
-   const fix=e.target.closest('[data-fix]');
-   if(fix){fix.disabled=true;try{for(const x of items.filter(x=>x.status==='published'&&!(x.display_locations||[]).length))await patch(x.id,{display_locations:['student_hub','homepage']});toast('Those photos now show on the Student Hub and homepage.');draw()}catch(err){toast(err.message,1);load()}return}
-   const b=e.target.closest('[data-act]');if(!b)return;const row=b.closest('[data-id]'),id=row.dataset.id,act=b.dataset.act;
-   try{
-    if(act==='del'){
-      if(!confirm('Remove this photo from all pages? This cannot be undone. Archive it instead if you may need it later.'))return;
-      const image=items.find(x=>x.id===id);const r=await sb.from('gallery_items').delete().eq('id',id);
-      if(r.error)throw new Error(r.error.message);items=items.filter(x=>x.id!==id);
-      let cleanupFailed=false;
-      if(image?.image_url){try{
-        const u=new URL(image.image_url),host=new URL(C.SUPABASE_URL).host,marker='/storage/v1/object/public/site-assets/gallery/';
-        if(u.host===host&&u.pathname.startsWith(marker)){
-          const path='gallery/'+decodeURIComponent(u.pathname.slice(marker.length));
-          if(!path.includes('..')&&!path.includes('\\')){
-            const clean=await sb.storage.from('site-assets').remove([path]);if(clean.error)cleanupFailed=true;
-          }
-        }
-      }catch(_){cleanupFailed=true}}
-      draw();toast(cleanupFailed?'Photo unpublished, but storage cleanup needs an admin review.':'Photo removed.');return}
-
-    const list=shown(),i=list.findIndex(x=>x.id===id),o=list[act==='up'?i-1:i+1];if(!o)return;
-    const me2=items.find(x=>x.id===id),a=me2.sort_order,c=o.sort_order;await patch(id,{sort_order:c});await patch(o.id,{sort_order:a});
-    items.sort((x,y)=>x.sort_order-y.sort_order);draw();
-   }catch(err){toast(err.message,1);load()}
-  });
-  await load();
- }
-
+ /* ======== Homepage gallery and Website settings: js/admin/gallery.js, website.js (both upload through site-assets.js) ======== */
+ const uploadAsset=window.AHAdminAssets?window.AHAdminAssets.make({sb}).uploadAsset:async()=>{throw new Error('Photo upload did not load. Refresh the page to try again.')};
+ const galleryPage=window.AHAdminGallery?window.AHAdminGallery.make({sb,C,esc,toast,uploadAsset}):null;
+ V.media=()=>galleryPage?galleryPage.view():'<h1>Homepage gallery</h1><div class="warnbox">This page did not load. Refresh the page to try again.</div>';
+ const websitePage=window.AHAdminWebsite?window.AHAdminWebsite.make({sb,D,me,esc,toast,uploadAsset,render:k=>render(k)}):null;
+ V.site=()=>websitePage?websitePage.view():'<h1>Website settings</h1><div class="warnbox">This page did not load. Refresh the page to try again.</div>';
  /* ================= PHASE 8: INTELLIGENCE + STUDENT 360 ================= */
  const fmtDate=x=>x?new Date(x).toLocaleString():'';
  const docTitle={admission_letter:'Admission Letter',deferment_letter:'Deferment Letter',payment_receipt:'Payment Receipt',academic_transcript:'Academic Transcript',result_statement:'Academic Result Statement',certificate:'Certificate of Completion'};
@@ -574,7 +386,7 @@ V.calendar=()=>'<h1>Academic calendar</h1><p class="sub">'+((isAdmin||me.role===
     if(d==='rejected'){note=await askNote('Decline course activation','Give the academic or registrar reason for declining this course.','Decline course');if(!note)return}
     b.disabled=true;const r=await sb.rpc('admin_review_addition',{p_id:b.dataset.id,p_decision:d,p_note:note});if(r.error){b.disabled=false;return toast(r.error.message,1)}toast(d==='approved'?'Course activated. The revised admission record is now available to the student.':'Course activation declined.');await load();render(true)});
   }
-  if(view==='perms'){M.querySelector('#roleCreate')?.addEventListener('click',()=>roleDialog(null));M.querySelector('#editAdminProfile')?.addEventListener('click',()=>editAdministratorProfile());M.querySelectorAll('[data-edit-role]').forEach(b=>b.onclick=()=>roleDialog(D.roles.find(r=>r.code===b.dataset.editRole)));M.querySelectorAll('[data-delete-role]').forEach(b=>b.onclick=async()=>{if(!confirm('Delete this custom role? Staff must be reassigned first.'))return;b.disabled=true;const r=await sb.rpc('admin_delete_role',{p_code:b.dataset.deleteRole});if(r.error){b.disabled=false;return toast(r.error.message,1)}toast('Role deleted.');await load();render(true)});}
+  if(view==='perms'&&rolesPage)rolesPage.wire(M);
   if(isAdmin&&view==='docTemplates'){const showStep=k=>{ddStep=k;M.querySelectorAll('[data-dd-step]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.ddStep===k)));M.querySelectorAll('[data-dd-panel]').forEach(p=>p.hidden=p.dataset.ddPanel!==k);if(k==='look'&&window.AHDocumentDesigns)window.AHDocumentDesigns.refresh()};M.querySelectorAll('[data-dd-step]').forEach(b=>b.onclick=()=>showStep(b.dataset.ddStep));if(ddStep!=='look')showStep(ddStep);}
   if(view==='docTemplates'&&isAdmin){const k=$('#docKind'),fields={body_text:$('#docBody'),signatory_name:$('#docSign'),signatory_title:$('#docTitle'),footer_text:$('#docFooter')};
     let loadSequence=0,editGeneration=0,dirty=false,busy=false,hasSavedDraft=false;
@@ -766,8 +578,8 @@ V.calendar=()=>'<h1>Academic calendar</h1><p class="sub">'+((isAdmin||me.role===
       catch(err){toast(err.message,1);}finally{btn.disabled=false;}};
     refreshIdentity();
    }
-  if(view==='site'&&(isAdmin||(me.role==='operations'&&lvl('website_settings')==='write')))wireSite(M);
-  if(view==='media'&&can('media'))galleryManager(M);
+  if(view==='site'&&(isAdmin||(me.role==='operations'&&lvl('website_settings')==='write')))websitePage?.wire(M);
+  if(view==='media'&&can('media')&&galleryPage)galleryPage.wire(M);
   if(view==='courses'&&coursesPage)coursesPage.wire(M)}
  async function runBulkApplications(){
   const ids=[...selectedApps];if(!ids.length)return toast('Select at least one application.',1);

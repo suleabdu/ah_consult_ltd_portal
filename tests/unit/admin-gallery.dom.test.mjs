@@ -1,18 +1,15 @@
-// Tests the gallery manager embedded in frontend/admin-dashboard.html against an in-memory fake of the gallery_items table.
+// Tests the Homepage gallery page (frontend/js/admin/gallery.js) against an in-memory fake of the gallery_items table.
 import { readFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
 
-const src = readFileSync(new URL('../../frontend/js/pages/admin-dashboard.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-const a = src.indexOf('async function galleryManager(M){'), endMark = 'await load();\n }';
-const fnSrc = src.slice(a, src.indexOf(endMark, a) + endMark.length);
-if (!fnSrc.startsWith('async function galleryManager')) throw new Error('galleryManager not found');
+const src = readFileSync(new URL('../../frontend/js/admin/gallery.js', import.meta.url), 'utf8');
 
 let pass = 0, fail = 0;
 const ok = (n, c) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') + n); };
 const tick = (ms = 20) => new Promise((r) => setTimeout(r, ms));
 
 function setup(rows, { denyWrites = false } = {}) {
-  const dom = new JSDOM('<div id="m"><div id="galMgr"></div></div>', { pretendToBeVisual: true }), w = dom.window, d = w.document;
+  const dom = new JSDOM('<div id="m"></div>', { pretendToBeVisual: true, runScripts: 'outside-only' }), w = dom.window, d = w.document;
   const db = rows.map((r) => ({ ...r })), log = [], toasts = [], uploads = [];
   let seq = 100;
   const ordered = () => [...db].sort((x, y) => x.sort_order - y.sort_order);
@@ -24,8 +21,9 @@ function setup(rows, { denyWrites = false } = {}) {
     delete: () => q((o) => { log.push(['delete', o._eq]); const i = db.findIndex((x) => x.id === o._eq); if (i >= 0) db.splice(i, 1); return { error: null }; }),
   }) };
   const env = { sb, esc: (x) => String(x ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), toast: (m, e) => toasts.push([m, !!e]), uploadAsset: async (_f, file) => { uploads.push(file.name); return 'https://cdn.example/' + file.name; }, confirm: () => env._confirm, _confirm: true };
-  const run = new Function('document', 'sb', 'esc', 'toast', 'uploadAsset', 'confirm', fnSrc + '; return galleryManager;')(d, sb, env.esc, env.toast, env.uploadAsset, () => env._confirm);
-  return { d, w, db, log, toasts, env, start: () => run(d.getElementById('m')) };
+  w.eval(src); w.confirm = () => env._confirm;
+  const page = w.AHAdminGallery.make({ sb, C: { SUPABASE_URL: 'https://db.example' }, esc: env.esc, toast: env.toast, uploadAsset: env.uploadAsset }); d.getElementById('m').innerHTML = page.view();
+  return { d, w, db, log, toasts, env, start: () => page.wire(d.getElementById('m')) };
 }
 const base = [
   { id: 'a', image_url: 'https://x/a.jpg', caption: 'A', category: 'training', status: 'published', featured: true, sort_order: 10, alt_text: '', display_locations: ['student_hub'] },

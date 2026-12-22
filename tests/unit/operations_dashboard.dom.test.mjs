@@ -13,6 +13,7 @@ async function dashboard({hidden=[],level='write'}={}){
   async rpc(){return {data:[],error:null}},channel(){return {on(){return this},subscribe(){return this}}}};
  w.supabase={createClient(){return sb}};
  w.eval(readFileSync('frontend/js/website-settings-scroll.js','utf8'));
+ for(const file of ['site-assets','website','gallery','roles'])w.eval(readFileSync(`frontend/js/admin/${file}.js`,'utf8'));
  w.eval(source);await new Promise(resolve=>setTimeout(resolve,100));
  return dom;
 }
