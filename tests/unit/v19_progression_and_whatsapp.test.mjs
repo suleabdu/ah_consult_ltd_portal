@@ -41,8 +41,9 @@ assert.match(portal,/Record bank transfer for Finance review/);
 assert.match(portal,/const canDelete = x\.status === 'pending_payment'/);
 assert.match(portal,/eligibilityUnavailable/);
 assert.match(dashboard,/Course enrolment/);
-assert.match(dashboard,/data-add-fin/);
-assert.match(dashboard,/data-add-approval/);
+const enrolment=read('frontend/js/admin/enrolment.js');
+assert.match(enrolment,/data-add-fin/);
+assert.match(enrolment,/data-add-approval/);
 assert.match(dashboard,/NAV_GROUPS/);
 assert.match(dashboard,/aria-labelledby/);
 // V20.3: the admin sidebar lists areas; each area with several pages opens a hub of cards.

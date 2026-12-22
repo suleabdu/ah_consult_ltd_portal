@@ -1,3 +1,12 @@
+## V20.3.11 — Admin dashboard split: Payments, Course enrolment (22 December 2026)
+
+- **Two pages moved to their own files:** `frontend/js/admin/payments.js` (payment approval, queries and official receipts) and `enrolment.js` (extra courses). They are the twentieth and twenty-first areas taken out of `admin-dashboard.js`.
+  - Money rules are unchanged: the database decides who may approve, Finance confirms an extra-course payment before an academic officer, registrar or administrator activates the course, and a receipt reissue needs a written reason.
+- **Clearer for view-only staff:** staff who can view but not change payments (such as the registrar) no longer see Approve and Query buttons, or a receipts panel, that the database always refused. They see "Finance review required".
+- **Fixed:** leaving the reason blank when querying or declining an extra course did nothing. The page now asks for the reason.
+- **Tests:** `tests/unit/v20_2_admin_split_payment_review.test.mjs` covers each decision, role, refusal, cancelled reason and receipt reissue.
+- **Page cache refreshed** (`sw.js` version `ah-pages-v25`).
+
 ## V20.3.10 — GitHub action updates can pass (22 December 2026)
 
 - **Updates to GitHub's own actions failed for the same reason** as the package updates: they change `.github/workflows/ci.yml`, which was on the release checksum list. It is no longer listed.
