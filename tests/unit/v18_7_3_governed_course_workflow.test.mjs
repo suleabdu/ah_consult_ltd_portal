@@ -32,7 +32,7 @@ assert.ok(create.includes('.eq("workflow_status", "published")'));
 assert.ok(create.includes('!c.in_full_package'));
 assert.ok(apply.includes("eq('workflow_status','published')"));
 assert.ok(apply.includes('x.in_full_package'));
-assert.ok(home.includes('workflow_status=eq.published'));
+assert.ok(read('frontend/js/hub-catalogue.js').includes('workflow_status=eq.published'),'the public catalogue asks for published courses only');
 assert.ok(!html.includes('<h3>AutoCAD</h3>'),'unapproved static course listings should be absent');
 assert.ok(css.includes('--content-max: 1240px'));
 assert.ok(css.includes('margin-inline: auto'));

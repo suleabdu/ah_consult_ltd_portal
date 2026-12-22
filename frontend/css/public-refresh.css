@@ -147,3 +147,5 @@ html:not([data-ah-theme="dark"]) body #reqView > .sub { color: #5b5b62 !importan
 .hta-steps:empty { min-height: 1500px; }
 @media (min-width: 760px) { .hta-steps:empty { min-height: 890px; } }
 @media (min-width: 1100px) { .hta-steps:empty { min-height: 690px; } }
+.corporate-page .corporate-hero .cta-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+@media (max-width: 480px) { .corporate-page .corporate-hero .cta-row .btn { flex: 1 1 140px; } }

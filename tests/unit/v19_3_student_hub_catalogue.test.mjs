@@ -35,7 +35,7 @@ assert.match(hub, /js\/apply-window\.js/);
 assert.match(hub, /js\/passport-photo\.js/);
 const cat = read('frontend/js/hub-catalogue.js');
 assert.match(cat, /Full Package/);
-assert.match(cat, /<details class="hc-group"[^>]*open/, 'groups are open on first visit and on reload');
+assert.match(cat, /\(gi \? "" : " open"\)/, 'the first level is open on every visit'); assert.match(cat, /function openOnly/, 'one level is open at a time');
 assert.match(cat, /Check payment status/);
 assert.match(cat, /AHApplyWindow\.open/);
 console.log('PASS Student Hub: staff login in the header only, grouped catalogue, Apply window');

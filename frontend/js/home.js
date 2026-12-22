@@ -135,29 +135,6 @@
     load();
   })();
 
-  /* ---------- Training programmes (DB-driven; the HTML shows a loading state until the public catalogue returns) ---------- */
-  (function programmes() {
-    var list = $('#programs-list');
-    if (!list) return;
-    var RANK = ['beginner', 'intermediate', 'advanced', 'professional'];
-    var rk = function (c) { var i = RANK.indexOf(String(c).toLowerCase()); return i < 0 ? 99 : i; };
-    rest('courses?select=name,category&is_active=eq.true&workflow_status=eq.published&order=name.asc').then(function (rows) {
-      if (!rows || !rows.length) { list.textContent = ''; var empty=el('li',{'class':'prog'}); empty.appendChild(el('h3',{},'No published courses are available yet.')); list.appendChild(empty); return; }
-      var by = {}, order = [];
-      rows.forEach(function (r) { if (!by[r.name]) { by[r.name] = []; order.push(r.name); } if (by[r.name].indexOf(r.category) < 0) by[r.name].push(r.category); });
-      list.textContent = '';
-      order.sort(function (a, b) { return a.localeCompare(b); });
-      order.forEach(function (name) {
-        var li = el('li', { 'class': 'prog' }), levels = el('div', { 'class': 'levels' });
-        li.appendChild(el('h3', {}, name));
-        by[name].sort(function (a, b) { return rk(a) - rk(b) || String(a).localeCompare(b); }).forEach(function (lv) {
-          levels.appendChild(el('a', { 'class': 'chip', href: '/apply?' + new URLSearchParams({ course: name, category: lv }).toString() }, lv));
-        });
-        li.appendChild(levels); list.appendChild(li);
-      });
-    }).catch(function () { list.textContent=''; var li=el('li',{'class':'prog'}); li.appendChild(el('h3',{},'Course catalogue temporarily unavailable')); var note=el('div',{'class':'levels'},'Please return later or contact admissions.'); li.appendChild(note); list.appendChild(li); });
-  })();
-
   /* ---------- Gallery: five-card focus carousel backed by published Supabase gallery_items ---------- */
   (function gallery() {
     var stage = $('#gal-grid'), tabs = $('#gal-tabs'), stateEl = $('#gal-state');

@@ -1,11 +1,11 @@
 /* =============================================================================
    js/hub-catalogue.js  -  the Student Hub admissions catalogue (#register), V19.3.
    Published courses grouped by category (Beginner, Intermediate, Professional, then the
-   Full Package). Every group opens automatically on each visit or reload. Each course
+   Full Package). The first level is open; opening another closes it, so the page stays short. Each course
    opens to show Apply now, Check payment status and the full course details that staff
    publish from their dashboards (overview, expectations, how to apply, teaching and
    learning modes, curriculum, assignments, exam requirements, fees and progression).
-   Apply now opens js/apply-window.js; course chips in #training open it as well.
+   Apply now opens js/apply-window.js.
    ============================================================================= */
 (function () {
   "use strict";
@@ -79,33 +79,38 @@
   function render() {
     var cats = []; D.courses.forEach(function (c) { if (cats.indexOf(c.category) < 0) cats.push(c.category); });
     cats.sort(function (a, b) { return rk(a) - rk(b) || a.localeCompare(b); });
-    var groups = cats.map(function (cat) {
+    var groups = cats.map(function (cat, gi) {
       var list = D.courses.filter(function (c) { return c.category === cat; }).sort(function (a, b) { return a.name.localeCompare(b.name); });
       var fees = list.map(function (c) { return Number(c.fee_ngn || 0); }), lo = Math.min.apply(null, fees), hi = Math.max.apply(null, fees);
-      return '<details class="hc-group" open data-group="' + esc(cat) + '"><summary><span><b>' + esc(cat) + "</b><small>" + list.length + " course" + (list.length === 1 ? "" : "s") + " · " + (lo === hi ? naira(lo) : naira(lo) + " – " + naira(hi)) + '</small></span><span class="hc-chev" aria-hidden="true"></span></summary><div class="hc-list">' + list.map(courseItem).join("") + "</div></details>";
+      return '<details class="hc-group"' + (gi ? "" : " open") + ' data-group="' + esc(cat) + '"><summary><span><b>' + esc(cat) + "</b><small>" + list.length + " course" + (list.length === 1 ? "" : "s") + " · " + (lo === hi ? naira(lo) : naira(lo) + " – " + naira(hi)) + '</small></span><span class="hc-chev" aria-hidden="true"></span></summary><div class="hc-list">' + list.map(courseItem).join("") + "</div></details>";
     });
     var p = D.pkgs[0];
     if (p) {
       var inc = D.courses.filter(function (c) { return c.in_full_package; }), byCat = {};
       inc.forEach(function (c) { (byCat[c.category] = byCat[c.category] || []).push(c.name); });
       var incHtml = Object.keys(byCat).sort(function (a, b) { return rk(a) - rk(b); }).map(function (cat) { return "<li><b>" + esc(cat) + ":</b> choose one of " + byCat[cat].map(esc).join(", ") + "</li>"; }).join("");
-      groups.push('<details class="hc-group hc-pkg" open data-group="Full Package"><summary><span><b>Full Package</b><small>One course in every category · ' + naira(p.fee_ngn) + '</small></span><span class="hc-chev" aria-hidden="true"></span></summary><div class="hc-list">' +
+      groups.push('<details class="hc-group hc-pkg" data-group="Full Package"><summary><span><b>Full Package</b><small>One course in every category · ' + naira(p.fee_ngn) + '</small></span><span class="hc-chev" aria-hidden="true"></span></summary><div class="hc-list">' +
         '<details class="hc-course" id="course-' + esc(p.code) + '" data-name="' + esc(norm("fullpackage" + p.name)) + '"><summary><span class="hc-name"><b>' + esc(p.name) + '</b><small>Best value: Beginner to Professional in one plan</small></span><span class="hc-fee">' + naira(p.fee_ngn) + '</span><span class="hc-chev" aria-hidden="true"></span></summary>' +
         '<div class="hc-body">' + actions(p.code, true) + (incHtml ? '<section class="hc-sec"><h4>What is included</h4><ul>' + incHtml + "</ul></section>" : "") + detailsHtml(p, true) + actions(p.code, true) + "</div></details></div></details>");
     }
-    host.innerHTML = '<div class="hc-tools"><label class="hc-find"><span class="sr-only">Find a course</span><input type="search" id="hcFind" placeholder="Find a course, e.g. AutoCAD" autocomplete="off"></label>' +
-      '<div class="hc-toggle"><button type="button" class="btn" data-hc-all="open">Open all</button><button type="button" class="btn" data-hc-all="close">Close all</button></div></div>' +
+    host.innerHTML = '<div class="hc-tools"><label class="hc-find"><span class="sr-only">Find a course</span><input type="search" id="hcFind" placeholder="Find a course, e.g. AutoCAD" autocomplete="off"></label></div>' +
       '<p class="hc-empty" id="hcNone" hidden>No course matches your search.</p>' + groups.join("") +
       '<p class="hc-foot">Not sure where to start? Read the <a href="/how-to-apply">step-by-step guide on how to apply</a>.</p>';
     wire();
     deepLink();
   }
+  // One level at a time. Closing a level above the one selected would move the page, so the selected heading is kept in place.
+  function openOnly(group, head) {
+    var top = head && head.getBoundingClientRect().top;
+    host.querySelectorAll("details.hc-group[open]").forEach(function (d) { if (d !== group) d.open = false; });
+    if (head) { var moved = head.getBoundingClientRect().top - top; if (moved) window.scrollBy({ top: moved, behavior: "instant" }); }
+  }
   function wire() {
     host.addEventListener("click", function (e) {
-      var a = e.target.closest("[data-hc-apply]"), st = e.target.closest("[data-hc-status]"), all = e.target.closest("[data-hc-all]");
+      var a = e.target.closest("[data-hc-apply]"), st = e.target.closest("[data-hc-status]"), head = e.target.closest(".hc-group > summary");
       if (a) { e.preventDefault(); openWindow({ code: a.dataset.hcApply, mode: a.dataset.hcPkg ? "package" : "course" }); }
       if (st) { e.preventDefault(); openWindow({ mode: "status" }); }
-      if (all) host.querySelectorAll("details.hc-group").forEach(function (d) { d.open = all.dataset.hcAll === "open"; });
+      if (head && !head.parentNode.open) openOnly(head.parentNode, head);
     });
     var find = host.querySelector("#hcFind");
     find.addEventListener("input", function () {
@@ -114,6 +119,7 @@
         var hits = 0; g.querySelectorAll(".hc-course").forEach(function (c) { var ok = !q || c.dataset.name.indexOf(q) >= 0; c.hidden = !ok; if (ok) hits++; });
         g.hidden = !hits; if (q && hits) g.open = true; if (hits) any = true;
       });
+      if (!q) openOnly(host.querySelector(".hc-group")), host.querySelector(".hc-group").open = true;
       host.querySelector("#hcNone").hidden = any;
     });
   }
@@ -126,17 +132,8 @@
     var q = new URLSearchParams(location.search), code = q.get("course");
     if (!code) return;
     var el = document.getElementById("course-" + code) || Array.prototype.filter.call(host.querySelectorAll(".hc-course"), function (d) { return d.dataset.name.indexOf(norm(code)) === 0; })[0];
-    if (el) { el.open = true; el.scrollIntoView({ block: "start" }); }
+    if (el) { var g = el.closest(".hc-group"); openOnly(g); g.open = true; el.open = true; el.scrollIntoView({ block: "start" }); }
   }
-  // Course chips in #training (apply.html?course=Name&category=Level) open the Apply window directly.
-  document.addEventListener("click", function (e) {
-    var a = e.target.closest && e.target.closest('a[href^="/apply?course="]');
-    if (!a || !D.courses.length || e.ctrlKey || e.metaKey || e.shiftKey) return;
-    var u = new URL(a.href, location.href), name = norm(u.searchParams.get("course")), lvl = String(u.searchParams.get("category") || "").toLowerCase();
-    var hit = D.courses.filter(function (c) { return norm(c.name) === name && (!lvl || String(c.category).toLowerCase() === lvl); })[0];
-    if (hit) { e.preventDefault(); openWindow({ code: hit.code, mode: "course" }); }
-  });
-
   function rest(path) {
     return fetch(C.SUPABASE_URL + "/rest/v1/" + path, { headers: { apikey: C.SUPABASE_ANON_KEY }, cache: "no-cache" })
       .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); });

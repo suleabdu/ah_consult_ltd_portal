@@ -271,3 +271,36 @@ html[data-ah-theme="dark"] .gal-chip:has(input:checked){background:#2a1f17;color
   .dash-footer-links a{display:inline-flex;align-items:center;min-height:40px}
 }
 @media (max-width:720px){.dash-footer-in{flex-direction:column;gap:2px}.dash-footer .portal-footer-note{flex:none;order:3}.dash-footer-links{order:1}.dash-footer-copy{order:2}}
+/* ---------- V20.4.4: order and direction ---------- */
+.t-first{margin-bottom:16px}.t-first .panel{margin-bottom:0!important}
+.two>.panel:last-child:nth-child(odd){grid-column:1/-1}
+.t-attn.hr-todo li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 14px}
+.reg-course>summary{cursor:pointer;font-weight:700;font-size:15px;padding:4px 0;min-height:32px}.reg-course[open]>summary{margin-bottom:8px}
+.f-toggle{display:none!important}.f-box{display:contents}
+html body nav.crumbs{background:none!important;border:0!important;box-shadow:none!important}
+.rt td[colspan]::before{content:none!important}
+@media (max-width:760px){
+  .rt td[colspan]{display:block!important;text-align:center!important;padding:18px 12px!important}
+  html body nav.crumbs{padding:0!important}
+  /* Filters wait behind one button; bulk actions appear once something is ticked. */
+  .f-toggle{display:inline-flex!important;flex:1 1 100%!important}.f-box{display:none;flex:1 1 100%}.f-box.open{display:grid;gap:8px}
+  .bulk-panel:not(.has-sel) .bulk-do{display:none!important}
+  /* Short record cards: what identifies the record, its state and its buttons. Everything else is one tap away. */
+  html body .rt.short-cards tr{display:grid!important;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:12px 14px!important}
+  html body .rt.short-cards td{display:block!important;padding:0!important;border:0!important;text-align:left!important;min-height:0!important}
+  html body .rt.short-cards td::before{content:none!important}
+  html body .rt.short-cards tr:has(td[colspan]){display:block!important}
+  html body .rt.sc-apps tr{grid-template-columns:auto minmax(0,1fr) auto}
+  html body .rt.short-cards.sc-apps td:is([data-l="Student ID"],[data-l="Intake"],[data-l="Total"],[data-l="Actions"]){display:none!important}
+  .sc-apps td[data-l="Select"]{grid-column:1;grid-row:1/span 2}.sc-apps td[data-l="Name"]{grid-column:2;grid-row:1}.sc-apps td[data-l="Status"]{grid-column:3;grid-row:1}
+  .sc-apps td[data-l="Courses"]{grid-column:2;grid-row:2}.sc-apps td[data-l="Date"]{grid-column:3;grid-row:2;text-align:right!important;font-size:12px}
+  .sc-apps input.app-check{width:22px;height:22px}
+  .sc-courses td[data-l="Course"]{grid-column:1;grid-row:1}.sc-courses td[data-l="Status"]{grid-column:2;grid-row:1}
+  .sc-courses td[data-l="Level / fee"]{grid-column:1;grid-row:2}.sc-courses td[data-l="Level / fee"] br{display:none}.sc-courses td[data-l="Level / fee"] small{margin-left:8px}
+  .sc-courses td[data-l="Code"]{grid-column:2;grid-row:2;text-align:right!important;font-size:12px}
+  .sc-courses td:is([data-l="Full Package"],[data-l="Actions"]){grid-column:1/-1;font-size:13px}html body .rt.short-cards.sc-courses td[data-l="Actions"]:empty{display:none!important}
+}
+#regOpen{margin:0 0 16px}
+@media (max-width:760px){.short-cards td[data-l="Status"],.short-cards.sc-courses td[data-l="Code"]{justify-self:end}}
+/* Footer links are not a side menu at any width: no menu background, border or padding (css/portal.css styles every <nav>). */
+html body .dash-footer nav.dash-footer-links{display:flex!important;flex-flow:row wrap!important;gap:2px 18px!important;position:static!important;transform:none!important;width:auto!important;height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important;background:none!important;border:0!important;box-shadow:none!important;padding:0!important}

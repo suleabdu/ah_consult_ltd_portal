@@ -18,14 +18,14 @@ import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import AxeBuilder from '@axe-core/playwright';
-import { users, studentRpc, tutorTables, tutorRpc, adminTables, adminRpc } from './portal-fixtures.mjs';
+import { users, studentRpc, tutorTables, tutorRpc, adminTables, adminRpc, hrTables, hrRpc } from './portal-fixtures.mjs';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url)), FRONT = join(HERE, '..', '..', 'frontend'), OUT = join(HERE, 'out', 'portals');
 const MOCK = 'https://mock.supabase.test';
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.ico': 'image/x-icon', '.woff2': 'font/woff2' };
 const list = (v, all) => (v ? v.split(',').map((x) => x.trim()).filter(Boolean) : all);
 const WIDTHS = { phone: { width: 375, height: 812, isMobile: true, hasTouch: true }, tablet: { width: 820, height: 1180, hasTouch: true }, laptop: { width: 1366, height: 800 } };
-const want = { portals: list(process.env.PORTALS, ['student', 'tutor', 'admin', 'finance']), widths: list(process.env.WIDTHS, Object.keys(WIDTHS)), themes: list(process.env.THEMES, ['light', 'dark']), shots: process.env.SHOTS !== '0' };
+const want = { portals: list(process.env.PORTALS, ['student', 'tutor', 'admin', 'finance', 'hr']), widths: list(process.env.WIDTHS, Object.keys(WIDTHS)), themes: list(process.env.THEMES, ['light', 'dark']), shots: process.env.SHOTS !== '0' };
 if (want.shots) mkdirSync(OUT, { recursive: true });
 
 // ---- static server with clean addresses (/portal -> portal.html), like the live site ----
@@ -53,7 +53,8 @@ const PORTALS = {
   tutor: { path: '/tutor', user: users.tutor, rpc: tutorRpc, tables: tutorTables },
   admin: { path: '/admin-dashboard', user: users.admin, rpc: adminRpc, tables: adminTables },
   // The same dashboard signed in as finance staff: checks the cards follow the role.
-  finance: { path: '/admin-dashboard', user: users.finance, rpc: adminRpc, tables: adminTables }
+  finance: { path: '/admin-dashboard', user: users.finance, rpc: adminRpc, tables: adminTables },
+  hr: { path: '/hr-dashboard', user: users.hr, rpc: hrRpc, tables: hrTables }
 };
 // V20.3: pages only an administrator may open; none may appear for finance staff.
 const ADMIN_ONLY = ['team', 'perms', 'site', 'docTemplates', 'integrations', 'sync', 'payset', 'archives', 'recruitmentDeletion', 'danger'];
@@ -129,14 +130,18 @@ for (const key of want.portals) {
       const m = await page.evaluate(() => ({ overflow: document.documentElement.scrollWidth - window.innerWidth, h1: [...document.querySelectorAll('#root h1, main h1, #main h1')].filter((h) => h.getClientRects().length).length, theme: document.documentElement.getAttribute('data-ah-theme') }));
       check(`${label} ${v}: no sideways scrolling`, m.overflow <= 1, m.overflow + 'px');
       check(`${label} ${v}: has a page heading`, m.h1 >= 1);
-      if (wname === 'phone') { const f = await page.evaluate(() => { const n = document.querySelector('.dash-footer-links'); if (!n) return null; const c = getComputedStyle(n), box = c.backgroundColor !== 'rgba(0, 0, 0, 0)', r = [...n.querySelectorAll('a')].map((a) => a.getBoundingClientRect()); return { box, line: parseFloat(c.borderLeftWidth) + parseFloat(c.borderRightWidth), rows: new Set(r.map((x) => Math.round(x.top))).size, off: Math.abs((Math.min(...r.map((x) => x.left)) + Math.max(...r.map((x) => x.right))) / 2 - innerWidth / 2) }; }); if (f) check(`${label} ${v}: footer links sit centred on one row`, !f.box && !f.line && f.rows === 1 && f.off < 12, JSON.stringify(f)); }
+      { const f = await page.evaluate(() => { const n = document.querySelector('.dash-footer-links'); if (!n) return null; const c = getComputedStyle(n), box = c.backgroundColor !== 'rgba(0, 0, 0, 0)', r = [...n.querySelectorAll('a')].map((a) => a.getBoundingClientRect()); return { box, line: parseFloat(c.borderLeftWidth) + parseFloat(c.borderRightWidth), rows: new Set(r.map((x) => Math.round(x.top))).size, off: Math.abs((Math.min(...r.map((x) => x.left)) + Math.max(...r.map((x) => x.right))) / 2 - innerWidth / 2) }; }); if (f) check(`${label} ${v}: footer links sit on one row without a box${wname === 'phone' ? ', centred' : ''}`, !f.box && !f.line && f.rows === 1 && (wname !== 'phone' || f.off < 12), JSON.stringify(f)); }
+      if (key === 'tutor' && v === 'dash') { const o = await page.evaluate(() => { const y = (t) => { const h = [...document.querySelectorAll('main h3')].find((x) => x.textContent === t); return h ? h.getBoundingClientRect().top : NaN; }; return [y('Needs attention'), y('Upcoming lectures'), document.querySelector('main .cards').getBoundingClientRect().top]; }); check(`${label}: attention and upcoming lectures come before the numbers`, o[0] < o[2] && o[1] < o[2], o.map(Math.round).join()); }
+      if (key === 'hr' && v === 'home') { const t = await page.innerText('main'); check(`${label}: home lists what needs HR today`, /1 new application to review/.test(t) && /1 vacancy closes within 7 days: CAD Instructor/.test(t) && /1 open vacancy is not published yet: Site Architect/.test(t) && /past the closing date but still marked open: Office Assistant/.test(t) && /Safety refresher/.test(t) && !/Team lunch/.test(t), t.replace(/\s+/g, ' ').slice(0, 400)); await page.click('[data-hr-go="applications"]'); await page.waitForTimeout(250); check(`${label}: a to-do button opens its page`, /Job applications/.test(await page.innerText('main h1'))); await page.evaluate(() => window.PCgo && window.PCgo('home')); await page.waitForTimeout(250); }
+      if (key === 'admin' && v === 'courses') { const o = await page.evaluate(() => ({ list: document.querySelector('.sc-courses').getBoundingClientRect().top, form: document.querySelector('#regCourse').getBoundingClientRect().top, open: document.querySelector('#regCourse').open, row: document.querySelector('.sc-courses tbody tr').offsetHeight })); check(`${label}: the course list comes before the closed registration form`, o.list < o.form && !o.open, JSON.stringify(o)); if (wname === 'phone') check(`${label}: a course card is short`, o.row < 190, o.row + 'px'); await page.click('#regOpen'); check(`${label}: Register new course opens the form`, await page.isVisible('#courseName')); }
+      if (key === 'admin' && v === 'apps') { const phone = wname === 'phone', row = await page.evaluate(() => document.querySelector('.sc-apps tbody tr').offsetHeight); check(`${label}: filters wait behind a button on phones only`, (await page.isVisible('#fs')) !== phone && (await page.isVisible('#fToggle')) === phone); if (phone) { check(`${label}: a record card is short`, row < 130, row + 'px'); await page.click('#fToggle'); check(`${label}: the button shows the filters`, await page.isVisible('#fs')); check(`${label}: bulk actions wait for a tick`, !(await page.isVisible('#bulkAction'))); await page.click('.app-check'); check(`${label}: and appear after one`, await page.isVisible('#bulkAction')); await page.click('.app-check'); } }
       check(`${label} ${v}: no empty calendar strip`, !(await page.evaluate(() => /No period is running/.test((document.querySelector('.cal-bar:not([hidden])') || {}).innerText || ''))));
       check(`${label} ${v}: no script errors`, errors.length === 0, errors.slice(0, 3).join('; '));
       if (wname === 'phone' || want.widths.length === 1) {
         check(`${label} ${v}: ${theme} theme applied`, m.theme === theme, String(m.theme));
         const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).exclude('[role=status][style*="position:fixed"]').analyze();
         for (const x of axe.violations.filter((x) => x.impact === 'critical' || x.impact === 'serious')) {
-          const id = `${key} ${theme}: ${x.id}`, where = findings.get(id) || { help: x.help, views: new Set(), sample: x.nodes[0]?.target?.join(' ') || '' };
+          const id = `${key} ${theme}: ${x.id}`, where = findings.get(id) || { help: x.help, views: new Set(), sample: (x.nodes[0]?.target?.join(' ') || '') + ' ' + (x.nodes[0]?.any?.[0]?.message || '') };
           where.views.add(v); findings.set(id, where);
           if (process.env.AXE_DETAIL) for (const n of x.nodes.slice(0, Number(process.env.AXE_DETAIL) > 1 ? 999 : 6)) console.log(`    ${x.id} [${v}] ${n.target.join(' ')} :: ${(n.any[0] || n.all[0] || n.none[0] || {}).message || ''}`.slice(0, 300));
         }
@@ -156,18 +161,19 @@ for (const key of want.portals) {
       }
     }
     if (key === 'admin' && wname === want.widths[0]) { // Find a page searches every page, not only the 7 areas
-      if (wname === 'phone') await page.click('#burger', { timeout: 3000 }).catch(() => {});
+      if (wname !== 'laptop') await page.click('#burger', { timeout: 3000 }).catch(() => {});
       await page.fill('#navFind', 'gallery'); await page.waitForTimeout(150);
       const found = await page.evaluate(() => [...document.querySelectorAll('#navFindResults [data-find]')].map((b) => b.dataset.find));
       check(`${label}: Find a page lists a page inside an area`, found.includes('media'), found.join(','));
       await page.press('#navFind', 'Enter'); await page.waitForTimeout(300);
       check(`${label}: Enter opens the first match`, (await page.evaluate(() => location.hash)) === '#media');
-      if (wname === 'phone') { check(`${label}: the phone menu closes after opening a page`, await page.evaluate(() => !document.getElementById('nav').classList.contains('open'))); await page.click('#burger', { timeout: 3000 }).catch(() => {}); }
+      if (wname !== 'laptop') { check(`${label}: the menu closes after opening a page`, await page.evaluate(() => !document.getElementById('nav').classList.contains('open'))); await page.click('#burger', { timeout: 3000 }).catch(() => {}); }
       await page.fill('#navFind', 'zzzz'); await page.waitForTimeout(150);
       check(`${label}: Find a page says when nothing matches`, await page.evaluate(() => !document.getElementById('navFindNone').hidden));
     }
     const pages = views.filter((v) => !v.startsWith('area-'));
     if (key === 'admin') check(`${label}: every admin page is reachable from the menu and cards`, pages.length === 29, pages.length + ' pages');
+    if (key === 'hr') check(`${label}: every HR page is reachable from the menu`, pages.length === 10, pages.length + " pages: " + pages.join());
     if (key === 'tutor') check(`${label}: every tutor page is reachable from the menu and cards`, pages.length === 11, pages.length + ' pages');
     if (key === 'student') check(`${label}: every student page is reachable from the menu and cards`, pages.length === 16, pages.length + ' pages');
     if (key === 'finance') check(`${label}: no administrator-only page is offered`, !pages.some((v) => ADMIN_ONLY.includes(v)), pages.filter((v) => ADMIN_ONLY.includes(v)).join(', '));

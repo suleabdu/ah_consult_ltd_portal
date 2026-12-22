@@ -19,8 +19,8 @@
       `${allowed&&['draft','rejected'].includes(st)&&c.created_by===me.id?`<button class="btn s g" data-course-action="edit" data-code="${esc(c.code)}">Edit draft</button>`:''}${isAdmin?`${draft&&c.created_by!==me.id?`<button class="btn s" data-course-action="approve" data-code="${esc(c.code)}">Approve</button> <button class="btn s r" data-course-action="reject" data-code="${esc(c.code)}">Reject</button>`:''}${approved?`<button class="btn s" data-course-action="publish" data-code="${esc(c.code)}">Publish</button>`:''}${published?`<button class="btn s g" data-course-action="retire" data-code="${esc(c.code)}">Retire</button>`:''}`:''}`
     ]);
   });
-  return `<h1>Courses</h1><p class="sub">Only authorized officers register courses. New codes have one to four letters followed by <b>1</b> Beginner, <b>2</b> Intermediate or <b>3</b> Professional (example: ACAD1, ACAD2, ACAD3). A separate administrator approves and publishes courses. Historic course codes remain unchanged.</p>
-  ${allowed?`<div class="panel"><h3>Register new course (draft)</h3><div class="grid">
+  return `<h1>Courses</h1><p class="sub">Courses on record, their fees and status.</p>${allowed?'<button type="button" class="btn" id="regOpen">Register new course</button>':''}
+    <div class="panel"><h3>Registered courses (${rows.length})</h3>${tbl(['Code','Course','Level / fee','Status','Full Package','Actions'],rows,'short-cards sc-courses')}</div>${allowed?`<details class="panel reg-course" id="regCourse"><summary>Register new course (draft)</summary><p class="sub">New codes have one to four letters followed by <b>1</b> Beginner, <b>2</b> Intermediate or <b>3</b> Professional (example: ACAD1, ACAD2, ACAD3). A separate administrator approves and publishes courses. Historic course codes remain unchanged.</p><div class="grid">
   <label>Course name<input id="courseName" class="in" maxlength="120" placeholder="e.g. Architectural Design"></label>
   <label>Code letters (max 4)<input id="courseLetters" class="in" maxlength="4" pattern="[A-Za-z]{1,4}" autocomplete="off" placeholder="e.g. ARCD"></label>
   <label>Category<select id="courseLevel" class="in">${CATEGORY_LEVELS.map(([c])=>`<option value="${c}">${c}</option>`).join('')}</select></label>
@@ -28,13 +28,13 @@
   <div class="grid" id="courseFees">${CATEGORY_LEVELS.map(([c,n])=>`<label data-fee-level="${c}">${c} fee (NGN)<input class="in" type="number" id="fee${n}" min="1" max="99999999" step="1" placeholder="Enter fee"></label>`).join('')}</div>
   <label class="chk"><input type="checkbox" id="coursePackage"> Request Full Package inclusion (administrator must confirm separately after publication)</label>
   <p id="coursePreview" class="sub" role="status">Code preview: ACAD1</p>
-  <button class="btn" id="courseCreate">Save course draft</button></div>`:''}
-  <div class="panel"><h3>Registered courses</h3>${tbl(['Code','Course','Level / fee','Status','Full Package','Actions'],rows)}</div>${allowed?'<div id="courseDetailsHost"></div>':''}`;
+  <button class="btn" id="courseCreate">Save course draft</button></details>`:''}${allowed?'<div id="courseDetailsHost"></div>':''}`;
  };
  function wire(M){
   const cdHost=M.querySelector('#courseDetailsHost');if(cdHost&&window.AHCourseEditor)sb.from('packages').select('*').then(r=>window.AHCourseEditor.mount(cdHost,{sb,toast,courses:D.courses,packages:r.data||[]}));
   const name=M.querySelector('#courseName'),letters=M.querySelector('#courseLetters'),level=M.querySelector('#courseLevel'),all=M.querySelector('#courseAll');
   if(name){
+    M.querySelector('#regOpen').onclick=()=>{const box=M.querySelector('#regCourse');box.open=true;box.scrollIntoView({block:'start'});name.focus({preventScroll:true})};
     const preview=()=>{letters.value=letters.value.toUpperCase().replace(/[^A-Z]/g,'').slice(0,4);const val=letters.value||'XXXX';
       M.querySelector('#coursePreview').textContent='Code preview: '+(all.checked?CATEGORY_LEVELS.map(([c,n])=>val+n).join(' · '):val+CATEGORY_LEVELS.find(([c])=>c===level.value)[1]);
       M.querySelectorAll('[data-fee-level]').forEach(x=>x.hidden=!all.checked&&x.dataset.feeLevel!==level.value);

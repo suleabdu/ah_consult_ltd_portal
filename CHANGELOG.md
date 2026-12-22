@@ -1,3 +1,14 @@
+## V20.4.4 — Order and direction (22 December 2026)
+
+- **Student Hub** lists each course once. The first level is open and opening another closes it, so the page is much shorter. Search still opens every level with a match.
+- **Homepage** shows the services once, with one main button, "Start an enquiry".
+- **Tutor home** starts with "Needs attention" and "Upcoming lectures"; the figures follow.
+- **Admin on phones:** application filters sit behind one button, bulk actions appear once a record is ticked, and application and course records are short cards. The course list comes before the registration form, which opens from a button.
+- **HR home** lists what needs doing today, open vacancies, the latest applicants and coming activities.
+- **Portal footer in the dark theme on wide screens:** the links no longer sit on a white box (introduced in V20.4.3).
+- **Tests:** browser checks cover all of this, and now open the HR workspace in light and dark at three widths.
+- Page cache refreshed (`sw.js` version `ah-pages-v32`).
+
 ## V20.4.3 — One consistent design (22 December 2026)
 
 - **One orange, one button shape** on every page (`css/brand.css`): the same tone with white text, rounded corners and sentence case. A brand colour saved under Website & Branding, or a personal accent colour, still replaces it.

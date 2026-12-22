@@ -16,14 +16,14 @@ for (const name of corporate) {
   assert.ok(!/\son[a-z]+="/i.test(html), `${name} has no inline event handlers`);
 }
 assert.ok(read('index.html').includes('class="journey-choices"'));
-assert.ok(read('index.html').includes('FOR CLIENTS AND PROJECTS'));
+assert.match(read('index.html'), /<div class="cta-row"><a class="btn btn-primary" href="#consult">Start an enquiry<\/a>/);
 assert.ok(read('index.html').includes('FOR LEARNERS AND APPLICANTS'));
 const hubLinks = hrefs(hub);
 for (const href of ['#register', '/apply#signin', '/how-to-apply', '/staff-login'])
   assert.ok(hubLinks.includes(href), `Student Hub provides ${href}`);
 assert.ok(hub.includes('id="portal-access"'));
 assert.equal((hub.match(/class="portal-entry"/g) || []).length, 3);
-assert.ok(hub.includes('id="programs-list"'), 'Governed course catalogue still on Student Hub');
+assert.ok(hub.includes('id="hubCatalogue"') && !hub.includes('id="programs-list"'), 'Student Hub lists each course once, in the governed catalogue');
 assert.ok(hub.includes('id="gal-grid"'), 'Published gallery still on Student Hub');
 const routes = JSON.parse(read('vercel.json'));
 for (const route of ['/student-hub', '/services/architecture','/services/construction','/services/interior-design','/services/consultancy'])
@@ -38,6 +38,6 @@ for (const name of [...corporate,'student-hub.html']) {
  }
 }
 assert.ok(read('css/home.css').includes('--content-max: 1240px'), 'Corporate and Student Hub retain global content width');
-assert.ok(read('js/home.js').includes('workflow_status=eq.published'), 'Only published courses enter Student Hub');
+assert.ok(read('js/hub-catalogue.js').includes('workflow_status=eq.published'), 'Only published courses enter Student Hub');
 assert.ok(read('js/home.js').includes('status=eq.published'), 'Only published gallery items enter Student Hub');
 console.log('PASS  Public division split and corporate-to-Student-Hub navigation, 6 pages and all authorized destinations');

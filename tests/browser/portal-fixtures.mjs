@@ -1,6 +1,6 @@
 // Synthetic records for tests/browser/portals.browser.mjs. Every name, email and number is invented.
 const day = (d) => new Date(Date.now() - d * 864e5).toISOString();
-const SID = '00000000-0000-4000-8000-0000000000a1', TID = '00000000-0000-4000-8000-0000000000b1', AID = '00000000-0000-4000-8000-0000000000c1', FID = '00000000-0000-4000-8000-0000000000c2';
+const SID = '00000000-0000-4000-8000-0000000000a1', TID = '00000000-0000-4000-8000-0000000000b1', AID = '00000000-0000-4000-8000-0000000000c1', FID = '00000000-0000-4000-8000-0000000000c2', HID = '00000000-0000-4000-8000-0000000000d1';
 const COURSES = [
   { code: 'CAD-B', name: 'AutoCAD Essentials', category: 'Beginner', fee_ngn: 75000, is_active: true, status: 'published' },
   { code: 'REV-B', name: 'Revit Basics', category: 'Beginner', fee_ngn: 90000, is_active: true, status: 'published' }
@@ -11,7 +11,8 @@ export const users = {
   student: { id: SID, email: 'ada.student@example.test', name: 'Ada Student' },
   tutor: { id: TID, email: 'tunde.tutor@example.test', name: 'Tunde Tutor' },
   admin: { id: AID, email: 'grace.admin@example.test', name: 'Grace Admin' },
-  finance: { id: FID, email: 'femi.finance@example.test', name: 'Femi Finance' }
+  finance: { id: FID, email: 'femi.finance@example.test', name: 'Femi Finance' },
+  hr: { id: HID, email: 'hana.hr@example.test', name: 'Hana People' }
 };
 
 const application = {
@@ -88,3 +89,19 @@ export const adminRpc = {
   academic_calendar_published: studentRpc.academic_calendar_published,
   staff_two_factor_status: [{ staff_id: AID, full_name: 'Grace Admin', email: 'grace.admin@example.test', role: 'administrator', has_authenticator: true, authenticator_added: day(10) }]
 };
+
+const HR_AREAS = ['recruitment', 'hr_activities', 'governance_team', 'governance_roles', 'governance_audit', 'governance_health', 'governance_user_invite'];
+const person = (id, name, vacancy_id, review_status, d) => ({ id, vacancy_id, full_name: name, email: id + '@example.test', phone: '08000000009', submitted_at: day(d), review_status, answers: {} });
+export const hrTables = {
+  staff: [{ id: HID, full_name: 'Hana People', email: 'hana.hr@example.test', role: 'hr', status: 'approved' }, { id: TID, full_name: 'Tunde Tutor', email: 'tunde.tutor@example.test', role: 'tutor', status: 'approved' }],
+  staff_roles: [{ code: 'hr', name: 'Human resources', description: 'Careers and team', duties: ['Publish vacancies', 'Review applicants'], dashboard_highlight: 'Your hiring this week', dashboard_modules: HR_AREAS, is_system: true }, { code: 'tutor', name: 'Tutor', description: '', dashboard_modules: [], is_system: true }],
+  role_dashboard_hidden_tabs: [], role_permissions: HR_AREAS.map((module) => ({ role: 'hr', module, level: 'write' })),
+  recruitment_vacancies: [
+    { id: 'v1', title: 'CAD Instructor', department: 'Training', location: 'Bauchi', employment_type: 'Full time', status: 'open', opens_at: day(10), closes_at: day(-3), published_at: day(10), feature_recruitment: true, created_at: day(12) },
+    { id: 'v2', title: 'Site Architect', department: 'Projects', location: 'Bauchi', employment_type: 'Contract', status: 'open', opens_at: day(2), closes_at: day(-30), published_at: null, created_at: day(3) },
+    { id: 'v3', title: 'Office Assistant', department: 'Operations', location: 'Bauchi', employment_type: 'Full time', status: 'open', opens_at: day(60), closes_at: day(20), published_at: day(60), feature_recruitment: true, created_at: day(61) }],
+  recruitment_questions: [], recruitment_applications: [person('r1', 'Bola Applicant', 'v1', 'pending', 1), person('r2', 'Chidi Applicant', 'v1', 'shortlisted', 2), person('r3', 'Dayo Applicant', 'v3', 'rejected', 30)],
+  recruitment_deletion_requests: [{ id: 'd1', application_id: 'r3', status: 'pending', reason: 'Duplicate', requested_at: day(1) }],
+  hr_activities: [{ id: 'h1', title: 'Safety refresher', description: 'Yearly course.', kind: 'refresher', starts_at: day(-4), created_at: day(5) }, { id: 'h2', title: 'Team lunch', description: 'Done.', kind: 'activity', starts_at: day(9), created_at: day(20) }]
+};
+export const hrRpc = { can_read: true, can_write: true, governance_can_assign_role: true, academic_calendar_published: studentRpc.academic_calendar_published, system_health_snapshot: { database: 'ok', communications_queued: 0, communications_failed: 0, sheet_pending: 0, documents_issued: 4 }, audit_center: [] };
