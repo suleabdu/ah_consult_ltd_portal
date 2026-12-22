@@ -1,3 +1,11 @@
+## V20.3.3 — Admin dashboard split: Deferral requests (22 December 2026)
+
+- **Deferral requests page moved to its own file** (`frontend/js/admin/deferments.js`), the sixth area taken out of `admin-dashboard.js`. It works the same: requests are listed with the student, intake, courses, reason and any office note; staff who may decide admissions approve or reject (a rejection needs a note) through `admin_review_deferment`.
+  - The Approve and Reject buttons are now locked while a decision is saved, so a double click cannot send it twice. They come back if saving fails.
+  - The dashboard shows "This page did not load. Refresh the page to try again." if the file is missing.
+- **Tests:** `tests/unit/v20_2_admin_split_deferments.test.mjs` checks the list (names, escaping, states, notes), who sees the buttons, approving, rejecting with and without a note, the save lock and errors.
+- **Page cache refreshed** (`sw.js` version `ah-pages-v18`).
+
 ## V20.3.2 — Tutor Portal: 3 areas with card pages (22 December 2026)
 
 - **Shorter Tutor Portal menu.** Tutors see 3 entries instead of 11: Home, Teaching and Account. Feedback moved from its own Engagement group into Account.
