@@ -1,3 +1,11 @@
+## V20.3.5 — Admin dashboard split: Release checks, Reports & analytics, Google Sheet copy (22 December 2026)
+
+- **Three pages moved to their own files:** `frontend/js/admin/release-checks.js`, `reports.js` and `sheet-sync.js`, the eighth to tenth areas taken out of `admin-dashboard.js`. They work the same, for the same roles, and show "This page did not load. Refresh the page to try again." if a file is missing.
+  - A figure the server does not return now shows a dash instead of "undefined" on Reports & analytics and Google Sheet copy.
+  - After "Process pending jobs", the delayed refresh is skipped if you have already left the Google Sheet copy page, so it cannot redraw another page while you are using it.
+- **Tests:** `tests/unit/v20_2_admin_split_reports_system.test.mjs` covers the figures, roles, errors, confirmations and the delayed refresh.
+- **Page cache refreshed** (`sw.js` version `ah-pages-v20`).
+
 ## V20.3.4 — Admin dashboard split: System health (22 December 2026)
 
 - **System health page moved to its own file** (`frontend/js/admin/health.js`), the seventh area taken out of `admin-dashboard.js`. It works the same: the counts come from `system_health_snapshot`, only for staff whose role may see system health, using the dashboard's quick-reload cache.

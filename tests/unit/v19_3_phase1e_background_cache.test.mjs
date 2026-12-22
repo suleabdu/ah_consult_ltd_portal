@@ -14,9 +14,8 @@ assert.match(xm, /if \(due\) await close;/, 'an exam past its closing time is cl
 // Admin: independent requests start together; figures pages reuse their last figures.
 assert.match(adm, /const restP=Promise\.all\(/); assert.match(adm, /const adminP=isAdmin\?Promise\.all\(/);
 assert.match(adm, /await idP;/); assert.match(adm, /await adminP;/); assert.match(adm, /await restP;/);
-for (const k of ["swr('intelligence'", "swr('sync'"]) assert.ok(adm.includes(k), 'admin: ' + k);
-// V20.3.4: System health moved to js/admin/health.js and keeps the same quick-reload cache.
-assert.ok(read('frontend/js/admin/health.js').includes("ctx.swr('health'"), 'admin health: swr'); assert.match(adm, /swr:\(\.\.\.a\)=>swr\(\.\.\.a\)/);
+// V20.3.4 and V20.3.5: these pages moved to js/admin/ and keep the same quick-reload cache.
+for (const [f, k] of [['health', 'health'], ['reports', 'intelligence'], ['sheet-sync', 'sync']]) assert.ok(read('frontend/js/admin/' + f + '.js').includes("ctx.swr('" + k + "'"), 'admin ' + f + ': swr'); assert.match(adm, /swr:\(\.\.\.a\)=>swr\(\.\.\.a\)/);
 // Tutor and HR: no second wait after the main batch.
 assert.match(tutor, /const xsP = sb\.rpc\('portal_exam_analytics'\)/); assert.match(hr, /const result=await delP;/);
 assert.match(hr, /hrLast\.activity/);
