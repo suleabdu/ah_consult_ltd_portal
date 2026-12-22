@@ -121,3 +121,5 @@ html body header.top .ta-items .ah-ap-btn-text{display:inline!important}
 @media print{.ta-btn,.ta-panel{display:none!important}}
 /* overflow-x:hidden on body stops sticky headers; clip hides sideways spill the same way without that. */
 html body{overflow-x:clip}
+/* Keep the logo's real shape (480 x 370) before the picture arrives; the wrong shape made the bar wrap, then jump. */
+.site-header .brand img{aspect-ratio:auto 480/370}

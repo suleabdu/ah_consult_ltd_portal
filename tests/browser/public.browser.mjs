@@ -1,0 +1,83 @@
+#!/usr/bin/env node
+/**
+ * V20.4.2 real-browser checks of every public page on invented data: nothing is wider than the screen, nothing jumps
+ * while loading, text is readable, the course guide loads and the payment page shows each result.
+ * Every Supabase request is answered here; no real project, account or payment is touched.
+ * Run: npm run test:public     Options: WIDTHS=phone  PAGES=/exams,/careers  SHOTS=1 (pictures go to tests/browser/out/public/)
+ */
+import { createServer } from 'node:http';
+import { mkdirSync, readFileSync, existsSync, statSync } from 'node:fs';
+import { extname, join, normalize } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright';
+import AxeBuilder from '@axe-core/playwright';
+
+const HERE = fileURLToPath(new URL('.', import.meta.url)), FRONT = join(HERE, '..', '..', 'frontend'), OUT = join(HERE, 'out', 'public'), MOCK = 'https://mock.supabase.co';
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2' };
+const WIDTHS = { small: { width: 320, height: 640 }, phone: { width: 375, height: 812 }, tablet: { width: 820, height: 1180 }, laptop: { width: 1366, height: 800 } };
+const PAGES = ['/', '/services-architecture', '/services-construction', '/services-interior', '/services-consultancy', '/student-hub', '/how-to-apply', '/exams', '/careers', '/verify-document', '/staff-login', '/admin-register', '/forgot-password', '/apply', '/privacy', '/terms', '/payment-success', '/404'];
+const list = (v, all) => (v ? v.split(',').map((x) => x.trim()).filter(Boolean) : all), widths = list(process.env.WIDTHS, Object.keys(WIDTHS)), pages = list(process.env.PAGES, PAGES), shots = process.env.SHOTS === '1';
+if (shots) mkdirSync(OUT, { recursive: true });
+const server = createServer((req, res) => {
+  const p = decodeURIComponent(new URL(req.url, 'http://x').pathname); let file = normalize(join(FRONT, p === '/' ? 'index.html' : p)); if (!extname(file)) file += '.html';
+  if (!file.startsWith(FRONT) || !existsSync(file) || statSync(file).isDirectory()) { res.writeHead(404).end(); return; }
+  // Pictures arrive a little late, as they do on a real connection, so a page that jumps when they land is caught.
+  setTimeout(() => res.writeHead(200, { 'content-type': MIME[extname(file)] || 'application/octet-stream', 'cache-control': 'no-store' }).end(readFileSync(file)), /\.(png|jpg|webp)$/.test(file) ? 250 : 0);
+}).listen(0);
+const base = `http://localhost:${server.address().port}`;
+
+let browser; const channels = process.env.CI ? [undefined] : ['msedge', 'chrome', undefined];
+for (const channel of channels) { try { browser = await chromium.launch(channel ? { channel } : {}); break; } catch (e) { if (channel === undefined) throw e; } }
+let checks = 0, failures = 0; const check = (name, ok, detail = '') => { checks++; if (!ok) { failures++; console.log(`  FAIL  ${name}${detail ? '  -> ' + detail : ''}`); } };
+const now = Math.floor(Date.now() / 1000), b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url'), iso = new Date().toISOString();
+const user = { id: '00000000-0000-4000-8000-0000000000b1', aud: 'authenticated', role: 'authenticated', email: 'applicant@example.test', user_metadata: { full_name: 'Ada Applicant' }, app_metadata: {}, factors: [], created_at: iso };
+const session = JSON.stringify({ access_token: b64({ alg: 'HS256', typ: 'JWT' }) + '.' + b64({ sub: user.id, role: 'authenticated', aud: 'authenticated', exp: now + 86400, iat: now, session_id: 's' }) + '.sig', token_type: 'bearer', expires_in: 86400, expires_at: now + 86400, refresh_token: 'r', user });
+const ROWS = {
+  courses: ['Beginner', 'Intermediate', 'Professional'].flatMap((c) => ['AutoCAD', 'Revit'].map((n, i) => ({ code: c[0] + i, name: n, category: c, fee_ngn: 50000, is_active: true, workflow_status: 'published' }))),
+  packages: [{ code: 'FULL', name: 'Full Package', fee_ngn: 165000, is_active: true }], intakes: [{ id: 'i1', label: 'January 2027 intake', is_active: true }],
+  public_pages: [{ content: { title: 'How to apply', steps: Array.from({ length: 7 }, (_, i) => ({ title: i ? 'Step ' + (i + 1) : 'Saved step from staff', body: 'Text saved in the admin dashboard. It is about as long as the real guide text, so the page keeps the same shape.' })) }, updated_at: iso }],
+  payments: [{ reference: 'AHC-TEST-1', paid_at: iso, paid_ngn: 50000 }], application_courses: [{ course_code: 'B0', fee_ngn: 50000 }], profiles: [{ full_name: 'Ada Applicant' }]
+};
+async function open(wname, { signedIn = false, app = null, theme = 'light' } = {}) {
+  const ctx = await browser.newContext({ viewport: WIDTHS[wname], isMobile: WIDTHS[wname].width < 700, hasTouch: wname !== 'laptop', reducedMotion: 'reduce', serviceWorkers: 'block', colorScheme: theme });
+  await ctx.addInitScript(([s, t]) => {
+    try { if (s) localStorage.setItem('sb-mock-auth-token', s); localStorage.setItem('ahct_appearance', JSON.stringify({ v: { theme: t } })); } catch { /* storage blocked */ }
+    window.__shift = []; new PerformanceObserver((l) => l.getEntries().forEach((e) => { if (!e.hadRecentInput) window.__shift.push([e.value, (e.sources || []).map((x) => x.node?.id || x.node?.className || x.node?.nodeName).join('+')]); })).observe({ type: 'layout-shift', buffered: true });
+  }, [signedIn ? session : null, theme]);
+  await ctx.route(/^https?:\/\/(?!localhost)/, (route) => {
+    const req = route.request(), url = new URL(req.url()), p = url.pathname, name = p.split('/').pop(); if (!req.url().startsWith(MOCK) || p.startsWith('/realtime/')) return route.abort();
+    const reply = (body, status = 200) => route.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' }, body: JSON.stringify(body) });
+    if (req.method() === 'OPTIONS') return reply({}); if (p.startsWith('/auth/v1/user')) return reply(user); if (p.startsWith('/rest/v1/rpc/')) return reply(null);
+    if (p.startsWith('/rest/v1/')) { const rows = name === 'applications' ? (app ? [app] : []) : ROWS[name] || []; return (req.headers().accept || '').includes('pgrst.object') ? (rows[0] ? reply(rows[0]) : reply({ code: 'PGRST116', message: 'No rows' }, 406)) : reply(rows); }
+    return reply({});
+  });
+  await ctx.route('**/js/config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: `window.APP_ENV='local';window.APPLY_CONFIG={SUPABASE_URL:'${MOCK}',SUPABASE_ANON_KEY:'anon-test-key',ENV:'local',LIVE_DATA:false};` }));
+  const page = await ctx.newPage(), errors = []; page.on('pageerror', (e) => errors.push(e.message)); return { ctx, page, errors };
+}
+async function look(page, errors, label, wname, shot) {
+  const m = await page.evaluate((w) => ({ wide: document.documentElement.scrollWidth - w, screen: innerWidth - w, shift: window.__shift.reduce((a, x) => a + x[0], 0), why: window.__shift.filter((x) => x[0] > 0.01).map((x) => x[1]).join(' | ') }), WIDTHS[wname].width);
+  check(`${label}: fits the screen`, m.wide <= 1 && m.screen <= 1, JSON.stringify(m)); check(`${label}: does not jump while loading`, m.shift < 0.1, m.shift.toFixed(3) + ' ' + m.why); check(`${label}: no script errors`, !errors.length, errors.join('; ').slice(0, 250));
+  if (wname === 'phone' || wname === 'laptop') { const bad = (await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()).violations.filter((x) => /critical|serious/.test(x.impact)); check(`${label}: accessibility`, !bad.length, bad.map((x) => x.id + ': ' + x.nodes.slice(0, 4).map((n) => n.target.join(' ') + ' ' + (n.any[0]?.message || '').slice(0, 110)).join(' | ')).join('; ')); }
+  if (shots) await page.screenshot({ path: join(OUT, `${shot}_${wname}.png`), fullPage: true });
+}
+async function publicPage(p, wname) {
+  const { ctx, page, errors } = await open(wname), label = `${wname} ${p}`; await page.goto(base + p, { waitUntil: 'load' }); await page.waitForTimeout(1100);
+  await look(page, errors, label, wname, p.slice(1) || 'home');
+  if (p === '/how-to-apply') { const t = await page.innerText('main'); check(`${label}: the course list loads`, /AutoCAD/.test(t) && /Full Package/.test(t) && !/could not load/.test(t)); check(`${label}: the guide saved by staff is shown`, /Saved step from staff/.test(t)); }
+  if (p === '/student-hub' && WIDTHS[wname].width < 700) { await page.locator('.hub-jump a').last().scrollIntoViewIfNeeded(); const b = await page.locator('.hub-jump a').last().boundingBox(); check(`${label}: the last shortcut can be reached`, b.x >= 0 && b.x + b.width <= WIDTHS[wname].width + 1, JSON.stringify(b)); }
+  const ap = await page.evaluate(() => [...document.querySelectorAll('[data-ah-appearance]')].filter((e) => e.getClientRects().length).map((e) => getComputedStyle(e).position)); check(`${label}: the appearance button never floats over text`, !ap.includes('fixed') && ap.length <= 1, ap.join());
+  if (p === '/exams') { check(`${label}: the appearance button is beside the menu`, !!(await page.$('.ln-row [data-ah-appearance]'))); await page.click('.ln-row [data-ah-appearance]'); check(`${label}: and opens the settings`, await page.isVisible('.ah-ap-backdrop')); }
+  await ctx.close();
+}
+async function payment(wname) {
+  const APP = (status) => ({ id: 'a1a1a1a1', user_id: user.id, status, pay_reference: 'AHC-TEST-1', created_at: iso });
+  for (const [what, o, want] of [['signed out', {}, 'Please sign in'], ['not paid', { signedIn: true, app: APP('draft') }, 'No confirmed payment yet'], ['paid', { signedIn: true, app: APP('submitted') }, 'Application submitted successfully']]) {
+    const { ctx, page, errors } = await open(wname, o), label = `${wname} payment ${what}`; await page.goto(base + '/payment-success'); await page.waitForFunction((t) => document.querySelector('#m h1').textContent === t, want, { timeout: 8000 }).catch(() => {}); await page.waitForTimeout(500);
+    check(`${label}: shows the right result`, (await page.textContent('#m h1')) === want, await page.textContent('#m h1')); const m = await page.evaluate(() => ({ card: document.querySelector('#m').offsetWidth, button: document.querySelector('#m .btns a').offsetHeight, old: /CAD Training Programs/i.test(document.body.innerText) }));
+    check(`${label}: a tidy card with a proper button`, m.card <= 560 && m.button >= 44 && !m.old, JSON.stringify(m)); await look(page, errors, label, wname, 'payment_' + what.replace(' ', '_')); await ctx.close();
+  }
+}
+const jobs = widths.flatMap((w) => [...pages.map((p) => [`${w} ${p}`, () => publicPage(p, w)]), ...(pages.includes('/payment-success') ? [[`${w} payment`, () => payment(w)]] : [])]);
+await Promise.all(Array.from({ length: Number(process.env.JOBS) || 4 }, async () => { while (jobs.length) { const [name, run] = jobs.shift(); await run().catch((e) => check(`${name}: can be checked`, false, e.message.split('\n')[0])); } }));
+await browser.close(); server.close();
+console.log(failures ? `\n${failures} of ${checks} public page check(s) failed` : `\nAll ${checks} public page checks passed`); process.exit(failures ? 1 : 0);

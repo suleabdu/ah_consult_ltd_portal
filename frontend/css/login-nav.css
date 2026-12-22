@@ -28,3 +28,9 @@ html[data-ah-theme="dark"] .ln-panel a{border-color:#2c313c}
 .ln-panel a:not(.ln-primary)::after{content:"\203A";color:#a1a1aa;font-size:17px;line-height:1;margin-left:10px}
 .ln-panel a.ln-primary{justify-content:center;margin-top:10px;border-radius:6px!important;border:0!important}
 @media (max-width:420px){.ln-panel ul{columns:1}}
+
+/* Appearance button beside the Menu button (js/appearance.js). */
+.ln-row .ln-home{margin-right:auto}
+.ln-row .ah-ap-btn{width:auto;min-width:36px;min-height:36px;justify-content:center;margin:0;padding:6px 9px;border:1px solid var(--line,#d4d4d8);border-radius:6px;background:transparent;color:inherit}
+.ln-row .ah-ap-btn:hover{background:transparent;border-color:currentColor}.ln-row .ah-ap-btn-text{display:none}
+.site-footer .ah-ap-btn{width:auto;min-height:40px;margin:12px 0 0;background:transparent;color:#e5e5e5;border-color:#6b6b6b}.site-footer .ah-ap-btn-text{display:inline}

@@ -124,3 +124,5 @@ html[data-ah-app][data-ah-theme="dark"] body.v18 #app #side .cap{color:var(--dk-
 html body.v18 #content .form-field .review-consent{display:grid!important;grid-template-columns:24px minmax(0,1fr);gap:10px;align-items:start}
 html body.v18 #content .form-field .review-consent input{width:22px!important;min-width:0;height:22px!important;min-height:0!important;margin:0!important;padding:0!important}
 #content .passport-field #pv{font-size:14px}
+/* Until the sign-in or the form is ready, the footer waits below the first screen instead of flashing at the top and jumping. */
+body>#auth[hidden]~#app[hidden]~.site-footer{margin-top:100vh}

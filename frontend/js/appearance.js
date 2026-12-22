@@ -175,8 +175,13 @@
       var so = top.querySelector("#so"); var b = makeButton(false);
       if (so && so.parentNode) so.parentNode.insertBefore(b, so); else top.appendChild(b);
       var fab = document.querySelector(".ah-ap-fab"); if (fab) fab.remove();
-    } else if (!top && !document.querySelector("[data-ah-appearance]")) {
-      document.body.appendChild(makeButton(true));
+    } else if (!top) {
+      // Sign-in screens: beside the Menu button, else in the page footer, so it never covers text. It floats only when a page has neither.
+      var row = document.querySelector(".ln-row"), foot = document.querySelector(".site-footer .wrap"), host = row || foot || document.body;
+      var all = document.querySelectorAll("[data-ah-appearance]");
+      if (all.length === 1 && all[0].parentNode === host) return;
+      [].forEach.call(all, function (x) { x.remove(); });
+      host.insertBefore(makeButton(host === document.body), row ? row.querySelector(".ln-btn") : null);
     }
   }
   function start() {

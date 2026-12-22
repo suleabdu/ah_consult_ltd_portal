@@ -1,3 +1,14 @@
+## V20.4.2 — Public page fixes (22 December 2026)
+
+- **Student Hub on phones:** the "Jump to" row scrolls inside itself again, so the page fits the screen and every shortcut can be reached.
+- **How to apply:** the course list and the guide text saved by staff load again (the page started before its settings file).
+- **No more jumping while loading** on Exam Portal, Apply, Careers, How to apply and the payment page.
+- **Exam Portal:** the appearance button sits beside the Menu button and no longer covers text.
+- **Payment page redesigned:** one tidy card, normal-size buttons, clearer dates; the old "CAD Training Programs" banner is gone. Payment rules are unchanged.
+- **Readable small text** on dark bands and the password reset page.
+- **Tests:** `npm run test:public` opens every public page at four widths. GitHub runs it on every push.
+- Page cache refreshed (`sw.js` version `ah-pages-v30`).
+
 ## V20.4.1 — Application forms, stage 2: short steps (22 December 2026)
 
 - Both application forms use the same five steps: Course, About you, Contact, Photo (and account for new applicants), Check and pay. No step asks for more than six answers.

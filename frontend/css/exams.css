@@ -342,3 +342,5 @@ html[data-ah-theme="dark"] body.ex-page .site-header .menu{background:#11141a}
 .ex-portal-card .row{display:flex;gap:10px;flex-wrap:wrap}
 @media (max-width:520px){.ex-portal-card .row .btn,.ex-portal-note .btn{width:100%;justify-content:center;text-align:center}}
 html[data-theme="dark"] .ex-portal-note{background:rgba(234,88,12,.12);border-color:rgba(234,88,12,.35)}
+/* While the portal opens, keep the footer below the first screen so nothing jumps. */
+.ex-page .ex-main:has(>.gate){min-height:100vh}

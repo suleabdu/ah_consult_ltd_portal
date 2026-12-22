@@ -1,13 +1,13 @@
 const m=document.getElementById('m'),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),naira=n=>'\u20A6'+Number(n).toLocaleString();
-const show=(k,t,p,extra)=>{m.innerHTML=`<div class="tick ${k}">${k==='x'?'!':k==='w'?'&hellip;':'&#10003;'}</div><h1>${t}</h1><p>${p}</p>${extra||''}`};
+const show=(k,t,p,extra)=>{m.innerHTML=`<div class="tick ${k}" aria-hidden="true">${k==='x'?'!':k==='i'?'&#8594;':k==='w'?'&hellip;':'&#10003;'}</div><h1>${t}</h1><p>${p}</p>${extra||''}`};
 const isAuthFailure=e=>!!e&&(Number(e.status||e.statusCode||(e.context&&e.context.status)||0)===401||/invalid jwt|jwt expired|unauthorized|not authenticated|session.*expired/i.test(String(e.message||'')));
 const clearAuth=()=>{try{const ref=new URL(window.APPLY_CONFIG.SUPABASE_URL).hostname.split('.')[0],key='sb-'+ref+'-auth-token';[localStorage,sessionStorage].forEach(s=>{s.removeItem(key);s.removeItem(key+'-code-verifier')})}catch(_){}};
 const home='<div class="btns"><a href="/apply">Back to my dashboard</a></div>';
 (async function(){
- const C=window.APPLY_CONFIG;if(!window.supabase||!C||!C.SUPABASE_URL)return show('x','Setup problem','js/config.js or the Supabase library did not load.');
+ const C=window.APPLY_CONFIG;if(!window.supabase||!C||!C.SUPABASE_URL)return show('x','This page could not open','Please refresh the page. If it happens again, contact the training office.',home);
  document.querySelectorAll('.lg').forEach(i=>{if(C.LOGO_URL)i.src=C.LOGO_URL;else i.style.display='none'});
  const sb=supabase.createClient(C.SUPABASE_URL,C.SUPABASE_ANON_KEY),{data:{session}}=await sb.auth.getSession();
- if(!session)return show('x','Please sign in','Sign in to see your payment confirmation.','<div class="btns"><a href="/apply">Sign in</a></div>');
+ if(!session)return show('i','Please sign in','Sign in to see your payment confirmation.','<div class="btns"><a href="/apply#signin">Sign in</a></div>');
  const P=new URLSearchParams(location.search),fromGateway=P.has('paymentReference')||P.has('transactionReference')||P.has('reference'),OK=['paid','submitted','under_review','approved'];
  let app=null,pays=[];
  for(let i=0;i<12;i++){ // payment provider/webhook updates can arrive a few seconds after redirect
@@ -35,9 +35,9 @@ const home='<div class="btns"><a href="/apply">Back to my dashboard</a></div>';
  const nm=Object.fromEntries((cs.data||[]).map(c=>[c.code,c.name+' ('+c.category+')'])),p=pays[0];
  const submitted=['submitted','under_review','approved'].includes(app.status);
  show('ok',submitted?'Application submitted successfully':'Payment confirmed','Thank you'+(pr.data?.full_name?', '+esc(pr.data.full_name):'')+'. '+(submitted?'Your application has been submitted. You can now track your admission status.':'Your payment is confirmed.'),
-  `<div class="kv"><div><span>Application reference</span><b>${esc(app.student_id||String(app.id).slice(0,8).toUpperCase())}</b></div><div><span>Payment reference</span><b>${esc(p.reference)}</b></div><div><span>Payment date</span><b>${new Date(p.paid_at||app.paid_at).toLocaleString()}</b></div><div><span>Application status</span><b>${esc(app.admission_decision||app.status)}</b></div><div><span>Programme</span><b>${app.package_code?'Full Package':'Selected courses'}</b></div>${(ac.data||[]).map(x=>`<div><span>${esc(nm[x.course_code]||x.course_code)}</span><b>${app.package_code?'Included':naira(x.fee_ngn)}</b></div>`).join('')}</div>
+  `<div class="kv"><div><span>Application reference</span><b>${esc(app.student_id||String(app.id).slice(0,8).toUpperCase())}</b></div><div><span>Payment reference</span><b>${esc(p.reference)}</b></div><div><span>Payment date</span><b>${new Date(p.paid_at||app.paid_at).toLocaleString('en-GB',{day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'})}</b></div><div><span>Application status</span><b>${esc(String(app.admission_decision||app.status).replace(/_/g,' ').replace(/^./,c=>c.toUpperCase()))}</b></div><div><span>Programme</span><b>${app.package_code?'Full Package':'Selected courses'}</b></div>${(ac.data||[]).map(x=>`<div><span>${esc(nm[x.course_code]||x.course_code)}</span><b>${app.package_code?'Included':naira(x.fee_ngn)}</b></div>`).join('')}</div>
    <div class="total"><span>Amount paid</span><span>${naira(p.paid_ngn)}</span></div>
-   <div class="btns"><a href="/apply">Track application status</a><button class="o" style="background:#fff;color:#1f2937;border:1px solid #d1d5db" id="printReceipt">Print payment receipt</button></div>`);
+   <div class="btns"><a href="/apply">Track application status</a><button class="o" id="printReceipt">Print payment receipt</button></div>`);
  document.getElementById('printReceipt')?.addEventListener('click',()=>window.print());
  // Keep the receipt on screen until the applicant chooses to continue.
 })().catch(e=>show('x','Something went wrong',esc(e.message)+'.',home));

@@ -1,11 +1,19 @@
-:root{--orange:#c2410c;--orange-d:#c2410c;--black:#111827;--ink:#1f2937;--muted:#6b7280;--line:#d1d5db;--ok:#16a34a;--err:#dc2626;--font:'Roboto',Arial,sans-serif}
-*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}body{margin:0;font:14px/1.5 var(--font);color:var(--ink);background:linear-gradient(rgba(17,24,39,.75),rgba(17,24,39,.75)),url('../assets/brand/hero-default.jpg') center/cover fixed;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:24px 14px}
-header{width:100%;max-width:560px;background:#e5e7eb;border-radius:12px 12px 0 0;padding:14px;display:flex;align-items:center;justify-content:center;gap:12px}header img{height:40px}header span{font-weight:900;text-transform:uppercase;letter-spacing:.04em;font-size:14px;text-align:center}
-main{width:100%;max-width:560px;background:#fff;border-radius:0 0 12px 12px;padding:28px 22px;box-shadow:0 25px 50px -12px rgba(0,0,0,.35);text-align:center}
-.tick{width:68px;height:68px;border-radius:50%;background:var(--ok);color:#fff;display:grid;place-items:center;font-size:36px;margin:0 auto 12px}.tick.w{background:#d97706}.tick.x{background:var(--err)}
-h1{margin:0 0 4px;font-size:1.25rem;font-weight:900;text-transform:uppercase;color:var(--ink)}p{color:var(--muted);margin:0 0 14px}
-.kv{text-align:left;margin:16px 0}.kv div{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid #f3f4f6}.kv span{color:var(--muted);font-weight:700;font-size:12px;text-transform:uppercase}.kv b{text-align:right}
-.total{display:flex;justify-content:space-between;align-items:center;background:#1f2937;color:#fff;border-radius:8px;padding:12px 18px;font-weight:700;text-transform:uppercase;font-size:12px}.total span:last-child{font-size:19px;font-weight:900}
-.btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}.btns a,.btns button{flex:1;min-width:140px;text-align:center;text-decoration:none;background:var(--orange);color:#fff;border:0;border-radius:8px;padding:11px 16px;font:700 12.5px var(--font);text-transform:uppercase;cursor:pointer}
-.btns .o{background:#fff;color:var(--ink);border:1px solid var(--line)}
-@media print{body{background:#fff;padding:0}header{background:#fff}main{box-shadow:none}.btns{display:none}}
+/* css/payment-success.css - payment confirmation (V20.4.2). Loaded on payment-success.html only.
+   The shared public header and footer keep their own styles; this file only draws the card between them. */
+/* The footer always starts below the first screen, so it does not move when the result arrives. */
+body.pay-page{display:grid;grid-template:auto minmax(calc(100vh - 72px),auto) auto/minmax(0,1fr);justify-items:center;align-items:start;margin:0;padding:0!important;background:#f6f6f4}
+body.pay-page .site-header,body.pay-page .site-footer{width:100%;max-width:none}body.pay-page>.site-header{grid-row:1}body.pay-page>.site-footer{grid-row:3}
+html body.pay-page>main#m{grid-row:2;box-sizing:border-box;width:calc(100% - 32px)!important;max-width:560px!important;margin:clamp(24px,6vh,64px) auto!important;padding:clamp(22px,5vw,36px)!important;background:#fff;color:#1f2937;border:1px solid #dcdcd8;border-radius:16px;box-shadow:0 12px 32px rgba(0,0,0,.06);text-align:center}
+.pay-page .tick{display:grid;place-items:center;width:60px;height:60px;margin:0 auto 16px;border-radius:50%;background:#15803d;color:#fff;font-size:30px;line-height:1}
+.pay-page .tick.w{background:#b45309}.pay-page .tick.x{background:#b91c1c}.pay-page .tick.i{background:#ae4c1d}
+.pay-page #m h1{margin:0 0 8px!important}.pay-page #m p{margin:0 0 14px;color:#5b5b62;font-size:15px;line-height:1.6}
+.pay-page #m .kv{max-height:none;margin:18px 0;overflow:visible;text-align:left}
+.pay-page #m .kv div{display:flex;justify-content:space-between;gap:16px;padding:11px 0;border-bottom:1px solid #ececea}
+.pay-page #m .kv span{color:#5b5b62;font-size:14px;font-weight:600}.pay-page #m .kv b{font-size:14px;text-align:right;overflow-wrap:anywhere}
+.pay-page #m .total{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 18px;border-radius:12px;background:#252525;color:#fff;font-weight:700}
+.pay-page #m .total span:last-child{font-size:20px;font-weight:800}
+.pay-page #m .btns{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:20px}
+.pay-page #m .btns :is(a,button){box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;flex:0 1 auto;width:auto;min-width:180px;min-height:48px;margin:0;padding:10px 20px;border:1.5px solid #ae4c1d;border-radius:10px;background:#ae4c1d;color:#fff;font-family:inherit;font-size:15px;font-weight:700!important;line-height:1.3;text-decoration:none;text-transform:none;letter-spacing:0;cursor:pointer}
+.pay-page #m .btns .o{background:#fff;border-color:#bdbdb8;color:#1f2937}
+@media (max-width:480px){.pay-page #m .btns :is(a,button){flex:1 1 100%}}
+@media print{body.pay-page{background:#fff}.pay-page :is(.site-header,.site-footer,.btns){display:none!important}html body.pay-page>main#m{margin:0 auto!important;border:0;box-shadow:none}}

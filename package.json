@@ -15,6 +15,7 @@
     "test:browser": "node tests/browser/homepage.browser.mjs",
     "test:portals": "node tests/browser/portals.browser.mjs",
     "test:forms": "node tests/browser/apply.browser.mjs",
+    "test:public": "node tests/browser/public.browser.mjs",
     "configure:frontend": "node scripts/configure-frontend.mjs",
     "build:templates": "node scripts/build-exam-question-template.mjs && node scripts/build-bulk-exam-template.mjs",
     "checksums": "node scripts/update-checksums.mjs"

@@ -51,7 +51,7 @@ footer.site-footer, body.ahds footer.site-footer { padding: clamp(36px, 5vw, 64p
 
 /* ---------- Jump links (phones only): one tidy scrolling row instead of two wrapped rows ---------- */
 @media (max-width: 720px) {
-  .hub-jump { flex-wrap: nowrap !important; overflow-x: auto; -webkit-overflow-scrolling: touch; padding: 8px 16px !important; }
+  html body nav.hub-jump:not(#nav):not(.menu) { flex-wrap: nowrap !important; overflow-x: auto !important; -webkit-overflow-scrolling: touch; padding: 8px 16px !important; } /* outranks the "only the side menu is a menu" rule in header-flow.css */
   .hub-jump a { min-height: 38px !important; font-size: 14px !important; white-space: nowrap; }
 }
 
@@ -137,3 +137,13 @@ footer.site-footer, body.ahds footer.site-footer { padding: clamp(36px, 5vw, 64p
   .corp-card h3 { margin: 4px 0 0; }
   .corp-card .link-arrow { padding-top: 6px; }
 }
+
+/* ---------- Readable small text ---------- */
+html .dark-band .eyebrow, html .hub-teaser .eyebrow { color: #f0a06a; }
+html:not([data-ah-theme="dark"]) body #reqView > .sub { color: #5b5b62 !important; }
+
+/* ---------- Pages that do not jump while loading ---------- */
+/* The guide steps are drawn by js/pages/how-to-apply.js: keep their place until then. */
+.hta-steps:empty { min-height: 1500px; }
+@media (min-width: 760px) { .hta-steps:empty { min-height: 890px; } }
+@media (min-width: 1100px) { .hta-steps:empty { min-height: 690px; } }
