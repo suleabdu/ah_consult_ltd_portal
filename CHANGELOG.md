@@ -1,3 +1,13 @@
+## V20.3.12 — Admin dashboard split: Applications (22 December 2026)
+
+- **Applications moved to its own file,** `frontend/js/admin/applications.js`: the list, details window, bulk actions and export. It is the twenty-second area and the last large page taken out of `admin-dashboard.js`.
+  - Safeguards are unchanged: admitted students cannot be deleted, a rejection needs a note, bulk actions stop at 25 records, and bulk deletion needs a written reason and the typed confirmation.
+- **Security: safer CSV export.** Answers typed by applicants that a spreadsheet would run as a formula (for example, starting with `=`) are now exported as plain text. Phone numbers are unchanged.
+- **Safer bulk actions:** if some ticked applications are hidden by the search or filters, the confirmation now says how many.
+- **Fixed:** a bulk rejection without a reason showed a message about deletion, and the archive message pointed to a menu that no longer exists.
+- **Tests:** `tests/unit/v20_2_admin_split_applications.test.mjs` covers every decision and bulk action, and opens the full dashboard as a registrar.
+- **Page cache refreshed** (`sw.js` version `ah-pages-v26`).
+
 ## V20.3.11 — Admin dashboard split: Payments, Course enrolment (22 December 2026)
 
 - **Two pages moved to their own files:** `frontend/js/admin/payments.js` (payment approval, queries and official receipts) and `enrolment.js` (extra courses). They are the twentieth and twenty-first areas taken out of `admin-dashboard.js`.

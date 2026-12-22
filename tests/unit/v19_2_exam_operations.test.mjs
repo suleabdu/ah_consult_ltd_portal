@@ -264,7 +264,7 @@ console.log('v19.2 exam operations: all checks passed');
   assert.match(fn, /action === "register_student"/); assert.match(fn, /action === "activate_students"/); assert.match(fn, /must_change_password: true/);
   assert.match(fn, /last_sign_in_at/, 'never overwrites a password the person already uses');
   assert.match(mgr, /data-filter="' \+ f\[0\]/); assert.match(mgr, /Register student/); assert.match(mgr, /"register_student"/);
-  assert.match(adm, /Internally registered/); assert.match(adm, /activate_students/);
+  assert.match(adm, /Internally registered/); assert.match(read('frontend/js/admin/applications.js'), /activate_students/);
   // the candidate panel keeps its manual form (regression: a missing "+" once dropped it)
   assert.match(mgr, /data-findlist aria-live="polite"><\/div><\/div>' \+\n/);
   const ln = read('frontend/js/login-nav.js');

@@ -22,7 +22,7 @@ async function start(){
  const isAdmin=me.role==='administrator',lvl=m=>isAdmin?'write':(((D.perms||[]).find(p=>p.role===me.role&&p.module===m)||{}).level||((FALLBACK[me.role]||{})[m])||'none'),can=k=>({pay:lvl('payments')==='write',adm:lvl('applications')==='write',intake:lvl('intakes')==='write',lect:lvl('lecturers')==='write',course:lvl('courses')==='write',media:lvl('media')==='write',del:isAdmin})[k];
  $('#gate').hidden=true;$('#app').hidden=false;$('#me').innerHTML=esc(me.full_name)+' <span class="role">'+esc(ROLES[me.role]||me.role)+'</span>';$('#orgName').textContent=L.org;$('#yr').textContent=new Date().getFullYear();
  let ovxHtml='';
- const D={apps:[],courses:[],intakes:[],lects:[],lc:[],lectures:[],assigns:[],fb:[],staff:[],audit:[],sync:null,errs:[],perms:[],roles:[],prov:[],site:{},codes:[],adds:[],deferments:[],lectStats:[],tutorAccounts:[],hiddenTabs:[],tabSettingsReady:false};let view='overview',F={q:'',st:'',intake:'',course:''};const selectedApps=new Set();
+ const D={apps:[],courses:[],intakes:[],lects:[],lc:[],lectures:[],assigns:[],fb:[],staff:[],audit:[],sync:null,errs:[],perms:[],roles:[],prov:[],site:{},codes:[],adds:[],deferments:[],lectStats:[],tutorAccounts:[],hiddenTabs:[],tabSettingsReady:false};let view='overview';
  const signOut=exp=>{try{const pending=sb.auth.signOut({scope:'local'});if(pending&&typeof pending.catch==='function')pending.catch(()=>{})}catch(_){}try{const ref=new URL(C.SUPABASE_URL).hostname.split('.')[0],key='sb-'+ref+'-auth-token';[localStorage,sessionStorage].forEach(store=>{store.removeItem(key);store.removeItem(key+'-code-verifier')})}catch(_){}location.replace('/staff-login'+(exp?'?expired=1':''))};$('#so').onclick=()=>signOut();
  let idle;const bump=()=>{clearTimeout(idle);idle=setTimeout(()=>signOut(true),30*60*1000)};['click','keydown','touchstart','mousemove'].forEach(e=>addEventListener(e,bump,{passive:true}));bump();
  const toast=(m,e)=>{const t=document.createElement('div');t.className='toast'+(e?' e':'');t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),e?7000:3500)};
@@ -75,8 +75,6 @@ async function start(){
  const stat=a=>{if(a.status==='expired')return['none','Expired'];if(a.status==='pending_payment')return a.payment_review==='rejected'?['bad','Payment queried']:a.payment_claimed_at?['wait','Verify payment']:['none','Awaiting payment'];
   if(a.status==='paid')return['info','Paid, form pending'];return a.admission_decision==='approved'?['ok','Admitted']:a.admission_decision==='rejected'?['bad','Not admitted']:a.admission_decision==='under_review'?['wait','Under review']:['info','Submitted']};
  const pill=a=>{const s=stat(a);return`<span class="pill ${s[0]}">${s[1]}</span>`+(a.form_data?.source==='internal_registration'?' <span class="pill info" title="Registered by staff from the exam manager; approve to issue the student ID and admission letter">Internally registered</span>':'')};
- // After an admission approval: office-registered students get the temporary password 12345678, changed at first sign-in (migration 090).
- const activateStudents=()=>sb.functions.invoke('exam-portal',{body:{action:'activate_students'}}).catch(()=>null);
  const live=()=>D.apps.filter(a=>a.status!=='expired'&&!a.admin_archived_at),submitted=a=>['submitted','under_review','approved'].includes(a.status),verify=()=>D.apps.filter(a=>!a.admin_archived_at&&a.status==='pending_payment'&&a.payment_claimed_at&&a.payment_review==='pending');
  const tbl=(h,rows,cls='')=>`<div class="tw"><table class="rt ${cls}"><thead><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.length?rows.join(''):`<tr><td colspan="${h.length}" style="text-align:center;color:#9ca3af;padding:24px">Nothing to show yet.</td></tr>`}</tbody></table></div>`;
  const trow=(h,cells,attr='')=>`<tr ${attr}>${cells.map((c,i)=>`<td data-l="${h[i]}">${c}</td>`).join('')}</tr>`;
@@ -92,23 +90,13 @@ async function start(){
   <div class="two"><div class="panel"><h3>${L.people} by status</h3>${bars(by)}</div><div class="panel"><h3>Enrolments by ${L.course.toLowerCase()}</h3>${bars(cc)}</div></div>
   ${isAdmin||me.role==='academic'?'<section class="panel" id="ovExams" aria-live="polite"><h3>Exam Portal</h3><p class="sub" style="margin:0">Loading exam analytics…</p></section>':''}
   ${isAdmin?`<div class="panel al-home"><div class="al-home-head"><h3>Recent activity</h3><button type="button" class="btn g s" data-go="audit">Open activity log</button></div>${window.AHActivityLog?window.AHActivityLog.cards(D.audit,6):''}</div>`:''}`};
- const filtered=()=>live().filter(a=>{const q=F.q.toLowerCase(),hay=(name(a)+' '+(a.student_id||'')+' '+(a.profiles?.email||'')+' '+(a.profiles?.phone||'')+' '+a.pay_reference).toLowerCase();
-  return(!q||hay.includes(q))&&(!F.st||stat(a)[1]===F.st)&&(!F.intake||a.intake_id===F.intake)&&(!F.course||a.application_courses.some(x=>x.course_code===F.course))});
- const STS=['Awaiting payment','Verify payment','Payment queried','Paid, form pending','Submitted','Under review','Admitted','Not admitted'];
- V.apps=()=>{const H=['Select','Name','Student ID','Courses','Intake','Total','Status','Date',...(isAdmin?['Actions']:[])];const rows=filtered().map(a=>trow(H,[`<input type="checkbox" class="app-check" data-app-select="${a.id}" aria-label="Select ${esc(name(a))}" ${selectedApps.has(a.id)?'checked':''}>`,`<b>${esc(name(a))}</b><br><small>${esc(a.profiles?.email||'')}</small>`,esc(a.student_id||'-'),`<span class="chips">${a.application_courses.map(x=>`<span>${esc(x.course_code)}</span>`).join('')}</span>`,esc(a.intakes?.label||''),naira(a.total_ngn),pill(a),day(a.created_at),...(isAdmin?[(a.admission_decision!=='approved' ?`<button type="button" class="btn s r" data-perm-del="${a.id}" aria-label="Permanently delete non-admitted application for ${esc(name(a))}">Permanently delete…</button>`:`<span class="retention-hint">Admitted — protected</span>` )]:[])],`class="cl" data-id="${a.id}"`));
-  return`<h1>${L.people}</h1><p class="sub">Search, filter and open any ${L.person.toLowerCase()} to review.</p><div class="tools"><input id="fq" placeholder="Search name, ID, email, phone or reference" value="${esc(F.q)}">
-  <select id="fs" aria-label="Filter by status"><option value="">All statuses</option>${STS.map(s=>`<option ${F.st===s?'selected':''}>${s}</option>`).join('')}</select><select id="fi" aria-label="Filter by start date"><option value="">All ${L.intakes.toLowerCase()}</option>${D.intakes.map(i=>`<option value="${i.id}" ${F.intake===i.id?'selected':''}>${esc(i.label)}</option>`).join('')}</select>
-  <select id="fc" aria-label="Filter by course"><option value="">All ${L.courses.toLowerCase()}</option>${D.courses.map(c=>`<option value="${c.code}" ${F.course===c.code?'selected':''}>${esc(c.name)} (${esc(c.category)})</option>`).join('')}</select><button class="btn g" id="csv">Export CSV</button></div>
-  <div class="panel bulk-panel" aria-label="Bulk application actions"><div class="row" style="align-items:center;margin:0">
-  <label><input type="checkbox" id="allApps" aria-label="Select all visible applications"> Select all visible</label><b id="selectedCount">${selectedApps.size} selected</b>
-  <select class="sel" id="bulkAction" aria-label="Bulk action"><option value="">Choose action…</option>${can('adm')?'<option value="approved">Admit</option><option value="rejected">Reject</option><option value="letter">Issue admission letters</option>':''}${me.role==='registrar'?'<option value="results">Issue registrar-approved results</option><option value="transcript">Issue registrar-approved final transcripts</option>':''}${isAdmin?'<option value="delete">Permanently delete non-admitted</option>':''}</select>
-  <button type="button" class="btn" id="runBulk" ${selectedApps.size?'':'disabled'}>Apply to selected</button></div>
-  <p class="sub" style="margin:8px 0 0">Up to 25 records per action. Admission and grades are checked by the database. Deletions keep financial transactions and are blocked for admitted/issued records.</p></div>
-  <p class="sub" id="cnt">${filtered().length} shown</p>${tbl(H,rows)}`};
+ /* ======== Applications (list, details window, bulk actions, export): js/admin/applications.js ======== */
+ const applicationsPage=window.AHAdminApplications?window.AHAdminApplications.make({sb,D,me,isAdmin,can,L,ROLES,esc,name,stat,pill,naira,day,live,submitted,tbl,trow,toast,modal,askNote:(...a)=>askNote(...a),api:(...a)=>api(...a),delDialog:(...a)=>delDialog(...a),load:()=>load(),render:k=>render(k)}):null;
+ V.apps=()=>applicationsPage?applicationsPage.view():'<h1>Applications</h1><div class="warnbox">This page did not load. Refresh the page to try again.</div>';
  /* ======== Deferral requests: js/admin/deferments.js ======== */
  const defermentsPage=window.AHAdminDeferments?window.AHAdminDeferments.make({sb,D,esc,can,askNote:(...a)=>askNote(...a),toast,load:()=>load(),render:k=>render(k)}):null;
  V.deferments=()=>defermentsPage?defermentsPage.view():'<h1>Deferral requests</h1><div class="warnbox">This page did not load. Refresh the page to try again.</div>';
- /* ======== Payments: js/admin/payments.js (the application drawer has its own payment decision, in openApp) ======== */
+ /* ======== Payments: js/admin/payments.js (the application drawer has its own payment decision, in applications.js) ======== */
  const paymentsPage=window.AHAdminPaymentReview?window.AHAdminPaymentReview.make({sb,C,D,me,isAdmin,can,verify,esc,name,pill,naira,tbl,trow,toast,askNote:(...a)=>askNote(...a),api:(...a)=>api(...a),load:()=>load(),render:k=>render(k)}):null;
  V.payments=()=>paymentsPage?paymentsPage.view():'<h1>Payments</h1><div class="warnbox">This page did not load. Refresh the page to try again.</div>';
  V.bulkImport=()=>window.AHCTBulkRegistration?.page(D.courses,D.intakes)||'<p class="sub">Bulk importer is unavailable. Refresh the page.</p>';
@@ -145,25 +133,6 @@ async function start(){
    try{if(m.querySelector('#dx').checked){const blob=new Blob([JSON.stringify(rec,null,2)],{type:'application/json'}),u=document.createElement('a');u.href=URL.createObjectURL(blob);u.download=(isApp?'application-':'staff-')+String(code).replace(/[^\w.-]/g,'_')+'.json';u.click()}
     await api('admin-delete',{kind,id,confirm:m.querySelector('#dc').value.trim(),reason:m.querySelector('#dr').value.trim(),deleteAccount:!!(m.querySelector('#da')&&m.querySelector('#da').checked)});
     m.remove();toast(isApp?'Application permanently deleted.':'Staff account deleted.');await load();render()}catch(err){b.disabled=false;b.textContent=isApp?'Permanently delete application':'Delete staff account';toast(err.message,1)}}}
- /* ---- application drawer ---- */
- async function openApp(id){const a=D.apps.find(x=>x.id===id),f=a.form_data||{};let photo='';
-  if(a.passport_path){const r=await sb.storage.from('passports').createSignedUrl(a.passport_path,600);if(r.data?.signedUrl)photo=`<img class="photo" src="${esc(r.data.signedUrl)}" alt="Passport">`}
-  const nm=Object.fromEntries(D.courses.map(c=>[c.code,c.name+' ('+c.category+')'])),kv=(k,v)=>v?`<div><span>${k}</span><b>${esc(v)}</b></div>`:'';
-  const pays=can('pay')&&a.status==='pending_payment'&&a.payment_claimed_at?`<div class="row"><button class="btn" data-x="pay" data-d="approved">Approve payment</button><button class="btn r" data-x="pay" data-d="query">Send payment query</button></div>`:'';
-  const adm=can('adm')&&submitted(a)?`<div class="row"><button class="btn g" data-x="adm" data-d="under_review">Mark under review</button><button class="btn" data-x="adm" data-d="approved">Approve admission</button><button class="btn r" data-x="adm" data-d="rejected">Reject</button></div>`:'';
-  const m=modal(`<div class="row" style="margin:0;align-items:center">${photo}<div><h3 style="margin:0">${esc(name(a))}</h3>${pill(a)} <small>${esc(a.student_id||'No Student ID yet')}</small></div><span class="sp"></span><button class="btn g s" id="cl">Close</button></div>
-  <div class="kv" style="margin-top:12px">${kv('Email',a.profiles?.email)}${kv('Phone',f.phone||a.profiles?.phone)}${kv('Gender',f.gender)}${kv('Date of birth',f.dob)}${kv('State',f.state)}${kv('Address',f.address)}${kv('Education',f.education)}${kv('Occupation',f.occupation)}${kv('Skills',f.skills)}${kv('Laptop',f.laptop)}${kv('Laptop battery',f.battery)}
-  ${kv(L.intake,a.intakes?.label)}${kv('Programme',a.package_code?'Full Package':'Per course')}${kv(L.courses,a.application_courses.map(x=>nm[x.course_code]||x.course_code).join(', '))}${kv('Total',naira(a.total_ngn))}${kv('Payment reference',a.pay_reference)}${kv('Payment note',a.payment_note)}${kv('Admission note',a.admission_note)}${kv('Started',new Date(a.created_at).toLocaleString())}${kv('Submitted',a.submitted_at&&new Date(a.submitted_at).toLocaleString())}</div>
-  ${pays||adm?`<label style="display:block;margin-top:12px;font-weight:700;font-size:12px">Note to the ${L.person.toLowerCase()} (shown on their dashboard)</label><textarea id="nt" rows="3" placeholder="Optional for approvals. Required for rejections and queries."></textarea>`:''}${pays}${adm}
-  ${!pays&&!adm&&!can('pay')&&!can('adm')?'<p class="sub" style="margin-top:12px">Your role (<b>'+esc(ROLES[me.role])+'</b>) can view this record but not change it.</p>':''}
-  ${can('del')?`<div class="row" style="margin-top:18px;padding-top:12px;border-top:1px dashed #e5e7eb"><button class="btn s g" id="archiveApp">Archive from active queue</button>${a.admission_decision!=='approved'?'<button class="btn s r" id="dx">Permanently delete&hellip;</button>':''}</div>`:''}`);
-  m.querySelector('#cl').onclick=()=>m.remove();if(m.querySelector('#archiveApp'))m.querySelector('#archiveApp').onclick=async()=>{const why=prompt('Archive reason (at least 5 characters). The application will disappear from the active queue, but records will be preserved.');if(why===null)return;if(why.trim().length<5)return toast('Enter a reason of at least 5 characters.',1);const b=m.querySelector('#archiveApp');b.disabled=true;const rr=await sb.rpc('admin_archive_application',{p_application:id,p_reason:why.trim()});if(rr.error){b.disabled=false;return toast(rr.error.message,1)}m.remove();toast('Application archived. You can restore it under Administration & tools → Archives.');await load();render()};if(m.querySelector('#dx'))m.querySelector('#dx').onclick=()=>{m.remove();delDialog('application',id)};
-  m.querySelectorAll('[data-x]').forEach(b=>b.onclick=async()=>{const note=(m.querySelector('#nt')?.value||'').trim(),d=b.dataset.d;
-   if((d==='rejected'||d==='query')&&!note)return toast('Please write a note explaining the decision.',1);b.disabled=true;
-   const r=b.dataset.x==='pay'?await sb.rpc('admin_review_payment',{p_app:id,p_decision:d,p_note:note||null}):await sb.rpc('admin_set_admission',{p_app:id,p_decision:d,p_note:note||null});
-   if(r.error){b.disabled=false;return toast(r.error.message,1)}if(b.dataset.x!=='pay'&&d==='approved')await activateStudents();toast('Saved.');m.remove();await load();render()})}
- function csv(){const rows=[['Student ID','Name','Phone','Email','Courses','Intake','Total','Status','Occupation','Education','Laptop','Battery','Skills','Started']].concat(filtered().map(a=>{const f=a.form_data||{};return[a.student_id||'',name(a),f.phone||a.profiles?.phone||'',a.profiles?.email||'',a.application_courses.map(x=>x.course_code).join(' '),a.intakes?.label||'',a.total_ngn,stat(a)[1],f.occupation||'',f.education||'',f.laptop||'',f.battery||'',f.skills||'',a.created_at]}));
-  const b=new Blob([rows.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(',')).join('\n')],{type:'text/csv'}),u=document.createElement('a');u.href=URL.createObjectURL(b);u.download='applications.csv';u.click()}
  const dateIso=(d,end)=>d?new Date(d+(end?'T23:59:59':'T00:00:00')).toISOString():null;
  /* ======== permissions-aware helpers, attention list, landing ======== */
  const FALLBACK={registrar:{applications:'write',payments:'read',intakes:'write',courses:'read',lecturers:'read'},finance:{applications:'read',payments:'write',intakes:'read',courses:'read',lecturers:'read'},academic:{applications:'read',intakes:'write',courses:'write',lecturers:'write'},operations:{applications:'read',intakes:'read',courses:'read',lecturers:'read'},viewer:{applications:'read',intakes:'read',courses:'read',lecturers:'read'}};
@@ -219,7 +188,7 @@ V.calendar=()=>'<h1>Academic calendar</h1><p class="sub">'+((isAdmin||me.role===
  V.examPortal=()=>'<div id="examPortalRoot" aria-live="polite"><p class="sub">Loading the Exam Portal…</p></div>';
  V.integrations=()=>'<h1>Communications &amp; AI settings</h1><div id="integrationsRoot" aria-live="polite">Loading settings…</div><div id="aiAssistRoot" aria-live="polite"></div><details class="panel" id="whatsappSettings"><summary>WhatsApp communications, provider &amp; campaigns</summary><p class="sub">Manage the approved provider, templates, campaigns and responses.</p><div id="whatsappPanel" aria-live="polite">Open this section to load WhatsApp settings.</div></details>';
  const siteSectionsMarkup=()=>{const allowed=new Set(navf().map(item=>item[0]));return '<div class="settings-related-intro"><h2>Related workspaces</h2><p class="sub">Each area requires its own permission. Website Settings access does not grant access to these areas.</p></div>'+siteSections.map(section=>'<section class="panel" data-settings-section="'+esc(section.label)+'"><h3>'+esc(section.label)+'</h3><div class="row">'+section.ids.map(id=>{const item=NAV2.find(entry=>entry[0]===id);if(!item)return '';const permitted=allowed.has(id);return '<button type="button" class="btn g" data-site-view="'+esc(id)+'"'+(permitted?'':' aria-disabled="true"')+'>'+esc(item[1])+(permitted?'':' 🔒')+'</button>';}).join('')+'</div></section>').join('')};
- const landing=()=>{const r=me.role;if(r==='operations'&&navf().some(item=>item[0]==='site'))return'site';if(r==='registrar'&&lvl('applications')!=='none'){F.st='Submitted';return'apps'}if(r==='finance'&&lvl('payments')!=='none')return'payments';if(r==='academic'&&lvl('lecturers')!=='none')return'lecturers';return'overview'};
+ const landing=()=>{const r=me.role;if(r==='operations'&&navf().some(item=>item[0]==='site'))return'site';if(r==='registrar'&&lvl('applications')!=='none'){applicationsPage?.filterBy('Submitted');return'apps'}if(r==='finance'&&lvl('payments')!=='none')return'payments';if(r==='academic'&&lvl('lecturers')!=='none')return'lecturers';return'overview'};
  const attention=()=>{const t=[],n1=verify().length,n2=live().filter(a=>submitted(a)&&a.admission_decision==='pending').length,n3=D.adds.filter(x=>x.status==='payment_claimed').length,n4=D.adds.filter(x=>x.status==='approval_pending').length,n5=D.staff.filter(s=>s.status==='pending').length;
   if(lvl('payments')!=='none'&&n1)t.push(['payments',n1+' payment'+(n1>1?'s':'')+' waiting for verification']);if(n3&&can('pay'))t.push(['enrolment',n3+' extra-course payment'+(n3>1?'s':'')+' to confirm']);if(n4&&(isAdmin||['registrar','academic'].includes(me.role)))t.push(['enrolment',n4+' extra-course approval'+(n4>1?'s':'')+' waiting']);
   if(lvl('applications')!=='none'&&n2)t.push(['apps',n2+' submitted form'+(n2>1?'s':'')+' waiting for an admissions decision']);
@@ -318,38 +287,6 @@ V.calendar=()=>'<h1>Academic calendar</h1><p class="sub">'+((isAdmin||me.role===
   if(view==='site'&&(isAdmin||(me.role==='operations'&&lvl('website_settings')==='write')))websitePage?.wire(M);
   if(view==='media'&&can('media')&&galleryPage)galleryPage.wire(M);
   if(view==='courses'&&coursesPage)coursesPage.wire(M)}
- async function runBulkApplications(){
-  const ids=[...selectedApps];if(!ids.length)return toast('Select at least one application.',1);
-  if(ids.length>25)return toast('For safety, select no more than 25 applications per batch.',1);
-  const action=$('#bulkAction').value;if(!action)return toast('Choose an action.',1);
-  const batch=ids.map(id=>D.apps.find(a=>a.id===id)).filter(Boolean);
-  if(action==='delete'&&batch.some(a=>a.admission_decision==='approved'))return toast('Remove admitted students from selection. They are protected.',1);
-  const verb={approved:'admit',rejected:'reject',letter:'generate admission document for',results:'issue published result statement for',transcript:'issue published transcript for',delete:'permanently delete'}[action];
-  if(!confirm(`You are about to ${verb} ${batch.length} application(s). Confirm your selection.`))return;
-  let note=null;
-  if(action==='rejected'||action==='delete'){
-   note=await askNote('Reason for '+verb,'Give a reason to record in the audit history','Continue');
-   if(!note||(action==='delete'&&note.length<10))return toast('A written reason of at least 10 characters is required for deletion.',1);
-  }
-  if(action==='delete'&&prompt('To confirm irreversible bulk deletion, type DELETE '+batch.length) !== 'DELETE '+batch.length)return toast('Confirmation cancelled.',1);
-  const button=$('#runBulk');button.disabled=true;button.textContent='Processing…';let ok=0;const failures=[];
-  if(action==='transcript'||action==='results'){
-   const rr=await sb.rpc(action==='results'?'admin_issue_result_statements':'admin_issue_academic_records',{p_applications:ids});
-   if(rr.error)failures.push(rr.error.message);else{ok=(rr.data?.issued||[]).length;(rr.data?.skipped||[]).forEach(x=>failures.push(String(x.id).slice(0,8)+': '+x.reason))}
-  }else for(const a of batch){try{
-    if(action==='delete')await api('admin-delete',{kind:'application',id:a.id,confirm:a.student_id||a.pay_reference||String(a.id).slice(0,8).toUpperCase(),reason:note});
-    else if(action==='letter'){
-      if(a.admission_decision!=='approved')throw new Error('Admission must be approved first');
-      const rr=await sb.rpc('admin_ensure_admission_document',{p_application:a.id});if(rr.error)throw rr.error;
-    }else{const rr=await sb.rpc('admin_set_admission',{p_app:a.id,p_decision:action,p_note:note||null});if(rr.error)throw rr.error;}
-    ok++;
-   }catch(err){failures.push((a.student_id||a.pay_reference||String(a.id).slice(0,8))+': '+(err.message||'Failed'))}
-  }
-  if(ok&&action==='approved')await activateStudents();
-  if(ok)selectedApps.clear();await load();render(true);
-  toast(ok+' completed, '+failures.length+' unsuccessful'+(failures.length?'. Open details for reasons.':''),!!failures.length);
-  if(failures.length){const m=modal('<h3>Batch action report</h3><p>'+ok+' succeeded; '+failures.length+' failed.</p><ul class="act">'+failures.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul><button class="btn g" id="closeReport">Close</button>');m.querySelector('#closeReport').onclick=()=>m.remove();}
- }
  async function renderWhatsAppPanel(){
   const root=$('#whatsappPanel');if(!root)return;
   try{
@@ -393,9 +330,7 @@ V.calendar=()=>'<h1>Academic calendar</h1><p class="sub">'+((isAdmin||me.role===
   }catch(err){root.textContent='WhatsApp administration could not be loaded: '+(err.message||'Unknown error');}
  }
  function wire(){const M=$('#main');
-  M.querySelectorAll('tr.cl').forEach(r=>r.onclick=()=>openApp(r.dataset.id));
-  if(view==='apps'){M.querySelectorAll('[data-app-select]').forEach(c=>c.addEventListener('click',e=>{e.stopPropagation();c.checked?selectedApps.add(c.dataset.appSelect):selectedApps.delete(c.dataset.appSelect);$('#selectedCount').textContent=selectedApps.size+' selected';$('#runBulk').disabled=!selectedApps.size}));$('#allApps').onchange=e=>{filtered().forEach(a=>e.target.checked?selectedApps.add(a.id):selectedApps.delete(a.id));M.querySelectorAll('[data-app-select]').forEach(c=>c.checked=selectedApps.has(c.dataset.appSelect));$('#selectedCount').textContent=selectedApps.size+' selected';$('#runBulk').disabled=!selectedApps.size};$('#runBulk').onclick=runBulkApplications;M.querySelectorAll('[data-perm-del]').forEach(b=>b.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();delDialog('application',b.dataset.permDel)}));$('#fq').oninput=e=>{F.q=e.target.value;clearTimeout(wire.t);wire.t=setTimeout(()=>{render(true);const i=$('#fq');i.focus();i.setSelectionRange(99,99)},200)};
-   $('#fs').onchange=e=>{F.st=e.target.value;render()};$('#fi').onchange=e=>{F.intake=e.target.value;render()};$('#fc').onchange=e=>{F.course=e.target.value;render()};$('#csv').onclick=csv}
+  if(view==='apps'&&applicationsPage)applicationsPage.wire(M);
   if(view==='intakes'&&intakesPage)intakesPage.wire(M);
   if(view==='overview'&&$('#ovExams')){(async()=>{const box=$('#ovExams');const ovxBind=()=>{const b=box.querySelector('[data-ovx]');if(b)b.onclick=()=>{view='examPortal';render()}};if(ovxHtml){box.innerHTML=ovxHtml;ovxBind()}const r=await sb.rpc('portal_exam_analytics');if(!box.isConnected)return;if(r.error||!r.data){if(!ovxHtml)box.innerHTML='<h3>Exam Portal</h3><p class="sub" style="margin:0">Exam analytics are not available yet.</p>';return}
     // Exam totals by course and category, from the database (portal_exam_analytics).
