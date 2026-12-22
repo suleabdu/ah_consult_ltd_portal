@@ -1,12 +1,12 @@
 /* =============================================================================
    js/apply-window.js  -  the Student Hub "Apply now" window (V19.3).
    One window, no separate sign-up page:
-     1. Your details  - course and category prefilled, applicant details, passport
-                        (shrunk to 10 KB by js/passport-photo.js) and a password.
-     2. Summary       - everything checked once, with the total to pay.
-     3. Payment       - the configured payment gateway or a manual bank transfer.
-     4. Verify        - once the payment is verified the applicant is taken, signed in,
-                        to their application profile (apply.html).
+     1. Course          - course and category prefilled from the card that was selected.
+     2. About you       - names, date of birth and gender.
+     3. Contact         - WhatsApp number and consent, state and address.
+     4. Photo, account  - passport (shrunk to 10 KB by js/passport-photo.js), email and one password.
+     5. Check and pay   - everything checked once with Edit links, then the payment gateway or a bank transfer.
+   Once the payment is verified the applicant is taken, signed in, to their application profile (apply.html).
    It uses the same database calls as apply.html (start_application, save_application_form,
    create-application, verify-payment, claim_payment, submit_application), so both routes
    produce the same application.
@@ -27,7 +27,7 @@
   var uid = function () { return window.crypto && crypto.randomUUID ? crypto.randomUUID() : "aw-" + Date.now() + "-" + Math.random().toString(36).slice(2, 12); };
 
   // ---------- state ----------
-  var S = { dlg: null, body: null, foot: null, step: 1, mode: "course", courses: [], pkgs: [], intakes: [], intake: "", cat: "", picked: [], user: null, app: null, photo: null, photoUrl: null, form: {} };
+  var S = { dlg: null, body: null, foot: null, step: 1, mode: "course", courses: [], pkgs: [], intakes: [], intake: "", cat: "", picked: [], part: 1, editing: false, user: null, app: null, photo: null, photoUrl: null, form: {} };
 
   function client() {
     if (sb) return sb;
@@ -83,16 +83,16 @@
   function frame() {
     if (S.dlg) return;
     var d = document.createElement("dialog"); d.className = "aw"; d.setAttribute("aria-labelledby", "awTitle");
-    d.innerHTML = '<div class="aw-shell"><header class="aw-head"><div><p class="aw-eyebrow" id="awEyebrow">AH STUDENT HUB · APPLICATION</p><h2 id="awTitle">Apply for training</h2></div>' +
+    d.innerHTML = '<div class="aw-shell"><header class="aw-head"><div><p class="aw-eyebrow" id="awEyebrow">AH STUDENT HUB · APPLICATION</p><h2 id="awTitle" tabindex="-1">Apply for training</h2></div>' +
       '<button type="button" class="aw-x" data-aw-close aria-label="Close the application window">✕</button></header>' +
-      '<ol class="aw-steps" id="awSteps" aria-label="Application steps"><li>Details</li><li>Summary</li><li>Payment</li><li>Done</li></ol>' +
+      '<ol class="aw-steps" id="awSteps" aria-label="Application steps"><li>Course</li><li>About you</li><li>Contact</li><li>Photo</li><li>Check &amp; pay</li></ol>' +
       '<div class="aw-body" id="awBody" tabindex="-1"></div><footer class="aw-foot" id="awFoot"></footer></div>';
     document.body.appendChild(d);
     S.dlg = d; S.body = d.querySelector("#awBody"); S.foot = d.querySelector("#awFoot");
     d.querySelector("[data-aw-close]").onclick = close;
     d.addEventListener("cancel", function (e) { e.preventDefault(); close(); });
     // Messages next to the fields (js/form-errors.js); only the details step has a form to check.
-    S.errs = window.AHFormErrors.bind({ root: S.body, errors: function () { return S.step === 1 && S.body.querySelector("#aw_surname") ? detailErrors(readForm()) : {}; },
+    S.errs = window.AHFormErrors.bind({ root: S.body, errors: function () { return S.body.querySelector("#aw_surname") ? detailErrors(readForm()) : {}; },
       input: function (k) { return S.body.querySelector("#aw_" + k); }, message: function (k) { return S.body.querySelector("#awe_" + k); } });
   }
   function close() { keepForm(); if (S.dlg && S.dlg.open) S.dlg.close(); document.documentElement.classList.remove("aw-lock"); }
@@ -141,7 +141,7 @@
     S.form = Object.assign({}, base, fd, S.form, { email: S.user.email });
   }
 
-  // ---------- step 1: details ----------
+  // ---------- steps 1 to 4: details ----------
   function field(id, label, control, req, wide) { return '<div class="aw-field' + (wide ? " wide" : "") + '"><label for="aw_' + id + '">' + label + (req === false ? ' <small>(optional)</small>' : ' <span class="req">*</span>') + "</label>" + control + '<p class="aw-err" id="awe_' + id + '"></p></div>'; }
   function inp(id, type, ac, extra) { var v = S.form[id]; return '<input id="aw_' + id + '" type="' + type + '" autocomplete="' + ac + '" value="' + esc(v == null ? "" : v) + '"' + (extra || "") + ">"; }
   function courseCardHtml() {
@@ -163,32 +163,48 @@
     }
     return '<section class="aw-card aw-course"><h3>Your programme</h3>' + choose + '<div class="aw-intake"><span>Intake</span>' + intakeCtl + "</div></section>";
   }
-  function detailsStep() {
-    steps(1, "Apply for training");
+  // Each part is one short step. All parts stay on the page and one is shown at a time, so nothing typed or chosen is lost between steps.
+  var PARTS = [["Choose your course", ["course"]], ["About you", ["surname", "firstName", "dob", "gender"]], ["Contact details", ["phone", "whatsappConsent", "state", "address"]], ["Your photo", ["photo", "email", "pw"]]];
+  function partErrors(errs, n) { var out = {}; PARTS[n - 1][1].forEach(function (k) { if (errs[k]) out[k] = errs[k]; }); return out; }
+  function showPart(n, moved) {
+    S.part = n; steps(n, n === 4 && !S.user ? "Photo and account" : PARTS[n - 1][0]);
+    S.body.querySelectorAll("[data-part]").forEach(function (x) { x.hidden = Number(x.dataset.part) !== n; });
+    var note = S.body.querySelector(".aw-note"); if (note) note.remove();
+    footer(S.editing ? [["Save and review →", next, "", "awNext"]] : [[n === 1 ? "Cancel" : "← Back", n === 1 ? close : function () { showPart(n - 1, true); }, "g"], [n === 4 ? "Continue to review →" : "Continue →", next, "", "awNext"]], true);
+    if (moved) S.dlg.querySelector("#awTitle").focus({ preventScroll: true }); // screen readers start from the new step
+  }
+  function next() {
+    var btn = S.foot.querySelector("#awNext"), errs = detailErrors(readForm()), mine = partErrors(errs, S.part); keepForm();
+    if (Object.keys(mine).length) return S.errs.show(mine);
+    if (S.part < 4 && !S.editing) return showPart(S.part + 1, true);
+    // Everything is saved together, so an answer missing from an earlier step is asked for there.
+    for (var n = 1; n <= 4; n++) { var early = partErrors(errs, n); if (Object.keys(early).length) { S.editing = false; showPart(n); return S.errs.show(early); } }
+    return toSummary(btn);
+  }
+  function detailsStep(part, editing) {
+    S.editing = !!editing;
     var f = S.form, signedIn = !!S.user;
-    S.body.innerHTML = courseCardHtml() +
-      '<section class="aw-card"><h3>Your details</h3><p class="aw-help">Use your names exactly as they should appear on your letters and certificates.</p><div class="aw-grid">' +
+    S.body.innerHTML = '<div class="aw-part" data-part="1">' + courseCardHtml() + '</div><div class="aw-part" data-part="2" hidden><section class="aw-card"><p class="aw-help">Use your names exactly as they should appear on your letters and certificates.</p><div class="aw-grid">' +
       field("surname", "Surname", inp("surname", "text", "family-name", ' maxlength="60"')) +
       field("firstName", "First name", inp("firstName", "text", "given-name", ' maxlength="60"')) +
       field("otherNames", "Other names", inp("otherNames", "text", "additional-name", ' maxlength="80"'), false) +
-      field("email", "Email address", inp("email", "email", "email", ' maxlength="254"' + (signedIn ? " readonly" : ""))) +
-      field("phone", "WhatsApp number", inp("phone", "tel", "tel", ' inputmode="tel" placeholder="08012345678" maxlength="20"')) +
       field("dob", "Date of birth", inp("dob", "date", "bday", ' max="' + maxDob() + '"')) +
       field("gender", "Gender", '<select id="aw_gender"><option value="">Select gender</option>' + ["Male", "Female"].map(function (g) { return "<option" + (f.gender === g ? " selected" : "") + ">" + g + "</option>"; }).join("") + "</select>") +
+      '</div></section></div><div class="aw-part" data-part="3" hidden><section class="aw-card"><p class="aw-help">We use these to reach you about your application, payment and admission.</p><div class="aw-grid">' +
+      field("phone", "WhatsApp number", inp("phone", "tel", "tel", ' inputmode="tel" placeholder="08012345678" maxlength="20"')) +
+      '<div class="aw-field wide"><label class="aw-check" for="aw_whatsappConsent"><input id="aw_whatsappConsent" type="checkbox"' + ((typeof f.whatsappConsent === "boolean" ? f.whatsappConsent : f.whatsapp_consent) ? " checked" : "") + '><span><b>Use this WhatsApp number for my application updates.</b> AH Consult may send payment notices, admission updates and practical guidance to this number.</span></label><p class="aw-err" id="awe_whatsappConsent"></p></div>' +
       field("state", "State of residence", '<select id="aw_state"><option value="">Select state</option>' + STATES.map(function (x) { return "<option" + (f.state === x ? " selected" : "") + ">" + x + "</option>"; }).join("") + "</select>") +
       field("address", "Home address", '<textarea id="aw_address" rows="2" autocomplete="street-address" maxlength="300">' + esc(f.address || "") + "</textarea>", true, true) +
-      '<div class="aw-field wide"><label class="aw-check" for="aw_whatsappConsent"><input id="aw_whatsappConsent" type="checkbox"' + ((typeof f.whatsappConsent === "boolean" ? f.whatsappConsent : f.whatsapp_consent) ? " checked" : "") + '><span><b>Use this WhatsApp number for my application updates.</b> AH Consult may send payment notices, admission updates and practical guidance to this number.</span></label><p class="aw-err" id="awe_whatsappConsent"></p></div>' +
-      "</div></section>" +
+      '</div></section></div><div class="aw-part" data-part="4" hidden>' +
       '<section class="aw-card"><h3>Passport photograph</h3><div class="aw-photo"><div class="aw-photo-box" id="awPhotoBox">' + (S.photoUrl ? '<img src="' + S.photoUrl + '" alt="Your passport photograph">' : (S.app && S.app.passport_path ? '<span>Saved</span>' : '<span>Photo</span>')) + '</div><div>' +
       '<label class="aw-upload" for="aw_photo">' + (S.photo || (S.app && S.app.passport_path) ? "Change photo" : "Upload photo") + '</label><input id="aw_photo" type="file" accept="image/jpeg,image/png" class="aw-file">' +
       '<p class="aw-help" id="awPhotoInfo">' + (S.photo ? "Ready · " + Math.max(1, Math.round(S.photo.size / 1024)) + " KB" : S.app && S.app.passport_path ? "Your saved photo will be used. Upload a new one to replace it." : "A clear, front-facing photo on a plain background. JPEG or PNG, up to 15 MB. We shrink it to 10 KB and keep it sharp.") + '</p><p class="aw-err" id="awe_photo"></p></div></div></section>' +
       (signedIn ? '<section class="aw-card aw-signed"><p>Signed in as <b>' + esc(S.user.email) + '</b>. Your application is saved to this account.</p></section>'
-        : '<section class="aw-card"><h3>Create your password</h3><p class="aw-help">You will use your email address and this password to follow your application, pay and open your student profile.</p><div class="aw-grid">' +
-          field("pw", "Password", '<div class="aw-pw"><input id="aw_pw" type="password" autocomplete="new-password" minlength="8" maxlength="72"><button type="button" class="aw-eye" data-aw-eye="aw_pw">Show</button></div><div class="aw-meter"><i id="awMeter"></i></div><p class="aw-help" id="awMeterText">At least 8 characters, with letters and numbers.</p>') +
-          field("pw2", "Confirm password", '<div class="aw-pw"><input id="aw_pw2" type="password" autocomplete="new-password" maxlength="72"><button type="button" class="aw-eye" data-aw-eye="aw_pw2">Show</button></div>') +
-          '</div><p class="aw-help">Already have an account? Enter your existing password here and we will sign you in.</p></section>');
-    footer([["Cancel", close, "g"], ["Next: review summary →", toSummary, "", "awNext"]]);
-    S.errs.reset(); wireCourse(); wireDetails();
+        : '<section class="aw-card"><h3>Create your account</h3><p class="aw-help">You will use this email address and password to follow your application, pay and open your student profile.</p><div class="aw-grid">' +
+          field("email", "Email address", inp("email", "email", "email", ' maxlength="254"')) +
+          field("pw", "Password", '<div class="aw-pw"><input id="aw_pw" type="password" autocomplete="new-password" minlength="8" maxlength="72"><button type="button" class="aw-eye" data-aw-eye="aw_pw">Show</button></div><div class="aw-meter"><i id="awMeter"></i></div><p class="aw-help" id="awMeterText">At least 8 characters, with letters and numbers. Select Show to check it.</p>') +
+          '</div><p class="aw-help">Already have an account? Enter your existing password here and we will sign you in.</p></section>') + "</div>";
+    S.errs.reset(); wireCourse(); wireDetails(); showPart(part || 1, !!editing || part > 1);
   }
   // Choosing another course redraws only the programme card: the rest of the form, the password and the place on the page stay as they are.
   function redrawCourse(focusId) {
@@ -207,6 +223,7 @@
     var b = S.body;
     b.querySelectorAll("input,select,textarea").forEach(function (el) { el.addEventListener("change", keepForm); });
     b.querySelectorAll("[data-aw-eye]").forEach(function (x) { x.onclick = function () { var i = b.querySelector("#" + x.dataset.awEye); i.type = i.type === "password" ? "text" : "password"; x.textContent = i.type === "password" ? "Show" : "Hide"; }; });
+    b.querySelectorAll("input:not([type=checkbox]):not([type=file])").forEach(function (el) { el.addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); next(); } }); });
     var pw = b.querySelector("#aw_pw");
     if (pw) pw.oninput = function () { var v = pw.value, sc = (v.length >= 8) + (v.length >= 12) + (/[A-Za-z]/.test(v) && /\d/.test(v)) + (/[^A-Za-z0-9]/.test(v)); b.querySelector("#awMeter").style.width = (sc * 25) + "%"; b.querySelector("#awMeter").dataset.s = sc; b.querySelector("#awMeterText").textContent = ["At least 8 characters, with letters and numbers.", "Weak", "Fair", "Good", "Strong"][sc]; };
     var file = b.querySelector("#aw_photo");
@@ -230,7 +247,7 @@
       whatsappConsent: consent ? consent.checked : !!S.form.whatsappConsent, dob: v("dob"), gender: v("gender"), state: v("state"), address: v("address") };
   }
   function keepForm() {
-    if (!S.body || S.step !== 1 || !S.body.querySelector("#aw_surname")) return;
+    if (!S.body || !S.body.querySelector("#aw_surname")) return;
     S.form = Object.assign({}, S.form, readForm());
     try { sessionStorage.setItem(FORM_KEY, JSON.stringify(S.form)); } catch (_) { /* private mode */ }
   }
@@ -246,9 +263,8 @@
     if (!f.whatsappConsent) e.whatsappConsent = "Confirm that we may contact this WhatsApp number about your application.";
     if (!S.photo && !(S.app && S.app.passport_path)) e.photo = "Upload your passport photograph.";
     if (!S.user) {
-      var pw = S.body.querySelector("#aw_pw").value, pw2 = S.body.querySelector("#aw_pw2").value;
+      var pw = S.body.querySelector("#aw_pw").value;
       if (pw.length < 8 || !/[A-Za-z]/.test(pw) || !/\d/.test(pw)) e.pw = "Use at least 8 characters with letters and numbers.";
-      else if (pw !== pw2) e.pw2 = "The two passwords do not match.";
     }
     if (!selectionValid()) e.course = "Choose your course.";
     return e;
@@ -268,9 +284,8 @@
     if (!up.data.session) throw new Error("Your account was created. Check your inbox for the confirmation link, then sign in at the application page to continue.");
     S.user = up.data.session.user; S.app = null;
   }
-  async function toSummary(e) {
-    var btn = e.currentTarget, f = readForm(), errs = detailErrors(f);
-    if (Object.keys(errs).length) { S.errs.show(errs); return; }
+  async function toSummary(btn) {
+    var f = readForm();
     S.form = Object.assign({}, S.form, f); keepForm();
     try {
       if (!S.user) await signInOrUp(f, btn);
@@ -304,19 +319,22 @@
 
   // ---------- step 2: summary ----------
   async function summaryStep() {
-    steps(2, "Check your application");
+    S.editing = false; steps(5, "Check and pay");
     if (!S.photoUrl && S.app && S.app.passport_path) { try { var su = await sb.storage.from("passports").createSignedUrl(S.app.passport_path, 1800); if (su.data) S.photoUrl = su.data.signedUrl; } catch (_) { /* preview only */ } }
     var f = S.app.form_data || S.form, it = S.intakes.filter(function (x) { return x.id === S.intake; })[0], p = pkg();
     var rows = picked().map(function (c) { return '<li><span><b>' + esc(c.name) + "</b><small>" + esc(c.category) + "</small></span><b>" + (p ? "Included" : naira(c.fee_ngn)) + "</b></li>"; }).join("");
-    S.body.innerHTML = '<section class="aw-card aw-sum-person">' + (S.photoUrl ? '<img src="' + esc(S.photoUrl) + '" alt="Your passport photograph">' : '<div class="aw-photo-box"><span>Photo</span></div>') +
-      '<dl><div><dt>Full name</dt><dd>' + esc([f.firstName, f.otherNames, f.surname].filter(Boolean).join(" ")) + '</dd></div><div><dt>Email</dt><dd>' + esc(S.user.email) + '</dd></div><div><dt>WhatsApp</dt><dd>' + esc(f.phone) + '</dd></div><div><dt>Date of birth</dt><dd>' + esc(f.dob) + '</dd></div><div><dt>Gender</dt><dd>' + esc(f.gender) + '</dd></div><div><dt>State</dt><dd>' + esc(f.state) + '</dd></div><div class="wide"><dt>Address</dt><dd>' + esc(f.address) + "</dd></div></dl>" +
-      '<button type="button" class="aw-link" data-aw-edit>Edit details</button></section>' +
-      '<section class="aw-card"><h3>' + (p ? esc(p.name) : "Programme") + '</h3><p class="aw-help">Intake: <b>' + esc(it ? it.label : "") + '</b></p><ul class="aw-lines">' + rows + '</ul><div class="aw-total"><span>Total to pay</span><b>' + naira(total()) + "</b></div></section>" +
+    var dl = function (list) { return '<dl class="aw-sum">' + list.map(function (x) { return "<div><dt>" + x[0] + "</dt><dd>" + esc(x[1]) + "</dd></div>"; }).join("") + "</dl>"; };
+    var head = function (title, part, label) { return '<div class="aw-sum-head"><h3>' + title + '</h3><button type="button" class="aw-link" data-aw-edit="' + part + '" aria-label="' + label + '">Edit</button></div>'; };
+    S.body.innerHTML = '<section class="aw-card">' + head(p ? esc(p.name) : "Course", 1, "Edit course") + '<p class="aw-help">Intake: <b>' + esc(it ? it.label : "") + '</b></p><ul class="aw-lines">' + rows + '</ul><div class="aw-total"><span>Total to pay</span><b>' + naira(total()) + "</b></div></section>" +
+      '<section class="aw-card">' + head("About you", 2, "Edit about you") + '<div class="aw-sum-person"><div>' + (S.photoUrl ? '<img src="' + esc(S.photoUrl) + '" alt="Your passport photograph">' : '<div class="aw-photo-box"><span>Photo saved</span></div>') + '<button type="button" class="aw-link" data-aw-edit="4" aria-label="Change photo">Change</button></div>' +
+      dl([["Full name", [f.firstName, f.otherNames, f.surname].filter(Boolean).join(" ")], ["Date of birth", f.dob], ["Gender", f.gender]]) + "</div></section>" +
+      '<section class="aw-card">' + head("Contact details", 3, "Edit contact details") + dl([["Email", S.user.email], ["WhatsApp", f.phone], ["State", f.state], ["Address", f.address]]) + "</section>" +
       '<section class="aw-card"><label class="aw-check" for="aw_confirm"><input type="checkbox" id="aw_confirm"><span>I confirm these details are correct. I understand my application is submitted automatically once my payment is verified.</span></label></section>';
-    S.body.querySelector("[data-aw-edit]").onclick = detailsStep;
-    footer([["← Edit details", detailsStep, "g"], ["Make payment", makePayment, "", "awPay"]]);
+    S.body.querySelectorAll("[data-aw-edit]").forEach(function (b) { b.onclick = function () { detailsStep(Number(b.dataset.awEdit), true); }; });
+    footer([["← Back", function () { detailsStep(4); }, "g"], ["Make payment", makePayment, "", "awPay"]], true);
     var pay = S.foot.querySelector("#awPay"); pay.disabled = true;
     S.body.querySelector("#aw_confirm").onchange = function (e) { pay.disabled = !e.target.checked; };
+    S.dlg.querySelector("#awTitle").focus({ preventScroll: true });
   }
   async function makePayment(e) {
     var btn = e.currentTarget; busy(btn, "Preparing secure payment…");
@@ -328,9 +346,9 @@
     paymentStep();
   }
 
-  // ---------- step 3: payment ----------
+  // ---------- payment ----------
   function paymentStep(notice) {
-    steps(3, "Make your payment");
+    steps(5, "Make your payment");
     var a = S.app, gateway = !!a.pay_url;
     S.body.innerHTML = (notice ? '<div class="aw-note i" role="status">' + notice + "</div>" : "") +
       '<section class="aw-card aw-pay"><div class="aw-total big"><span>Amount to pay</span><b>' + naira(a.total_ngn || total()) + "</b></div>" +
@@ -357,9 +375,9 @@
       : "Thank you. The accounts office has been notified and will confirm your transfer. You will see the update in your application profile; you can also check again here.";
   }
 
-  // ---------- step 4: verified, open the profile ----------
+  // ---------- verified, open the profile ----------
   async function verifyDone() {
-    steps(4, "Payment verified");
+    steps(6, "Payment verified");
     loading("Payment verified. Submitting your application…");
     try { if (S.app.status === "paid") { var s = await sb.rpc("submit_application", { p_app: S.app.id }); if (!s.error && s.data) S.app = s.data; } } catch (_) { /* the profile page retries */ }
     try { localStorage.removeItem("ahct_draft_" + S.app.id); localStorage.removeItem("ahct_flow_" + S.user.id); } catch (_) { /* ignore */ }
@@ -370,7 +388,7 @@
 
   // ---------- existing applicant / status check ----------
   function existingStep() {
-    steps(3, "Your application");
+    steps(5, "Your application");
     var a = S.app || {}, label = a.admission_decision === "approved" ? "Admitted" : a.status === "pending_payment" ? "Awaiting payment" : a.status === "paid" ? "Payment verified" : a.status === "submitted" || a.status === "under_review" ? "Under review" : a.status || "In progress";
     S.body.innerHTML = '<section class="aw-card"><p class="aw-eyebrow">SIGNED IN AS ' + esc(S.user.email) + '</p><h3>You already have an application</h3><div class="aw-status"><span>Status</span><b>' + esc(label) + "</b></div>" +
       (a.total_ngn ? '<div class="aw-status"><span>Amount</span><b>' + naira(a.total_ngn) + "</b></div>" : "") +
@@ -401,8 +419,8 @@
     S.body.querySelectorAll("input").forEach(function (i) { i.addEventListener("keydown", function (ev) { if (ev.key === "Enter") { var b = S.foot.querySelector(".aw-btn:not(.g)"); if (b) b.click(); } }); });
   }
 
-  function footer(list) {
-    S.foot.innerHTML = "";
+  function footer(list, pair) {
+    S.foot.innerHTML = ""; S.foot.classList.toggle("pair", !!pair); // short labels sit side by side on phones
     list.forEach(function (x) {
       var b = document.createElement("button"); b.type = "button"; b.className = "aw-btn" + (x[2] ? " " + x[2] : ""); b.innerHTML = esc(x[0]); if (x[3]) b.id = x[3];
       b.onclick = x[1]; S.foot.appendChild(b);

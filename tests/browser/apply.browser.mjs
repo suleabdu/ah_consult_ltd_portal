@@ -42,6 +42,7 @@ async function open(theme, wname, { signedIn = true, app = null } = {}) {
     const req = route.request(), url = new URL(req.url()), p = url.pathname, name = p.split('/').pop(); if (!req.url().startsWith(MOCK) || p.startsWith('/realtime/')) return route.abort();
     const reply = (body, status = 200) => route.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' }, body: JSON.stringify(body) });
     if (req.method() === 'OPTIONS') return reply({});
+    if (p.startsWith('/auth/v1/signup')) { state.calls.push(['signup', req.postDataJSON()]); return reply(JSON.parse(session)); }
     if (p.startsWith('/auth/v1/user')) return reply(user);
     if (p.startsWith('/rest/v1/rpc/')) {
       const a = req.postDataJSON() || {}; state.calls.push([name, a]);
@@ -87,22 +88,33 @@ async function applyPage(theme, wname) {
     let b = await box(); check(`${label}: the menu starts folded and the form comes first`, !b.shown && b.open === 'false' && b.form < 160, JSON.stringify(b));
     await page.click('#burger'); b = await box(); check(`${label}: Menu opens the account menu`, b.shown && b.open === 'true'); await look('menu open'); await page.click('#burger'); check(`${label}: Menu closes it again`, !(await box()).shown);
   }
+  const next = () => page.click('#toReview'), step = () => page.evaluate(() => ({ title: document.querySelector('#content h1').textContent, n: document.querySelector('[aria-current="step"] .progress-number').textContent, top: scrollY, fields: [...document.querySelectorAll('.field-grid :is(input,select,textarea)')].filter((e) => e.getClientRects().length).length }));
+  const at = async (what, title, n) => { const s = await step(); check(`${label} ${what}: is step ${n}, "${title}", and opens at the top`, s.title === title && s.n === String(n) && s.top === 0 && s.fields <= 6, JSON.stringify(s)); };
   await page.click('[data-programme-choice="Beginner"]'); await page.click('.course-option'); await look('step 1 chosen'); await page.click('#toDetails'); await page.waitForSelector('#surname');
-  check(`${label} step 2: opens at the top`, (await page.evaluate(() => scrollY)) === 0); await look('step 2');
-  await page.click('#toReview'); let m = await messages(page, '#content .err');
-  check(`${label} step 2: every missing answer has a message`, m.length === 6 && m[0] === 'Enter your date of birth.', m.join(' | '));
-  const f = await page.evaluate(() => { const e = document.activeElement, r = document.querySelector('#e_dob').getBoundingClientRect(); return { id: e.id, bad: e.getAttribute('aria-invalid'), by: e.getAttribute('aria-describedby'), seen: r.top > 120 && r.bottom < innerHeight }; });
+  // Step 2: about you
+  await at('about you', 'About you', 2); await look('step 2'); await next();
+  let m = await messages(page, '#content .err'); check(`${label} step 2: only this step's missing answers have messages`, m.length === 2 && m[0] === 'Enter your date of birth.', m.join(' | '));
+  const f = await page.evaluate(() => { const e = document.activeElement, r = document.querySelector('#e_dob').getBoundingClientRect(); return { id: e.id, bad: e.getAttribute('aria-invalid'), by: e.getAttribute('aria-describedby'), seen: r.top > 60 && r.bottom < innerHeight }; });
   check(`${label} step 2: moves to the first message and links it to its field`, f.id === 'dob' && f.bad === 'true' && f.by === 'e_dob' && f.seen, JSON.stringify(f)); await look('step 2 messages');
-  await page.fill('#dob', '2020-01-01'); check(`${label} step 2: explains the age rule`, /at least 16/.test((await page.click('#address'), await page.textContent('#e_dob'))));
-  await page.fill('#dob', '2000-05-05'); await page.selectOption('#gender', 'Female'); await page.selectOption('#state', 'Lagos'); await page.fill('#address', '1 Test Street'); await page.check('#whatsappConsent');
-  m = await messages(page, '#content .err'); check(`${label} step 2: messages go away once fixed`, m.length === 1 && /passport/.test(m[0]), m.join(' | '));
-  await page.reload(); await page.waitForSelector('#surname').catch(async () => { await page.click('#continueApplication'); await page.waitForSelector('#surname'); }); check(`${label} step 2: the WhatsApp tick is remembered`, await page.isChecked('#whatsappConsent'));
-  await page.fill('#phone', '0801'); await page.click('#address'); check(`${label} step 2: a mistake shows when the field is left`, /valid Nigerian/.test(await page.textContent('#e_phone'))); await page.fill('#phone', '08012345678'); check(`${label} step 2: and goes away when corrected`, !(await page.textContent('#e_phone')));
-  await page.click('#toReview'); check(`${label} step 2: a missing photo is pointed out`, (await page.evaluate(() => document.activeElement.id)) === 'pp');
-  await page.setInputFiles('#pp', PHOTO); await page.waitForFunction(() => /Ready|saved/.test(document.querySelector('#pv').textContent)); check(`${label} step 2: the photo message goes away`, !(await page.textContent('#e_passport')));
-  await page.click('#toReview'); await page.waitForSelector('#paySubmit'); check(`${label} step 3: opens at the top`, (await page.evaluate(() => scrollY)) === 0); await look('step 3');
-  await page.check('#confirmDetails'); await look('step 3 confirmed'); await page.click('#paySubmit'); await page.waitForSelector('.payment-wait'); check(`${label} payment: opens at the top`, (await page.evaluate(() => scrollY)) === 0); await look('payment');
-  const saved = state.calls.filter((c) => c[0] === 'save_application_form').pop()[1].p_form; check(`${label}: the same details are sent as before`, saved.dob === '2000-05-05' && saved.gender === 'Female' && saved.state === 'Lagos' && /8012345678$/.test(saved.phone) && (saved.whatsappConsent === true || saved.whatsapp_consent === true), JSON.stringify(saved));
+  await page.fill('#dob', '2020-01-01'); await page.click('#surname'); check(`${label} step 2: explains the age rule`, /at least 16/.test(await page.textContent('#e_dob')));
+  await page.fill('#dob', '2000-05-05'); await page.selectOption('#gender', 'Female'); m = await messages(page, '#content .err'); check(`${label} step 2: messages go away once fixed`, !m.length, m.join(' | ')); await next();
+  // Step 3: contact
+  await at('contact', 'Contact details', 3); await next(); m = await messages(page, '#content .err'); check(`${label} step 3: only this step's missing answers have messages`, m.length === 3, m.join(' | ')); await look('step 3 messages');
+  await page.fill('#phone', '0801'); await page.click('#address'); check(`${label} step 3: a mistake shows when the field is left`, /valid Nigerian/.test(await page.textContent('#e_phone'))); await page.fill('#phone', '08012345678'); check(`${label} step 3: and goes away when corrected`, !(await page.textContent('#e_phone')));
+  await page.check('#whatsappConsent'); await page.selectOption('#state', 'Lagos'); await page.fill('#address', '1 Test Street');
+  await page.reload(); await page.waitForSelector('#surname', { state: 'attached', timeout: 4000 }).catch(async () => { await page.click('#continueApplication'); await page.waitForSelector('#surname', { state: 'attached' }); });
+  const kept = await page.evaluate(() => ({ title: document.querySelector('#content h1').textContent, tick: document.querySelector('#whatsappConsent').checked, dob: document.querySelector('#dob').value, address: document.querySelector('#address').value }));
+  check(`${label}: coming back continues at the same step with every answer`, kept.title === 'Contact details' && kept.tick && kept.dob === '2000-05-05' && kept.address === '1 Test Street', JSON.stringify(kept));
+  await page.click('#backProgramme'); await at('Back', 'About you', 2); await page.focus('#surname'); await page.keyboard.press('Enter'); await at('the Enter key', 'Contact details', 3); await next();
+  // Step 4: photo
+  await at('photo', 'Your photo', 4); await look('step 4'); await next(); check(`${label} step 4: a missing photo is pointed out`, (await page.evaluate(() => document.activeElement.id)) === 'pp');
+  await page.setInputFiles('#pp', PHOTO); await page.waitForFunction(() => /Ready|saved/.test(document.querySelector('#pv').textContent)); check(`${label} step 4: the photo message goes away`, !(await page.textContent('#e_passport'))); await next(); await page.waitForSelector('#paySubmit');
+  // Step 5: check and pay, with an edit that comes straight back
+  await at('check and pay', 'Check and pay', 5); await look('step 5'); await page.click('#editContact'); const e = await page.evaluate(() => [document.querySelector('#content h1').textContent, document.querySelector('#toReview').textContent.trim(), document.querySelector('#backProgramme').getClientRects().length].join('|'));
+  check(`${label} edit: opens the right step`, /^Contact details\|Save and review/.test(e) && e.endsWith('|0'), e); await page.fill('#address', '2 New Street'); await next(); await page.waitForSelector('#paySubmit'); check(`${label} edit: returns to the check with the new answer`, /2 New Street/.test(await page.textContent('.review-stage')));
+  await page.click('#editProgramme'); await page.waitForSelector('#toDetails'); await page.locator('.course-option').nth(1).click(); await page.click('#toDetails'); await page.waitForSelector('#paySubmit'); check(`${label} edit: a changed course returns to the check`, /2$/.test((await page.textContent('.review-programme')).trim()));
+  await page.check('#confirmDetails'); await look('step 5 confirmed'); await page.click('#paySubmit'); await page.waitForSelector('.payment-wait'); check(`${label} payment: opens at the top`, (await page.evaluate(() => scrollY)) === 0); await look('payment');
+  const saved = state.calls.filter((c) => c[0] === 'save_application_form').pop()[1].p_form; check(`${label}: the same details are sent as before`, saved.surname === 'Applicant' && saved.firstName === 'Ada' && saved.dob === '2000-05-05' && saved.gender === 'Female' && saved.state === 'Lagos' && saved.address === '2 New Street' && /8012345678$/.test(saved.phone) && (saved.whatsappConsent === true || saved.whatsapp_consent === true), JSON.stringify(saved));
   await ctx.close();
 
   for (const [what, o] of [['status submitted', { status: 'submitted' }], ['status rejected', { status: 'submitted', admission_decision: 'rejected', admission_note: 'Please correct your name.' }], ['status admitted', { status: 'submitted', admission_decision: 'approved', student_id: 'AHS-1', documentation_status: 'pending' }]]) {
@@ -114,18 +126,33 @@ async function applyPage(theme, wname) {
 }
 
 async function applyWindow(theme, wname) {
-  const { ctx, page, label, look } = await open(theme, wname, { signedIn: false });
-  await page.goto(base + '/student-hub'); await page.waitForFunction(() => window.AHApplyWindow); await page.evaluate(() => window.AHApplyWindow.open({ code: 'B0' })); await page.waitForSelector('#aw_surname'); await look('window', 'dialog.aw');
-  await page.click('#awNext'); const m = await messages(page, '.aw-err'); check(`${label} window: every missing answer has a message`, m.length === 11, m.join(' | '));
-  check(`${label} window: moves to the first message and links it`, (await page.evaluate(() => [document.activeElement.id, document.activeElement.getAttribute('aria-invalid'), document.activeElement.getAttribute('aria-describedby')].join())) === 'aw_surname,true,awe_surname'); await look('window messages', 'dialog.aw');
-  await page.fill('#aw_surname', 'Applicant'); check(`${label} window: a message goes away once fixed`, !(await page.textContent('#awe_surname')));
-  await page.fill('#aw_pw', 'abcd12345'); const top = await page.evaluate(() => { const b = document.querySelector('#awBody'); b.scrollTop = 120; return b.scrollTop; });
-  for (const [sel, want] of [['#aw_course', 'Revit'], ['#aw_cat', 'Advanced']]) {
-    await page.selectOption(sel, sel === '#aw_cat' ? 'Advanced' : 'B1');
-    const s = await page.evaluate(() => ({ pw: document.querySelector('#aw_pw').value, name: document.querySelector('#aw_surname').value, top: document.querySelector('#awBody').scrollTop, prog: document.querySelector('.aw-prog').textContent }));
-    check(`${label} window: changing ${sel} keeps the password, the details and the place`, s.pw === 'abcd12345' && s.name === 'Applicant' && Math.abs(s.top - top) < 60 && s.prog.includes(want), JSON.stringify(s));
-  }
-  check(`${label} window: the password is never stored on the device`, !(await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]))).includes('abcd12345')); await ctx.close();
+  const { ctx, page, state, label, look } = await open(theme, wname, { signedIn: false }), W = 'dialog.aw';
+  await page.goto(base + '/student-hub'); await page.waitForFunction(() => window.AHApplyWindow); await page.evaluate(() => window.AHApplyWindow.open({ code: 'B0' })); await page.waitForSelector('#aw_course');
+  const next = () => page.click('#awNext'), step = () => page.evaluate(() => { const b = document.querySelector('#awBody'), f = document.querySelector('#awFoot'); return { title: document.querySelector('#awTitle').textContent, on: [...document.querySelectorAll('#awSteps li')].findIndex((l) => l.hasAttribute('aria-current')) + 1, top: b.scrollTop, fields: [...b.querySelectorAll('input:not([type=file]),select,textarea')].filter((e) => e.getClientRects().length).length, screens: +(b.scrollHeight / b.clientHeight).toFixed(2), foot: f.offsetHeight }; });
+  const at = async (title, n) => { const s = await step(); check(`${label} window: step ${n} is "${title}", short, and opens at the top`, s.title === title && s.on === n && s.top === 0 && s.fields <= 6 && (n === 5 || s.screens < 1.6), JSON.stringify(s)); await look('window step ' + n, W); };
+  const first = () => page.evaluate(() => [document.activeElement.id, document.activeElement.getAttribute('aria-invalid'), document.activeElement.getAttribute('aria-describedby')].join()), msgs = () => messages(page, '.aw-err');
+  await at('Choose your course', 1);
+  const ring = await page.evaluate(() => { const c = getComputedStyle(document.querySelector('#awTitle')); return c.outlineStyle + ' ' + c.boxShadow; }); check(`${label} window: the heading has no focus ring`, ring === 'none none', ring);
+  for (const [sel, value, want] of [['#aw_course', 'B1', 'Revit'], ['#aw_cat', 'Advanced', 'Advanced']]) { await page.selectOption(sel, value); check(`${label} window: changing ${sel} updates the course`, (await page.textContent('.aw-prog')).includes(want)); }
+  await next(); await at('About you', 2); await next(); let m = await msgs(); check(`${label} window: only this step's missing answers have messages`, m.length === 4 && (await first()) === 'aw_surname,true,awe_surname', m.join(' | ') + ' ' + (await first())); await look('window messages', W);
+  await page.fill('#aw_surname', 'Applicant'); check(`${label} window: a message goes away once fixed`, !(await page.textContent('#awe_surname'))); await page.fill('#aw_firstName', 'Ada'); await page.fill('#aw_dob', '2000-05-05'); await page.selectOption('#aw_gender', 'Female'); await next();
+  await at('Contact details', 3); await next(); m = await msgs(); check(`${label} window: step 3 asks for its four answers`, m.length === 4, m.join(' | ')); await page.fill('#aw_phone', '08012345678'); await page.check('#aw_whatsappConsent'); await page.selectOption('#aw_state', 'Lagos'); await page.fill('#aw_address', '1 Test Street'); await next();
+  await at('Photo and account', 4); const boxes = await page.evaluate(() => ['#aw_email', '#aw_pw'].map((q) => Math.round(document.querySelector(q).getBoundingClientRect().height))); check(`${label} window: the email and password boxes are the same height`, Math.abs(boxes[0] - boxes[1]) <= 2, boxes.join()); await next(); m = await msgs(); check(`${label} window: step 4 asks for the photo, email and one password`, m.length === 3 && !(await page.$('#aw_pw2')), m.join(' | '));
+  await page.setInputFiles('#aw_photo', PHOTO); await page.waitForFunction(() => /Ready/.test(document.querySelector('#awPhotoInfo').textContent)); await page.fill('#aw_email', user.email); await page.fill('#aw_pw', 'abcd12345');
+  // Back to the course and forward again: nothing is lost.
+  for (let i = 0; i < 3; i++) await page.click('#awFoot .aw-btn.g'); await page.selectOption('#aw_cat', 'Beginner'); for (let i = 0; i < 3; i++) await next();
+  const kept = await page.evaluate(() => [document.querySelector('#aw_pw').value, document.querySelector('#aw_surname').value, document.querySelector('#awPhotoBox img') ? 'photo' : ''].join()); check(`${label} window: going back keeps the password, photo and details`, kept === 'abcd12345,Applicant,photo', kept);
+  check(`${label} window: the password is never stored on the device`, !(await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]))).includes('abcd12345'));
+  await next(); await page.waitForSelector('#awPay'); await at('Check and pay', 5); check(`${label} window: payment waits for the confirmation`, await page.isDisabled('#awPay'));
+  const up = state.calls.find((c) => c[0] === 'signup')[1]; check(`${label} window: one account is created with the typed details`, state.calls.filter((c) => c[0] === 'signup').length === 1 && up.email === user.email && up.password === 'abcd12345' && up.data.full_name === 'Ada Applicant', JSON.stringify(up));
+  await page.click('[data-aw-edit="3"]'); check(`${label} window: Edit opens the right step`, (await step()).title === 'Contact details' && (await page.textContent('#awFoot')).trim() === 'Save and review →'); await page.fill('#aw_address', '2 New Street'); await next(); await page.waitForSelector('#awPay'); check(`${label} window: and returns to the check with the new answer`, /2 New Street/.test(await page.textContent('#awBody')) && !!(await page.$('#awBody img')));
+  const saved = state.calls.filter((c) => c[0] === 'save_application_form').pop()[1]; check(`${label} window: the same details are sent as before`, saved.p_form.surname === 'Applicant' && saved.p_form.dob === '2000-05-05' && saved.p_form.whatsappConsent === true && saved.p_form.address === '2 New Street' && saved.p_passport === user.id + '/a1/passport.jpg', JSON.stringify(saved));
+  await page.check('#aw_confirm'); await page.click('#awPay'); await page.waitForSelector('#awVerify'); await look('window payment', W); await page.click('#awVerify'); await page.waitForFunction(() => /accounts office has been notified/.test(document.querySelector('#awPayState').textContent)); check(`${label} window: a transfer is reported to the accounts office`, state.calls.some((c) => c[0] === 'claim_payment'));
+  state.app = { ...state.app, status: 'paid' }; await page.click('#awVerify'); await page.waitForSelector('.aw-done'); check(`${label} window: a verified payment submits the application`, state.calls.some((c) => c[0] === 'submit_application')); await ctx.close();
+
+  // Signed in with a saved draft: no account fields, and the saved photo is shown on the check.
+  const b = await open(theme, wname, { app: APP({ status: 'draft' }) }); await b.page.goto(base + '/student-hub'); await b.page.waitForFunction(() => window.AHApplyWindow); await b.page.evaluate(() => window.AHApplyWindow.open({ code: 'B0' })); await b.page.waitForSelector('#aw_course');
+  for (let i = 0; i < 3; i++) await b.page.click('#awNext'); check(`${label} window signed in: no email or password is asked for`, !(await b.page.$('#aw_pw,#aw_email')) && (await b.page.textContent('#awTitle')) === 'Your photo'); await b.page.click('#awNext'); await b.page.waitForSelector('#awPay'); check(`${label} window signed in: the saved photo is shown`, !!(await b.page.$('#awBody img'))); await b.look('window signed in', W); await b.ctx.close();
 }
 
 // The parts do not depend on each other, so a few run side by side (each in its own private browser window).

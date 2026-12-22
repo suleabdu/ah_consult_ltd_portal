@@ -94,4 +94,4 @@ The HR workspace keeps its grouped menu (it is short). The admin dashboard split
 
 The admin dashboard split resumes afterwards. Simplifying forms is a separate later pass.
 
-**Application forms (V20.4, approved 22 December 2026).** Stage 1 fixes the faults in both forms (`/apply` and the Student Hub "Apply now" window). Stage 2 gives both the same short steps: course, about you, contact, photo and account, check and pay. The information collected, the age and phone rules, consent and payment do not change.
+**Application forms (V20.4, approved 22 December 2026).** Stage 1 fixes the faults in both forms (`/apply` and the Student Hub "Apply now" window). Stage 2 gives both the same short steps: course, about you, contact, photo and account, check and pay. The information collected, the age and phone rules, consent and payment do not change. **Both stages done** (V20.4.0 and V20.4.1).

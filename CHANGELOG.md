@@ -1,3 +1,13 @@
+## V20.4.1 — Application forms, stage 2: short steps (22 December 2026)
+
+- Both application forms use the same five steps: Course, About you, Contact, Photo (and account for new applicants), Check and pay. No step asks for more than six answers.
+- Each step checks only its own answers. Everything typed, chosen or uploaded stays in place when moving back and forward, and `/apply` reopens at the step the applicant left.
+- The final check has Edit links that open the right step and come straight back.
+- "Confirm password" is removed; one password with a Show button remains.
+- The information collected, the age and phone rules, required consent, saved data and payment are unchanged.
+- Browser checks now walk every step of both forms, including payment, bank transfer notice and submission in the window.
+- Page cache refreshed (`sw.js` version `ah-pages-v29`).
+
 ## V20.4.0 — Application forms, stage 1 (22 December 2026)
 
 - **Dark theme on the application page fixed.** Titles, labels, steps, review, payment, status, receipts and profile are readable again.

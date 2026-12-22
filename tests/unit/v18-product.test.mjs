@@ -14,7 +14,7 @@ const reg=read('supabase/functions/admin-register/index.ts');
 const css=read('frontend/css/components.css');
 for(const [n,v] of Object.entries({app,admin,staff})){assert.match(v,/css\/components\.css/,`${n} loads design system`);assert.match(v,/<body class="ahds v18">/)}
 assert.match(css,/@media\(max-width:580px\)/,'mobile layouts are defined');
-assert.match(app,/\['Programme','Your information','Review & pay'\]/,'application has three clear stages');
+assert.match(app,/\['Course','About you','Contact','Photo','Check & pay'\]/,'application has five short steps');
 assert.match(app,/completePaidApplication/,'paid application is finalized');
 assert.doesNotMatch(staff,/href="admin-register.html"/,'no public-facing staff creation prompt');
 assert.match(reg,/const legacy = null/,'legacy shared invitation code is not accepted');
