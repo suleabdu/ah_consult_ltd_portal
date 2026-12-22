@@ -88,6 +88,8 @@ Each sidebar entry becomes an area that opens a hub of cards (one level only), u
 
 1. Admin dashboard: done in V20.3 (29 entries reduced to 7 areas).
 2. Student Portal: done in V20.3.1 (16 entries reduced to 4: Home, Learning, Results, My account; applicants keep Home, Applications, My account). Card mode is the opt-in `hubs` setting of `PC.shell` in `portal-core.js`.
-3. Tutor Portal (11 entries to 3: Home, Teaching, Account): next. Set `hubs: true` with group keys, icons and card texts, as `portal.js` does.
+3. Tutor Portal: done in V20.3.2 (11 entries reduced to 3: Home, Teaching, Account).
+
+The HR workspace keeps its grouped menu (it is short). Next: resume the admin dashboard split.
 
 The admin dashboard split resumes afterwards. Simplifying forms is a separate later pass.

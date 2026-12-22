@@ -1,3 +1,12 @@
+## V20.3.2 — Tutor Portal: 3 areas with card pages (22 December 2026)
+
+- **Shorter Tutor Portal menu.** Tutors see 3 entries instead of 11: Home, Teaching and Account. Feedback moved from its own Engagement group into Account.
+  - Teaching and Account each open a page of cards, one per page, with an icon and a one-line description.
+  - The Assignments card and the Teaching entry show how many submissions are waiting to be marked.
+- **Nothing lost:** every page keeps its address (`/tutor#grades`, `#xportal`, …), and the page trail links back to the area. It uses the same shared card mode as the Student Portal.
+- **Tests:** the browser run confirms all 11 tutor pages are reachable through the cards, and that every page opens at its own address in all portals. `v20_3_portal_hubs.test.mjs` checks the tutor areas and card texts.
+- **Page cache refreshed** (`sw.js` version `ah-pages-v17`).
+
 ## V20.3.1 — Student Portal: 4 areas with card pages (22 December 2026)
 
 - **Shorter Student Portal menu.** Admitted students see 4 entries instead of 16: Home, Learning, Results (the former Progress group) and My account.

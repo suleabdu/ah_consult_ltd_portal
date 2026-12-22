@@ -56,10 +56,12 @@
  V.profile = () => `<h1>My Profile</h1><div class="panel"><b style="font-size:16px">${esc(staff.full_name)}</b><br><small>${esc(staff.email)} ${esc(staff.phone || '')}</small><div class="chips" style="margin-top:10px">${taught.map(c => `<span>${esc(cname(c))}</span>`).join('') || '<small>No courses assigned</small>'}</div><div class="row"><button class="btn g" id="pw">Send me a password reset link</button><a class="btn g" href="/hr-dashboard">Company activities &amp; refresher courses</a></div></div>`;
  const NAV = () => [
   { label: '', items: [['dash', 'Home', '']] },
-  { label: 'Teaching', items: [['grades', 'Students & Grades', ''], ['lectures', 'Lectures', ''], ['attendance', 'Attendance', ''], ['materials', 'Course materials', ''], ['assign', 'Assignments', '', toGrade() || ''], ['xportal', 'Exams', ''], ['calendar', 'Academic calendar', ''], ['exams', 'Earlier exams (history)', '']] },
-  { label: 'Engagement', items: [['fb', 'Feedback', '']] },
-  { label: 'Account', items: [['profile', 'Profile', '']] }
+  { key: 'teaching', label: 'Teaching', icon: 'book', intro: 'Your students and grades, lectures, attendance, materials, assignments, exams and the academic calendar.', items: [['grades', 'Students & Grades', ''], ['lectures', 'Lectures', ''], ['attendance', 'Attendance', ''], ['materials', 'Course materials', ''], ['assign', 'Assignments', '', toGrade() || ''], ['xportal', 'Exams', ''], ['calendar', 'Academic calendar', ''], ['exams', 'Earlier exams (history)', '']] },
+  { key: 'account', label: 'Account', icon: 'person', intro: 'Feedback from your students and your profile.', items: [['fb', 'Feedback', ''], ['profile', 'Profile', '']] }
  ];
+ // V20.3.2: what each card on the area pages says, and its picture.
+ const PURPOSE = { grades: 'Your students in each course, their marks and grades.', lectures: 'Publish lectures and files for your students.', attendance: 'Take the register for each lecture.', materials: 'Notes, slides and files for each course.', assign: 'Set assignments and mark what students submit.', xportal: 'Create exams, add candidates and mark submissions.', calendar: 'Term dates, holidays and exam periods.', exams: 'Exams set before the Exam Portal, kept for viewing and marking.', fb: 'Ratings and comments from your students.', profile: 'Your details, courses and password reset.' };
+ const ICONS = { dash: 'home', grades: 'chart', lectures: 'teacher', attendance: 'check', materials: 'folder', assign: 'pen', xportal: 'exam', calendar: 'calendar', exams: 'archive', fb: 'chat', profile: 'person' };
  async function reload() { try { await load(); ui.refresh(); } catch (e) { toast(e.message, 1); } }
  const need = (v, m) => { if (!v) { toast(m, 1); return false; } return true; };
  function review(a) { const list = subs[a.id] || [];
@@ -93,7 +95,7 @@
  }
  try { await load(); } catch (e) { root.innerHTML = '<div class="gate"><b>We could not load your portal.</b><br>' + esc(e.message) + '<br><br><button class="btn" onclick="location.reload()">Try again</button></div>'; return; }
  if (!L) { root.innerHTML = '<div class="gate"><b>Your tutor profile is not linked yet.</b><br>Ask an Administrator to approve your account again in Admin Dashboard, Team &amp; Access.<br><br><button class="btn" id="so2">Sign out</button></div>'; document.getElementById('so2').onclick = () => ctx.signOut(); return; }
- ui = PC.shell({ cap: 'Tutor portal', who: staff.full_name, footer: 'Tutor Portal', calendar: { sb, role: 'tutor', view: 'calendar' }, nav: NAV, start: 'dash', render: id => V[id](), wire, signOut: ctx.signOut });
+ ui = PC.shell({ cap: 'Tutor portal', who: staff.full_name, footer: 'Tutor Portal', calendar: { sb, role: 'tutor', view: 'calendar' }, nav: NAV, hubs: true, purpose: PURPOSE, icons: ICONS, badgeWords: { assign: 'submissions to mark' }, start: 'dash', render: id => V[id](), wire, signOut: ctx.signOut });
  // The Exam Portal gets its exam list and first exams quietly, so opening it is instant.
  if (window.AHExamManager && window.AHExamManager.prefetch) setTimeout(() => window.AHExamManager.prefetch({ sb, mode: 'tutor', userId: user.id, courses: taught.map(c => ({ code: c, name: (courses.find(x => x.code === c) || {}).name || c })) }), 1200);
  // Quiet background refresh (js/ah-refresh.js): data stays current without loading messages.

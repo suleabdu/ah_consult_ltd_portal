@@ -85,4 +85,12 @@ const purpose = portal.match(/const PURPOSE = \{([^}]*)\}/)[1];
 for (const id of ids.filter((x) => x !== 'home')) assert.ok(new RegExp('\\b' + id + ':').test(purpose), id + ' has a card text');
 assert.ok(html.indexOf('/js/hub-cards.js') > -1 && html.indexOf('/js/hub-cards.js') < html.indexOf('/js/portal-core.js'), 'cards load before the shell');
 assert.match(html, /\/css\/hub-cards\.css\?v=\d+/);
-console.log('PASS V20.3 Student Portal areas and card pages');
+// V20.3.2: the Tutor Portal uses the same mode: Home, Teaching, Account.
+const tutor = readFileSync('frontend/js/pages/tutor.js', 'utf8'), tutorHtml = readFileSync('frontend/tutor.html', 'utf8');
+assert.match(tutor, /nav: NAV, hubs: true, purpose: PURPOSE, icons: ICONS/);
+const tnav = tutor.match(/const NAV = \(\) => \[([\s\S]*?)\n \];/)[1];
+assert.deepEqual([...tnav.matchAll(/label: '([^']*)'/g)].map((m) => m[1]), ['', 'Teaching', 'Account']);
+const tpurpose = tutor.match(/const PURPOSE = \{([^}]*)\}/)[1];
+for (const id of [...tnav.matchAll(/\['([a-z]+)', '/g)].map((m) => m[1]).filter((x) => x !== 'dash')) assert.ok(new RegExp('\\b' + id + ':').test(tpurpose), 'tutor ' + id + ' has a card text');
+assert.ok(tutorHtml.indexOf('/js/hub-cards.js') > -1 && tutorHtml.indexOf('/js/hub-cards.js') < tutorHtml.indexOf('/js/portal-core.js'));
+console.log('PASS V20.3 Student and Tutor Portal areas and card pages');

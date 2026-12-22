@@ -138,7 +138,7 @@ for (const key of want.portals) {
       }
       if (want.shots) await page.screenshot({ path: join(OUT, `${key}_${v}_${wname}_${theme}.png`), fullPage: wname === 'phone' });
       const hash = await page.evaluate(() => location.hash);
-      if (portal.path !== '/tutor') check(`${label} ${v}: opens at its own address`, hash === '#' + v, hash);
+      check(`${label} ${v}: opens at its own address`, hash === '#' + v, hash);
       const cards = await page.evaluate(() => [...document.querySelectorAll('#main [data-hub-go]')].map((a) => [a.dataset.hubGo, a.querySelector('.hub-card-title').firstChild.textContent]));
       for (const [c] of cards) if (!views.includes(c)) views.push(c);
       if (cards.length && !tried && wname === want.widths[0]) { // a real click on a card, then the trail link back
@@ -163,6 +163,7 @@ for (const key of want.portals) {
     }
     const pages = views.filter((v) => !v.startsWith('area-'));
     if (key === 'admin') check(`${label}: every admin page is reachable from the menu and cards`, pages.length === 29, pages.length + ' pages');
+    if (key === 'tutor') check(`${label}: every tutor page is reachable from the menu and cards`, pages.length === 11, pages.length + ' pages');
     if (key === 'student') check(`${label}: every student page is reachable from the menu and cards`, pages.length === 16, pages.length + ' pages');
     if (key === 'finance') check(`${label}: no administrator-only page is offered`, !pages.some((v) => ADMIN_ONLY.includes(v)), pages.filter((v) => ADMIN_ONLY.includes(v)).join(', '));
     console.log(`  ${label}: ${pages.length} pages and ${views.length - pages.length} hubs checked`);
