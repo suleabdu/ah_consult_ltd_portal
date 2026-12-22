@@ -1,3 +1,11 @@
+## V20.3.4 — Admin dashboard split: System health (22 December 2026)
+
+- **System health page moved to its own file** (`frontend/js/admin/health.js`), the seventh area taken out of `admin-dashboard.js`. It works the same: the counts come from `system_health_snapshot`, only for staff whose role may see system health, using the dashboard's quick-reload cache.
+  - A count the server does not return now shows a dash instead of the word "undefined". Values are escaped.
+  - The heading now matches the menu ("System health").
+- **Tests:** `tests/unit/v20_2_admin_split_health.test.mjs` checks the nine counts, a zero, a missing count, escaping, an error, and that nothing loads for staff who may not see it.
+- **Page cache refreshed** (`sw.js` version `ah-pages-v19`).
+
 ## V20.3.3 — Admin dashboard split: Deferral requests (22 December 2026)
 
 - **Deferral requests page moved to its own file** (`frontend/js/admin/deferments.js`), the sixth area taken out of `admin-dashboard.js`. It works the same: requests are listed with the student, intake, courses, reason and any office note; staff who may decide admissions approve or reject (a rejection needs a note) through `admin_review_deferment`.
