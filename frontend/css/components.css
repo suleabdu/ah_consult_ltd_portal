@@ -31,6 +31,8 @@ html{scroll-behavior:smooth}body.ahds.v18{background:var(--v18-bg);color:var(--v
 .v18 #nav details[open] summary:after{transform:rotate(180deg)}
 .v18 #nav .nav-guide{color:#8f8b87;font-size:11px;line-height:1.5;padding:14px 10px;margin-top:auto}
 .v18 main{width:100%!important;max-width:1550px!important;margin:auto;padding:clamp(20px,2.6vw,38px)!important}
+/* V20.3.1: inside the portal layout grid, margin:auto also centred short pages vertically, leaving a gap above them. */
+.v18 .shell>main{margin:0 auto}
 .v18 main h1{font-size:clamp(24px,2.4vw,32px)!important;line-height:1.15!important;letter-spacing:-.045em!important;font-weight:740!important;text-transform:none!important;color:#232323!important;margin:0 0 8px!important}
 /* Dark side panels on sign-in and invitation pages: keep the heading white. */
 .v18 main .hero h1,.v18 .hero h1{color:#fff!important}

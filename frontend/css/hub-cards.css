@@ -19,6 +19,9 @@ body :is(#main,main) .hub h2.hub-heading{margin:0 0 10px!important;line-height:1
 @media (prefers-reduced-motion:reduce){.hub-card{transition:none}}
 /* Sidebar areas: a count on the area that holds waiting work. */
 #nav .nav-area .b{margin-left:auto}
+#nav .nav-areas{display:flex;flex-direction:column;gap:2px}
+#nav .nav-area{display:flex;align-items:center;gap:10px}
+#nav .nav-area .hub-icon{flex:none;width:20px;height:20px}
 .nav-find-results{display:flex;flex-direction:column;gap:2px;margin-top:6px}
 .nav-find-results[hidden]{display:none!important}
 .nav-find-results button small{display:block;font-size:11.5px;font-weight:500;color:#78716c}

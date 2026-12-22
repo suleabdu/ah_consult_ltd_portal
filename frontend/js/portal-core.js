@@ -73,7 +73,26 @@
     function navGroups() {
       var entries = o.nav() || [];
       if (!entries.length || Array.isArray(entries[0])) return [{ key: "legacy", label: "", items: entries }];
-      return entries.map(function (group, index) { return { key: "group-" + index, label: group.label || "", items: Array.isArray(group.items) ? group.items : [] }; }).filter(function (group) { return group.items.length; });
+      return entries.map(function (group, index) { return { key: group.key || "group-" + index, label: group.label || "", icon: group.icon || "", intro: group.intro || "", items: Array.isArray(group.items) ? group.items : [] }; }).filter(function (group) { return group.items.length; });
+    }
+    // V20.3 areas (opt in with o.hubs): each labelled group is one menu entry. A group with two or
+    // more pages this person may open gets a hub page of cards at #area-<key> (js/hub-cards.js);
+    // a group with one page links straight to it. Page addresses do not change.
+    var HUB = o.hubs && window.AHHub ? window.AHHub : null;
+    function open(n) { return n[4] !== false; }
+    function areaId(g) { return "area-" + g.key; }
+    function hubGroups() { return HUB ? navGroups().filter(function (g) { return g.label && g.items.filter(open).length > 1; }) : []; }
+    function hubFor(id) { return hubGroups().find(function (g) { return areaId(g) === id; }); }
+    function groupOf(id) { return navGroups().find(function (g) { return areaId(g) === id || g.items.some(function (n) { return n[0] === id; }); }); }
+    function count(v) { var n = Number(v); return isFinite(n) && n > 0 ? n : 0; }
+    function areaButton(g) {
+      var items = g.items.filter(open); if (!items.length) return "";
+      var target = items.length === 1 ? items[0][0] : areaId(g), on = g.label && (cur === areaId(g) || g.items.some(function (n) { return n[0] === cur; })), total = items.reduce(function (sum, n) { return sum + count(n[3]); }, 0);
+      return '<button type="button" data-v="' + esc(target) + '" data-area="' + esc(g.key) + '" class="nav-area' + (on ? " act" : "") + '"' + (on ? ' aria-current="' + (cur === target ? "page" : "true") + '"' : "") + ">" + HUB.icon(g.icon) + "<span>" + esc(g.label) + "</span>" + (total ? '<span class="b" aria-label="' + total + ' to do">' + total + "</span>" : "") + "</button>";
+    }
+    function hubPage(g) {
+      var words = o.badgeWords || {};
+      return HUB.html({ title: g.label, intro: g.intro, sections: [{ cards: g.items.filter(open).map(function (n) { var b = count(n[3]); return { id: n[0], title: n[1], text: (o.purpose || {})[n[0]] || "", icon: (o.icons || {})[n[0]], badge: b || "", badgeLabel: b + " " + (words[n[0]] || "to do") }; }) }] });
     }
     function navItems() { return navGroups().reduce(function (all, group) { return all.concat(group.items); }, []); }
     function navButton(n) { return '<button data-v="' + n[0] + '" class="' + (n[0] === cur ? "act" : "") + (n[4] === false ? ' nav-denied' : '') + '"' + (n[4] === false ? ' aria-disabled="true"' : '') + '>' + (n[2] || "") + " " + esc(n[1]) + (n[3] ? '<span class="b">' + n[3] + "</span>" : "") + (n[4] === false ? '<span class="nav-lock" aria-hidden="true">🔒</span>' : '') + "</button>"; }
@@ -85,6 +104,11 @@
     function paintNav(keepActiveVisible) {
       var groups = navGroups();
       if (keepActiveVisible) expandActiveGroup(groups);
+      if (HUB) {
+        nav.innerHTML = '<div class="cap">' + esc(o.cap) + '</div><div class="nav-areas">' + groups.map(function (g) { return g.label ? areaButton(g) : g.items.map(function (n) { return areaButton({ key: n[0], label: n[1], icon: (o.icons || {})[n[0]] || "home", items: [n] }); }).join(""); }).join("") + "</div>";
+        nav.querySelectorAll("[data-v]").forEach(function (b) { b.onclick = function () { go(b.dataset.v); nav.classList.remove("open"); }; });
+        return;
+      }
       nav.innerHTML = '<div class="cap">' + esc(o.cap) + "</div>" + groups.map(function (group, i) {
         var groupId = "nav-group-" + i, isCollapsed = group.label && collapsedGroups[group.key] === true;
         var title = group.label ? '<h2 class="nav-group-title"><button class="nav-group-toggle" type="button" id="' + groupId + '" data-group="' + group.key + '" aria-controls="' + groupId + '-items" aria-expanded="' + (!isCollapsed) + '"><span>' + esc(group.label) + '</span><span class="nav-group-chevron" aria-hidden="true">⌄</span></button></h2>' : "";
@@ -96,21 +120,30 @@
     // "You are here" trail above each page except the first one (Home › Group › Page).
     function crumbs() {
       if (cur === o.start) return "";
+      var hub = hubFor(cur), homeItem = navItems().find(function (n) { return n[0] === o.start; }), homeLink = '<li><a href="#' + o.start + '" data-crumb="' + o.start + '">' + esc(homeItem ? homeItem[1] : "Home") + "</a></li>";
+      if (hub) return '<div class="crumbs" role="navigation" aria-label="You are here"><ol>' + homeLink + '<li><span aria-current="page">' + esc(hub.label) + "</span></li></ol></div>";
+      if (HUB) {
+        var g = groupOf(cur), it = navItems().find(function (n) { return n[0] === cur; });
+        if (!it) return "";
+        var mid = g && g.label && g.label !== it[1] ? "<li>" + (hubFor(areaId(g)) ? '<a href="#' + areaId(g) + '" data-crumb="' + areaId(g) + '">' + esc(g.label) + "</a>" : esc(g.label)) + "</li>" : "";
+        return '<div class="crumbs" role="navigation" aria-label="You are here"><ol>' + homeLink + mid + '<li><span aria-current="page">' + esc(it[1]) + "</span></li></ol></div>";
+      }
       var grp = navGroups().find(function (g) { return g.items.some(function (n) { return n[0] === cur; }); }), item = navItems().find(function (n) { return n[0] === cur; }), home = navItems().find(function (n) { return n[0] === o.start; });
       if (!item) return "";
       return '<div class="crumbs" role="navigation" aria-label="You are here"><ol><li><a href="#' + o.start + '" data-crumb="' + o.start + '">' + esc(home ? home[1] : "Home") + "</a></li>" + (grp && grp.label ? "<li>" + esc(grp.label) + "</li>" : "") + '<li><span aria-current="page">' + esc(item[1]) + "</span></li></ol></div>";
     }
     function paint() {
       var html;
-      try { html = o.render(cur); } catch (e) { console.error(e); html = '<h1>This page could not open</h1><p class="sub">Please go back to Home and try again. If it keeps happening, contact support.</p>'; }
-      main.innerHTML = crumbs() + html; o.wire(cur, main);
-      var c = main.querySelector("[data-crumb]"); if (c) c.onclick = function (e) { e.preventDefault(); go(c.dataset.crumb); };
+      var hub = hubFor(cur);
+      try { html = hub ? hubPage(hub) : o.render(cur); } catch (e) { console.error(e); html = '<h1>This page could not open</h1><p class="sub">Please go back to Home and try again. If it keeps happening, contact support.</p>'; }
+      main.innerHTML = crumbs() + html; if (hub) HUB.wire(main, go); else o.wire(cur, main);
+      main.querySelectorAll("[data-crumb]").forEach(function (c) { c.onclick = function (e) { if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); go(c.dataset.crumb); }; });
     }
     // Each page change is added to the browser history, so the Back button returns to the
     // previous page instead of leaving the portal.
-    function go(id, fromHistory) { var entries = navItems(), selected = entries.find(function (n) { return n[0] === id; }); if (selected && selected[4] === false) { toast('You do not have permission to access this area. Contact your administrator.', true); return; } var first = entries.find(function (n) { return n[4] !== false; }); var before = cur; cur = selected ? id : (first ? first[0] : o.start); paintNav(true); paint(); window.scrollTo(0, 0); if (!fromHistory && window.history && history.pushState && (before !== cur || location.hash !== "#" + cur)) { try { history.pushState({ pc: cur }, "", "#" + cur); } catch (e) { /* history unavailable */ } } }
+    function go(id, fromHistory) { var entries = navItems(), selected = entries.find(function (n) { return n[0] === id; }); if (selected && selected[4] === false) { toast('You do not have permission to access this area. Contact your administrator.', true); return; } var first = entries.find(function (n) { return n[4] !== false; }); var before = cur; cur = selected || hubFor(id) ? id : (first ? first[0] : o.start); paintNav(true); paint(); window.scrollTo(0, 0); if (!fromHistory && window.history && history.pushState && (before !== cur || location.hash !== "#" + cur)) { try { history.pushState({ pc: cur }, "", "#" + cur); } catch (e) { /* history unavailable */ } } }
     window.addEventListener("popstate", function () { var h = location.hash.replace("#", ""); go(h || o.start, true); });
-    (function () { var h = location.hash.replace("#", ""), ok = h && navItems().some(function (n) { return n[0] === h && n[4] !== false; }); if (ok) cur = h; try { history.replaceState({ pc: cur }, "", "#" + cur); } catch (e) { /* ignore */ } })();
+    (function () { var h = location.hash.replace("#", ""), ok = h && (navItems().some(function (n) { return n[0] === h && n[4] !== false; }) || !!hubFor(h)); if (ok) cur = h; try { history.replaceState({ pc: cur }, "", "#" + cur); } catch (e) { /* ignore */ } })();
     document.getElementById("burger").onclick = function () { nav.classList.toggle("open"); };
     document.getElementById("so").onclick = function () { o.signOut(); };
     window.PCgo = go; paintNav(true); paint();

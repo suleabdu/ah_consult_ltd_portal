@@ -1,3 +1,20 @@
+## V20.3.1 — Student Portal: 4 areas with card pages (22 December 2026)
+
+- **Shorter Student Portal menu.** Admitted students see 4 entries instead of 16: Home, Learning, Results (the former Progress group) and My account.
+  - Learning, Results and My account each open a page of cards, one per page. Each card shows an icon, the page name and a one-line description.
+  - The Assignments card and the Learning entry show how many assignments are still to do.
+- **Applicants who are not admitted yet** keep their short menu: Home, Applications and My account.
+- **Nothing lost:**
+  - Every page keeps its own address (`#courses`, `#defer`, …), and each area page has one too (`#area-learning`).
+  - The page trail links back to the area (Home › Learning › Lectures).
+  - A page named like its area is not repeated (Home › Results).
+- **Shared shell:** the card mode lives in `portal-core.js` as an opt-in setting, so the Tutor Portal can switch with a small change. The Tutor Portal and HR workspace menus are unchanged for now.
+- **Fixed: a large empty gap above short pages** in the Student and Tutor portals on wide screens. A shared style centred the page area vertically inside the portal layout; there it now centres only horizontally (`components.css`, `.v18 .shell>main`). Sign-in and other pages are unchanged.
+- **Tests:**
+  - New `tests/unit/v20_3_portal_hubs.test.mjs` runs the real shell for an admitted student, an applicant, a one-page area and the unchanged grouped menu.
+  - The browser run confirms all 16 student pages are reachable through the cards (2,032 checks, all passing).
+- **Page cache refreshed** (`sw.js` version `ah-pages-v16`).
+
 ## V20.3 — Admin dashboard: 7 areas with card hubs (22 December 2026)
 
 - **Shorter admin sidebar.** The menu now lists 7 areas instead of about 29 pages: Home, Admissions, Students, Teaching, Finance, Reports and Settings. The Website group moved into Settings, and Application archives moved to Students.
