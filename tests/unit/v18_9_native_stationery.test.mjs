@@ -5,7 +5,7 @@ const read=path=>readFileSync(path,'utf8');
 const migration=read('supabase/migrations/046_ah_consult_native_stationery.sql');
 const branding=read('supabase/functions/document-branding/index.ts');
 const renderer=read('supabase/functions/student-document/index.ts');
-const admin=read('frontend/js/pages/admin-dashboard.js');
+const admin=read('frontend/js/admin/document-designer.js');
 const officialDocuments=read('frontend/js/official-documents.js');
 const guide=read('docs/NATIVE_DOCUMENT_STUDIO.md');
 

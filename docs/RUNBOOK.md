@@ -43,3 +43,9 @@ npm run configure:frontend
 ```
 
 Do not commit the generated file. Restore the inert configuration before making a review commit, and never use production records in local or browser tests.
+
+## Checks before pushing, and package updates
+
+- Run `npm run check` before every push. After changing a migration or a file in `tests/sql/`, also run `npm run test:sql` (needs Docker, about one minute). It runs the same database checks as GitHub in a throw-away container and touches no Supabase project.
+- If a migration uses a Supabase table or column that is missing from `tests/sql/supabase_stub.sql`, add it there in the same commit.
+- Dependabot opens one grouped pull request a month for small tool updates, and separate ones for security fixes. It leaves major versions, and the packages compiled into `frontend/vendor` (`@supabase/supabase-js`, `read-excel-file`, `fflate`, `esbuild`), to be upgraded by hand: install the new version, run `npm run build`, test, and commit `frontend/vendor` with the package files.

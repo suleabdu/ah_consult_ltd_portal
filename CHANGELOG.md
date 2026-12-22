@@ -1,3 +1,17 @@
+## V20.3.9 — GitHub checks repaired; Document designer in its own file (22 December 2026)
+
+- **GitHub failure emails: causes fixed.**
+  - Automatic dependency updates could never pass, because the release checksum list included `package.json` and `package-lock.json`, which every update changes. npm verifies packages through the lock file, so the two files are no longer listed.
+  - Dependabot now sends one grouped update a month. Major versions and packages compiled into `frontend/vendor` are upgraded by hand; security updates are still raised.
+  - The 20 December failures came from a migration that used a column missing from the test database (fixed in V20.1). `npm run test:sql` now runs GitHub's database checks locally in Docker, so this is found before pushing.
+- **Fixed: the undefined-name check was checking nothing.** Since script addresses began with `/js/`, it found 0 pages and still passed. It now reads all 25 pages with scripts, and fails if it cannot find them.
+- **Fourteen database test files were never run by GitHub.** They cover recruitment, roles, website access, communication channels and document identities. All pass and are now part of the suite.
+- **GitHub actions updated** to `checkout@v5` and `setup-node@v5`, ahead of the Node.js 20 shutdown.
+- **Document designer moved** to `frontend/js/admin/document-designer.js`, the nineteenth area taken out of `admin-dashboard.js`. It is still for administrators only.
+  - **Fixed:** switching saved styles quickly could show the previous style's logo, and leaving the page while styles were loading caused a hidden error.
+- **Tests:** `v20_2_admin_split_designer` and `ci_checks_really_run` are new; four older designer tests now read or run the real page file.
+- **Page cache refreshed** (`sw.js` version `ah-pages-v24`).
+
 ## V20.3.8 — Admin dashboard split: Role permissions, Website settings, Homepage gallery (22 December 2026)
 
 - **Three pages moved to their own files:** `frontend/js/admin/roles.js`, `website.js` and `gallery.js`, the sixteenth to eighteenth areas taken out of `admin-dashboard.js`. The photo upload that Website settings and the gallery share is in `site-assets.js`.

@@ -29,7 +29,7 @@ for (const file of readdirSync(FRONT).filter((f) => f.endsWith(".html")).sort())
   for (const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
     const attrs = m[1], src = /src="([^"]+)"/.exec(attrs);
     if (/json/i.test(attrs)) continue;
-    if (src) { if (/^(js|vendor)\//.test(src[1]) && !src[1].startsWith("vendor/")) parts.push(readFileSync(join(FRONT, src[1].split("?")[0]), "utf8")); }
+    if (src) { const path = src[1].split("?")[0].replace(/^\//, ""); if (path.startsWith("js/")) parts.push(readFileSync(join(FRONT, path), "utf8")); }
     else if (m[2].trim()) parts.push(m[2]);
   }
   if (!parts.length) continue;
@@ -46,5 +46,7 @@ for (const file of readdirSync(FRONT).filter((f) => f.endsWith(".html")).sort())
       if (!KEYWORDS.has(c[1]) && !declared.has(c[1]) && !(c[1] in globals.browser)) missing.add(c[1]);
   for (const name of missing) { findings++; console.log(`  ${file}: inline handler calls undefined function ${name}()`); }
 }
+// Finding no pages means the script addresses are no longer recognised: fail instead of passing without checking anything.
+if (pages < 10) { console.log(`Only ${pages} pages with scripts were found; the lint is not reading the pages.`); process.exit(1); }
 console.log(findings ? `\n${findings} problem(s) in ${pages} pages` : `OK: ${pages} pages, no undefined names`);
 process.exit(findings ? 1 : 0);

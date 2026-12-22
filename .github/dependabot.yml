@@ -2,8 +2,26 @@ version: 2
 updates:
   - package-ecosystem: npm
     directory: /
-    schedule: { interval: weekly }
-    open-pull-requests-limit: 5
+    schedule: { interval: monthly }
+    open-pull-requests-limit: 3
+    # One pull request for all small updates to the test and build tools.
+    groups:
+      tooling:
+        update-types: [minor, patch]
+    # These limits cover routine version updates only; security updates still open pull requests.
+    ignore:
+      # Major versions change how a package is used, so they are upgraded by hand.
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+      # Bundled into frontend/vendor, which must be rebuilt (npm run build) in the same commit.
+      - dependency-name: "@supabase/supabase-js"
+        update-types: ["version-update:semver-minor", "version-update:semver-patch"]
+      - dependency-name: "read-excel-file"
+        update-types: ["version-update:semver-minor", "version-update:semver-patch"]
+      - dependency-name: "fflate"
+        update-types: ["version-update:semver-minor", "version-update:semver-patch"]
+      - dependency-name: "esbuild"
+        update-types: ["version-update:semver-minor", "version-update:semver-patch"]
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: monthly }

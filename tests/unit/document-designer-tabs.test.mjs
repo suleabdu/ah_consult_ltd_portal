@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const read=p=>readFileSync(new URL('../../'+p,import.meta.url),'utf8');
-const src=read('frontend/js/pages/admin-dashboard.js');
+const src=read('frontend/js/admin/document-designer.js');
 const sql=read('supabase/migrations/035_document_designer_tabs_safe_deletion.sql');
 const pdf=read('supabase/functions/student-document/index.ts');
 const styles=read('frontend/css/admin-dashboard.css');
 const types=[['admission_letter','Admission letter'],['deferment_letter','Deferment letter'],['payment_receipt','Payment receipt'],['academic_transcript','Transcript'],['result_statement','Result statement'],['certificate','Certificate']];
 const esc=s=>String(s??'').replace(/[&<>\"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const viewSource=src.slice(src.indexOf(' V.docTemplates=()=>'),src.indexOf(' V.intelligence=()=>'));
-assert.ok(viewSource.includes('V.docTemplates='),'designer view located');
-const html=new Function('DOC_TEMPLATE_TYPES','designerSelectedKind','esc',`const V={};${viewSource};return V.docTemplates()`)(types,'admission_letter',esc);
+// The page itself runs here (js/admin/document-designer.js), first for its markup and then against stand-in elements.
+const makePage=(document,confirm,ctx)=>{const window={};new Function('window','document','confirm',src)(window,document,confirm);return window.AHAdminDesigner.make(ctx);};
+const html=makePage({},()=>true,{esc}).view();
 for(const [key,label] of types){assert.ok(html.includes(`data-template-tab="${key}"`),`missing ${label} tab`);assert.ok(html.includes(label),`${label} caption`);}
 assert.equal((html.match(/role="tab"/g)||[]).length,6);
 assert.ok(html.includes('id="deleteDocDraft"'));
@@ -28,7 +28,7 @@ class E {
 const ids=['docKind','docTemplateEditor','docTemplateHeading','docTemplateCurrentLabel','templateStatus','deleteDocDraft','docVersionHistory','docBody','docSign','docTitle','docFooter','insertDocField','docField','retryOfficialReceipts','receiptWorkerFeedback','saveDocTemplate','publishDocTemplate','previewDocTemplate'];
 const els=new Map(ids.map(id=>[id,new E(id)]));els.get('docKind').value='admission_letter';els.get('docField').value='student_name';
 const tabs=types.map(([key])=>{const tab=new E('doc-tab-'+key);tab.dataset.templateTab=key;tab.setAttribute('aria-selected',String(key==='admission_letter'));return tab;});
-const document={querySelector:selector=>els.get(selector.slice(1))??null,querySelectorAll:selector=>selector==='[data-template-tab]'?tabs:[],createElement:name=>new E(name),contains:element=>element instanceof E};
+const document={querySelector:selector=>{const id=selector.slice(1);if(!els.has(id)&&/native|Native|docDesign/.test(id))els.set(id,new E(id));return els.get(id)??null;},querySelectorAll:selector=>selector==='[data-template-tab]'?tabs:[],createElement:name=>new E(name),contains:element=>element instanceof E};
 const $=document.querySelector;
 const state=Object.fromEntries(types.map(([key],i)=>[key,{published:2,hasDraft:i===0,draftBody:`${key} DRAFT`,currentBody:`${key} PUBLISHED`,versions:[2,1]}]));
 const calls=[];
@@ -48,10 +48,9 @@ const sb={rpc:async (name,args)=>{
  return {error:{message:'Unexpected RPC'}};
 }};
 const notices=[];let confirmations=true;
-const wireSource=src.slice(src.indexOf("  if(view==='docTemplates'&&isAdmin){"),src.indexOf("    const brandingUrl=fnUrl('document-branding')"));
-assert.ok(wireSource.includes("admin_retire_document_template_revision"));
-const wire=new Function('document','$','sb','toast','confirm','askNote','DOC_TEMPLATE_TYPES','designerSelectedKind','view','isAdmin','fnUrl','api','C','modal',wireSource+'\n}');
-wire(document,$,sb,(msg,err)=>notices.push([msg,err]),()=>confirmations,async()=> 'Remove old unused revision from designer',types,'admission_letter','docTemplates',true,()=>'',()=>({}),{},()=>new E('modal'));
+assert.ok(src.includes('admin_retire_document_template_revision'));
+sb.auth={getSession:async()=>({data:{session:null}})};
+makePage(document,()=>confirmations,{sb,C:{},esc,toast:(msg,err)=>notices.push([msg,err]),modal:()=>new E('modal'),askNote:async()=>'Remove old unused revision from designer',api:async()=>({}),fnUrl:()=>''}).wire(document);
 const tick=async()=>{for(let i=0;i<5;i++)await new Promise(res=>setImmediate(res));};
 await tick();
 assert.equal($('#docBody').value,'admission_letter DRAFT');

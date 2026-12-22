@@ -7,7 +7,8 @@ set -euo pipefail
 case "$DATABASE_URL" in *supabase.co*|*pooler.supabase*) echo "Refusing to run against a hosted Supabase database."; exit 1;; esac
 cd "$(dirname "$0")/.."
 psql() { command psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q "$@"; }
-psql -c "drop schema if exists public cascade; drop schema if exists auth cascade; drop schema if exists storage cascade; drop schema if exists extensions cascade; drop schema if exists cron cascade; drop schema if exists net cascade; create schema public;" 2>/dev/null || true
+wipe() { psql -c "drop schema if exists public cascade; drop schema if exists auth cascade; drop schema if exists storage cascade; drop schema if exists extensions cascade; drop schema if exists cron cascade; drop schema if exists net cascade; create schema public;" 2>/dev/null || true; }
+wipe
 psql -f tests/sql/supabase_stub.sql 2>&1 | grep -v "wal_level\|HINT" || true
 for f in $(ls supabase/migrations/*.sql | sort); do echo "migrate  $(basename "$f")"; psql -f "$f"; done
 for f in tests/sql/phase2_smoke.sql tests/sql/phase11_release_smoke.sql tests/sql/phase12_preflight.sql; do echo "smoke    $(basename "$f")"; psql -o /dev/null -f "$f"; done
@@ -20,4 +21,9 @@ echo "exams    exam_portal_regression.sql"; psql -At -f tests/sql/exam_portal_re
 echo "v19.2    v19_2_course_exams_calendar_regression.sql"; psql -At -f tests/sql/v19_2_course_exams_calendar_regression.sql | grep -E "^(PASS|FAIL)"
 echo "v20.1    v20_1_attendance_materials_regression.sql"; psql -At -f tests/sql/v20_1_attendance_materials_regression.sql | grep -E "^(PASS|FAIL)"
 echo "v20.2    v20_2_lecturer_courses_regression.sql"; psql -At -f tests/sql/v20_2_lecturer_courses_regression.sql | grep -E "^(PASS|FAIL)"
+echo "native   native_identity_profiles_posture.sql"; psql -f tests/sql/native_identity_profiles_posture.sql
+# Each of these builds its own small set of tables and applies only the migrations it is about, so it needs an empty database (with the default access a new one has).
+for t in communication_channel_controls recruitment_action_restrictions recruitment_ai_evidence recruitment_ai_runtime_settings recruitment_deletion recruitment_feedback recruitment_feedback_tracking recruitment_guest recruitment_review recruitment_whatsapp_link role_dashboard_tabs role_duties website_settings_delegation; do
+  f="tests/sql/${t}_regression.sql"; echo "alone    $(basename "$f")"; wipe; psql -c "grant usage on schema public to public"; psql -o /dev/null -f "$f"
+done
 echo "ALL SQL TESTS PASSED"

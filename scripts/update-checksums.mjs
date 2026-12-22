@@ -15,9 +15,11 @@ import { fileURLToPath } from "node:url";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const MANIFEST = "docs/evidence/FILE_SHA256SUMS.txt";
 const SKIP = new Set([".tmp", "coverage", "dist", "build"]);
+// Not listed: npm already verifies these through the lock file, and automatic dependency updates change them. Must match validate.py.
+const UNLISTED = new Set(["package.json", "package-lock.json"]);
 const files = execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard"], { cwd: ROOT })
   .toString("utf8").split("\0").filter(Boolean)
-  .filter((f) => f !== MANIFEST && !f.split("/").some((part) => SKIP.has(part)))
+  .filter((f) => f !== MANIFEST && !UNLISTED.has(f) && !f.split("/").some((part) => SKIP.has(part)))
   .filter((f) => { try { return statSync(join(ROOT, f)).isFile(); } catch { return false; } })
   .sort();
 // Line-ending neutral: text files are hashed with CRLF turned into LF (as git stores them),

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const read=p=>readFileSync(p,'utf8');
-const frontend=read('frontend/js/pages/admin-dashboard.js');
+const frontend=read('frontend/js/admin/document-designer.js');
 const branding=read('supabase/functions/document-branding/index.ts');
 const renderer=read('supabase/functions/student-document/index.ts');
 const profiles=read('supabase/migrations/041_document_identity_profiles.sql');

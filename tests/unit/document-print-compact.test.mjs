@@ -6,7 +6,7 @@ const read=p=>fs.readFileSync(p,'utf8');
 const frontend=read('frontend/js/pages/apply.js');
 const docsJs=read('frontend/js/official-documents.js');
 const renderer=read('supabase/functions/student-document/index.ts');
-const designer=read('frontend/js/pages/admin-dashboard.js');
+const designer=read('frontend/js/admin/document-designer.js');
 const branding=read('supabase/functions/document-branding/index.ts');
 const schema=read('supabase/migrations/040_native_document_studio_governed_issuance.sql');
 assert.ok(!frontend.includes('id="receiptList"'));
