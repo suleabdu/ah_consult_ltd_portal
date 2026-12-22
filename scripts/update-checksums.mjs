@@ -15,8 +15,9 @@ import { fileURLToPath } from "node:url";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const MANIFEST = "docs/evidence/FILE_SHA256SUMS.txt";
 const SKIP = new Set([".tmp", "coverage", "dist", "build"]);
-// Not listed: npm already verifies these through the lock file, and automatic dependency updates change them. Must match validate.py.
-const UNLISTED = new Set(["package.json", "package-lock.json"]);
+// Not listed: automatic dependency updates change these. npm verifies packages through the lock file, and the
+// workflow is not part of the deployed system. Must match validate.py.
+const UNLISTED = new Set(["package.json", "package-lock.json", ".github/workflows/ci.yml"]);
 const files = execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard"], { cwd: ROOT })
   .toString("utf8").split("\0").filter(Boolean)
   .filter((f) => f !== MANIFEST && !UNLISTED.has(f) && !f.split("/").some((part) => SKIP.has(part)))

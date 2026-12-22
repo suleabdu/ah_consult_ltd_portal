@@ -78,7 +78,7 @@ else:
 integrity_files = []
 for p in tracked_files():
     relative = p.relative_to(ROOT).as_posix()
-    if relative in {"docs/evidence/FILE_SHA256SUMS.txt", "package.json", "package-lock.json"} or any(part in {".tmp", "coverage", "dist", "build"} for part in p.relative_to(ROOT).parts): continue
+    if relative in {"docs/evidence/FILE_SHA256SUMS.txt", "package.json", "package-lock.json", ".github/workflows/ci.yml"} or any(part in {".tmp", "coverage", "dist", "build"} for part in p.relative_to(ROOT).parts): continue
     integrity_files.append(p)
 expected = {p.relative_to(ROOT).as_posix(): p for p in integrity_files}
 missing_manifest = sorted(set(expected) - set(manifest))

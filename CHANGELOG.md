@@ -1,3 +1,9 @@
+## V20.3.10 — GitHub action updates can pass (22 December 2026)
+
+- **Updates to GitHub's own actions failed for the same reason** as the package updates: they change `.github/workflows/ci.yml`, which was on the release checksum list. It is no longer listed.
+- **Actions updated** to `checkout@v7`, `setup-node@v7` and `gitleaks-action@v3`. Future action updates arrive as one grouped pull request a month.
+- **Steadier test:** the Document designer test waits for its requests to finish instead of a fixed time, so a busy computer cannot make it fail.
+
 ## V20.3.9 — GitHub checks repaired; Document designer in its own file (22 December 2026)
 
 - **GitHub failure emails: causes fixed.**

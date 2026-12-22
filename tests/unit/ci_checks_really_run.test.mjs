@@ -7,8 +7,8 @@ const read = f => readFileSync(new URL('../../' + f, import.meta.url), 'utf8').r
 const lint = read('scripts/lint-pages.mjs');
 assert.match(lint, /replace\(\/\^\\\/\/, ""\)/, 'script addresses starting with / are read'); assert.match(lint, /pages < 10[^\n]*process\.exit\(1\)/, 'finding no pages is a failure');
 
-for (const f of ['scripts/update-checksums.mjs', 'scripts/validate.py']) for (const p of ['package.json', 'package-lock.json']) assert.ok(read(f).includes(`"${p}"`), `${f} leaves ${p} to npm`);
-assert.doesNotMatch(read('docs/evidence/FILE_SHA256SUMS.txt'), /  package(-lock)?\.json$/m);
+for (const f of ['scripts/update-checksums.mjs', 'scripts/validate.py']) for (const p of ['package.json', 'package-lock.json', '.github/workflows/ci.yml']) assert.ok(read(f).includes(`"${p}"`), `${f} leaves out ${p}, which dependency updates change`);
+assert.doesNotMatch(read('docs/evidence/FILE_SHA256SUMS.txt'), /  (package(-lock)?\.json|\.github\/workflows\/ci\.yml)$/m);
 
 // Packages compiled into frontend/vendor need a rebuild in the same commit, so they are not updated automatically.
 const bot = read('.github/dependabot.yml'), dir = 'scripts/vendor/';

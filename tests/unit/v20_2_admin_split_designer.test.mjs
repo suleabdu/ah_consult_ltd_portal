@@ -6,7 +6,10 @@ import { JSDOM } from 'jsdom';
 
 const read = f => fs.readFileSync(new URL('../../' + f, import.meta.url), 'utf8');
 const html = read('frontend/admin-dashboard.html'), dash = read('frontend/js/pages/admin-dashboard.js'), src = read('frontend/js/admin/document-designer.js');
-const J = v => JSON.parse(JSON.stringify(v)), tick = (ms = 15) => new Promise(r => setTimeout(r, ms));
+const J = v => JSON.parse(JSON.stringify(v)), wait = ms => new Promise(r => setTimeout(r, ms));
+// Waits until the page has no request left running, however busy the computer is, instead of for a fixed time.
+let running = 0; const during = async work => { running++; try { return await work(); } finally { running--; } };
+const tick = async () => { for (let quiet = 0; quiet < 3;) { await wait(1); quiet = running ? 0 : quiet + 1; } };
 const at = html.indexOf('<script src="/js/admin/document-designer.js?v='); assert.ok(at > -1 && at < html.indexOf('/js/pages/admin-dashboard.js'), 'loads before the dashboard');
 assert.ok(dash.includes('V.docTemplates=()=>designerPage?designerPage.view():'), 'has a fallback');
 assert.ok(dash.includes("if(view==='docTemplates'&&isAdmin&&designerPage)designerPage.wire(M);"), 'controls are for administrators only');
@@ -19,17 +22,17 @@ async function setup({ ok = true, session = { access_token: 'tok' }, fail = {}, 
   const w = new JSDOM('<!doctype html><main id="main"></main>', { runScripts: 'outside-only', url: 'https://portal.example/' }).window, M = w.document.getElementById('main');
   const log = { fetch: [], toasts: [], modals: [], refresh: 0, api: [], errors: [] }, profiles = styles(); w.confirm = () => ok;
   w.AHDocumentDesigns = { mount() {}, refresh() { log.refresh++; } }; let n = 0; w.URL.createObjectURL = b => 'blob:' + (b.tag || 'file') + '-' + (++n); w.URL.revokeObjectURL = () => {};
-  w.fetch = async (url, o) => {
+  w.fetch = (url, o) => during(async () => {
     const body = typeof o.body === 'string' ? JSON.parse(o.body) : o.body; log.fetch.push([o.method, url, o.headers.Authorization, body]);
-    const id = new URL(url).searchParams.get('profile_id'); if (id) await tick(logoWait[id] || 0); else if (url.endsWith('settings=1')) await tick(settingsWait);
+    const id = new URL(url).searchParams.get('profile_id'); if (id) await wait(logoWait[id] || 0); else if (url.endsWith('settings=1')) await wait(settingsWait);
     const why = fail[body?.action || (body?.preview && 'preview')]; if (why) return { ok: false, status: 400, json: async () => ({ error: why }) };
     return { ok: true, json: async () => (url.endsWith('settings=1') ? { profiles } : { profile_id: 'x' }), blob: async () => ({ tag: id || 'pdf' }) };
-  };
+  });
   const sb = { auth: { getSession: async () => ({ data: { session } }) }, rpc: async name => ({ data: name === 'admin_read_document_draft' ? { published_version: 2, body_text: 'Dear student' } : [] }) };
   w.eval(src);
   const page = w.AHAdminDesigner.make({ sb, C: { SUPABASE_ANON_KEY: 'anon' }, esc: s => String(s ?? '').replace(/</g, '&lt;'), toast: (m, bad) => log.toasts.push([m, !!bad]), askNote: async () => null, fnUrl: f => 'https://fn.example/' + f,
     modal: h => { const m = w.document.createElement('div'); m.innerHTML = '<div class="mbox">' + h + '</div>'; log.modals.push(m); return m; }, api: async (f, a) => { log.api.push([f, J(a)]); return { issued: 2, failed: 1 }; } });
-  const draw = () => { M.innerHTML = page.view(); page.wire(M); }; draw(); await tick(settingsWait ? 0 : 15);
+  const draw = () => { M.innerHTML = page.view(); page.wire(M); }; draw(); if (!settingsWait) await tick();
   return { w, M, log, draw, q: s => M.querySelector(s), posts: () => log.fetch.filter(f => f[0] === 'POST').map(f => f[3]), click: async s => { M.querySelector(s).click(); await tick(); }, pick: v => { const p = M.querySelector('#nativeProfilePicker'); p.value = v; p.onchange(); } };
 }
 
@@ -53,16 +56,16 @@ t = await setup({ fail: { save: 'Name is required' } }); t.pick('x'); await tick
 // Logo checks happen before anything is sent.
 const file = (type, size) => Object.defineProperty(t.q('#nativeLogoUpload'), 'files', { configurable: true, value: [Object.defineProperty(new t.w.File(['x'], 'l', { type }), 'size', { value: size })] });
 t = await setup(); t.pick('x'); await tick(); await t.click('#uploadNativeLogo'); file('image/gif', 5); await t.click('#uploadNativeLogo'); file('image/png', 2e6); await t.click('#uploadNativeLogo'); assert.deepEqual(t.posts(), []); assert.equal(t.log.toasts.length, 3);
-file('image/png', 500); await t.click('#uploadNativeLogo'); await tick(40); assert.equal(t.posts()[0].get('profile_id'), 'x'); assert.match(t.log.toasts[3][0], /Draft logo saved/);
+file('image/png', 500); await t.click('#uploadNativeLogo'); assert.equal(t.posts()[0].get('profile_id'), 'x'); assert.match(t.log.toasts[3][0], /Draft logo saved/);
 
 // A slow logo from the previous style never appears under the next one.
-t = await setup({ logoWait: { x: 60 } }); t.pick('x'); await tick(); t.pick('y'); await tick(90);
+t = await setup({ logoWait: { x: 60 } }); t.pick('x'); while (!t.log.fetch.some(f => f[1].includes('profile_id=x'))) await wait(1); t.pick('y'); await tick();
 assert.equal(t.q('#nativeLogoPreview img'), null); assert.match(t.q('#nativeLogoPreview').textContent, /AH monogram/);
 t.pick('d'); await tick(); assert.match(t.q('#nativeLogoPreview img').src, /^blob:d-/);
 
 // Leaving the page while styles load is quiet; a signed-out session is explained.
 const seen = []; const onReject = e => seen.push(e.message); process.on('unhandledRejection', onReject);
-t = await setup({ settingsWait: 30 }); t.M.innerHTML = ''; await tick(70); assert.deepEqual(seen, []); assert.deepEqual(t.log.toasts, []); process.off('unhandledRejection', onReject);
+t = await setup({ settingsWait: 30 }); t.M.innerHTML = ''; await tick(); assert.deepEqual(seen, []); assert.deepEqual(t.log.toasts, []); process.off('unhandledRejection', onReject);
 t = await setup({ session: null }); assert.match(t.q('#nativeIdentityFeedback').textContent, /session has expired/); assert.deepEqual(t.log.fetch, []);
 
 // Preview uses the unsaved wording and issues nothing; the receipt queue reports its result.
