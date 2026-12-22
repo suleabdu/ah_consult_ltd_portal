@@ -91,6 +91,9 @@
     S.dlg = d; S.body = d.querySelector("#awBody"); S.foot = d.querySelector("#awFoot");
     d.querySelector("[data-aw-close]").onclick = close;
     d.addEventListener("cancel", function (e) { e.preventDefault(); close(); });
+    // Messages next to the fields (js/form-errors.js); only the details step has a form to check.
+    S.errs = window.AHFormErrors.bind({ root: S.body, errors: function () { return S.step === 1 && S.body.querySelector("#aw_surname") ? detailErrors(readForm()) : {}; },
+      input: function (k) { return S.body.querySelector("#aw_" + k); }, message: function (k) { return S.body.querySelector("#awe_" + k); } });
   }
   function close() { keepForm(); if (S.dlg && S.dlg.open) S.dlg.close(); document.documentElement.classList.remove("aw-lock"); }
   function steps(n, title) {
@@ -174,7 +177,7 @@
       field("gender", "Gender", '<select id="aw_gender"><option value="">Select gender</option>' + ["Male", "Female"].map(function (g) { return "<option" + (f.gender === g ? " selected" : "") + ">" + g + "</option>"; }).join("") + "</select>") +
       field("state", "State of residence", '<select id="aw_state"><option value="">Select state</option>' + STATES.map(function (x) { return "<option" + (f.state === x ? " selected" : "") + ">" + x + "</option>"; }).join("") + "</select>") +
       field("address", "Home address", '<textarea id="aw_address" rows="2" autocomplete="street-address" maxlength="300">' + esc(f.address || "") + "</textarea>", true, true) +
-      '<div class="aw-field wide"><label class="aw-check" for="aw_whatsappConsent"><input id="aw_whatsappConsent" type="checkbox"' + (f.whatsappConsent || f.whatsapp_consent ? " checked" : "") + '><span><b>Use this WhatsApp number for my application updates.</b> AH Consult may send payment notices, admission updates and practical guidance to this number.</span></label><p class="aw-err" id="awe_whatsappConsent"></p></div>' +
+      '<div class="aw-field wide"><label class="aw-check" for="aw_whatsappConsent"><input id="aw_whatsappConsent" type="checkbox"' + ((typeof f.whatsappConsent === "boolean" ? f.whatsappConsent : f.whatsapp_consent) ? " checked" : "") + '><span><b>Use this WhatsApp number for my application updates.</b> AH Consult may send payment notices, admission updates and practical guidance to this number.</span></label><p class="aw-err" id="awe_whatsappConsent"></p></div>' +
       "</div></section>" +
       '<section class="aw-card"><h3>Passport photograph</h3><div class="aw-photo"><div class="aw-photo-box" id="awPhotoBox">' + (S.photoUrl ? '<img src="' + S.photoUrl + '" alt="Your passport photograph">' : (S.app && S.app.passport_path ? '<span>Saved</span>' : '<span>Photo</span>')) + '</div><div>' +
       '<label class="aw-upload" for="aw_photo">' + (S.photo || (S.app && S.app.passport_path) ? "Change photo" : "Upload photo") + '</label><input id="aw_photo" type="file" accept="image/jpeg,image/png" class="aw-file">' +
@@ -185,31 +188,39 @@
           field("pw2", "Confirm password", '<div class="aw-pw"><input id="aw_pw2" type="password" autocomplete="new-password" maxlength="72"><button type="button" class="aw-eye" data-aw-eye="aw_pw2">Show</button></div>') +
           '</div><p class="aw-help">Already have an account? Enter your existing password here and we will sign you in.</p></section>');
     footer([["Cancel", close, "g"], ["Next: review summary →", toSummary, "", "awNext"]]);
-    wireDetails();
+    S.errs.reset(); wireCourse(); wireDetails();
+  }
+  // Choosing another course redraws only the programme card: the rest of the form, the password and the place on the page stay as they are.
+  function redrawCourse(focusId) {
+    var old = S.body.querySelector(".aw-course"), box = document.createElement("div"); box.innerHTML = courseCardHtml(); old.replaceWith(box.firstElementChild);
+    wireCourse(); var el = S.body.querySelector("#" + focusId); if (el) el.focus({ preventScroll: true });
+  }
+  function wireCourse() {
+    var b = S.body.querySelector(".aw-course");
+    var cat = b.querySelector("#aw_cat"), cs = b.querySelector("#aw_course"), it = b.querySelector("#aw_intake");
+    if (it) it.onchange = function () { S.intake = it.value; };
+    if (cat) cat.onchange = function () { keepForm(); S.cat = cat.value; var first = S.courses.filter(function (c) { return c.category === S.cat; })[0]; S.picked = first ? [first.code] : []; redrawCourse("aw_cat"); };
+    if (cs) cs.onchange = function () { keepForm(); S.picked = [cs.value]; redrawCourse("aw_course"); };
+    b.querySelectorAll("[data-aw-pkgcat]").forEach(function (sel) { sel.onchange = function () { var catName = sel.dataset.awPkgcat; S.picked = picked().filter(function (c) { return c.category !== catName; }).map(function (c) { return c.code; }).concat([sel.value]); }; });
   }
   function wireDetails() {
     var b = S.body;
-    var cat = b.querySelector("#aw_cat"), cs = b.querySelector("#aw_course"), it = b.querySelector("#aw_intake");
-    if (it) it.onchange = function () { S.intake = it.value; };
-    if (cat) cat.onchange = function () { keepForm(); S.cat = cat.value; var first = S.courses.filter(function (c) { return c.category === S.cat; })[0]; S.picked = first ? [first.code] : []; detailsStep(); };
-    if (cs) cs.onchange = function () { keepForm(); S.picked = [cs.value]; detailsStep(); };
-    b.querySelectorAll("[data-aw-pkgcat]").forEach(function (sel) { sel.onchange = function () { var catName = sel.dataset.awPkgcat; S.picked = picked().filter(function (c) { return c.category !== catName; }).map(function (c) { return c.code; }).concat([sel.value]); }; });
     b.querySelectorAll("input,select,textarea").forEach(function (el) { el.addEventListener("change", keepForm); });
     b.querySelectorAll("[data-aw-eye]").forEach(function (x) { x.onclick = function () { var i = b.querySelector("#" + x.dataset.awEye); i.type = i.type === "password" ? "text" : "password"; x.textContent = i.type === "password" ? "Show" : "Hide"; }; });
     var pw = b.querySelector("#aw_pw");
     if (pw) pw.oninput = function () { var v = pw.value, sc = (v.length >= 8) + (v.length >= 12) + (/[A-Za-z]/.test(v) && /\d/.test(v)) + (/[^A-Za-z0-9]/.test(v)); b.querySelector("#awMeter").style.width = (sc * 25) + "%"; b.querySelector("#awMeter").dataset.s = sc; b.querySelector("#awMeterText").textContent = ["At least 8 characters, with letters and numbers.", "Weak", "Fair", "Good", "Strong"][sc]; };
     var file = b.querySelector("#aw_photo");
     file.onchange = async function () {
-      var fl = file.files && file.files[0], info = b.querySelector("#awPhotoInfo"), err = b.querySelector("#awe_photo"); if (!fl) return;
-      err.textContent = ""; info.innerHTML = '<span class="aw-spin" aria-hidden="true"></span>Preparing your photo…';
+      var fl = file.files && file.files[0], info = b.querySelector("#awPhotoInfo"); if (!fl) return;
+      S.errs.set("photo", ""); info.innerHTML = '<span class="aw-spin" aria-hidden="true"></span>Preparing your photo…';
       try {
         var blob = await window.AHPassport.compress(fl);
         if (S.photoUrl) URL.revokeObjectURL(S.photoUrl);
         S.photo = blob; S.photoUrl = URL.createObjectURL(blob);
         b.querySelector("#awPhotoBox").innerHTML = '<img src="' + S.photoUrl + '" alt="Your passport photograph">';
         info.textContent = "Ready · " + Math.max(1, Math.round(blob.size / 1024)) + " KB, " + blob.width + " × " + blob.height + " pixels, sharp.";
-        b.querySelector(".aw-upload").textContent = "Change photo";
-      } catch (e) { info.textContent = ""; err.textContent = e.message; S.photo = null; }
+        b.querySelector(".aw-upload").textContent = "Change photo"; S.errs.set("photo", "");
+      } catch (e) { file.value = ""; info.textContent = "Choose another JPEG or PNG photo."; S.photo = null; S.errs.set("photo", e.message); }
     };
   }
   function readForm() {
@@ -228,7 +239,7 @@
     if (!f.surname) e.surname = "Enter your surname."; if (!f.firstName) e.firstName = "Enter your first name.";
     if (!/^\S+@\S+\.\S+$/.test(f.email)) e.email = "Enter a valid email address.";
     if (!/^(\+234|0)[789][01]\d{8}$/.test(f.phone)) e.phone = "Enter a valid Nigerian WhatsApp number, e.g. 08012345678.";
-    if (!validDob(f.dob)) e.dob = "Applicants must be at least 16 years old. Enter a valid date of birth.";
+    if (!f.dob) e.dob = "Enter your date of birth."; else if (!validDob(f.dob)) e.dob = "Applicants must be at least 16 years old. Enter a valid date of birth.";
     if (["Male", "Female"].indexOf(f.gender) < 0) e.gender = "Select your gender.";
     if (STATES.indexOf(f.state) < 0) e.state = "Select your state.";
     if (f.address.length < 3) e.address = "Enter your home address.";
@@ -241,13 +252,6 @@
     }
     if (!selectionValid()) e.course = "Choose your course.";
     return e;
-  }
-  function showErrors(e) {
-    S.body.querySelectorAll(".aw-err").forEach(function (x) { x.textContent = ""; });
-    S.body.querySelectorAll(".bad").forEach(function (x) { x.classList.remove("bad"); });
-    var first = null;
-    Object.keys(e).forEach(function (k) { var x = S.body.querySelector("#awe_" + k); if (x) x.textContent = e[k]; var i = S.body.querySelector("#aw_" + k); if (i) { i.classList.add("bad"); first = first || i; } });
-    if (first) first.focus(); else { var any = S.body.querySelector(".aw-err:not(:empty)"); if (any) any.scrollIntoView({ block: "center" }); }
   }
   async function signInOrUp(f, btn) {
     var pw = S.body.querySelector("#aw_pw").value, name = [f.firstName, f.otherNames, f.surname].filter(Boolean).join(" ");
@@ -266,7 +270,7 @@
   }
   async function toSummary(e) {
     var btn = e.currentTarget, f = readForm(), errs = detailErrors(f);
-    if (Object.keys(errs).length) { showErrors(errs); return; }
+    if (Object.keys(errs).length) { S.errs.show(errs); return; }
     S.form = Object.assign({}, S.form, f); keepForm();
     try {
       if (!S.user) await signInOrUp(f, btn);

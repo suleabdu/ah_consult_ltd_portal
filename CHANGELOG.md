@@ -1,3 +1,13 @@
+## V20.4.0 — Application forms, stage 1 (22 December 2026)
+
+- **Dark theme on the application page fixed.** Titles, labels, steps, review, payment, status, receipts and profile are readable again.
+- **Phones:** the account menu stays folded behind a Menu button, so the form comes first. Each step opens at the top of the page.
+- **Clearer messages in both forms** (`frontend/js/form-errors.js`): a message appears when a changed field is left with a mistake, goes away once fixed, and is linked to its field for screen readers. Continue moves to the first message on the page. A missing date of birth no longer shows the age rule.
+- **Apply now window:** choosing another course keeps the password, the details and the place on the page. The password is never stored on the device.
+- **The WhatsApp consent tick is remembered** when an applicant leaves before finishing the step.
+- **Tests:** `tests/unit/form_errors.test.mjs`, and `npm run test:forms`, which completes both forms in a real browser on phone, tablet and laptop, light and dark, with accessibility checks. GitHub runs it on every push.
+- **Page cache refreshed** (`sw.js` version `ah-pages-v28`). The information collected, the validation rules and the payment steps are unchanged.
+
 ## V20.3.13 — Safer exam results export (22 December 2026)
 
 - **Security: the exam results CSV has the same protection as the applications export.** A candidate name, email, ID or feedback that a spreadsheet would run as a formula is exported as plain text. Scores and ordinary text are unchanged.

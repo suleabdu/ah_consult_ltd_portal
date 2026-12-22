@@ -90,3 +90,17 @@ jobs:
         env:
           CI: "1"
           SHOTS: "0"
+
+  forms-browser:
+    name: Application forms on phone, tablet and laptop, light and dark, with accessibility checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Both application forms with synthetic data
+        run: npm run test:forms
+        env:
+          CI: "1"

@@ -23,10 +23,13 @@ function cleanup(){payPollToken++;if(poll){clearInterval(poll);poll=null}if(ch){
 const S={catalog:null,intakeAll:[],photoUrl:null,previewCourses:[],previewCoursesFor:null,previewCoursesError:null,pre:null,w:null,pkgs:[],user:null,profile:null,nav:0,app:null,intakes:[],courses:[],picked:new Set(),intakeId:null,detailsReady:false};
 const STATES=["Abia","Adamawa","Akwa Ibom","Anambra","Bauchi","Bayelsa","Benue","Borno","Cross River","Delta","Ebonyi","Edo","Ekiti","Enugu","FCT","Gombe","Imo","Jigawa","Kaduna","Kano","Katsina","Kebbi","Kogi","Kwara","Lagos","Nasarawa","Niger","Ogun","Ondo","Osun","Oyo","Plateau","Rivers","Sokoto","Taraba","Yobe","Zamfara"];
 function step(n){if(S.user)markNav(n-1)}
-function note(t,k='e'){$(S.user?'#msgB':'#msgA').innerHTML=t?`<div class="notice ${k}" role="alert">${t}</div>`:''}
-function fe(f,errs){document.querySelectorAll('.err').forEach(e=>e.textContent='');document.querySelectorAll('.bad').forEach(e=>e.classList.remove('bad'));
- for(const k in errs){const el=$('#e_'+k);if(el)el.textContent=errs[k];const i=$('#'+k);if(i)i.classList.add('bad')}
- const first=document.querySelector('.bad');if(first)first.focus()}
+function note(t,k='e'){const box=$(S.user?'#msgB':'#msgA');box.innerHTML=t?`<div class="notice ${k}" role="alert">${t}</div>`:'';if(t&&S.user)box.scrollIntoView?.({block:'center'})}
+// Messages next to the fields (js/form-errors.js). Each view binds its own form; #pp is the passport photo field.
+let formErrors=null;
+function bindErrors(root,errors){formErrors=window.AHFormErrors.bind({root,errors,input:k=>$('#'+(k==='passport'?'pp':k)),message:k=>$('#e_'+k)})}
+function fe(f,errs){formErrors?.show(errs)}
+// A new step opens at the top of the page, and screen readers start from its heading.
+function toTop(){window.scrollTo(0,0);const h=$('#content h1');if(h){h.tabIndex=-1;h.focus({preventScroll:true})}}
 async function call(fn,body){const {data:{session}}=await sb.auth.getSession();
  if(!session){redirectToSignIn('Your session has expired. Please sign in again.');return {ok:false,status:401,error:'Your session has expired. Please sign in again.'}}
  const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),45000);
@@ -44,7 +47,7 @@ const fld=(id,label,type,ac,ph,val)=>`<label for="${id}">${label}</label><input 
 const pwField=(id,label,ac,ph)=>`<label for="${id}">${label}</label><div class="pwbox"><input id="${id}" type="password" autocomplete="${ac}" ${ph?`placeholder="${ph}"`:''}><button type="button" class="eye" data-t="${id}" aria-label="Show or hide password">Show</button></div><div class="err" id="e_${id}"></div>`;
 function pwScore(p){let s=0;if(p.length>=8)s++;if(/[A-Z]/.test(p)&&/[a-z]/.test(p))s++;if(/\d/.test(p))s++;if(/[^A-Za-z0-9]/.test(p)||p.length>=12)s++;return s}
 function authView(mode='up'){view=$('#authForm');const up=mode==='up',nextResults=new URLSearchParams(location.search).get('next')==='results';let saved='';try{saved=localStorage.getItem('ahct_email')||''}catch(_){}
- view.innerHTML=`<div class="seg" role="tablist"><button type="button" role="tab" class="${up?'on':''}" data-m="up">Create account</button><button type="button" role="tab" class="${up?'':'on'}" data-m="in">Sign in</button></div>
+ view.innerHTML=`<div><div class="seg" role="tablist"><button type="button" role="tab" class="${up?'on':''}" data-m="up">Create account</button><button type="button" role="tab" class="${up?'':'on'}" data-m="in">Sign in</button></div>
  <h2>${up?'Start your application':nextResults?'Sign in to see your results':'Welcome back'}</h2><p class="sub">${up?'Create a free account to apply. It takes about a minute.':nextResults?'Use the email address you registered with. First time? Use the temporary password from the training office; you will then choose your own.':'Sign in to continue your application or open your student portal.'}</p>
  ${up?fld('full_name','Full name','text','name')+fld('phone','WhatsApp number','tel','tel','08012345678'):''}
  ${fld('email','Email address','email',up?'email':'username','',saved)}
@@ -52,7 +55,7 @@ function authView(mode='up'){view=$('#authForm');const up=mode==='up',nextResult
  ${up?'<div class="meter"><i id="mt"></i></div><div class="hint" id="mh">Use 8+ characters with letters and numbers.</div>'+pwField('pw2','Confirm password','new-password'):'<div class="row2"><label class="chk"><input type="checkbox" id="rem" '+(saved?'checked':'')+'> Remember my email</label><button type="button" class="lnk" id="fp">Forgot password?</button></div>'}
  <div class="warn" id="caps" hidden>Caps Lock is on.</div>
  <button id="go" type="button" class="cta">${up?'Create my account':'Sign in'}</button>
- <p class="fine">${up?'By creating an account you agree to receive messages about your application. ':''}Need help? <a href="mailto:ahconsultltd02@gmail.com">Contact us</a> &middot; <a href="/">Back to home</a></p>`;
+ <p class="fine">${up?'By creating an account you agree to receive messages about your application. ':''}Need help? <a href="mailto:ahconsultltd02@gmail.com">Contact us</a> &middot; <a href="/">Back to home</a></p></div>`;
  const keep=()=>{const e=$('#email');return e?e.value.trim():''};
  view.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{const v=keep();if(v){try{localStorage.setItem('ahct_email',v)}catch(_){}}note('');authView(b.dataset.m)});
  view.querySelectorAll('.eye').forEach(b=>b.onclick=()=>{const i=$('#'+b.dataset.t);i.type=i.type==='password'?'text':'password';b.textContent=i.type==='password'?'Show':'Hide'});
@@ -60,14 +63,17 @@ function authView(mode='up'){view=$('#authForm');const up=mode==='up',nextResult
  if(up)$('#pw').oninput=()=>{const sc=pwScore($('#pw').value);$('#mt').style.width=(sc*25)+'%';$('#mt').style.background=['#dc2626','#dc2626','#f59e0b','#84cc16','#16a34a'][sc];$('#mh').textContent=['Use 8+ characters with letters and numbers.','Weak','Fair','Good','Strong'][sc]};
  if($('#fp'))$('#fp').onclick=async()=>{const e=keep();if(!/^\S+@\S+\.\S+$/.test(e))return fe(0,{email:'Enter your email first.'});
   const r=await sb.auth.resetPasswordForEmail(e,{redirectTo:authBase()+'/forgot-password?next=apply'});note(r.error?esc(r.error.message):'If an account exists for that email, a reset link is on its way. Check your inbox and spam folder.',r.error?'e':'i')};
- const submit=async e=>{const b=$('#go'),v=id=>($('#'+id)?.value||'').trim(),er={};
+ const v=id=>($('#'+id)?.value||'').trim(),accountErrors=()=>{const er={};
   if(up&&v('full_name').length<3)er.full_name='Enter your full name.';
-  if(up&&$('#phone'))$('#phone').value=ngPhone($('#phone').value);
-  if(up&&!/^(\+234|0)[789][01]\d{8}$/.test(v('phone')))er.phone='Enter a valid Nigerian WhatsApp number.';
+  if(up&&!/^(\+234|0)[789][01]\d{8}$/.test(ngPhone(v('phone'))))er.phone='Enter a valid Nigerian WhatsApp number.';
   if(!/^\S+@\S+\.\S+$/.test(v('email')))er.email='Enter a valid email address.';
   if(up&&($('#pw').value||'').length<8)er.pw='Use at least 8 characters.';
   if(!up&&!($('#pw').value||''))er.pw='Enter your password.';
   if(up&&$('#pw').value!==$('#pw2').value)er.pw2='The two passwords do not match.';
+  return er};
+ bindErrors(view.firstElementChild,accountErrors);
+ const submit=async e=>{const b=$('#go'),er=accountErrors();
+  if(up&&$('#phone'))$('#phone').value=ngPhone($('#phone').value);
   if(Object.keys(er).length)return fe(0,er);
   busy(b,up?'Creating your account...':'Signing in...');note('');
   const r=up?await sb.auth.signUp({email:v('email'),password:$('#pw').value,options:{emailRedirectTo:location.origin+location.pathname,data:{full_name:v('full_name'),phone:v('phone')}}}):await sb.auth.signInWithPassword({email:v('email'),password:$('#pw').value});
@@ -156,6 +162,8 @@ function formHtml(){
  const profile=S.profile||{},meta=S.user?.user_metadata||{},rawName=String(profile.full_name||meta.full_name||'').trim(),parts=rawName.split(/\s+/).filter(Boolean);
  const defaults={firstName:parts[0]||'',surname:parts.length>1?parts[parts.length-1]:'',otherNames:parts.length>2?parts.slice(1,-1).join(' '):'',phone:profile.phone||meta.phone||''};
  const d={...defaults,...profile,...meta,...(S.app?.form_data||{}),...local};
+ // The copy on this device keeps the tick as whatsappConsent; the saved application keeps it as whatsapp_consent.
+ const consent=typeof local.whatsappConsent==='boolean'?local.whatsappConsent:d.whatsapp_consent===true;
  const field=(id,label,control,required=true)=>`<div class="form-field"><label for="${id}">${label}${required?' <span class="required-mark">*</span>':''}</label>${control}<div class="err" id="e_${id}"></div></div>`;
  return `<div class="form-intro"><h3>Your details</h3><p>Some details are already filled in from your account. Please check them and complete anything missing.</p></div>
  <div class="field-grid">
@@ -167,7 +175,7 @@ function formHtml(){
  ${field('gender','Gender',`<select id="gender" required><option value="">Select gender</option><option ${d.gender==='Male'?'selected':''}>Male</option><option ${d.gender==='Female'?'selected':''}>Female</option></select>`)}
  ${field('state','State of residence',`<select id="state" required><option value="">Select state</option>${STATES.map(x=>`<option ${d.state===x?'selected':''}>${x}</option>`).join('')}</select>`)}
  <div class="form-field form-field-wide">${field('address','Home address',`<textarea id="address" rows="2" autocomplete="street-address" required>${esc(d.address||'')}</textarea>`)}</div>
- <div class="form-field form-field-wide"><label class="review-consent" for="whatsappConsent"><input id="whatsappConsent" type="checkbox" ${d.whatsapp_consent===true?'checked':''}><span><strong>Use this WhatsApp number for my application updates.</strong><small>AH Consult may send invitations, payment notices and practical guidance to this number. You can request support or opt out through the training office.</small></span></label><div class="err" id="e_whatsappConsent"></div></div>
+ <div class="form-field form-field-wide"><label class="review-consent" for="whatsappConsent"><input id="whatsappConsent" type="checkbox" ${consent?'checked':''}><span><strong>Use this WhatsApp number for my application updates.</strong><small>AH Consult may send invitations, payment notices and practical guidance to this number. You can request support or opt out through the training office.</small></span></label><div class="err" id="e_whatsappConsent"></div></div>
  <div class="form-field form-field-wide passport-field"><label for="pp">Passport photograph <span class="required-mark">*</span></label><p class="field-help">Upload a clear, front-facing JPEG or PNG photo (up to 15 MB). We shrink it to 10 KB or less and keep it sharp before saving.</p><div class="passport-upload"><input id="pp" type="file" accept="image/jpeg,image/png"><div id="pv">${S.app?.passport_path?'<span class="pill ok">Passport photo already saved</span>':'No photo selected yet'}</div></div><div class="err" id="e_passport"></div></div>
  </div><div class="autosave-row"><span class="save-dot" aria-hidden="true"></span><span id="autosaveState" role="status">Your progress saves as you work.</span></div>`;
 }
@@ -237,7 +245,7 @@ function detailErrors(){
  if(!f.surname)errors.surname='Enter your surname.';if(!f.firstName)errors.firstName='Enter your first name.';
  if(!/^(\+234|0)[789][01]\d{8}$/.test(f.phone))errors.phone='Enter a valid Nigerian WhatsApp number, e.g. 08012345678.';
  if(!f.whatsappConsent)errors.whatsappConsent='Confirm that AH Consult may contact this WhatsApp number about your application.';
- if(!validApplicantAge(f.dob))errors.dob='Applicants must be at least 16 years old. Enter a valid date of birth.';
+ if(!f.dob)errors.dob='Enter your date of birth.';else if(!validApplicantAge(f.dob))errors.dob='Applicants must be at least 16 years old. Enter a valid date of birth.';
  if(!['Male','Female'].includes(f.gender))errors.gender='Select your gender.';if(!STATES.includes(f.state))errors.state='Select your state.';
  if(f.address.length<3)errors.address='Enter your home address.';
  if(!$('#pp')?.files?.[0]&&!S.app?.passport_path)errors.passport='Upload your passport photograph.';
@@ -248,7 +256,8 @@ async function renderDetailsStage(){
  view=$('#content');
  view.innerHTML=`<div class="application-flow">${flowTitle('STEP 2 OF 3','Your information','Confirm your details. We have prefilled what we know from your account, so you only need to complete or correct the rest.',2)}<section class="stage-card">${formHtml()}<div class="stage-actions"><button type="button" class="secondary-action" id="backProgramme">&#8592; Back</button><button type="button" id="toReview">Review details &amp; payment <span aria-hidden="true">&#8594;</span></button></div></section><p class="privacy-note">Your details are used to process your application. You can check them again before payment.</p></div>`;
  document.querySelectorAll('#content input:not([type="file"]),#content select,#content textarea').forEach(el=>{el.addEventListener('input',()=>{persistLocalDetails();scheduleAutoSave()});el.addEventListener('change',()=>{persistLocalDetails();scheduleAutoSave()})});
- $('#pp').addEventListener('change',async e=>{const file=e.target.files?.[0];if(!file)return;const pv=$('#pv');try{const blob=await compress(file);if(pv){const u=URL.createObjectURL(blob);pv.innerHTML=`<span class="pp-preview"><img src="${u}" alt="Passport preview" width="60" height="76"><span class="pill ok">Ready · ${Math.max(1,Math.round(blob.size/1024))} KB, sharp</span></span>`}persistLocalDetails();scheduleAutoSave()}catch(err){if(pv)pv.textContent='';fe(0,{passport:err.message})}});
+ bindErrors(view.firstElementChild,detailErrors);
+ $('#pp').addEventListener('change',async e=>{const file=e.target.files?.[0];if(!file)return;const pv=$('#pv');try{const blob=await compress(file);if(pv){const u=URL.createObjectURL(blob);pv.innerHTML=`<span class="pp-preview"><img src="${u}" alt="Passport preview" width="60" height="76"><span class="pill ok">Ready · ${Math.max(1,Math.round(blob.size/1024))} KB, sharp</span></span>`}persistLocalDetails();scheduleAutoSave()}catch(err){e.target.value='';if(pv)pv.textContent=S.app?.passport_path?'Your saved photo will be used.':'No photo selected yet';formErrors.set('passport',err.message)}});
  $('#backProgramme').onclick=()=>{clearTimeout(autoSaveTimer);S.w.n=1;saveFlowState();continuousWizard()};
  $('#toReview').onclick=async e=>{const b=e.currentTarget,errors=detailErrors();if(Object.keys(errors).length){fe(0,errors);return}busy(b,'Saving your details…');clearTimeout(autoSaveTimer);try{await autoSavePromise.catch(()=>{});await saveFormDraft();S.w.n=3;saveFlowState();await continuousWizard()}catch(err){note(esc(userFacingError(err.message)));idle(b)}};
 }
@@ -274,15 +283,17 @@ async function renderReviewStage(){
    S.app=r.application||S.app;saveFlowState();
    if(S.app.status==='paid'){await finalizeAndShowStatus();return;}
    if(S.app.pay_url){location.href=S.app.pay_url;return;}
-   payView();
+   payView();toTop();
   }catch(err){note(esc(userFacingError(err.message)));idle(b)}
  };
 }
+let shownStep=0;
 async function continuousWizard(){
  if(!S.w){await pickView();return;}
  if(!S.courses.length||!S.intakes.length)await loadCatalog();
  if(S.w.n===1)await renderProgrammeStage();else if(S.w.n===2)await renderDetailsStage();else {S.w.n=3;await renderReviewStage();}
  saveFlowState();markNav(S.w.n);
+ if(shownStep&&shownStep!==S.w.n)toTop();shownStep=S.w.n;
 }
 async function completePaidApplication(){
  if(!S.app?.id)return S.app;
@@ -350,7 +361,7 @@ async function statusView(){
  await refreshApp();if(signOutRunning||!S.user)return;
  if(S.app?.status==='paid'){await finalizeAndShowStatus();return;}
  if(S.app?.passport_path&&!S.photoUrl){try{const r=await sb.storage.from('passports').createSignedUrl(S.app.passport_path,1800);if(r.data?.signedUrl)S.photoUrl=r.data.signedUrl}catch(e){console.warn('Could not load passport on status page:',e)}}
- markNav(4);const a=S.app,b=statusMessage(a);let courses=[];
+ markNav(4);shownStep=-1;const a=S.app,b=statusMessage(a);let courses=[];
  if(a){const [ac,cs]=await Promise.all([sb.from('application_courses').select('course_code,fee_ngn').eq('application_id',a.id),sb.from('courses').select('code,name,category')]);const cmap=Object.fromEntries((cs.data||[]).map(c=>[c.code,c]));courses=(ac.data||[]).map(x=>({...cmap[x.course_code],fee_ngn:x.fee_ngn})).filter(c=>c.name)}
  const f=a?.form_data||{},full=[f.firstName,f.otherNames,f.surname].filter(Boolean).join(' ')||S.profile?.full_name||S.user.email;
  const docsField=!!a&&(Object.prototype.hasOwnProperty.call(a,'documentation_status')||Object.prototype.hasOwnProperty.call(a,'docs_status'));
@@ -463,14 +474,14 @@ async function profileView(){
  view.innerHTML=`<div class="profile-page"><div class="profile-page-head"><div><p class="eyebrow">YOUR ACCOUNT</p><h2>My profile</h2><p class="sub">Review the details associated with your application. To correct application information, return to the relevant application step.</p></div><button type="button" class="btn2" id="profileReturn">Return to application</button></div><section class="profile-card"><div class="profile-card-top"><div class="profile-page-photo" id="profilePhotoBox"><span id="profileInitials"></span><img id="profilePhoto" alt="Your passport photograph" hidden></div><div><h3>${esc(full)}</h3><p>${esc(S.user?.email||p.email||'')}</p><span class="identity-state">${esc(applicationStatusText(a))}</span>${a.student_id?`<small class="profile-ref">Student ID ${esc(a.student_id)}</small>`:a.id?`<small class="profile-ref">Application ${esc(String(a.id).slice(0,8).toUpperCase())}</small>`:''}</div></div><h3 class="profile-section-title">Personal details</h3><div class="profile-detail-grid">${pair('Full name',full)}${pair('WhatsApp number',f.phone||p.phone)}${pair('Date of birth',f.dob)}${pair('Gender',f.gender)}${pair('State',f.state)}${pair('Home address',f.address)}${pair('Education',f.education)}${pair('Occupation',f.occupation)}${pair('Skills',f.skills)}${pair('Laptop access',f.laptop)}${pair('Battery duration',f.battery)}</div><h3 class="profile-section-title">Application summary</h3><div class="profile-detail-grid">${pair('Intake',(S.intakeAll||[]).find(x=>x.id===a.intake_id)?.label)}${pair('Application status',applicationStatusText(a))}${pair('Student ID',a.student_id)}${pair('Payment reference',a.pay_reference)}${pair('Confirmed amount',amountLabel)}</div><div class="notice i">For your privacy, your complete personal information is shown only in this signed-in account area.</div></section></div>`;
  const init=$('#profileInitials');if(init)init.textContent=full.split(/\s+/).filter(Boolean).slice(0,2).map(x=>x[0]).join('').toUpperCase()||'AH';
  if(a.passport_path){try{const r=await sb.storage.from('passports').createSignedUrl(a.passport_path,1800);if(r.data?.signedUrl){const img=$('#profilePhoto');img.onload=()=>{img.hidden=false;init.hidden=true};img.onerror=()=>{img.hidden=true;init.hidden=false};img.src=r.data.signedUrl}}catch(e){console.warn('Could not load passport in profile view:',e)}}
- $('#profileReturn').onclick=()=>{const status=S.app?.status;if(status==='pending_payment')payView();else if(status==='paid')finalizeAndShowStatus();else if(status&&['submitted','under_review','approved','rejected'].includes(status))statusView();else if(S.w)continuousWizard();else pickView()};
+ $('#profileReturn').onclick=()=>{shownStep=-1;const status=S.app?.status;if(status==='pending_payment')payView();else if(status==='paid')finalizeAndShowStatus();else if(status&&['submitted','under_review','approved','rejected'].includes(status))statusView();else if(S.w)continuousWizard();else pickView()};
 }
 async function resetPw(){if(!S.user?.email)return note('Your account email is unavailable. Please sign out and sign in again.','e');const r=await sb.auth.resetPasswordForEmail(S.user.email,{redirectTo:authBase()+'/forgot-password?next=apply'});note(r.error?esc(r.error.message):'If this address is registered, a secure password reset link has been sent. Check your inbox and spam folder.',r.error?'e':'i');if(!r.error)toastNotice('Password reset link requested.');}
 function toastNotice(message){let el=$('#settingsFeedback');if(!el){el=document.createElement('div');el.id='settingsFeedback';el.className='settings-feedback';el.setAttribute('role','status');document.querySelector('.top')?.insertAdjacentElement('afterend',el)}el.textContent=message;el.hidden=false;clearTimeout(el._hide);el._hide=setTimeout(()=>{el.hidden=true},5000)}
 function stage(){if(S.w?.n)return S.w.n;if(S.app?.status==='pending_payment')return 3;if(S.app?.status==='paid')return 3;if(S.app&&['submitted','under_review','approved','rejected'].includes(S.app.status))return 4;return 1}
 function canNavigateToStep(n){return n===stage()}
 function buildNav(){const holder=$('#navsteps');if(holder)holder.innerHTML='';}
-function markNav(i){S.nav=i;buildNav();if(S.user)$('#side')?.classList.remove('open')}
+function markNav(i){S.nav=i;buildNav();if(S.user)$('#side')?.classList.remove('open');$('#burger')?.setAttribute('aria-expanded','false')}
 async function go(i){if(i===4)return statusView();if(!S.w)return pickView();if(i>=1&&i<=3){S.w.n=i;saveFlowState();await continuousWizard()}}
 function clearLocalAuthToken(){try{const ref=new URL(C.SUPABASE_URL).hostname.split('.')[0],base='sb-'+ref+'-auth-token';[localStorage,sessionStorage].forEach(store=>{for(let i=store.length-1;i>=0;i--){const k=store.key(i);if(k&&(k===base||k.startsWith(base+'.')||k.startsWith(base+'-')||k==='sb-'+ref+'-auth-token-code-verifier'))store.removeItem(k)}})}catch(_){/* Storage may be disabled; continue to the sign-in screen. */}}
 function setAuthFlash(message){try{sessionStorage.setItem('ahct_auth_flash',message)}catch(_){}}
@@ -512,7 +523,7 @@ function signOut(){
 }
 function showAuth(){S.user=null;$('#app').hidden=true;$('#auth').hidden=false;authView((location.hash==='#signin'||new URLSearchParams(location.search).get('mode')==='in')?'in':'up')}
 function showApp(){view=$('#content');$('#auth').hidden=true;$('#app').hidden=false;const n=S.profile?.full_name||S.user.email;$('#uname').textContent=n;$('#av').textContent=(n.trim()[0]||'A').toUpperCase();$('#yr').textContent=new Date().getFullYear();S.canOpenPortal=!!S.app&&S.app.admission_decision==='approved'&&(!Object.prototype.hasOwnProperty.call(S.app,'documentation_status')&&!Object.prototype.hasOwnProperty.call(S.app,'docs_status')||documentationVerified(S.app));$('#nvPortal').hidden=!S.canOpenPortal;buildNav();renderApplicantIdentity()}
-function wire(){$('#burger').onclick=()=>$('#side').classList.toggle('open');const wrap=$('#settingsWrap'),gear=$('#gear'),menu=$('#menu');gear.onclick=e=>{e.preventDefault();e.stopPropagation();const open=menu.hidden;menu.hidden=!open;gear.setAttribute('aria-expanded',String(open));if(open)menu.querySelector('button:not(:disabled)')?.focus()};menu.addEventListener('click',async e=>{e.stopPropagation();const b=e.target.closest('button[data-a]');if(!b)return;const key=b.dataset.a;closeSettingsMenu();if(key==='profile'){profileView();return}if(key==='pw'){await resetPw();return}if(key==='out'){await signOut();return}});document.addEventListener('pointerdown',e=>{if(wrap&&!wrap.contains(e.target))closeSettingsMenu()});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!menu.hidden)closeSettingsMenu(true)});$('#nvPay').onclick=statusView;if($('#nvResults'))$('#nvResults').onclick=()=>examResultsView();$('#nvReceipts').onclick=receiptsView;$('#nvPortal').onclick=()=>enterStudentPortal();document.addEventListener('click',e=>{const b=e.target.closest?.('[data-portal-transition]');if(b){e.preventDefault();enterStudentPortal()}});$('#nvOut').onclick=signOut;$('#menuEmail').textContent=S.user?.email||'';}
+function wire(){$('#burger').onclick=()=>$('#burger').setAttribute('aria-expanded',String($('#side').classList.toggle('open')));const wrap=$('#settingsWrap'),gear=$('#gear'),menu=$('#menu');gear.onclick=e=>{e.preventDefault();e.stopPropagation();const open=menu.hidden;menu.hidden=!open;gear.setAttribute('aria-expanded',String(open));if(open)menu.querySelector('button:not(:disabled)')?.focus()};menu.addEventListener('click',async e=>{e.stopPropagation();const b=e.target.closest('button[data-a]');if(!b)return;const key=b.dataset.a;closeSettingsMenu();if(key==='profile'){profileView();return}if(key==='pw'){await resetPw();return}if(key==='out'){await signOut();return}});document.addEventListener('pointerdown',e=>{if(wrap&&!wrap.contains(e.target))closeSettingsMenu()});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!menu.hidden)closeSettingsMenu(true)});$('#nvPay').onclick=statusView;if($('#nvResults'))$('#nvResults').onclick=()=>examResultsView();$('#nvReceipts').onclick=receiptsView;$('#nvPortal').onclick=()=>enterStudentPortal();document.addEventListener('click',e=>{const b=e.target.closest?.('[data-portal-transition]');if(b){e.preventDefault();enterStudentPortal()}});$('#nvOut').onclick=signOut;$('#menuEmail').textContent=S.user?.email||'';}
 async function boot(){if(normalizeLegacySignOutUrl())return;const flash=takeAuthFlash();const auth=await sb.auth.getSession(),session=auth.data?.session;if(auth.error&&isAuthFailure(auth.error)){redirectToSignIn('Your session has expired. Please sign in again.');return}if(!session){showAuth();if(flash)note(esc(flash),'i');return}S.user=session.user;const [p,apps]=await Promise.all([sb.from('profiles').select('*').eq('id',session.user.id).maybeSingle(),sb.from('applications').select('*').eq('user_id',session.user.id).not('status','eq','expired').order('created_at',{ascending:false})]);if(isAuthFailure(p.error)||isAuthFailure(apps.error)){redirectToSignIn('Your session has expired. Please sign in again.');return}if(apps.error)throw apps.error;S.profile=p.data||{full_name:session.user.user_metadata?.full_name||session.user.email,phone:session.user.user_metadata?.phone||''};S.app=apps.data?.[0]||null;S.hasAdmitted=!!apps.data?.some(a=>a.admission_decision==='approved');const [c,i]=await Promise.all([sb.from('courses').select('code,name,category,fee_ngn'),sb.from('intakes').select('id,label')]);if(isAuthFailure(c.error)||isAuthFailure(i.error)){redirectToSignIn('Your session has expired. Please sign in again.');return}S.catalog=c.data||[];S.intakeAll=i.data||[];showApp();await renderApplicantIdentity();if(flash)toastNotice(flash);const wantResults=location.hash==='#results'||new URLSearchParams(location.search).get('next')==='results';if(wantResults){if(S.canOpenPortal){location.replace('/portal#results');return}await examResultsView();return}if(S.app&&S.app.status==='pending_payment')payView();else if(S.app&&S.app.status==='paid')await finalizeAndShowStatus();else if(S.app&&['submitted','under_review','approved','rejected'].includes(S.app.status))statusView();else pickView();}
 initHero();wire();
 window.addEventListener('pageshow',async e=>{if(!e.persisted)return;try{const q=await sb.auth.getSession();if(!q.data?.session){clearLocalAuthToken();location.replace(authBase()+'/apply#signin')}}catch(_){clearLocalAuthToken();location.replace(authBase()+'/apply#signin')}});
