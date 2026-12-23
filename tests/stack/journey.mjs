@@ -28,11 +28,13 @@ const must = (r, what) => { if (r.error) throw Error(what + ': ' + r.error.messa
 let checks = 0, failures = 0;
 const check = (name, ok, detail = '') => { checks++; console.log((ok ? '  ok    ' : '  FAIL  ') + name + (ok ? '' : '  -> ' + String(detail).slice(0, 400))); if (!ok) { failures++; if (process.env.CI) console.log('::error::' + name + ' -> ' + String(detail).replace(/\s+/g, ' ').slice(0, 600)); } };
 
-// ---- the site, pointed at the local Supabase ----
+// ---- the site, pointed at the local Supabase. The pages insist on a supabase.co address, so requests to this invented one are
+// handed to the local system. ----
+const SITE_API = 'https://practice.supabase.co';
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2' };
 const server = createServer((req, res) => {
   let path = decodeURIComponent(new URL(req.url, 'http://x').pathname); if (path === '/') path = '/index.html';
-  if (path === '/js/config.js') return res.writeHead(200, { 'content-type': 'text/javascript' }).end(`window.APP_ENV='local';window.APPLY_CONFIG={SUPABASE_URL:'${API}',SUPABASE_ANON_KEY:'${ANON}',ENV:'local',LIVE_DATA:false};`);
+  if (path === '/js/config.js') return res.writeHead(200, { 'content-type': 'text/javascript' }).end(`window.APP_ENV='local';window.APPLY_CONFIG={SUPABASE_URL:'${SITE_API}',SUPABASE_ANON_KEY:'${ANON}',ENV:'local',LIVE_DATA:false};`);
   let file = normalize(join(FRONT, path)); if (!extname(file) && existsSync(file + '.html')) file += '.html';
   if (!file.startsWith(FRONT) || !existsSync(file) || statSync(file).isDirectory()) return res.writeHead(404).end();
   res.writeHead(200, { 'content-type': MIME[extname(file)] || 'application/octet-stream', 'cache-control': 'no-store' }).end(readFileSync(file));
@@ -55,6 +57,7 @@ must(await db.from('payment_providers').insert({ kind: 'manual', label: 'Practic
 const browser = await chromium.launch(), errors = [];
 async function open(name, viewport = { width: 1366, height: 800 }) {
   const ctx = await browser.newContext({ viewport, reducedMotion: 'reduce', serviceWorkers: 'block', acceptDownloads: true }); ctx.setDefaultTimeout(20000);
+  await ctx.route(SITE_API + '/**', async (route) => { try { await route.fulfill({ response: await route.fetch({ url: route.request().url().replace(SITE_API, API) }) }); } catch { await route.abort().catch(() => {}); } });
   const page = await ctx.newPage(); page.on('pageerror', (e) => errors.push(name + ': ' + e.message)); return { ctx, page };
 }
 const stop = async (page, what, e) => { await page.screenshot({ path: join(OUT, what.replace(/\W+/g, '_') + '.png'), fullPage: true }).catch(() => {}); check(what, false, `${e.message.split('\n')[0]} | ${page.url()} | ${(await page.evaluate(() => (document.querySelector('dialog[open],.mdl') || document.body).innerText).catch(() => '')).slice(0, 450)}`); };
