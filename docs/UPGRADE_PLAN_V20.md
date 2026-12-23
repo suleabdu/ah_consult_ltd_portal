@@ -15,8 +15,8 @@ This plan follows a full review of the repository, the live site
 | Security | 65%. Row-level security everywhere, strict script policy, webhook checks, rate limits. Staff two-factor sign-in is offered and optional (owner decision). Allowed website for server functions set to `https://ahconsultportal.vercel.app` (V20.0). |
 | Learning delivery | Courses, lectures, assignments, exams and results exist. There is **no attendance register** and **no course materials library**: tutors cannot record who attended, and students cannot download notes or slides from their portal. |
 | Code health | `admin-dashboard.js` is about 210 KB in one file. |
-| Testing | 59 unit test files, SQL suites, one browser smoke test; no end-to-end journeys or visual baselines. |
-| Operations | Health page and audit trail; no alerts when payments, workers or functions fail. |
+| Testing | 88 unit test files, SQL suites, browser checks of every page, real-step journeys and a picture comparison (V20.7). |
+| Operations | Failure alerts, outside watch every half hour, backup practice on every push (V20.6). |
 
 ## The upgrades, in order
 
@@ -40,12 +40,13 @@ towards exam eligibility.
    students admitted to that course can download them, from a new **Materials** page in the
    Student Portal.
 
-### V20.2 Quality: tests that protect the next changes (in progress)
+### V20.2 Quality: tests that protect the next changes (done, V20.7)
 Done: `npm run test:portals` opens every page of the Student Portal, Tutor Portal and Admin dashboard
 on synthetic data at phone, tablet and laptop widths in light and dark themes, and fails on sideways
 scrolling, script errors, a missing page heading or a serious axe accessibility finding (1,120 checks,
-also run in CI). Still to do: journeys that save data (apply and pay, approve, marking, exam sitting),
-which need a staging Supabase project with synthetic data (owner action), and step 3.
+also run in CI). V20.7 added journeys that save data on a practice system started
+for each push (apply and pay by transfer, approve, portal, exam, marking, result) and a picture comparison. Card payments
+still need the provider's sandbox details.
 
 1. Playwright journeys on synthetic data: apply and pay, approve, student sign-in, tutor
    marking and attendance, exam sitting, document verification.
@@ -64,18 +65,24 @@ which need a staging Supabase project with synthetic data (owner action), and st
    if the file fails to load. Each move gets a unit test for its buttons and runs under
    `npm run test:portals`.
 
-### V20.3 Operations: know when something fails
+### V20.3 Operations: know when something fails (done, V20.6)
+Alerts are on System health and Home; GitHub emails the owner when the site is down or an urgent alert waits. Alerts by the
+system's own email need an email sender. The live project itself had no backups on 23 December 2026 (see the runbook).
+
 1. Alerts to the super admin (email or WhatsApp) for failed payments, stuck outbox workers
    and repeated function errors.
 2. Uptime checks for the public site, Exam Portal and payment webhook.
 3. A recorded backup-and-restore drill.
 
-### V20.4 Privacy: self-service records
+### V20.4 Privacy: self-service records (done, V20.6)
+The record-keeping rules are built and switched off until the owner approves the periods.
+
 1. Students and applicants download a copy of their own data after re-entering their password.
 2. Retention rules applied automatically once the owner approves the schedule.
 
 ## Owner actions (code cannot do these)
-- A separate staging Supabase project and Vercel preview with synthetic data.
+- **Turn on backups of the live database** (a paid Supabase plan makes them daily), or make them by hand.
+- Choose how long old records are kept (Settings > Record keeping).
 - Payment provider sandbox details; a verified email sender (SMTP).
 - Approve an AI provider before AI Suggest is switched on.
 - Real project photos, a "what you receive" list per service, and fees, duration and start
