@@ -110,7 +110,7 @@ async function journey() {
   });
 
   // 6. An exam: made and published by staff, sat by the student, marked, and the result published.
-  const staff = await as('admissions'), exam = must(await staff.from('portal_exams').insert({ title: 'Practice Safety Test', course_code: 'REAL-1', intake_id: intake.id, duration_minutes: 30 }).select().single(), 'exam');
+  const staff = await as('admissions'), exam = must(await staff.from('portal_exams').insert({ title: 'Practice Safety Test', course_code: 'REAL-1', intake_id: intake.id, duration_minutes: 30, proctoring_enabled: false }).select().single(), 'exam');
   must(await staff.from('portal_exam_questions').insert([{ exam_id: exam.id, position: 1, kind: 'single', prompt: 'Which colour is a visitor helmet?', options: ['White', 'Black'], correct: [0], marks: 4 }, { exam_id: exam.id, position: 2, kind: 'essay', prompt: 'Describe a toolbox talk.', marks: 6 }]), 'questions');
   must(await staff.from('portal_exam_candidates').insert({ exam_id: exam.id, full_name: 'Ada Okoro', email: people.student.email, candidate_ref: a.student_id }), 'candidate'); must(await staff.rpc('portal_exam_set_status', { p_exam: exam.id, p_status: 'published' }), 'publish');
   const attempt = async () => must(await db.from('portal_exam_attempts').select('*').eq('exam_id', exam.id).maybeSingle(), 'attempt'), x = await open('candidate', { width: 375, height: 812 }), e = x.page;
