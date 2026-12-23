@@ -1,5 +1,5 @@
 /* =============================================================================
-   js/apply-window.js  -  the Student Hub "Apply now" window (V19.3).
+   js/apply-window.js  -  the Student Hub "Apply now" window (V19.3, redesigned in V20.4.6).
    One window, no separate sign-up page:
      1. Course          - prefilled from the course card that was selected, or, when opened from an
                           "Apply now" button (#apply), chosen here: category first, then the course.
@@ -26,6 +26,14 @@
   var maxDob = function () { var d = new Date(); return new Date(Date.UTC(d.getUTCFullYear() - 16, d.getUTCMonth(), d.getUTCDate())).toISOString().slice(0, 10); };
   var validDob = function (v) { if (!/^\d{4}-\d{2}-\d{2}$/.test(v || "")) return false; var d = new Date(v + "T00:00:00Z"); return Number.isFinite(d.getTime()) && d.toISOString().slice(0, 10) === v && v <= maxDob(); };
   var uid = function () { return window.crypto && crypto.randomUUID ? crypto.randomUUID() : "aw-" + Date.now() + "-" + Math.random().toString(36).slice(2, 12); };
+
+  var MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+  var longDate = function (v) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || ""); return m ? Number(m[3]) + " " + MONTHS[m[2] - 1] + " " + m[1] : v || ""; };
+  // One small drawing per kind of course, matched on its name; any other course gets the book.
+  var ICONS = [[/autocad|draft/i, "M12 3v4M10 7h4M11 7L6 21M13 7l5 14M8 15c2.6 1.6 5.4 1.6 8 0"], [/archicad|interior|design studio/i, "M3 11l9-7 9 7M5.5 9.5V20h13V9.5M10 20v-6h4v6"], [/revit|bim|struct|civil/i, "M6 21V4h12v17M4 21h16M10 8h0M14 8h0M10 12h0M14 12h0M10.500 21v-4h3v4"],
+    [/sketchup|3d|model/i, "M12 3l8 4.500v9L12 21l-8-4.500v-9zM12 12l8-4.500M12 12v9M12 12L4 7.500"], [/lumion|anim|render|video/i, "M3 5h18v14H3zM10 9l5 3-5 3z"], [/graphic|photo|illustrat|corel/i, "M4 20l1-4L16 5l3 3L8 19zM13.500 7.500l3 3"], [/./, "M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11"]];
+  var svg = function (d, cls) { return '<svg class="' + cls + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="' + d + '"/></svg>'; };
+  var courseIcon = function (name) { return svg(ICONS.filter(function (x) { return x[0].test(name || "course"); })[0][1], "aw-ico"); };
 
   // ---------- state ----------
   var S = { dlg: null, body: null, foot: null, step: 1, mode: "course", courses: [], pkgs: [], intakes: [], intake: "", cat: "", picked: [], part: 1, choose: false, editing: false, user: null, app: null, photo: null, photoUrl: null, form: {} };
@@ -81,13 +89,24 @@
   }
 
   // ---------- window frame ----------
+  var STEPS = ["Course", "About you", "Contact", "Photo and account", "Check and pay"];
+  // The chosen course and the total, in view at every step while the form is filled in.
+  function showSum(on) {
+    var list = picked(), p = pkg(), name = p ? p.name : list[0] ? list[0].name : "", sub = p ? list.length + " of " + pkgCats().length + " courses chosen" : list[0] ? list[0].category : "";
+    var fee = naira(S.app && S.app.status === "pending_payment" && S.app.total_ngn || total()), side = S.dlg.querySelector("#awSideSum"), mini = S.dlg.querySelector("#awMini");
+    side.innerHTML = name ? "<span>" + esc(name) + "<small>" + esc(sub) + "</small></span><b>" + fee + "</b>" : "<span>No course chosen yet</span>";
+    mini.innerHTML = name ? "<span>" + esc(name) + " <small>" + esc(sub) + "</small></span><b>" + fee + "</b>" : "";
+    side.hidden = !on; mini.hidden = !on || !name || S.step === 5;   // step 5 shows the total on the page itself
+  }
   function frame() {
     if (S.dlg) return;
     var d = document.createElement("dialog"); d.className = "aw"; d.setAttribute("aria-labelledby", "awTitle");
-    d.innerHTML = '<div class="aw-shell"><header class="aw-head"><div><p class="aw-eyebrow" id="awEyebrow">AH STUDENT HUB · APPLICATION</p><h2 id="awTitle" tabindex="-1">Apply for training</h2></div>' +
-      '<button type="button" class="aw-x" data-aw-close aria-label="Close the application window">✕</button></header>' +
-      '<ol class="aw-steps" id="awSteps" aria-label="Application steps"><li>Course</li><li>About you</li><li>Contact</li><li>Photo</li><li>Check &amp; pay</li></ol>' +
-      '<div class="aw-body" id="awBody" tabindex="-1"></div><footer class="aw-foot" id="awFoot"></footer></div>';
+    d.innerHTML = '<div class="aw-shell"><aside class="aw-side" aria-label="Your application"><p class="aw-brand"><img src="/assets/brand/ah-logo.png" alt="" width="62" height="48"><span>AH Student Hub</span></p><div class="aw-art" aria-hidden="true"></div>' +
+      '<ol class="aw-steps" id="awSteps" aria-label="Application steps">' + STEPS.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + '</ol><div class="aw-side-sum" id="awSideSum" hidden></div></aside>' +
+      '<div class="aw-main"><header class="aw-head"><div class="aw-head-t"><p class="aw-eyebrow" id="awEyebrow">AH STUDENT HUB · APPLICATION</p><h2 id="awTitle" tabindex="-1" aria-describedby="awProgressText">Apply for training</h2></div>' +
+      '<button type="button" class="aw-x" data-aw-close aria-label="Close the application window">✕</button>' +
+      '<div class="aw-progress" id="awProgress" hidden><p id="awProgressText"></p><div aria-hidden="true"><i id="awProgressBar"></i></div></div></header>' +
+      '<div class="aw-body" id="awBody" tabindex="-1"></div><div class="aw-mini" id="awMini" hidden></div><footer class="aw-foot" id="awFoot"></footer></div></div>';
     document.body.appendChild(d);
     S.dlg = d; S.body = d.querySelector("#awBody"); S.foot = d.querySelector("#awFoot");
     d.querySelector("[data-aw-close]").onclick = close;
@@ -97,9 +116,11 @@
       input: function (k) { return S.body.querySelector("#aw_" + k); }, message: function (k) { return S.body.querySelector("#awe_" + k); } });
   }
   function close() { keepForm(); if (S.dlg && S.dlg.open) S.dlg.close(); document.documentElement.classList.remove("aw-lock"); }
-  function steps(n, title) {
-    S.step = n; S.dlg.querySelector("#awTitle").textContent = title; S.dlg.querySelector("#awSteps").hidden = false;
+  function steps(n, title, plain) {   // plain: a page outside the five steps
+    S.step = n; S.dlg.querySelector("#awTitle").textContent = title; S.dlg.querySelector("#awSteps").hidden = !!plain; S.dlg.querySelector("#awProgress").hidden = !!plain || n > 5;
     S.dlg.querySelectorAll("#awSteps li").forEach(function (li, i) { li.className = i + 1 < n ? "done" : i + 1 === n ? "on" : ""; if (i + 1 === n) li.setAttribute("aria-current", "step"); else li.removeAttribute("aria-current"); });
+    S.dlg.querySelector("#awProgressText").innerHTML = plain || n > 5 ? "" : "<b>Step " + n + " of 5</b>" + (STEPS[n] ? " · Next: " + esc(STEPS[n]) : " · Last step"); S.dlg.querySelector("#awProgressBar").style.width = n * 20 + "%";
+    showSum(!plain && n <= 5 && picked().length + (S.choose ? 1 : 0) > 0);
     S.body.scrollTop = 0;
   }
   function say(msg, kind) { var n = S.body.querySelector(".aw-note"); if (!n) { n = document.createElement("div"); S.body.prepend(n); } n.className = "aw-note " + (kind || "e"); n.setAttribute("role", kind === "e" || !kind ? "alert" : "status"); n.innerHTML = msg; n.scrollIntoView({ block: "nearest" }); }
@@ -120,14 +141,9 @@
     } catch (e) { S.body.innerHTML = '<div class="aw-note e" role="alert">' + esc(e.message) + "</div>"; footer([["Close", close, "g"]]); return; }
     if (opts.mode === "status") return statusStep();
     if (!S.intakes.length) { S.body.innerHTML = '<div class="aw-empty"><h3>Applications are closed right now</h3><p>There is no open intake at the moment. Please check the academic calendar or contact the admissions office for the next intake date.</p></div>'; footer([["Close", close, "g"]]); return; }
-    S.mode = opts.mode === "package" ? "package" : "course";
-    var c = course(opts.code);
-    S.choose = opts.mode === "choose";
-    if (S.choose) { S.cat = ""; S.picked = []; }   // nothing is chosen for the applicant
-    else if (S.mode === "course") {
-      if (!c) c = S.courses[0];
-      S.cat = c ? c.category : ""; S.picked = c ? [c.code] : [];
-    } else { S.cat = ""; S.picked = pkgCats().map(function (cat) { var first = S.courses.filter(function (x) { return x.category === cat && x.in_full_package; })[0]; return first && first.code; }).filter(Boolean); }
+    // From a course card the course is already chosen; from Apply now, or for the Full Package, it is chosen here.
+    var c = opts.mode === "course" || !opts.mode ? course(opts.code) : null;
+    S.mode = opts.mode === "package" ? "package" : "course"; S.choose = !c; S.cat = c ? c.category : ""; S.picked = c ? [c.code] : [];
     try { S.form = JSON.parse(sessionStorage.getItem(FORM_KEY) || "{}") || {}; } catch (_) { S.form = {}; }
     if (S.user) await loadMine();
     if (S.app && S.app.status && S.app.status !== "draft") return existingStep();
@@ -147,8 +163,8 @@
   // ---------- steps 1 to 4: details ----------
   function field(id, label, control, req, wide) { return '<div class="aw-field' + (wide ? " wide" : "") + '"><label for="aw_' + id + '">' + label + (req === false ? ' <small>(optional)</small>' : ' <span class="req">*</span>') + "</label>" + control + '<p class="aw-err" id="awe_' + id + '"></p></div>'; }
   function inp(id, type, ac, extra) { var v = S.form[id]; return '<input id="aw_' + id + '" type="' + type + '" autocomplete="' + ac + '" value="' + esc(v == null ? "" : v) + '"' + (extra || "") + ">"; }
-  function radio(group, id, value, on, title, sub, fee) {
-    return '<label class="aw-opt' + (on ? " on" : "") + '"><input type="radio" name="' + group + '" id="' + id + '" value="' + esc(value) + '"' + (on ? " checked" : "") + '><span><b>' + esc(title) + "</b>" + (sub ? "<small>" + esc(sub) + "</small>" : "") + "</span>" + (fee ? "<em>" + fee + "</em>" : "") + "</label>";
+  function radio(group, id, value, on, title, sub, fee, icon) {
+    return '<label class="aw-opt' + (on ? " on" : "") + '"><input type="radio" name="' + group + '" id="' + id + '" value="' + esc(value) + '"' + (on ? " checked" : "") + '>' + (icon || "") + '<span><b>' + esc(title) + "</b>" + (sub ? "<small>" + esc(sub) + "</small>" : "") + "</span>" + (fee ? "<em>" + fee + "</em>" : "") + "</label>";
   }
   // Opened from an "Apply now" button: category first, then the courses in it.
   function chooserHtml() {
@@ -164,28 +180,14 @@
     }).join("") + "</div></div>";
     if (!S.cat) return html;
     return html + '<div class="aw-pick"><div role="radiogroup" id="aw_course" tabindex="-1" aria-labelledby="awCourseT"><h4 id="awCourseT">2. Choose your ' + esc(S.cat) + ' course</h4><div class="aw-opts">' + S.courses.filter(function (c) { return c.category === S.cat; }).map(function (c, i) {
-      return radio("aw_pickcourse", "aw_pickcourse" + i, c.code, S.picked[0] === c.code, c.name, "", naira(c.fee_ngn));
+      return radio("aw_pickcourse", "aw_pickcourse" + i, c.code, S.picked[0] === c.code, c.name, "", naira(c.fee_ngn), courseIcon(c.name));
     }).join("") + '</div></div><p class="aw-err" id="awe_course"></p></div>';
   }
   var pkgKey = function (cat) { return "pkg_" + cat.replace(/\W/g, ""); };
   function courseCardHtml() {
     var it = S.intakes, intakeCtl = it.length > 1 ? '<select id="aw_intake">' + it.map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === S.intake ? " selected" : "") + ">" + esc(x.label) + "</option>"; }).join("") + "</select>" : '<b>' + esc((it[0] || {}).label || "") + "</b>";
-    var choose;
-    if (S.choose) choose = chooserHtml();
-    else if (S.mode === "package") {
-      var p = pkg() || { name: "Full Package", fee_ngn: 0 };
-      choose = '<div class="aw-prog"><span class="aw-chip">Full Package</span><b>' + esc(p.name) + "</b><span>" + naira(p.fee_ngn) + "</span></div>" +
-        '<p class="aw-help">Choose one course for each category included in the Full Package.</p><div class="aw-grid">' +
-        pkgCats().map(function (cat) {
-          var list = S.courses.filter(function (c) { return c.category === cat && c.in_full_package; }), cur = picked().filter(function (c) { return c.category === cat; })[0];
-          return field(pkgKey(cat), esc(cat) + " course", '<select id="aw_' + pkgKey(cat) + '" data-aw-pkgcat="' + esc(cat) + '">' + list.map(function (c) { return '<option value="' + esc(c.code) + '"' + (cur && cur.code === c.code ? " selected" : "") + ">" + esc(c.name) + "</option>"; }).join("") + "</select>");
-        }).join("") + "</div>";
-    } else {
-      var inCat = S.courses.filter(function (c) { return c.category === S.cat; }), cur1 = picked()[0];
-      choose = '<div class="aw-prog"><span class="aw-chip">' + esc(S.cat) + '</span><b>' + esc(cur1 ? cur1.name : "") + "</b><span>" + naira(cur1 && cur1.fee_ngn) + "</span></div>" +
-        '<div class="aw-grid">' + field("cat", "Category", '<select id="aw_cat">' + cats().map(function (c) { return '<option' + (c === S.cat ? " selected" : "") + ">" + esc(c) + "</option>"; }).join("") + "</select>") +
-        field("course", "Course", '<select id="aw_course">' + inCat.map(function (c) { return '<option value="' + esc(c.code) + '"' + (cur1 && cur1.code === c.code ? " selected" : "") + ">" + esc(c.name) + " · " + naira(c.fee_ngn) + "</option>"; }).join("") + "</select>") + "</div>";
-    }
+    var c = picked()[0], choose = S.choose || !c ? chooserHtml()
+      : '<div class="aw-chosen">' + courseIcon(c.name) + "<span><b>" + esc(c.name) + "</b><small>" + esc(c.category) + "</small></span><em>" + naira(c.fee_ngn) + '</em></div><button type="button" class="aw-link" id="aw_change">Choose a different course</button>';
     return '<section class="aw-card aw-course"><h3>Your programme</h3>' + choose + '<div class="aw-intake"><span>Intake</span>' + intakeCtl + "</div></section>";
   }
   // Each part is one short step. All parts stay on the page and one is shown at a time, so nothing typed or chosen is lost between steps.
@@ -206,24 +208,40 @@
     for (var n = 1; n <= 4; n++) { var early = partErrors(errs, n); if (Object.keys(early).length) { S.editing = false; showPart(n); return S.errs.show(early); } }
     return toSummary(btn);
   }
+  // Day, month by name, year: the order people here write a date, whatever the phone's own date format is.
+  function dobHtml() {
+    var d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(S.form.dob || "") || [];
+    return '<div class="aw-field"><p class="aw-label" id="awDobT">Date of birth <span class="req">*</span></p><div class="aw-dob" role="group" id="aw_dob" tabindex="-1" aria-labelledby="awDobT">' +
+      '<label><small>Day</small><input id="aw_dobD" type="text" inputmode="numeric" autocomplete="bday-day" maxlength="2" value="' + esc(d[3] ? Number(d[3]) : "") + '"></label>' +
+      '<label><small>Month</small><select id="aw_dobM" autocomplete="bday-month"><option value="">Month</option>' + MONTHS.map(function (m, i) { return '<option value="' + (i + 1) + '"' + (Number(d[2]) === i + 1 ? " selected" : "") + ">" + m + "</option>"; }).join("") + "</select></label>" +
+      '<label><small>Year</small><input id="aw_dobY" type="text" inputmode="numeric" autocomplete="bday-year" maxlength="4" value="' + esc(d[1] || "") + '"></label></div><p class="aw-err" id="awe_dob"></p></div>';
+  }
+  function readDob() {
+    var p = ["Y", "M", "D"].map(function (k) { var el = S.body.querySelector("#aw_dob" + k); return el ? el.value.trim() : null; });
+    if (p[0] === null) return S.form.dob || "";
+    return /^\d{4}$/.test(p[0]) && p[1] && /^\d{1,2}$/.test(p[2]) ? p[0] + "-" + ("0" + p[1]).slice(-2) + "-" + ("0" + p[2]).slice(-2) : "";
+  }
+  var FACE = "M12 12.500a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.500 21c.6-4 3.700-5.800 7.500-5.800s6.900 1.800 7.500 5.800";
   function detailsStep(part, editing) {
-    S.editing = !!editing;
+    S.editing = !!editing; if (editing && part === 1) S.choose = true;
     var f = S.form, signedIn = !!S.user;
     S.body.innerHTML = '<div class="aw-part" data-part="1">' + courseCardHtml() + '</div><div class="aw-part" data-part="2" hidden><section class="aw-card"><p class="aw-help">Use your names exactly as they should appear on your letters and certificates.</p><div class="aw-grid">' +
       field("surname", "Surname", inp("surname", "text", "family-name", ' maxlength="60"')) +
       field("firstName", "First name", inp("firstName", "text", "given-name", ' maxlength="60"')) +
       field("otherNames", "Other names", inp("otherNames", "text", "additional-name", ' maxlength="80"'), false) +
-      field("dob", "Date of birth", inp("dob", "date", "bday", ' max="' + maxDob() + '"')) +
-      field("gender", "Gender", '<select id="aw_gender"><option value="">Select gender</option>' + ["Male", "Female"].map(function (g) { return "<option" + (f.gender === g ? " selected" : "") + ">" + g + "</option>"; }).join("") + "</select>") +
+      dobHtml() +
+      '<div class="aw-field"><p class="aw-label" id="awGenderT">Gender <span class="req">*</span></p><div class="aw-two" role="radiogroup" id="aw_gender" tabindex="-1" aria-labelledby="awGenderT">' + ["Female", "Male"].map(function (g) { return radio("aw_gender_pick", "aw_gender" + g, g, f.gender === g, g); }).join("") + '</div><p class="aw-err" id="awe_gender"></p></div>' +
       '</div></section></div><div class="aw-part" data-part="3" hidden><section class="aw-card"><p class="aw-help">We use these to reach you about your application, payment and admission.</p><div class="aw-grid">' +
       field("phone", "WhatsApp number", inp("phone", "tel", "tel", ' inputmode="tel" placeholder="08012345678" maxlength="20"')) +
       '<div class="aw-field wide"><label class="aw-check" for="aw_whatsappConsent"><input id="aw_whatsappConsent" type="checkbox"' + ((typeof f.whatsappConsent === "boolean" ? f.whatsappConsent : f.whatsapp_consent) ? " checked" : "") + '><span><b>Use this WhatsApp number for my application updates.</b> AH Consult may send payment notices, admission updates and practical guidance to this number.</span></label><p class="aw-err" id="awe_whatsappConsent"></p></div>' +
       field("state", "State of residence", '<select id="aw_state"><option value="">Select state</option>' + STATES.map(function (x) { return "<option" + (f.state === x ? " selected" : "") + ">" + x + "</option>"; }).join("") + "</select>") +
       field("address", "Home address", '<textarea id="aw_address" rows="2" autocomplete="street-address" maxlength="300">' + esc(f.address || "") + "</textarea>", true, true) +
       '</div></section></div><div class="aw-part" data-part="4" hidden>' +
-      '<section class="aw-card"><h3>Passport photograph</h3><div class="aw-photo"><div class="aw-photo-box" id="awPhotoBox">' + (S.photoUrl ? '<img src="' + S.photoUrl + '" alt="Your passport photograph">' : (S.app && S.app.passport_path ? '<span>Saved</span>' : '<span>Photo</span>')) + '</div><div>' +
-      '<label class="aw-upload" for="aw_photo">' + (S.photo || (S.app && S.app.passport_path) ? "Change photo" : "Upload photo") + '</label><input id="aw_photo" type="file" accept="image/jpeg,image/png" class="aw-file">' +
-      '<p class="aw-help" id="awPhotoInfo">' + (S.photo ? "Ready · " + Math.max(1, Math.round(S.photo.size / 1024)) + " KB" : S.app && S.app.passport_path ? "Your saved photo will be used. Upload a new one to replace it." : "A clear, front-facing photo on a plain background. JPEG or PNG, up to 15 MB. We shrink it to 10 KB and keep it sharp.") + '</p><p class="aw-err" id="awe_photo"></p></div></div></section>' +
+      '<section class="aw-card"><h3>Passport photograph</h3><div class="aw-photo"><div class="aw-photo-box" id="awPhotoBox">' + (S.photoUrl ? '<img src="' + S.photoUrl + '" alt="Your passport photograph">' : S.app && S.app.passport_path ? '<span>Saved</span>' : svg(FACE, "aw-face")) + '</div><div>' +
+      '<div class="aw-photo-btns"><label class="aw-upload" for="aw_photo">' + (S.photo || (S.app && S.app.passport_path) ? "Change photo" : "Upload photo") + '</label><input id="aw_photo" type="file" accept="image/jpeg,image/png" class="aw-file">' +
+      '<label class="aw-upload aw-camera" for="aw_camera">Take a photo</label><input id="aw_camera" type="file" accept="image/jpeg,image/png" capture="user" class="aw-file aw-camera"></div>' +
+      '<p class="aw-help" id="awPhotoInfo">' + (S.photo ? "Ready · " + Math.max(1, Math.round(S.photo.size / 1024)) + " KB" : S.app && S.app.passport_path ? "Your saved photo will be used. Upload a new one to replace it." : "JPEG or PNG, up to 15 MB. We make it smaller for you.") + '</p><p class="aw-err" id="awe_photo"></p></div></div>' +
+      '<ul class="aw-tips"><li class="yes">Face the camera, plain background, good light</li><li class="no">No sunglasses, filters or other people</li></ul></section>' +
       (signedIn ? '<section class="aw-card aw-signed"><p>Signed in as <b>' + esc(S.user.email) + '</b>. Your application is saved to this account.</p></section>'
         : '<section class="aw-card"><h3>Create your account</h3><p class="aw-help">You will use this email address and password to follow your application, pay and open your student profile.</p><div class="aw-grid">' +
           field("email", "Email address", inp("email", "email", "email", ' maxlength="254"')) +
@@ -238,28 +256,27 @@
   }
   function wireCourse() {
     var b = S.body.querySelector(".aw-course");
-    var cat = b.querySelector("select#aw_cat"), cs = b.querySelector("select#aw_course"), it = b.querySelector("#aw_intake");
+    var it = b.querySelector("#aw_intake"), change = b.querySelector("#aw_change");
     if (it) it.onchange = function () { S.intake = it.value; };
+    if (change) change.onclick = function () { S.choose = true; redrawCourse("aw_category"); showSum(true); };
     b.querySelectorAll("[name=aw_pickcat]").forEach(function (r) { r.onchange = function () {
-      S.mode = r.value ? "course" : "package"; S.cat = r.value; S.picked = []; redrawCourse(r.id);
+      S.mode = r.value ? "course" : "package"; S.cat = r.value; S.picked = []; redrawCourse(r.id); showSum(true);
       var p = S.body.querySelector(".aw-pick"); if (p) p.scrollIntoView({ block: "nearest" });   // the courses may open below the screen on a phone
     }; });
     b.querySelectorAll("[name=aw_pickcourse]").forEach(function (r) { r.onchange = function () {
-      S.picked = [r.value]; b.querySelectorAll("[name=aw_pickcourse]").forEach(function (x) { x.closest(".aw-opt").classList.toggle("on", x.checked); });
+      S.picked = [r.value]; showSum(true); b.querySelectorAll("[name=aw_pickcourse]").forEach(function (x) { x.closest(".aw-opt").classList.toggle("on", x.checked); });
     }; });
-    if (cat) cat.onchange = function () { keepForm(); S.cat = cat.value; var first = S.courses.filter(function (c) { return c.category === S.cat; })[0]; S.picked = first ? [first.code] : []; redrawCourse("aw_cat"); };
-    if (cs) cs.onchange = function () { keepForm(); S.picked = [cs.value]; redrawCourse("aw_course"); };
-    b.querySelectorAll("[data-aw-pkgcat]").forEach(function (sel) { sel.onchange = function () { var catName = sel.dataset.awPkgcat; S.picked = picked().filter(function (c) { return c.category !== catName; }).map(function (c) { return c.code; }).concat(sel.value ? [sel.value] : []); }; });
+    b.querySelectorAll("[data-aw-pkgcat]").forEach(function (sel) { sel.onchange = function () { var catName = sel.dataset.awPkgcat; S.picked = picked().filter(function (c) { return c.category !== catName; }).map(function (c) { return c.code; }).concat(sel.value ? [sel.value] : []); showSum(true); }; });
   }
   function wireDetails() {
     var b = S.body;
     b.querySelectorAll("input,select,textarea").forEach(function (el) { el.addEventListener("change", keepForm); });
     b.querySelectorAll("[data-aw-eye]").forEach(function (x) { x.onclick = function () { var i = b.querySelector("#" + x.dataset.awEye); i.type = i.type === "password" ? "text" : "password"; x.textContent = i.type === "password" ? "Show" : "Hide"; }; });
     b.querySelectorAll("input:not([type=checkbox]):not([type=file])").forEach(function (el) { el.addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); next(); } }); });
+    b.querySelectorAll("[name=aw_gender_pick]").forEach(function (r) { r.addEventListener("change", function () { b.querySelectorAll("[name=aw_gender_pick]").forEach(function (x) { x.closest(".aw-opt").classList.toggle("on", x.checked); }); }); });
     var pw = b.querySelector("#aw_pw");
     if (pw) pw.oninput = function () { var v = pw.value, sc = (v.length >= 8) + (v.length >= 12) + (/[A-Za-z]/.test(v) && /\d/.test(v)) + (/[^A-Za-z0-9]/.test(v)); b.querySelector("#awMeter").style.width = (sc * 25) + "%"; b.querySelector("#awMeter").dataset.s = sc; b.querySelector("#awMeterText").textContent = ["At least 8 characters, with letters and numbers.", "Weak", "Fair", "Good", "Strong"][sc]; };
-    var file = b.querySelector("#aw_photo");
-    file.onchange = async function () {
+    ["#aw_photo", "#aw_camera"].forEach(function (id) { var file = b.querySelector(id); file.onchange = async function () {
       var fl = file.files && file.files[0], info = b.querySelector("#awPhotoInfo"); if (!fl) return;
       S.errs.set("photo", ""); info.innerHTML = '<span class="aw-spin" aria-hidden="true"></span>Preparing your photo…';
       try {
@@ -270,13 +287,13 @@
         info.textContent = "Ready · " + Math.max(1, Math.round(blob.size / 1024)) + " KB, " + blob.width + " × " + blob.height + " pixels, sharp.";
         b.querySelector(".aw-upload").textContent = "Change photo"; S.errs.set("photo", "");
       } catch (e) { file.value = ""; info.textContent = "Choose another JPEG or PNG photo."; S.photo = null; S.errs.set("photo", e.message); }
-    };
+    }; });
   }
   function readForm() {
     var b = S.body, v = function (id) { var el = b.querySelector("#aw_" + id); return el ? String(el.value || "").trim() : (S.form[id] || ""); };
     var consent = b.querySelector("#aw_whatsappConsent");
     return { surname: v("surname"), firstName: v("firstName"), otherNames: v("otherNames"), email: (S.user ? S.user.email : v("email")).toLowerCase(), phone: ngPhone(v("phone")),
-      whatsappConsent: consent ? consent.checked : !!S.form.whatsappConsent, dob: v("dob"), gender: v("gender"), state: v("state"), address: v("address") };
+      whatsappConsent: consent ? consent.checked : !!S.form.whatsappConsent, dob: readDob(), gender: (b.querySelector("[name=aw_gender_pick]:checked") || { value: b.querySelector("#aw_gender") ? "" : S.form.gender || "" }).value, state: v("state"), address: v("address") };
   }
   function keepForm() {
     if (!S.body || !S.body.querySelector("#aw_surname")) return;
@@ -288,7 +305,7 @@
     if (!f.surname) e.surname = "Enter your surname."; if (!f.firstName) e.firstName = "Enter your first name.";
     if (!/^\S+@\S+\.\S+$/.test(f.email)) e.email = "Enter a valid email address.";
     if (!/^(\+234|0)[789][01]\d{8}$/.test(f.phone)) e.phone = "Enter a valid Nigerian WhatsApp number, e.g. 08012345678.";
-    if (!f.dob) e.dob = "Enter your date of birth."; else if (!validDob(f.dob)) e.dob = "Applicants must be at least 16 years old. Enter a valid date of birth.";
+    if (!f.dob) e.dob = "Enter your date of birth. Use four figures for the year."; else if (!validDob(f.dob)) e.dob = "Applicants must be at least 16 years old. Enter a valid date of birth.";
     if (["Male", "Female"].indexOf(f.gender) < 0) e.gender = "Select your gender.";
     if (STATES.indexOf(f.state) < 0) e.state = "Select your state.";
     if (f.address.length < 3) e.address = "Enter your home address.";
@@ -363,7 +380,7 @@
     var head = function (title, part, label) { return '<div class="aw-sum-head"><h3>' + title + '</h3><button type="button" class="aw-link" data-aw-edit="' + part + '" aria-label="' + label + '">Edit</button></div>'; };
     S.body.innerHTML = '<section class="aw-card">' + head(p ? esc(p.name) : "Course", 1, "Edit course") + '<p class="aw-help">Intake: <b>' + esc(it ? it.label : "") + '</b></p><ul class="aw-lines">' + rows + '</ul><div class="aw-total"><span>Total to pay</span><b>' + naira(total()) + "</b></div></section>" +
       '<section class="aw-card">' + head("About you", 2, "Edit about you") + '<div class="aw-sum-person"><div>' + (S.photoUrl ? '<img src="' + esc(S.photoUrl) + '" alt="Your passport photograph">' : '<div class="aw-photo-box"><span>Photo saved</span></div>') + '<button type="button" class="aw-link" data-aw-edit="4" aria-label="Change photo">Change</button></div>' +
-      dl([["Full name", [f.firstName, f.otherNames, f.surname].filter(Boolean).join(" ")], ["Date of birth", f.dob], ["Gender", f.gender]]) + "</div></section>" +
+      dl([["Full name", [f.firstName, f.otherNames, f.surname].filter(Boolean).join(" ")], ["Date of birth", longDate(f.dob)], ["Gender", f.gender]]) + "</div></section>" +
       '<section class="aw-card">' + head("Contact details", 3, "Edit contact details") + dl([["Email", S.user.email], ["WhatsApp", f.phone], ["State", f.state], ["Address", f.address]]) + "</section>" +
       '<section class="aw-card"><label class="aw-check" for="aw_confirm"><input type="checkbox" id="aw_confirm"><span>I confirm these details are correct. I understand my application is submitted automatically once my payment is verified.</span></label></section>';
     S.body.querySelectorAll("[data-aw-edit]").forEach(function (b) { b.onclick = function () { detailsStep(Number(b.dataset.awEdit), true); }; });
@@ -383,19 +400,25 @@
   }
 
   // ---------- payment ----------
+  function copy(value, what) { return ' <button type="button" class="aw-copy" data-aw-copy="' + esc(value) + '" aria-label="Copy the ' + esc(what) + '">Copy</button>'; }
+  function wireCopy() {
+    S.body.querySelectorAll("[data-aw-copy]").forEach(function (b) {
+      b.onclick = function () { (navigator.clipboard ? navigator.clipboard.writeText(b.dataset.awCopy) : Promise.reject()).then(function () { b.textContent = "Copied"; setTimeout(function () { b.textContent = "Copy"; }, 2500); }, function () { b.textContent = "Copy it by hand"; }); };
+    });
+  }
   function paymentStep(notice) {
     steps(5, "Make your payment");
-    var a = S.app, gateway = !!a.pay_url;
+    var a = S.app, gateway = !!a.pay_url, amount = Number(a.total_ngn || total());
+    var row = function (label, shown, value) { return "<div><dt>" + label + "</dt><dd>" + esc(shown) + (value ? copy(value, label.toLowerCase()) : "") + "</dd></div>"; };
     S.body.innerHTML = (notice ? '<div class="aw-note i" role="status">' + notice + "</div>" : "") +
-      '<section class="aw-card aw-pay"><div class="aw-total big"><span>Amount to pay</span><b>' + naira(a.total_ngn || total()) + "</b></div>" +
+      '<section class="aw-card aw-pay"><div class="aw-total big"><span>Amount to pay</span><b>' + naira(amount) + (gateway ? "" : copy(amount, "amount")) + "</b></div>" +
       (gateway
-        ? '<p>Pay securely online. The payment page opens in a new tab; keep this window open, then come back and select <b>Verify payment</b>.</p><a class="aw-btn" href="' + esc(a.pay_url) + '" target="_blank" rel="noopener" id="awGateway">Pay securely online</a>'
-        : '<p>Pay by bank transfer to the account below. Use the payment reference exactly as shown so we can match your payment.</p><dl class="aw-bank"><div><dt>Bank</dt><dd>' + esc(a.pay_bank || "Shown after setup") + '</dd></div><div><dt>Account number</dt><dd>' + esc(a.pay_account || "—") + '</dd></div><div><dt>Payment reference</dt><dd><b>' + esc(a.pay_reference || "—") + '</b> <button type="button" class="aw-link" data-aw-copy>Copy</button></dd></div></dl>' +
-          '<p class="aw-help">After you transfer, select <b>Verify payment</b>. We will notify the accounts office and confirm your payment.</p>') +
+        ? '<ol class="aw-how"><li>Select <b>Pay securely online</b>. The payment page opens in a new tab.</li><li>Finish the payment there. Keep this window open.</li><li>Come back here and select <b>Verify payment</b>.</li></ol><a class="aw-btn" href="' + esc(a.pay_url) + '" target="_blank" rel="noopener" id="awGateway">Pay securely online</a>'
+        : '<dl class="aw-bank">' + row("Bank", a.pay_bank || "Shown after setup") + row("Account number", a.pay_account || "—", a.pay_account) + row("Payment reference", a.pay_reference || "—", a.pay_reference) + "</dl>" +
+          '<ol class="aw-how"><li>Transfer the exact amount to this account.</li><li>Put the payment reference in the transfer description, so we can match your payment.</li><li>Come back here and select <b>Verify payment</b>. We tell the accounts office, who confirm it.</li></ol>') +
       '<p class="aw-help" id="awPayState" role="status"></p></section>' +
       '<section class="aw-card aw-signed"><p>Your application is saved. You can close this window and continue later from <a href="/apply">your application profile</a>.</p></section>';
-    var cp = S.body.querySelector("[data-aw-copy]");
-    if (cp) cp.onclick = function () { (navigator.clipboard ? navigator.clipboard.writeText(a.pay_reference || "") : Promise.reject()).then(function () { cp.textContent = "Copied"; }, function () { cp.textContent = "Copy it manually"; }); };
+    wireCopy();
     footer([["Open my application profile", function () { location.href = "/apply"; }, "g"], ["Verify payment", verifyPayment, "", "awVerify"]]);
   }
   async function refreshApp() { var r = await sb.from("applications").select("*").eq("id", S.app.id).single(); if (!r.error && r.data) S.app = r.data; return S.app; }
@@ -413,18 +436,21 @@
 
   // ---------- verified, open the profile ----------
   async function verifyDone() {
-    steps(6, "Payment verified");
+    steps(6, "Payment verified"); showSum(false);
     loading("Payment verified. Submitting your application…");
     try { if (S.app.status === "paid") { var s = await sb.rpc("submit_application", { p_app: S.app.id }); if (!s.error && s.data) S.app = s.data; } } catch (_) { /* the profile page retries */ }
     try { localStorage.removeItem("ahct_draft_" + S.app.id); localStorage.removeItem("ahct_flow_" + S.user.id); } catch (_) { /* ignore */ }
-    S.body.innerHTML = '<div class="aw-done"><div class="aw-done-icon" aria-hidden="true">✓</div><h3>Your payment is verified</h3><p>Your application has been submitted. Opening your application profile, where you can see your details, receipts and progress…</p></div>';
-    S.foot.innerHTML = '<a class="aw-btn" href="/apply">Open my application profile</a>';
-    setTimeout(function () { location.href = "/apply"; }, 1800);
+    var sent = !!S.app.student_id;
+    S.body.innerHTML = '<div class="aw-done"><div class="aw-done-icon">' + svg("M5 12.500l4.500 4.500L19 7.500", "aw-tick") + "</div><h3>" + (sent ? "Your application is submitted" : "Your payment is verified") + "</h3><p>" + (sent ? "Your payment is verified and we have your application." : "Open your application profile to finish submitting your application.") + "</p>" +
+      (sent ? '<div class="aw-id"><span>Your student ID</span><b>' + esc(S.app.student_id) + "</b>" + copy(S.app.student_id, "student ID") + "</div>" : "") +
+      '<div class="aw-next"><h4>What happens next</h4><ol class="aw-how"><li>The admissions office reviews your application.</li><li>Their decision appears in your application profile.</li><li>Once you are admitted, your classes open in the Student Portal.</li></ol></div></div>';
+    wireCopy(); footer([["Open my application profile", function () { location.href = "/apply"; }, ""]]); S.dlg.querySelector("#awTitle").focus({ preventScroll: true });
   }
 
   // ---------- existing applicant / status check ----------
   function existingStep() {
-    steps(5, "Your application");
+    S.mode = "course"; S.picked = []; S.choose = false;   // the course clicked just now is not the one already applied for
+    steps(5, "Your application", true);
     var a = S.app || {}, label = a.admission_decision === "approved" ? "Admitted" : a.status === "pending_payment" ? "Awaiting payment" : a.status === "paid" ? "Payment verified" : a.status === "submitted" || a.status === "under_review" ? "Under review" : a.status || "In progress";
     S.body.innerHTML = '<section class="aw-card"><p class="aw-eyebrow">SIGNED IN AS ' + esc(S.user.email) + '</p><h3>You already have an application</h3><div class="aw-status"><span>Status</span><b>' + esc(label) + "</b></div>" +
       (a.total_ngn ? '<div class="aw-status"><span>Amount</span><b>' + naira(a.total_ngn) + "</b></div>" : "") +
@@ -435,8 +461,7 @@
   }
   async function statusStep() {
     if (S.user) { await loadMine(); if (S.app && S.app.status !== "draft") return existingStep(); }
-    steps(1, "Check your payment status");
-    S.dlg.querySelector("#awSteps").hidden = true;
+    steps(1, "Check your payment status", true);
     S.body.innerHTML = S.user
       ? '<section class="aw-card"><h3>No submitted application yet</h3><p class="aw-help">You are signed in as <b>' + esc(S.user.email) + '</b>, but there is no application awaiting or past payment. Choose a course and select <b>Apply now</b> to start.</p></section>'
       : '<section class="aw-card"><h3>Sign in to see your payment status</h3><p class="aw-help">Use the email address and password you created when you applied.</p><div class="aw-grid">' +
@@ -450,7 +475,7 @@
       busy(btn, "Signing in…");
       var r = await sb.auth.signInWithPassword({ email: em, password: pw });
       if (r.error) { idle(btn); return say(/invalid/i.test(r.error.message) ? "Email or password is incorrect." : esc(r.error.message)); }
-      S.user = r.data.user; S.dlg.querySelector("#awSteps").hidden = false; statusStep();
+      S.user = r.data.user; statusStep();
     }, ""]]);
     S.body.querySelectorAll("input").forEach(function (i) { i.addEventListener("keydown", function (ev) { if (ev.key === "Enter") { var b = S.foot.querySelector(".aw-btn:not(.g)"); if (b) b.click(); } }); });
   }
