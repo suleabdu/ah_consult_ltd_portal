@@ -1,0 +1,55 @@
+/* Added application questions (V20.5): the fields applicants see, then the staff editor page.
+   Colours come from the page's own theme variables, with a light fallback for the public pages. */
+.aq-field [hidden],[data-extra][hidden]{display:none!important}
+[data-extra]:not(.aw-card){margin-top:12px}
+.aq-field{display:grid;gap:6px;align-content:start;min-width:0}
+.aq-label{margin:0;font-weight:700;font-size:.92rem;line-height:1.4}
+.aq-field small{font-weight:400}
+.aq-field .req{color:#b91c1c}
+.aq-help{margin:0;font-size:.88rem;line-height:1.5;color:var(--c-mute,#5b5b5b)}
+.aq-opts{display:grid;gap:8px}.aq-opts:focus{outline:none}.aq-opts.two{grid-template-columns:1fr 1fr}
+body .aq-field label.aq-opt{display:flex!important;align-items:center;gap:12px;min-height:50px;margin:0;padding:8px 14px;border:1.5px solid #cfcfca;border-radius:12px;background:#fff;color:#262626;font-weight:600!important;cursor:pointer}
+body .aq-field label.aq-opt input{width:20px!important;height:20px!important;min-width:0!important;min-height:0!important;flex:0 0 20px;margin:0!important;padding:0!important;accent-color:var(--btn-bg,#ae4c1d)}
+.aq-opt span{min-width:0;overflow-wrap:anywhere}
+body .aq-field label.aq-opt:has(input:checked){border-color:var(--btn-bg,#ae4c1d);background:#fff7ed}
+.aq-opt:focus-within{outline:2px solid #1a1a1a;outline-offset:2px}
+.aq-opts.bad .aq-opt{border-color:#dc2626!important}
+.aq-opts.bad{background:none!important}
+@media (min-width:600px){.aq-opts:not(.two){grid-template-columns:1fr 1fr}}
+html[data-ah-app][data-ah-theme="dark"] body .aq-field label.aq-opt{background:#1f1f22;border-color:#55555c;color:#f4f4f5}
+html[data-ah-app][data-ah-theme="dark"] body .aq-field label.aq-opt:has(input:checked){background:#3a2418;border-color:#f0925a}
+html[data-ah-app][data-ah-theme="dark"] .aq-opt:focus-within{outline-color:#fff}
+html[data-ah-app][data-ah-theme="dark"] :is(.aq-help,.aq-field small){color:#c9c9cf}
+html[data-ah-app][data-ah-theme="dark"] .aq-field .req{color:#fca5a5}
+
+/* ---------- staff editor ---------- */
+.aqe-state{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}.aqe-state p{margin:0;flex:1 1 260px}
+.aqe-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.aqe-item{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:12px 14px;border:1px solid var(--line,#e5e7eb);border-radius:12px}
+.aqe-item.off{border-style:dashed}
+.aqe-text{flex:1 1 220px;min-width:0;overflow-wrap:anywhere}.aqe-text b{display:block}.aqe-text small{display:block;margin-top:2px;line-height:1.5}
+.aqe-acts{display:flex;flex-wrap:wrap;gap:6px}.aqe-acts .btn{min-height:44px;min-width:44px}
+.aqe-bar{position:sticky;bottom:0;z-index:5;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 14px;border:1px solid var(--line,#e5e7eb);border-radius:12px;background:var(--aqe-bar,#fff)}
+.aqe-bar p{margin:0;flex:1 1 200px;font-weight:600}.aqe-bar .btn{min-height:46px}
+html[data-ah-theme="dark"] .aqe-bar{--aqe-bar:#1f1f22}
+.aqe-form{display:grid;gap:14px;margin-top:12px}.aqe-form>label,.aqe-form fieldset>legend{font-weight:700;font-size:14px}
+.aqe-form .in{display:block;margin-top:6px;min-height:46px;font-size:16px;font-weight:400}
+.aqe-form fieldset{margin:0;padding:0;border:0;min-width:0}
+.aqe-tick{display:flex!important;align-items:center;gap:10px;min-height:44px;font-weight:500!important;cursor:pointer}.aqe-tick input{width:20px;height:20px;flex:0 0 20px;margin:0;accent-color:var(--btn-bg,#ae4c1d)}
+.aqe-who{margin:4px 0 0;padding:4px 12px 10px;border:1px solid var(--line,#e5e7eb);border-radius:12px;max-height:280px;overflow:auto}.aqe-who .aqe-sub{padding-left:30px}
+.aqe-err{margin:0;color:#b91c1c;font-weight:600}.aqe-err:empty{display:none}
+html[data-ah-theme="dark"] .aqe-err{color:#fca5a5}
+.aqe-prev{max-width:430px;margin:12px auto 0;padding:16px;border:1px solid #dcdcd8;border-radius:16px;background:#fff;color:#262626;display:grid;gap:14px}
+.aqe-prev h4{margin:6px 0 0;font-size:1rem;color:#1a1a1a!important}.aqe-prev .aq-opts:not(.two){grid-template-columns:1fr}
+.aqe-prev :is(label,.aq-label){color:#262626!important;font-weight:700}.aqe-prev small{color:#5b5b5b!important;font-weight:400}
+.aqe-prev :is(input:not([type=radio],[type=checkbox]),textarea){width:100%;min-height:46px;padding:10px 12px;border:1.5px solid #cfcfca;border-radius:10px;background:#fff!important;color:#262626!important;font:inherit;font-size:16px;font-weight:400}
+html[data-ah-theme="dark"] .aqe-prev .aq-help{color:#5b5b5b!important}html[data-ah-theme="dark"] .aqe-prev .aq-field .req{color:#b91c1c!important}
+html[data-ah-theme="dark"] body .aqe-prev label.aq-opt{background:#fff!important;border-color:#cfcfca!important;color:#262626!important}
+html[data-ah-theme="dark"] body .aqe-prev label.aq-opt:has(input:checked){background:#fff7ed!important;border-color:#ae4c1d!important}
+@media (max-width:560px){.aqe-bar .btn{flex:1 1 calc(50% - 4px)}.aqe-bar p{flex-basis:100%}}
+/* Buttons on this page stay easy to tap on every screen; the shared size rules are marked important. */
+#aqRoot .btn{min-height:44px!important;min-width:44px}
+/* Dark theme: messages stay red, and the preview keeps the light look of the applicant's window. */
+html[data-ah-app][data-ah-theme="dark"] body.v18 :is(#content,#app) .aq-field p.err{color:#fca5a5!important}
+html[data-ah-theme="dark"] body #aqpB.aqe-prev :is(input,textarea,select){background:#fff!important;color:#262626!important;border-color:#cfcfca!important;color-scheme:light}
+html[data-ah-theme="dark"] body #aqpB.aqe-prev ::placeholder{color:#5b5b5b!important}

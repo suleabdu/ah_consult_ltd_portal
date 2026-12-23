@@ -35,7 +35,7 @@ let browser; const channels = process.env.CI ? [undefined] : ['msedge', 'chrome'
 for (const channel of channels) { try { browser = await chromium.launch(channel ? { channel } : {}); break; } catch (e) { if (channel === undefined) throw e; } }
 let checks = 0, failures = 0; const check = (name, ok, detail = '') => { checks++; if (!ok) { failures++; console.log(`  FAIL  ${name}${detail ? '  -> ' + detail : ''}`); } };
 
-async function open(theme, wname, { signedIn = true, app = null } = {}) {
+async function open(theme, wname, { signedIn = true, app = null, questions = null } = {}) {
   const ctx = await browser.newContext({ viewport: WIDTHS[wname], isMobile: wname === 'phone', hasTouch: wname !== 'laptop', reducedMotion: 'reduce', serviceWorkers: 'block', colorScheme: theme }), state = { app, calls: [] };
   await ctx.addInitScript(([s, t]) => { try { if (s) localStorage.setItem('sb-mock-auth-token', s); localStorage.setItem('ahct_appearance', JSON.stringify({ v: { theme: t } })); } catch { /* storage blocked */ } }, [signedIn ? session : null, theme]);
   await ctx.route(/^https?:\/\/(?!localhost)/, async (route) => {
@@ -48,6 +48,8 @@ async function open(theme, wname, { signedIn = true, app = null } = {}) {
       const a = req.postDataJSON() || {}; state.calls.push([name, a]);
       if (name === 'start_application') { state.app = APP({ status: 'draft', form_data: {}, passport_path: null }); return reply(state.app); }
       if (name === 'save_application_form') { const { whatsappConsent, ...f } = a.p_form; state.app = { ...state.app, form_data: { ...f, whatsapp_consent: whatsappConsent === true || f.whatsapp_consent === true }, passport_path: a.p_passport }; return reply(state.app); }
+      if (name === 'application_form_get') return reply(questions);
+      if (name === 'save_application_answers') { state.app = { ...state.app, extra_answers: questions.questions.filter((q) => q.id in a.p_answers).map((q) => ({ id: q.id, label: q.label, type: q.type, value: a.p_answers[q.id] })) }; return reply(state.app.extra_answers); }
       if (name === 'submit_application') { state.app = { ...state.app, status: 'submitted', student_id: 'AHS-9' }; return reply(state.app); }
       return reply(null);
     }
@@ -187,14 +189,51 @@ async function applyNow(theme, wname) {
   // All the way to the check: the course chosen here is the one that is applied for.
   await page.click('label:has(#aw_pickcat1)'); await page.click('label:has(#aw_pickcourse1)'); await next(); await page.fill('#aw_surname', 'Applicant'); await page.fill('#aw_firstName', 'Ada'); for (const [q, v] of [['D', '5'], ['Y', '2000']]) await page.fill('#aw_dob' + q, v); await page.selectOption('#aw_dobM', '5'); await page.click('label:has(#aw_genderFemale)'); await next();
   await page.fill('#aw_phone', '08012345678'); await page.check('#aw_whatsappConsent'); await page.selectOption('#aw_state', 'Lagos'); await page.fill('#aw_address', '1 Test Street'); await next();
-  const sent = () => state.calls.filter((c) => /signup|application/.test(c[0])); check(`${L}: nothing is sent before the last step`, !sent().length, JSON.stringify(sent()));
+  const sent = () => state.calls.filter((c) => /signup|application/.test(c[0]) && c[0] !== 'application_form_get'); check(`${L}: nothing is sent before the last step`, !sent().length, JSON.stringify(sent()));
   await page.setInputFiles('#aw_photo', PHOTO); await page.waitForSelector('#awPhotoBox img'); await page.fill('#aw_email', user.email); await page.fill('#aw_pw', 'abcd12345'); await next(); await page.waitForSelector('#awPay');
   const sum = await page.textContent('#awBody'); check(`${L}: the check shows the chosen course and fee`, /Revit/.test(sum) && /Intermediate/.test(sum) && /55,000/.test(sum), sum.slice(0, 200));
   await page.check('#aw_confirm'); await page.click('#awPay'); await page.waitForSelector('#awVerify'); const made = JSON.stringify(state.calls.filter((c) => /application/.test(c[0]))); check(`${L}: the application is made for that course only`, made.includes('"I1"') && !/"[ABI][02]"|"[AB]1"/.test(made), made.slice(0, 400)); await ctx.close();
 }
 
+// V20.5: wording changed by staff and questions they added, in both forms.
+const QUESTIONS = { version: 7, core: { surname: { label: 'Family name', help: 'As it is on your certificate' }, photo: { label: 'Your passport photo', help: '' } }, questions: [
+  { id: 'q_source', type: 'one', label: 'How did you hear about us?', help: '', options: ['Friend', 'Facebook', 'Radio <b>'], step: 'about', required: true, on: true, categories: [], courses: [] },
+  { id: 'q_laptop', type: 'yesno', label: 'Do you have a laptop?', help: 'Revit needs one', options: [], step: 'contact', required: true, on: true, categories: [], courses: ['B1', 'I1'] },
+  { id: 'q_years1', type: 'number', label: 'Years of experience', help: '', options: [], step: 'contact', required: false, on: true, categories: [], courses: [] },
+  { id: 'q_tools1', type: 'many', label: 'Tools you have used', help: '', options: ['Pen', 'Mouse', 'Tablet'], step: 'photo', required: false, on: true, categories: ['Intermediate'], courses: [] },
+  { id: 'q_aims01', type: 'long', label: 'What do you want to achieve?', help: '', options: [], step: 'photo', required: true, on: true, categories: [], courses: [] }] };
+async function extraQuestions(theme, wname) {
+  const L = `${wname} ${theme} added questions`, fill = async (page, pre, ids) => { for (const [id, v] of Object.entries(ids)) await page.fill('#' + pre + id, v); }, msgs = (page, sel) => page.evaluate((s) => [...document.querySelectorAll(s)].filter((e) => e.getClientRects().length && e.textContent).map((e) => e.textContent), sel);
+  // The window
+  let { ctx, page, state, look } = await open(theme, wname, { signedIn: false, questions: QUESTIONS }); const W = 'dialog.aw', next = () => page.click('#awNext');
+  await page.goto(base + '/student-hub'); await page.waitForFunction(() => window.AHApplyWindow); await page.evaluate(() => window.AHApplyWindow.open({ code: 'B0' })); await page.waitForSelector('.aw-chosen'); await next();
+  check(`${L} window: new wording and help are shown`, /^Family name/.test(await page.textContent('label[for=aw_surname]')) && /certificate/.test(await page.textContent('#aqh_surname')) && (await page.$$('[data-extra="2"] .aq-opt')).length === 3 && !(await page.$('.aq-opt b')));
+  await fill(page, 'aw_', { surname: 'Applicant', firstName: 'Ada', dobD: '5', dobY: '2000' }); await page.selectOption('#aw_dobM', '5'); await page.click('label:has(#aw_genderFemale)'); await look('added questions window', W); await next();
+  let m = await msgs(page, '.aw-err'); check(`${L} window: a required one is asked for here`, m.join() === 'Choose an answer.' && (await page.evaluate(() => document.activeElement.id)) === 'aw_q_source', m.join()); await look('added questions message', W);
+  await page.click('label:has(#aw_q_source_1)'); check(`${L} window: the message goes once answered`, !(await msgs(page, '.aw-err')).length); await next();
+  check(`${L} window: a question for another course is not asked`, !(await page.$('#aw_q_laptop')) && !!(await page.$('#aw_q_years1')));
+  await fill(page, 'aw_', { phone: '08012345678', address: '1 Test Street', q_years1: 'two' }); await page.check('#aw_whatsappConsent'); await page.selectOption('#aw_state', 'Lagos'); await next(); m = await msgs(page, '.aw-err'); check(`${L} window: a number is checked`, /Enter a number/.test(m.join()), m.join()); await page.fill('#aw_q_years1', '2');
+  // Change the course: its own question appears, and the earlier answers stay.
+  await page.click('#awFoot .aw-btn.g'); await page.click('#awFoot .aw-btn.g'); await page.click('#aw_change'); await page.click('label:has(#aw_pickcat1)'); await page.click('label:has(#aw_pickcourse1)'); await next(); check(`${L} window: answers stay after changing the course`, await page.isChecked('#aw_q_source_1')); await next();
+  check(`${L} window: the new course brings its question`, !!(await page.$('#aw_q_laptop')) && (await page.inputValue('#aw_q_years1')) === '2'); await look('added questions contact', W); await next(); m = await msgs(page, '.aw-err'); check(`${L} window: and it must be answered`, m.join() === 'Choose an answer.', m.join()); await page.click('label:has(#aw_q_laptop_0)'); await next();
+  await page.click('label:has(#aw_q_tools1_0)'); await page.click('label:has(#aw_q_tools1_2)'); await page.fill('#aw_q_aims01', 'Learn BIM'); await page.setInputFiles('#aw_photo', PHOTO); await page.waitForSelector('#awPhotoBox img'); await fill(page, 'aw_', { email: user.email, pw: 'abcd12345' }); await look('added questions photo', W); await next(); await page.waitForSelector('#awPay');
+  const sent = state.calls.filter((c) => c[0] === 'save_application_answers').pop()[1]; check(`${L} window: the answers are sent with the version shown`, sent.p_version === 7 && sent.p_courses.join() === 'I1' && JSON.stringify(sent.p_answers) === JSON.stringify({ q_source: 'Facebook', q_laptop: 'Yes', q_years1: '2', q_tools1: ['Pen', 'Tablet'], q_aims01: 'Learn BIM' }), JSON.stringify(sent));
+  const sum = await page.innerText('#awBody'); check(`${L} window: the check shows every answer`, /Facebook/.test(sum) && /Pen, Tablet/.test(sum) && /Learn BIM/.test(sum), sum.slice(0, 600)); await look('added questions check', W); await ctx.close();
+
+  // The full page
+  ({ ctx, page, state, look } = await open(theme, wname, { questions: QUESTIONS })); const go = () => page.click('#toReview');
+  await page.goto(base + '/apply'); await page.waitForSelector('#intake'); await page.click('[data-programme-choice="Beginner"]'); await page.click('.course-option'); await page.click('#toDetails'); await page.waitForSelector('#surname');
+  await page.fill('#dob', '2000-05-05'); await page.selectOption('#gender', 'Female'); await go(); m = await msgs(page, '#content .err'); check(`${L} page: new wording, and a required one is asked for`, /^Family name/.test(await page.textContent('label[for=surname]')) && m.join() === 'Choose an answer.', m.join()); { const red = await page.evaluate(() => getComputedStyle(document.querySelector('#e_q_source')).color.match(/\d+/g).map(Number)); check(`${L} page: the message is red`, red[0] > red[1] + 50, red.join()); } await look('added questions page');
+  await page.click('label:has(#q_source_0)'); await page.reload(); await page.waitForSelector('#surname', { state: 'attached', timeout: 4000 }).catch(async () => { await page.click('#continueApplication'); await page.waitForSelector('#surname', { state: 'attached' }); }); check(`${L} page: answers are kept after a reload`, await page.isChecked('#q_source_0')); await go();
+  await fill(page, '', { phone: '08012345678', address: '1 Test Street' }); await page.check('#whatsappConsent'); await page.selectOption('#state', 'Lagos'); check(`${L} page: a question for another course is not asked`, !(await page.$('#q_laptop'))); await go();
+  await page.setInputFiles('#pp', PHOTO); await page.waitForFunction(() => /Ready|saved/.test(document.querySelector('#pv').textContent)); await page.fill('#q_aims01', 'Design homes'); await look('added questions page photo'); await go(); await page.waitForSelector('#paySubmit');
+  check(`${L} page: the check shows the answers`, /Friend/.test(await page.textContent('.review-stage')) && /Design homes/.test(await page.textContent('.review-stage'))); await look('added questions page check');
+  await page.click('#editProgramme'); await page.waitForSelector('#toDetails'); await page.locator('.course-option').nth(1).click(); await page.click('#toDetails'); await page.waitForSelector('#q_laptop'); check(`${L} page: a newly chosen course's question is asked before the check`, (await page.textContent('#content h1')) === 'Contact details' && (await msgs(page, '#content .err')).join() === 'Choose an answer.');
+  await page.click('label:has(#q_laptop_1)'); await go(); await page.waitForSelector('#paySubmit'); await page.check('#confirmDetails'); await page.click('#paySubmit'); await page.waitForSelector('.payment-wait'); const last = state.calls.filter((c) => c[0] === 'save_application_answers').pop()[1]; check(`${L} page: the final answers are sent before payment`, last.p_courses.length === 2 && last.p_answers.q_laptop === 'No' && last.p_answers.q_aims01 === 'Design homes' && last.p_answers.q_source === 'Friend', JSON.stringify(last)); await ctx.close();
+}
+
 // The parts do not depend on each other, so a few run side by side (each in its own private browser window).
-const jobs = widths.flatMap((w) => themes.flatMap((t) => [['full page', applyPage, t, w], ['window', applyWindow, t, w], ['apply now', applyNow, t, w]])).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+const jobs = widths.flatMap((w) => themes.flatMap((t) => [['full page', applyPage, t, w], ['window', applyWindow, t, w], ['apply now', applyNow, t, w], ['added questions', extraQuestions, t, w]])).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
 const worker = async () => { for (let j; (j = jobs.shift());) { const [name, run, theme, wname] = j; await run(theme, wname).then(() => console.log(`  ${wname} ${theme}: ${name} checked`), (e) => check(`${wname} ${theme}: ${name} can be completed`, false, String(e.message).slice(0, 400))); } };
 await Promise.all(Array.from({ length: Number(process.env.JOBS) || 4 }, worker));
 await browser.close(); server.close();

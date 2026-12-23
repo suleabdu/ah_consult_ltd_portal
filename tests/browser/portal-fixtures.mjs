@@ -77,14 +77,26 @@ export const adminTables = {
     { id: 'i2', label: 'May 2027', year: 2027, month: 5, is_active: true, opens_at: day(-60), closes_at: day(-120) },
     { id: 'i0', label: 'September 2026', year: 2026, month: 9, is_active: false, opens_at: day(150), closes_at: day(90) }],
   applications: [{ id: 'app1', user_id: '00000000-0000-4000-8000-0000000000a1', student_id: 'AHS-2027-001', status: 'paid', admission_decision: 'approved', intake_id: 'i1', total_ngn: 165000, created_at: day(40),
-    form_data: { surname: 'Student', firstName: 'Ada', phone: '08000000001', email: 'ada.student@example.test' }, application_courses: [{ course_code: 'CAD-B', fee_ngn: 75000 }] }],
+    form_data: { surname: 'Student', firstName: 'Ada', phone: '08000000001', email: 'ada.student@example.test' }, application_courses: [{ course_code: 'CAD-B', fee_ngn: 75000 }], extra_answers: [{ id: 'q_source', label: 'How did you hear about us?', type: 'one', value: 'Facebook' }] }],
   lecturers: tutorTables.lecturers, lecturer_courses: tutorTables.lecturer_courses, lectures: tutorTables.lectures,
   payment_providers: [
     { id: 'pp1', kind: 'upperlink', label: 'Upperlink (test)', mode: 'test', enabled: true, is_default: true, config: { merchant_id: 'TEST-123', init_url: 'https://pay.example.test/init', verify_url: 'https://pay.example.test/verify/{reference}' }, secret_hints: { secret_key: '…9f2a' }, updated_at: day(3) },
     { id: 'pp2', kind: 'manual', label: 'Bank transfer', mode: 'live', enabled: false, is_default: false, config: { bank_name: 'Example Bank', account_name: 'AH Consult Ltd', account_number: '0000000000' }, secret_hints: {}, updated_at: day(9) }],
   course_materials: [], site_settings: [], audit_log: [{ id: 1, actor_name: 'Grace Admin', action: 'staff_approved', target: TID, note: 'Tunde Tutor', created_at: day(1) }]
 };
+// Application questions (V20.5): one published version; saving, publishing and discarding behave like the database.
+const published = () => ({ id: 1, status: 'published', updated_at: day(20), updated_by_name: 'Grace Admin', published_at: day(20), definition: { core: { surname: { label: 'Family name', help: 'As it is on your certificate' } }, questions: [
+  { id: 'q_source', type: 'one', label: 'How did you hear about us?', help: '', options: ['Friend', 'Facebook'], step: 'about', required: true, on: true, categories: [], courses: [] },
+  { id: 'q_laptop', type: 'yesno', label: 'Do you have a laptop?', help: '', options: [], step: 'contact', required: false, on: false, categories: ['Beginner'], courses: [] }] } });
+let formVersions = [published()];
+const appForm = {
+  application_form_admin: () => ({ versions: formVersions }),
+  application_form_save: (a) => { formVersions = formVersions.filter((v) => v.status !== 'draft'); if (a.p_publish) formVersions.forEach((v) => { v.status = 'superseded'; }); const v = { ...published(), id: formVersions.length + 1, status: a.p_publish ? 'published' : 'draft', updated_at: new Date().toISOString(), definition: a.p_definition }; formVersions.unshift(v); return v; },
+  application_form_discard_draft: () => { formVersions = formVersions.filter((v) => v.status !== 'draft'); return true; },
+  reset: () => { formVersions = [published()]; }
+};
 export const adminRpc = {
+  ...appForm,
   attendance_report: tutorRpc.attendance_report,
   academic_calendar_published: studentRpc.academic_calendar_published,
   staff_two_factor_status: [{ staff_id: AID, full_name: 'Grace Admin', email: 'grace.admin@example.test', role: 'administrator', has_authenticator: true, authenticator_added: day(10) }]

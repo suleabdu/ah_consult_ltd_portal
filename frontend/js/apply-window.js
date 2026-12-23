@@ -33,6 +33,8 @@
   var ICONS = [[/autocad|draft/i, "M12 3v4M10 7h4M11 7L6 21M13 7l5 14M8 15c2.6 1.6 5.4 1.6 8 0"], [/archicad|interior|design studio/i, "M3 11l9-7 9 7M5.5 9.5V20h13V9.5M10 20v-6h4v6"], [/revit|bim|struct|civil/i, "M6 21V4h12v17M4 21h16M10 8h0M14 8h0M10 12h0M14 12h0M10.500 21v-4h3v4"],
     [/sketchup|3d|model/i, "M12 3l8 4.500v9L12 21l-8-4.500v-9zM12 12l8-4.500M12 12v9M12 12L4 7.500"], [/lumion|anim|render|video/i, "M3 5h18v14H3zM10 9l5 3-5 3z"], [/graphic|photo|illustrat|corel/i, "M4 20l1-4L16 5l3 3L8 19zM13.500 7.500l3 3"], [/./, "M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11"]];
   var svg = function (d, cls) { return '<svg class="' + cls + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="' + d + '"/></svg>'; };
+  // Wording and added questions published by staff: js/application-questions.js. Added answers are kept in S.form.extra.
+  var Q = window.AHQuestions, STEP = { 2: "about", 3: "contact", 4: "photo" }, XO = { prefix: "aw_", err: "awe_", field: "aw-field", wide: "wide", errClass: "aw-err" }, CORE = ["surname", "firstName", "otherNames", "phone", "state", "address", "email"];
   var courseIcon = function (name) { return svg(ICONS.filter(function (x) { return x[0].test(name || "course"); })[0][1], "aw-ico"); };
 
   // ---------- state ----------
@@ -68,7 +70,7 @@
     var r = await Promise.all([
       sb.from("courses").select("code,name,category,fee_ngn,in_full_package").eq("is_active", true).eq("workflow_status", "published"),
       sb.from("packages").select("code,name,fee_ngn,max_courses").eq("is_active", true),
-      sb.from("intakes").select("id,label,opens_at,closes_at,is_active").eq("is_active", true)
+      sb.from("intakes").select("id,label,opens_at,closes_at,is_active").eq("is_active", true), Q.load(sb)
     ]);
     if (r[0].error) throw new Error("The course list could not be loaded. Please try again.");
     S.courses = (r[0].data || []).sort(function (a, b) { return rk(a.category) - rk(b.category) || a.name.localeCompare(b.name); });
@@ -157,11 +159,11 @@
     var p = r[0].data || {}, a = (r[1].data || [])[0] || null; S.app = a;
     var fd = (a && a.form_data) || {}, parts = String(p.full_name || "").trim().split(/\s+/).filter(Boolean);
     var base = { firstName: parts[0] || "", surname: parts.length > 1 ? parts[parts.length - 1] : "", otherNames: parts.length > 2 ? parts.slice(1, -1).join(" ") : "", phone: p.phone || "", email: S.user.email };
-    S.form = Object.assign({}, base, fd, S.form, { email: S.user.email });
+    S.form = Object.assign({}, base, fd, { extra: Q.values(a && a.extra_answers) }, S.form, { email: S.user.email });
   }
 
   // ---------- steps 1 to 4: details ----------
-  function field(id, label, control, req, wide) { return '<div class="aw-field' + (wide ? " wide" : "") + '"><label for="aw_' + id + '">' + label + (req === false ? ' <small>(optional)</small>' : ' <span class="req">*</span>') + "</label>" + control + '<p class="aw-err" id="awe_' + id + '"></p></div>'; }
+  function field(id, label, control, req, wide) { return '<div class="aw-field' + (wide ? " wide" : "") + '"><label for="aw_' + id + '">' + (CORE.indexOf(id) >= 0 ? Q.word(id, label) : label) + (req === false ? ' <small>(optional)</small>' : ' <span class="req">*</span>') + "</label>" + (CORE.indexOf(id) >= 0 ? Q.help(id) : "") + control + '<p class="aw-err" id="awe_' + id + '"></p></div>'; }
   function inp(id, type, ac, extra) { var v = S.form[id]; return '<input id="aw_' + id + '" type="' + type + '" autocomplete="' + ac + '" value="' + esc(v == null ? "" : v) + '"' + (extra || "") + ">"; }
   function radio(group, id, value, on, title, sub, fee, icon) {
     return '<label class="aw-opt' + (on ? " on" : "") + '"><input type="radio" name="' + group + '" id="' + id + '" value="' + esc(value) + '"' + (on ? " checked" : "") + '>' + (icon || "") + '<span><b>' + esc(title).replace(/\//g, "/<wbr>") + "</b>" + (sub ? "<small>" + esc(sub) + "</small>" : "") + "</span>" + (fee ? "<em>" + fee + "</em>" : "") + "</label>";
@@ -192,8 +194,17 @@
   }
   // Each part is one short step. All parts stay on the page and one is shown at a time, so nothing typed or chosen is lost between steps.
   var PARTS = [["Choose your course", ["category", "course"]], ["About you", ["surname", "firstName", "dob", "gender"]], ["Contact details", ["phone", "whatsappConsent", "state", "address"]], ["Your photo", ["photo", "email", "pw"]]];
-  function partErrors(errs, n) { var out = {}; Object.keys(errs).forEach(function (k) { if (PARTS[n - 1][1].indexOf(k) >= 0 || (n === 1 && k.indexOf("pkg_") === 0)) out[k] = errs[k]; }); return out; }
+  function partErrors(errs, n) { var out = {}, extra = n > 1 ? Q.ask(STEP[n], picked()).map(function (q) { return q.id; }) : []; Object.keys(errs).forEach(function (k) { if (extra.indexOf(k) >= 0 || PARTS[n - 1][1].indexOf(k) >= 0 || (n === 1 && k.indexOf("pkg_") === 0)) out[k] = errs[k]; }); return out; }
+  // The added questions for this step. They depend on the chosen course, so they are drawn again when that changes.
+  function drawExtra(n) {
+    var box = S.body.querySelector('[data-extra="' + n + '"]'), list = Q.ask(STEP[n], picked()), sig = list.map(function (q) { return q.id; }).join() || "none";
+    if (!box || box.dataset.sig === sig) return;
+    keepExtra(); box.innerHTML = Q.html(list, S.form.extra, XO); box.dataset.sig = sig; box.hidden = !list.length;
+    box.querySelectorAll("input,textarea").forEach(function (el) { el.addEventListener("change", keepForm); if (el.type !== "checkbox" && el.tagName !== "TEXTAREA") el.addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); next(); } }); });
+  }
+  function keepExtra() { S.form.extra = Q.read(S.body, Q.ask("", picked()), XO, S.form.extra); return S.form.extra; }
   function showPart(n, moved) {
+    if (n > 1) drawExtra(n);
     S.part = n; steps(n, n === 4 && !S.user ? "Photo and account" : PARTS[n - 1][0]);
     S.body.querySelectorAll("[data-part]").forEach(function (x) { x.hidden = Number(x.dataset.part) !== n; });
     var note = S.body.querySelector(".aw-note"); if (note) note.remove();
@@ -211,7 +222,7 @@
   // Day, month by name, year: the order people here write a date, whatever the phone's own date format is.
   function dobHtml() {
     var d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(S.form.dob || "") || [];
-    return '<div class="aw-field"><p class="aw-label" id="awDobT">Date of birth <span class="req">*</span></p><div class="aw-dob" role="group" id="aw_dob" tabindex="-1" aria-labelledby="awDobT">' +
+    return '<div class="aw-field"><p class="aw-label" id="awDobT">' + Q.word("dob", "Date of birth") + ' <span class="req">*</span></p>' + Q.help("dob") + '<div class="aw-dob" role="group" id="aw_dob" tabindex="-1" aria-labelledby="awDobT">' +
       '<label><small>Day</small><input id="aw_dobD" type="text" inputmode="numeric" autocomplete="bday-day" maxlength="2" value="' + esc(d[3] ? Number(d[3]) : "") + '"></label>' +
       '<label><small>Month</small><select id="aw_dobM" autocomplete="bday-month"><option value="">Month</option>' + MONTHS.map(function (m, i) { return '<option value="' + (i + 1) + '"' + (Number(d[2]) === i + 1 ? " selected" : "") + ">" + m + "</option>"; }).join("") + "</select></label>" +
       '<label><small>Year</small><input id="aw_dobY" type="text" inputmode="numeric" autocomplete="bday-year" maxlength="4" value="' + esc(d[1] || "") + '"></label></div><p class="aw-err" id="awe_dob"></p></div>';
@@ -230,18 +241,18 @@
       field("firstName", "First name", inp("firstName", "text", "given-name", ' maxlength="60"')) +
       field("otherNames", "Other names", inp("otherNames", "text", "additional-name", ' maxlength="80"'), false) +
       dobHtml() +
-      '<div class="aw-field"><p class="aw-label" id="awGenderT">Gender <span class="req">*</span></p><div class="aw-two" role="radiogroup" id="aw_gender" tabindex="-1" aria-labelledby="awGenderT">' + ["Female", "Male"].map(function (g) { return radio("aw_gender_pick", "aw_gender" + g, g, f.gender === g, g); }).join("") + '</div><p class="aw-err" id="awe_gender"></p></div>' +
-      '</div></section></div><div class="aw-part" data-part="3" hidden><section class="aw-card"><p class="aw-help">We use these to reach you about your application, payment and admission.</p><div class="aw-grid">' +
+      '<div class="aw-field"><p class="aw-label" id="awGenderT">' + Q.word("gender", "Gender") + ' <span class="req">*</span></p>' + Q.help("gender") + '<div class="aw-two" role="radiogroup" id="aw_gender" tabindex="-1" aria-labelledby="awGenderT">' + ["Female", "Male"].map(function (g) { return radio("aw_gender_pick", "aw_gender" + g, g, f.gender === g, g); }).join("") + '</div><p class="aw-err" id="awe_gender"></p></div>' +
+      '</div><div class="aw-grid" data-extra="2" hidden></div></section></div><div class="aw-part" data-part="3" hidden><section class="aw-card"><p class="aw-help">We use these to reach you about your application, payment and admission.</p><div class="aw-grid">' +
       field("phone", "WhatsApp number", inp("phone", "tel", "tel", ' inputmode="tel" placeholder="08012345678" maxlength="20"')) +
       '<div class="aw-field wide"><label class="aw-check" for="aw_whatsappConsent"><input id="aw_whatsappConsent" type="checkbox"' + ((typeof f.whatsappConsent === "boolean" ? f.whatsappConsent : f.whatsapp_consent) ? " checked" : "") + '><span><b>Use this WhatsApp number for my application updates.</b> AH Consult may send payment notices, admission updates and practical guidance to this number.</span></label><p class="aw-err" id="awe_whatsappConsent"></p></div>' +
       field("state", "State of residence", '<select id="aw_state"><option value="">Select state</option>' + STATES.map(function (x) { return "<option" + (f.state === x ? " selected" : "") + ">" + x + "</option>"; }).join("") + "</select>") +
       field("address", "Home address", '<textarea id="aw_address" rows="2" autocomplete="street-address" maxlength="300">' + esc(f.address || "") + "</textarea>", true, true) +
-      '</div></section></div><div class="aw-part" data-part="4" hidden>' +
-      '<section class="aw-card"><h3>Passport photograph</h3><div class="aw-photo"><div class="aw-photo-box" id="awPhotoBox">' + (S.photoUrl ? '<img src="' + S.photoUrl + '" alt="Your passport photograph">' : S.app && S.app.passport_path ? '<span>Saved</span>' : svg(FACE, "aw-face")) + '</div><div>' +
+      '</div><div class="aw-grid" data-extra="3" hidden></div></section></div><div class="aw-part" data-part="4" hidden>' +
+      '<section class="aw-card"><h3>' + Q.word("photo", "Passport photograph") + '</h3>' + Q.help("photo") + '<div class="aw-photo"><div class="aw-photo-box" id="awPhotoBox">' + (S.photoUrl ? '<img src="' + S.photoUrl + '" alt="Your passport photograph">' : S.app && S.app.passport_path ? '<span>Saved</span>' : svg(FACE, "aw-face")) + '</div><div>' +
       '<div class="aw-photo-btns"><label class="aw-upload" for="aw_photo">' + (S.photo || (S.app && S.app.passport_path) ? "Change photo" : "Upload photo") + '</label><input id="aw_photo" type="file" accept="image/jpeg,image/png" class="aw-file">' +
       '<label class="aw-upload aw-camera" for="aw_camera">Take a photo</label><input id="aw_camera" type="file" accept="image/jpeg,image/png" capture="user" class="aw-file aw-camera"></div>' +
       '<p class="aw-help" id="awPhotoInfo">' + (S.photo ? "Ready · " + Math.max(1, Math.round(S.photo.size / 1024)) + " KB" : S.app && S.app.passport_path ? "Your saved photo will be used. Upload a new one to replace it." : "JPEG or PNG, up to 15 MB. We make it smaller for you.") + '</p><p class="aw-err" id="awe_photo"></p></div></div>' +
-      '<ul class="aw-tips"><li class="yes">Face the camera, plain background, good light</li><li class="no">No sunglasses, filters or other people</li></ul></section>' +
+      '<ul class="aw-tips"><li class="yes">Face the camera, plain background, good light</li><li class="no">No sunglasses, filters or other people</li></ul></section><section class="aw-card aw-grid" data-extra="4" hidden></section>' +
       (signedIn ? '<section class="aw-card aw-signed"><p>Signed in as <b>' + esc(S.user.email) + '</b>. Your application is saved to this account.</p></section>'
         : '<section class="aw-card"><h3>Create your account</h3><p class="aw-help">You will use this email address and password to follow your application, pay and open your student profile.</p><div class="aw-grid">' +
           field("email", "Email address", inp("email", "email", "email", ' maxlength="254"')) +
@@ -297,7 +308,7 @@
   }
   function keepForm() {
     if (!S.body || !S.body.querySelector("#aw_surname")) return;
-    S.form = Object.assign({}, S.form, readForm());
+    S.form = Object.assign({}, S.form, readForm()); keepExtra();
     try { sessionStorage.setItem(FORM_KEY, JSON.stringify(S.form)); } catch (_) { /* private mode */ }
   }
   function detailErrors(f) {
@@ -315,6 +326,7 @@
       var pw = S.body.querySelector("#aw_pw").value;
       if (pw.length < 8 || !/[A-Za-z]/.test(pw) || !/\d/.test(pw)) e.pw = "Use at least 8 characters with letters and numbers.";
     }
+    Object.assign(e, Q.errors(Q.ask("", picked()), keepExtra()));
     if (!selectionValid()) {
       if (S.choose && S.mode === "package") pkgCats().forEach(function (cat) { if (!picked().some(function (c) { return c.category === cat; })) e[pkgKey(cat)] = "Choose your " + cat + " course."; });
       else if (S.choose && !S.cat) e.category = "Choose a category to see its courses.";
@@ -360,6 +372,7 @@
       var sv = await sb.rpc("save_application_form", { p_app: S.app.id, p_form: form, p_passport: path });
       if (sv.error) throw new Error(esc(friendly(sv.error.message)));
       S.app = Object.assign({}, S.app, sv.data || {}, { form_data: form, passport_path: path });
+      S.app.extra_answers = await Q.save(sb, S.app, picked(), S.form.extra || {});
       // The application page (apply.html) picks up exactly where this window stops.
       try {
         localStorage.setItem("ahct_draft_" + S.app.id, JSON.stringify(form));
@@ -376,12 +389,14 @@
     if (!S.photoUrl && S.app && S.app.passport_path) { try { var su = await sb.storage.from("passports").createSignedUrl(S.app.passport_path, 1800); if (su.data) S.photoUrl = su.data.signedUrl; } catch (_) { /* preview only */ } }
     var f = S.app.form_data || S.form, it = S.intakes.filter(function (x) { return x.id === S.intake; })[0], p = pkg();
     var rows = picked().map(function (c) { return '<li><span><b>' + esc(c.name) + "</b><small>" + esc(c.category) + "</small></span><b>" + (p ? "Included" : naira(c.fee_ngn)) + "</b></li>"; }).join("");
+    var said = function (step) { var ids = Q.ask(step, picked()).map(function (q) { return q.id; }); return (S.app.extra_answers || []).filter(function (a) { return ids.indexOf(a.id) >= 0; }).map(function (a) { return [esc(a.label), Q.text(a)]; }); }, others = said("photo");
     var dl = function (list) { return '<dl class="aw-sum">' + list.map(function (x) { return "<div><dt>" + x[0] + "</dt><dd>" + esc(x[1]) + "</dd></div>"; }).join("") + "</dl>"; };
     var head = function (title, part, label) { return '<div class="aw-sum-head"><h3>' + title + '</h3><button type="button" class="aw-link" data-aw-edit="' + part + '" aria-label="' + label + '">Edit</button></div>'; };
     S.body.innerHTML = '<section class="aw-card">' + head(p ? esc(p.name) : "Course", 1, "Edit course") + '<p class="aw-help">Intake: <b>' + esc(it ? it.label : "") + '</b></p><ul class="aw-lines">' + rows + '</ul><div class="aw-total"><span>Total to pay</span><b>' + naira(total()) + "</b></div></section>" +
       '<section class="aw-card">' + head("About you", 2, "Edit about you") + '<div class="aw-sum-person"><div>' + (S.photoUrl ? '<img src="' + esc(S.photoUrl) + '" alt="Your passport photograph">' : '<div class="aw-photo-box"><span>Photo saved</span></div>') + '<button type="button" class="aw-link" data-aw-edit="4" aria-label="Change photo">Change</button></div>' +
-      dl([["Full name", [f.firstName, f.otherNames, f.surname].filter(Boolean).join(" ")], ["Date of birth", longDate(f.dob)], ["Gender", f.gender]]) + "</div></section>" +
-      '<section class="aw-card">' + head("Contact details", 3, "Edit contact details") + dl([["Email", S.user.email], ["WhatsApp", f.phone], ["State", f.state], ["Address", f.address]]) + "</section>" +
+      dl([["Full name", [f.firstName, f.otherNames, f.surname].filter(Boolean).join(" ")], ["Date of birth", longDate(f.dob)], ["Gender", f.gender]].concat(said("about"))) + "</div></section>" +
+      '<section class="aw-card">' + head("Contact details", 3, "Edit contact details") + dl([["Email", S.user.email], ["WhatsApp", f.phone], ["State", f.state], ["Address", f.address]].concat(said("contact"))) + "</section>" +
+      (others.length ? '<section class="aw-card">' + head("Other answers", 4, "Edit other answers") + dl(others) + "</section>" : "") +
       '<section class="aw-card"><label class="aw-check" for="aw_confirm"><input type="checkbox" id="aw_confirm"><span>I confirm these details are correct. I understand my application is submitted automatically once my payment is verified.</span></label></section>';
     S.body.querySelectorAll("[data-aw-edit]").forEach(function (b) { b.onclick = function () { detailsStep(Number(b.dataset.awEdit), true); }; });
     footer([["← Back", function () { detailsStep(4); }, "g"], ["Make payment", makePayment, "", "awPay"]], true);

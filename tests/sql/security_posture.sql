@@ -14,7 +14,9 @@ declare
     -- Returns only whether AI Suggest is switched on (two booleans):
     || array['ai_suggest_status']
     -- The published academic calendar for the website (published calendar, public periods only; staff-only periods need a staff role):
-    || array['academic_calendar_published'];
+    || array['academic_calendar_published']
+    -- The published application questions (wording and choices only; no drafts, staff names or answers):
+    || array['application_form_get'];
   -- Reviewed, intentionally public read-only tables (row-level security still applies):
   allowed_anon_tables    text[] := array['courses', 'intakes', 'packages', 'site_settings', 'gallery_items', 'public_pages'];
   problems text[] := '{}';

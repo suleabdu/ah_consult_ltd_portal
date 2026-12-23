@@ -69,7 +69,7 @@ function mockSupabase(route, portal, s, seen) {
   if (p.startsWith('/auth/v1/')) return reply({});
   if (p.startsWith('/rest/v1/rpc/')) {
     const name = p.slice('/rest/v1/rpc/'.length); seen.add('rpc:' + name);
-    return reply(Object.prototype.hasOwnProperty.call(portal.rpc, name) ? portal.rpc[name] : null);
+    return reply(Object.prototype.hasOwnProperty.call(portal.rpc, name) ? (typeof portal.rpc[name] === 'function' ? portal.rpc[name](req.postDataJSON() || {}) : portal.rpc[name]) : null);
   }
   if (p.startsWith('/rest/v1/')) {
     const table = p.slice('/rest/v1/'.length); seen.add('table:' + table);
@@ -99,6 +99,26 @@ const browser = await launch();
 let failures = 0, checks = 0;
 const findings = new Map();
 const check = (name, ok, detail = '') => { checks++; if (!ok) { failures++; console.log(`  FAIL  ${name}${detail ? '  -> ' + detail : ''}`); } };
+
+// V20.5: a staff member adds, checks, saves, previews and publishes a question; every dialog is checked for accessibility.
+async function questionEditor(page, label, portal) {
+  const L = `${label} application questions`, text = () => page.innerText('#aqRoot'), bar = (n) => page.click(`[data-aq-bar=${n}]`), yes = (d) => d.accept();
+  const scan = async (what, scope) => { await page.waitForTimeout(120); const bad = (await new AxeBuilder({ page }).include(scope).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()).violations.filter((x) => /critical|serious/.test(x.impact)); check(`${L}: ${what} accessibility`, !bad.length, bad.map((x) => x.id + ' ' + x.nodes.slice(0, 3).map((n) => n.target.join(' ') + ' ' + ((n.any[0] || {}).message || '')).join(' | ')).join('; ')); const side = await page.evaluate((s) => { const d = document.querySelector(s); return d.scrollWidth - d.clientWidth; }, scope); check(`${L}: ${what} fits the screen`, side <= 1, side + 'px'); if (want.shots) await page.screenshot({ path: join(OUT, `questions_${what.replace(/\W+/g, '_')}_${label.replace(/\W+/g, '_')}.png`) }); };
+  page.on('dialog', yes); portal.rpc.reset(); await page.waitForSelector('.aqe-bar');
+  let t = await text(); check(`${L}: lists protected and added questions`, /Family name/.test(t) && /standard wording: Surname/.test(t) && /How did you hear about us\?/.test(t) && /Hidden from applicants/.test(t) && !(await page.$('[data-aq-bar=publish]')), t.slice(0, 300));
+  const small = await page.$$eval('#aqRoot .btn', (b) => b.filter((x) => x.offsetHeight < 44).map((x) => x.textContent)); check(`${L}: buttons are easy to tap`, !small.length, small.join());
+  await page.click('[data-aq-add=contact]'); await page.click('.aqe-form .btn:not(.g)'); check(`${L}: an empty question is refused`, /Write the question/.test(await page.textContent('.aqe-err')));
+  await page.fill('.aqe-form [name=label]', 'Your BVN'); await page.click('.aqe-form .btn:not(.g)'); check(`${L}: an unsafe question is refused`, /do not ask for/.test(await page.textContent('.aqe-err')));
+  await page.fill('.aqe-form [name=label]', 'Which <b>software</b> do you use?'); await page.selectOption('.aqe-form [name=type]', 'many'); await page.fill('.aqe-form [name=options]', 'AutoCAD\nRevit\nRevit\n'); await page.check('.aqe-form [name=who][value=some]'); await page.check('.aqe-form [name=course]'); await scan('question dialog', '.mbox'); await page.click('.aqe-form .btn:not(.g)');
+  t = await text(); check(`${L}: the new question is listed as not saved, as plain text`, /Which <b>software<\/b> do you use\?/.test(t) && /Choices: AutoCAD, Revit\b/.test(t) && /Only for/.test(t) && /Not saved/.test(t), t.slice(0, 900));
+  await page.click('[data-aq-id=q_laptop] [data-aq-do=down]'); check(`${L}: moving a question keeps the place on the page`, (await page.$$eval('[data-aq-id]', (e) => e.map((x) => x.dataset.aqId).join())).startsWith('q_source,q_') && (await page.$$eval('[data-aq-id]', (e) => e.at(-1).dataset.aqId)) === 'q_laptop');
+  await page.click('[data-aq-core=dob]'); await page.fill('.aqe-form [name=label]', 'Birthday'); await page.click('.aqe-form .btn:not(.g)'); check(`${L}: protected wording can be changed`, /standard wording: Date of birth/.test(await text()));
+  await bar('save'); await page.waitForFunction(() => /Your draft is saved/.test(document.querySelector('.aqe-bar').innerText)); check(`${L}: the draft is saved, not published`, /Draft, not published/.test(await text()));
+  await bar('preview'); await page.selectOption('#aqpC', { index: 1 }); t = await page.innerText('#aqpB'); check(`${L}: the preview shows the applicant's form`, /Family name/.test(t) && /Birthday/.test(t) && /How did you hear/.test(t) && !/laptop/.test(t), t.slice(0, 400)); const paper = await page.evaluate(() => getComputedStyle(document.querySelector('#aqpB input')).backgroundColor); check(`${L}: the preview keeps the applicant window's light fields`, paper === 'rgb(255, 255, 255)', paper); await scan('preview', '.mbox'); await page.keyboard.press('Escape'); check(`${L}: Escape closes it`, !(await page.$('.mdl')));
+  await bar('publish'); await page.waitForFunction(() => /No unpublished changes/.test(document.querySelector('.aqe-bar').innerText)); t = await text(); check(`${L}: publishing makes it live and keeps the earlier version`, /Earlier versions \(1\)/.test(t) && !(await page.$('[data-aq-bar=publish]')), t.slice(0, 300));
+  await page.click('[data-aq-id=q_source] [data-aq-do=hide]'); await bar('discard'); await page.waitForFunction(() => /No unpublished changes/.test((document.querySelector('.aqe-bar') || {}).innerText || '')); check(`${L}: discarding returns to the live version`, (await page.textContent('[data-aq-id=q_source] [data-aq-do=hide]')) === 'Hide');
+  page.off('dialog', yes); portal.rpc.reset(); await page.waitForTimeout(3600);
+}
 
 for (const key of want.portals) {
   const portal = PORTALS[key], s = session(portal.user), seen = new Set();
@@ -135,6 +155,8 @@ for (const key of want.portals) {
       if (key === 'hr' && v === 'home') { const t = await page.innerText('main'); check(`${label}: home lists what needs HR today`, /1 new application to review/.test(t) && /1 vacancy closes within 7 days: CAD Instructor/.test(t) && /1 open vacancy is not published yet: Site Architect/.test(t) && /past the closing date but still marked open: Office Assistant/.test(t) && /Safety refresher/.test(t) && !/Team lunch/.test(t), t.replace(/\s+/g, ' ').slice(0, 400)); await page.click('[data-hr-go="applications"]'); await page.waitForTimeout(250); check(`${label}: a to-do button opens its page`, /Job applications/.test(await page.innerText('main h1'))); await page.evaluate(() => window.PCgo && window.PCgo('home')); await page.waitForTimeout(250); }
       if (key === 'admin' && v === 'courses') { const o = await page.evaluate(() => ({ list: document.querySelector('.sc-courses').getBoundingClientRect().top, form: document.querySelector('#regCourse').getBoundingClientRect().top, open: document.querySelector('#regCourse').open, row: document.querySelector('.sc-courses tbody tr').offsetHeight })); check(`${label}: the course list comes before the closed registration form`, o.list < o.form && !o.open, JSON.stringify(o)); if (wname === 'phone') check(`${label}: a course card is short`, o.row < 190, o.row + 'px'); await page.click('#regOpen'); check(`${label}: Register new course opens the form`, await page.isVisible('#courseName')); }
       if (key === 'admin' && v === 'apps') { const phone = wname === 'phone', row = await page.evaluate(() => document.querySelector('.sc-apps tbody tr').offsetHeight); check(`${label}: filters wait behind a button on phones only`, (await page.isVisible('#fs')) !== phone && (await page.isVisible('#fToggle')) === phone); if (phone) { check(`${label}: a record card is short`, row < 130, row + 'px'); await page.click('#fToggle'); check(`${label}: the button shows the filters`, await page.isVisible('#fs')); check(`${label}: bulk actions wait for a tick`, !(await page.isVisible('#bulkAction'))); await page.click('.app-check'); check(`${label}: and appear after one`, await page.isVisible('#bulkAction')); await page.click('.app-check'); } }
+      if (key === 'admin' && v === 'apps') { await page.evaluate(() => document.querySelector('#main tr.cl').click()); await page.waitForSelector('.mdl .kv'); const kv = await page.innerText('.mdl .kv'); check(`${label}: the record shows answers to added questions`, /How did you hear about us\?/i.test(kv) && /Facebook/.test(kv), kv.slice(0, 200)); await page.click('.mdl #cl'); }
+      if (key === 'admin' && v === 'appQuestions') await questionEditor(page, label, portal);
       check(`${label} ${v}: no empty calendar strip`, !(await page.evaluate(() => /No period is running/.test((document.querySelector('.cal-bar:not([hidden])') || {}).innerText || ''))));
       check(`${label} ${v}: no script errors`, errors.length === 0, errors.slice(0, 3).join('; '));
       if (wname === 'phone' || want.widths.length === 1) {
@@ -172,7 +194,7 @@ for (const key of want.portals) {
       check(`${label}: Find a page says when nothing matches`, await page.evaluate(() => !document.getElementById('navFindNone').hidden));
     }
     const pages = views.filter((v) => !v.startsWith('area-'));
-    if (key === 'admin') check(`${label}: every admin page is reachable from the menu and cards`, pages.length === 29, pages.length + ' pages');
+    if (key === 'admin') check(`${label}: every admin page is reachable from the menu and cards`, pages.length === 30, pages.length + ' pages');
     if (key === 'hr') check(`${label}: every HR page is reachable from the menu`, pages.length === 10, pages.length + " pages: " + pages.join());
     if (key === 'tutor') check(`${label}: every tutor page is reachable from the menu and cards`, pages.length === 11, pages.length + ' pages');
     if (key === 'student') check(`${label}: every student page is reachable from the menu and cards`, pages.length === 16, pages.length + ' pages');

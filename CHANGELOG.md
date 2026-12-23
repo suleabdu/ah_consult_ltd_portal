@@ -1,3 +1,13 @@
+## V20.5 — Application question editor (23 December 2026)
+
+- **New page, Admissions → Application questions**, for administrators and registrars. Reword the standard questions, or add your own: short or long answer, choose one, choose several, Yes or No, number, date.
+- Each added question can be required or optional, asked at any step, moved, hidden, and asked of everyone or only of people who choose certain courses.
+- **Draft, preview, publish.** Applicants see nothing until Publish. Earlier versions are kept and can be used again. Two people cannot overwrite each other's draft. Every change is in the activity log.
+- **Protected:** the standard questions can be reworded but not removed. Questions about passwords, bank details or identity numbers are refused by the page and by the database. A reminder appears above five added questions; the limit is 20.
+- Added questions appear in the Student Hub window and on the full application page, are checked again by the database, and are shown on the applicant's final check.
+- **Answers** are stored with the wording that was asked, so later changes never alter an earlier application. They appear in the applicant's record and as extra columns in the CSV export.
+- Database migration 094 (`application_form_versions`, `applications.extra_answers`). Page cache refreshed (`sw.js` version `ah-pages-v36`).
+
 ## V20.4.6 — New application window design (23 December 2026)
 
 - **Laptops:** a dark side panel shows the five steps, the chosen course and the total. **Phones and tablets:** one line ("Step 2 of 5 · Next: Contact") with a progress bar, and the course and total above the buttons.
