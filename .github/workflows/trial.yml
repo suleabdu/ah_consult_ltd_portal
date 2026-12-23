@@ -1,0 +1,25 @@
+name: Real steps (trial)
+on:
+  push:
+    branches: [real-steps]
+permissions:
+  contents: read
+jobs:
+  real-steps:
+    name: Real steps on a throw-away system (apply, pay, admit, portal, exam, result)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Start a local Supabase with every migration and server function
+        run: |
+          # The practice person has no mailbox, so the email link is switched off here only.
+          sed -i 's/enable_confirmations = true/enable_confirmations = false/' supabase/config.toml
+          npx --yes supabase@2.119.0 start -x studio,imgproxy,logflare,vector,realtime,postgres-meta,mailpit,supavisor > start.log 2>&1 || { tail -c 1500 start.log | tr '\n' ' ' | sed 's/^/::error::/'; exit 1; }
+      - name: Walk one person from application to published exam result
+        run: node tests/stack/journey.mjs

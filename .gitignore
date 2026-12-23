@@ -74,3 +74,5 @@ supabase/.temp/
 
 # Local Claude Code workspace settings (never part of a release)
 .claude/
+
+tests/stack/out/

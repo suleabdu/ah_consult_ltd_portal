@@ -1,0 +1,134 @@
+#!/usr/bin/env node
+/**
+ * Real-step tests (V20.7). Unlike tests/browser, nothing is pretended here: the pages talk to a real local Supabase
+ * (database, sign-in, file storage and server functions) started on a throw-away GitHub machine, and every step is
+ * checked in the database afterwards. One person's whole path is walked: apply and pay by transfer, finance approves,
+ * admissions approves, Student Portal, own-data download, sit an exam, marking, published result.
+ *
+ * Run (Docker, about 3 GB of free memory):  npx supabase@2.119.0 start  then  node tests/stack/journey.mjs
+ * Refuses anything that is not a local Supabase.
+ */
+import { createServer } from 'node:http';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
+import { extname, join, normalize } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { randomBytes } from 'node:crypto';
+import { createClient } from '@supabase/supabase-js';
+import { chromium } from 'playwright';
+
+const ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '..', '..'), FRONT = join(ROOT, 'frontend'), OUT = join(ROOT, 'tests', 'stack', 'out');
+mkdirSync(OUT, { recursive: true });
+const env = Object.fromEntries(execFileSync('npx', ['--yes', 'supabase@2.119.0', 'status', '-o', 'env'], { cwd: ROOT, encoding: 'utf8', shell: process.platform === 'win32', stdio: ['ignore', 'pipe', 'ignore'] }).split('\n').map((l) => /^(\w+)="?(.*?)"?\r?$/.exec(l)).filter(Boolean).map((m) => [m[1], m[2]]));
+const API = env.API_URL, ANON = env.ANON_KEY, SERVICE = env.SERVICE_ROLE_KEY;
+if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(API || '')) { console.error('A local Supabase is needed (npx supabase start).'); process.exit(1); }
+
+const db = createClient(API, SERVICE, { auth: { persistSession: false } }), password = randomBytes(12).toString('hex') + 'Aa1';
+const must = (r, what) => { if (r.error) throw Error(what + ': ' + r.error.message); return r.data; };
+let checks = 0, failures = 0;
+const check = (name, ok, detail = '') => { checks++; console.log((ok ? '  ok    ' : '  FAIL  ') + name + (ok ? '' : '  -> ' + String(detail).slice(0, 400))); if (!ok) { failures++; if (process.env.CI) console.log('::error::' + name + ' -> ' + String(detail).replace(/\s+/g, ' ').slice(0, 600)); } };
+
+// ---- the site, pointed at the local Supabase ----
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2' };
+const server = createServer((req, res) => {
+  let path = decodeURIComponent(new URL(req.url, 'http://x').pathname); if (path === '/') path = '/index.html';
+  if (path === '/js/config.js') return res.writeHead(200, { 'content-type': 'text/javascript' }).end(`window.APP_ENV='local';window.APPLY_CONFIG={SUPABASE_URL:'${API}',SUPABASE_ANON_KEY:'${ANON}',ENV:'local',LIVE_DATA:false};`);
+  let file = normalize(join(FRONT, path)); if (!extname(file) && existsSync(file + '.html')) file += '.html';
+  if (!file.startsWith(FRONT) || !existsSync(file) || statSync(file).isDirectory()) return res.writeHead(404).end();
+  res.writeHead(200, { 'content-type': MIME[extname(file)] || 'application/octet-stream', 'cache-control': 'no-store' }).end(readFileSync(file));
+}).listen(0);
+const base = `http://localhost:${server.address().port}`;
+
+// ---- people and settings an academy already has ----
+const people = {};
+for (const [key, role, name] of [['finance', 'finance', 'Fola Finance'], ['admissions', 'administrator', 'Ade Admin'], ['other', null, 'Someone Else']]) {
+  const email = key + '@example.test', u = must(await db.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { full_name: name } }), key).user;
+  people[key] = { id: u.id, email, name };
+  if (role) must(await db.from('staff').upsert({ id: u.id, full_name: name, email, role, status: 'approved' }), key + ' staff');
+}
+must(await db.from('courses').upsert({ code: 'REAL-1', name: 'Practice Drafting', category: 'Beginner', fee_ngn: 50000, is_active: true, workflow_status: 'published' }), 'course');
+must(await db.from('intakes').update({ is_active: false }).neq('label', 'Practice intake'), 'old intakes');
+const soon = new Date(Date.now() + 40 * 86400e3), intake = must(await db.from('intakes').insert({ label: 'Practice intake', year: soon.getUTCFullYear(), month: soon.getUTCMonth() + 1, opens_at: new Date(Date.now() - 86400e3).toISOString(), closes_at: new Date(Date.now() + 30 * 86400e3).toISOString(), is_active: true }).select().single(), 'intake');
+must(await db.from('payment_providers').update({ is_default: false }).eq('is_default', true), 'old payment methods');
+must(await db.from('payment_providers').insert({ kind: 'manual', label: 'Practice bank', mode: 'test', enabled: true, is_default: true, config: { bank_name: 'Practice Bank', account_name: 'Practice Academy', account_number: '0123456789' } }), 'payment method');
+
+const browser = await chromium.launch(), errors = [];
+async function open(name, viewport = { width: 1366, height: 800 }) {
+  const ctx = await browser.newContext({ viewport, reducedMotion: 'reduce', serviceWorkers: 'block', acceptDownloads: true }); ctx.setDefaultTimeout(20000);
+  const page = await ctx.newPage(); page.on('pageerror', (e) => errors.push(name + ': ' + e.message)); return { ctx, page };
+}
+const stop = async (page, what, e) => { await page.screenshot({ path: join(OUT, what.replace(/\W+/g, '_') + '.png'), fullPage: true }).catch(() => {}); check(what, false, `${e.message.split('\n')[0]} | ${page.url()} | ${(await page.evaluate(() => (document.querySelector('dialog[open],.mdl') || document.body).innerText).catch(() => '')).slice(0, 450)}`); };
+const part = async (what, page, work) => { try { await work(); return true; } catch (e) { await stop(page, what, e); return false; } };
+const signIn = async (page, who) => { await page.goto(base + '/staff-login'); await page.fill('#em', people[who].email); await page.fill('#pw', password); await page.click('#go'); await Promise.race([page.waitForURL(/admin-dashboard/), page.waitForSelector('#mfaSkip', { state: 'visible' }).then(() => page.click('#mfaSkip'))]); await page.waitForURL(/admin-dashboard/); await page.waitForSelector('[data-v]', { state: 'attached' }); };
+const app = async () => must(await db.from('applications').select('*').eq('user_id', people.student.id).maybeSingle(), 'application');
+const as = async (who) => { const c = createClient(API, ANON, { auth: { persistSession: false } }); must(await c.auth.signInWithPassword({ email: people[who].email, password }), who + ' sign-in'); return c; };
+
+async function journey() {
+  // 1. A new person applies on a phone and says they have paid.
+  const s = await open('applicant', { width: 375, height: 812 }), p = s.page, next = () => p.click('#awNext'); people.student = { email: 'ada@example.test' };
+  if (!(await part('1 applying', p, async () => {
+    await p.goto(base + '/student-hub'); await p.waitForFunction(() => window.AHApplyWindow); await p.evaluate(() => window.AHApplyWindow.open({ code: 'REAL-1' })); await p.waitForSelector('.aw-chosen'); await next();
+    await p.fill('#aw_surname', 'Okoro'); await p.fill('#aw_firstName', 'Ada'); await p.fill('#aw_dobD', '5'); await p.selectOption('#aw_dobM', '5'); await p.fill('#aw_dobY', '2000'); await p.click('label:has(#aw_genderFemale)'); await next();
+    await p.fill('#aw_phone', '08012345678'); await p.check('#aw_whatsappConsent'); await p.selectOption('#aw_state', 'Lagos'); await p.fill('#aw_address', '1 Practice Street'); await next();
+    await p.setInputFiles('#aw_photo', join(FRONT, 'assets', 'brand', 'ah-logo.png')); await p.waitForFunction(() => /Ready/.test(document.querySelector('#awPhotoInfo').textContent)); await p.fill('#aw_email', people.student.email); await p.fill('#aw_pw', password); await next();
+    await p.waitForSelector('#awPay'); await p.check('#aw_confirm'); await p.click('#awPay'); await p.waitForSelector('#awVerify');
+    check('1 the applicant is shown the account and the right amount', /0123456789/.test(await p.innerText('dialog.aw')) && /50,000/.test(await p.innerText('dialog.aw')), await p.innerText('dialog.aw'));
+    await p.click('#awVerify'); await p.waitForFunction(() => /accounts office/.test(document.querySelector('dialog.aw').innerText));
+  }))) return;
+  people.student.id = must(await db.from('profiles').select('id').eq('email', people.student.email).single(), 'profile').id;
+  let a = await app(); check('1 one application is saved, waiting for payment, at the price in the database', a && a.status === 'pending_payment' && a.total_ngn === 50000 && a.form_data.surname === 'Okoro' && !!a.payment_claimed_at && !a.student_id, JSON.stringify(a));
+  check('1 the photo is really stored', !must(await db.storage.from('passports').download(a.passport_path), 'photo').error); check('1 nobody is admitted by paying a claim', a.admission_decision !== 'approved');
+
+  // 2. What people must not be able to do, with real sign-ins.
+  const mine = await as('student'), other = await as('other');
+  check('2 an applicant cannot approve their own payment', !!(await mine.rpc('admin_review_payment', { p_app: a.id, p_decision: 'approved' })).error); check('2 or admit themselves', !!(await mine.rpc('admin_set_admission', { p_app: a.id, p_decision: 'approved' })).error);
+  await mine.from('applications').update({ status: 'paid', total_ngn: 1 }).eq('id', a.id); a = await app(); check('2 or change the status or price', a.status === 'pending_payment' && a.total_ngn === 50000, JSON.stringify(a));
+  check('2 another person cannot see the application or photo', (await other.from('applications').select('id')).data?.length === 0 && !!(await other.storage.from('passports').download(a.passport_path)).error);
+
+  // 3. Finance approves the transfer.
+  const f = await open('finance'); if (!(await part('3 finance approves the payment', f.page, async () => { await signIn(f.page, 'finance'); await f.page.goto(base + '/admin-dashboard#payments'); await f.page.click(`[data-pay=approved][data-id="${a.id}"]`); const ok = f.page.locator('.mdl #ok'); await Promise.race([ok.waitFor({ timeout: 4000 }).then(() => ok.click()).catch(() => {}), f.page.waitForTimeout(4500)]); for (let i = 0; i < 20 && !(await app()).paid_at; i++) await f.page.waitForTimeout(500); }))) return;
+  a = await app(); check('3 the payment is recorded once, in full', !!a.paid_at && must(await db.from('payments').select('*').eq('application_id', a.id), 'payments').filter((x) => x.paid_ngn === 50000).length === 1, JSON.stringify(a));
+  const denied = await (await as('finance')).rpc('admin_set_admission', { p_app: a.id, p_decision: 'approved' }); check('3 finance cannot admit students', !!denied.error); await f.ctx.close();
+
+  // 4. The applicant's application is submitted, and admissions approves it.
+  if (!(await part('4 the application is submitted', p, async () => { await p.click('#awVerify'); await p.waitForSelector('.aw-done'); }))) return;
+  a = await app(); check('4 it is submitted with a student ID', a.status !== 'paid' && !!a.student_id, JSON.stringify(a));
+  const d = await open('admissions'); if (!(await part('4 admissions approves', d.page, async () => { await signIn(d.page, 'admissions'); await d.page.goto(base + '/admin-dashboard#apps'); await d.page.locator(`[data-id="${a.id}"]`).first().click(); await d.page.waitForSelector('.mdl'); const go = d.page.locator('.mdl [data-x=adm][data-d=approved]'); if (await go.count()) await go.click(); for (let i = 0; i < 20 && (await app()).admission_decision !== 'approved'; i++) await d.page.waitForTimeout(500); }))) return;
+  a = await app(); check('4 the student is admitted', a.admission_decision === 'approved', JSON.stringify(a));
+
+  // 5. The student opens the Student Portal and downloads their own records.
+  p.on('dialog', (x) => x.accept());
+  if (!(await part('5 the Student Portal opens', p, async () => { await p.goto(base + '/apply?stay=1#status'); await p.waitForSelector('.status-overview'); await p.getByRole('button', { name: /student portal/i }).first().click(); await p.waitForURL(/\/portal/); await p.waitForSelector('[data-v]', { state: 'attached' }); }))) return;
+  await part('5 own-data download', p, async () => {
+    await p.goto(base + '/portal#profile'); await p.click('#mdOpen'); await p.fill('#mdPw', 'not-the-password'); await p.click('#mdForm button'); await p.waitForFunction(() => /not correct/.test(document.querySelector('#mdMsg').textContent));
+    await p.fill('#mdPw', password); const [file] = await Promise.all([p.waitForEvent('download'), p.click('#mdForm button')]), html = readFileSync(await file.path(), 'utf8');
+    check('5 the file holds the application, course and payment', /Okoro/.test(html) && /Practice Drafting/.test(html) && html.includes(a.pay_reference) && !/passport_path|raw_event/.test(html), html.slice(-600));
+    check('5 the download is in the activity log', must(await db.from('audit_log').select('id').eq('action', 'my_data.downloaded'), 'log').length === 1);
+  });
+
+  // 6. An exam: made and published by staff, sat by the student, marked, and the result published.
+  const staff = await as('admissions'), exam = must(await staff.from('portal_exams').insert({ title: 'Practice Safety Test', course_code: 'REAL-1', intake_id: intake.id, duration_minutes: 30 }).select().single(), 'exam');
+  must(await staff.from('portal_exam_questions').insert([{ exam_id: exam.id, position: 1, kind: 'single', prompt: 'Which colour is a visitor helmet?', options: ['White', 'Black'], correct: [0], marks: 4 }, { exam_id: exam.id, position: 2, kind: 'essay', prompt: 'Describe a toolbox talk.', marks: 6 }]), 'questions');
+  must(await staff.from('portal_exam_candidates').insert({ exam_id: exam.id, full_name: 'Ada Okoro', email: people.student.email, candidate_ref: a.student_id }), 'candidate'); must(await staff.rpc('portal_exam_set_status', { p_exam: exam.id, p_status: 'published' }), 'publish');
+  const attempt = async () => must(await db.from('portal_exam_attempts').select('*').eq('exam_id', exam.id).maybeSingle(), 'attempt'), x = await open('candidate', { width: 375, height: 812 }), e = x.page;
+  if (!(await part('6 sitting the exam', e, async () => {
+    await e.goto(base + '/exams'); await e.fill('#exEmail', people.student.email); await e.fill('#exId', a.student_id); await e.click('#exGo'); await e.click(`.ex-card [data-start="${exam.id}"]`); await e.check('#exAgree'); await e.click('#exBegin'); await e.waitForSelector('.ex-q');
+    await e.locator('.ex-opt', { hasText: 'White' }).click(); await e.fill('textarea.ex-answer', 'A short talk about safety.'); for (let i = 0; i < 50 && !JSON.stringify((await attempt()).answers).includes('short talk'); i++) await e.waitForTimeout(600);
+    check('6 answers are saved while the exam is open', JSON.stringify((await attempt()).answers).includes('short talk')); check('6 the answers are not sent to the candidate', !/"correct"/.test(await e.content()));
+    await e.click('#exSubmit'); await e.check('#exSubAgree'); await e.click('#exSubGo'); await e.waitForSelector('.ex-done');
+  }))) return;
+  let t = await attempt(); check('6 the exam is submitted and the choice question marked', t.status === 'submitted' && Number(t.auto_score) === 4 && t.needs_marking === true, JSON.stringify(t));
+  const seen = async () => JSON.stringify((await mine.rpc('my_data_export')).data?.exams?.[0] || {}); check('6 the student cannot see the score yet', /"score":\s*null/.test(await seen()), await seen()); check('6 or mark their own exam', !!(await mine.rpc('portal_exam_grade', { p_attempt: t.id, p_scores: {}, p_feedback: '' })).error);
+  const essay = must(await staff.from('portal_exam_questions').select('id').eq('exam_id', exam.id).eq('kind', 'essay').single(), 'essay'); must(await staff.rpc('portal_exam_grade', { p_attempt: t.id, p_scores: { [essay.id]: 5 }, p_feedback: 'Good.' }), 'marking'); must(await staff.rpc('portal_exam_publish_results', { p_exam: exam.id, p_publish: true }), 'results');
+  t = await attempt(); check('6 the final mark is right', Number(t.final_score) === 9 && Number(t.max_score) === 10, JSON.stringify(t));
+  await part('6 the student sees the result', p, async () => { await p.goto(base + '/portal#results'); await p.reload(); await p.waitForFunction(() => /Practice Safety Test/.test(document.body.innerText)); });
+
+  // 7. The system watches itself.
+  const alerts = must(await staff.rpc('system_alerts_list'), 'alerts'); check('7 no server function crashed on the way', !alerts.open.some((z) => z.key === 'function_errors'), JSON.stringify(alerts.open)); const { data: crashes } = await db.from('function_errors').select('*'); check('7 no crash was recorded', !crashes || !crashes.length, JSON.stringify(crashes));
+}
+try { await journey(); } catch (e) { check('the journey ran to the end', false, e.stack); }
+check('no page had a script error', !errors.length, errors.join('; '));
+await browser.close(); server.close();
+console.log(failures ? `\n${failures} of ${checks} real-step checks FAILED` : `\nAll ${checks} real-step checks passed`);
+if (process.env.CI && !failures) console.log(`::notice::All ${checks} real-step checks passed`);
+process.exit(failures ? 1 : 0);
