@@ -9,47 +9,6 @@
   const MAX_FILE = 10 * 1024 * 1024;
   const EXT = /\.(pdf|docx?|pptx?|xlsx?|csv|txt|zip|png|jpe?g|dwg|dxf|skp|rvt|ifc|mp4)$/i;
 
-  function css() {
-    if (document.getElementById('alm-css')) return;
-    const s = document.createElement('style'); s.id = 'alm-css';
-    s.textContent = [
-      '.alm-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 14px}',
-      '.alm-tabs button{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid #d6dbe3;background:#fff;color:#1f2937;font:inherit;font-weight:600;cursor:pointer}',
-      '.alm-tabs button[aria-selected="true"]{background:#0f3d5e;border-color:#0f3d5e;color:#fff}',
-      '.alm-list{display:grid;gap:10px}',
-      '.alm-card{border:1px solid #e3e7ee;border-radius:12px;padding:12px 14px;background:#fff;display:grid;gap:8px;min-width:0}',
-      '.alm-card h4{margin:0;font-size:1rem;line-height:1.3;overflow-wrap:anywhere}',
-      '.alm-meta{margin:0;color:#5b6472;font-size:.88rem;overflow-wrap:anywhere}',
-      '.alm-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}',
-      '.alm-head>div{min-width:0;flex:1 1 200px}',
-      '.alm-head>.alm-pct,.alm-head>.alm-actions{flex:0 0 auto;text-align:right}',
-      '.alm-actions{display:flex;gap:6px;flex-wrap:wrap}',
-      '.alm-seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}',
-      '.alm-seg button{min-height:44px;border-radius:10px;border:1px solid #d6dbe3;background:#f7f8fa;color:#1f2937;font:inherit;font-size:.86rem;font-weight:600;cursor:pointer;padding:0 4px}',
-      '.alm-seg button[aria-pressed="true"][data-v="present"]{background:#1f7a4d;border-color:#1f7a4d;color:#fff}',
-      '.alm-seg button[aria-pressed="true"][data-v="late"]{background:#b7791f;border-color:#b7791f;color:#fff}',
-      '.alm-seg button[aria-pressed="true"][data-v="absent"]{background:#b42318;border-color:#b42318;color:#fff}',
-      '.alm-seg button[aria-pressed="true"][data-v="excused"]{background:#475467;border-color:#475467;color:#fff}',
-      '.alm-note{width:100%;box-sizing:border-box}',
-      '.alm-bar{height:8px;border-radius:99px;background:#e9edf2;overflow:hidden}',
-      '.alm-bar i{display:block;height:100%;border-radius:99px;background:#1f7a4d}',
-      '.alm-bar i.mid{background:#b7791f}.alm-bar i.low{background:#b42318}',
-      '.alm-pct{font-size:1.5rem;font-weight:700;line-height:1}',
-      '.alm-save{position:sticky;bottom:0;z-index:5;margin-top:12px;padding:10px 12px;border:1px solid #e3e7ee;border-radius:12px;background:#fff;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;box-shadow:0 -4px 14px rgba(15,23,42,.08)}',
-      '.alm-save span{font-weight:600}',
-      '.alm-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin-bottom:12px}',
-      '.alm-form{display:grid;gap:8px}',
-      '.alm-form .alm-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px}',
-      '.alm-recent{margin:0;padding:0;list-style:none;display:grid;gap:4px}',
-      '.alm-recent li{display:flex;justify-content:space-between;gap:8px;font-size:.88rem;flex-wrap:wrap}',
-      '.alm-group{margin:16px 0 8px;font-size:.95rem}',
-      '.alm-chip{display:inline-block;padding:2px 8px;border-radius:99px;font-size:.78rem;font-weight:700;background:#eef2f6;color:#344054}',
-      '.alm-chip.present{background:#e3f4ea;color:#1f7a4d}.alm-chip.late{background:#fdf1dc;color:#8a5a12}.alm-chip.absent{background:#fde7e5;color:#b42318}.alm-chip.excused{background:#eef2f6;color:#475467}',
-      '@media (max-width:420px){.alm-seg button{font-size:.8rem}.alm-pct{font-size:1.3rem}.alm-save .btn{flex:1 1 100%}}'
-    ].join('\n');
-    document.head.appendChild(s);
-  }
-
   const fallbackEsc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const fallbackDay = v => { if (!v) return ''; const d = new Date(v); return isNaN(d) ? '' : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); };
   const kit = o => ({ esc: o.esc || fallbackEsc, day: o.day || fallbackDay, toast: o.toast || ((m) => console.log(m)) });
@@ -76,7 +35,7 @@
 
   // ---------- staff course summary (tutor tab and admin page) ----------
   function report(o) {
-    css(); const { esc, toast } = kit(o), root = o.root, courses = o.courses || [], intakes = o.intakes || [];
+    const { esc, toast } = kit(o), root = o.root, courses = o.courses || [], intakes = o.intakes || [];
     if (!courses.length) { root.innerHTML = '<div class="notice i">No courses to report on yet.</div>'; return; }
     const cname = c => { const x = courses.find(k => k.code === c); return x ? x.name + (x.category ? ' (' + x.category + ')' : '') : c; };
     root.innerHTML = '<div class="alm-filters"><select class="in" data-r-course aria-label="Course">' +
@@ -112,7 +71,7 @@
 
   // ---------- tutor: take a register ----------
   function tutorAttendance(o) {
-    css(); const { esc, day, toast } = kit(o), root = o.root, courses = o.courses || [];
+    const { esc, day, toast } = kit(o), root = o.root, courses = o.courses || [];
     const cname = c => { const x = courses.find(k => k.code === c); return x ? x.name : c; };
     let tab = 'take';
     function shell() {
@@ -165,7 +124,7 @@
 
   // ---------- tutor / academic staff: materials library ----------
   function tutorMaterials(o) {
-    css(); const { esc, day, toast } = kit(o), root = o.root, courses = o.courses || [], intakes = o.intakes || [];
+    const { esc, day, toast } = kit(o), root = o.root, courses = o.courses || [], intakes = o.intakes || [];
     const cname = c => { const x = courses.find(k => k.code === c); return x ? x.name : c; };
     const ilabel = i => (intakes.find(x => x.id === i) || {}).label || 'All intakes';
     async function render() {
@@ -223,7 +182,7 @@
   }
 
   async function studentAttendance(o) {
-    css(); const { esc, day } = kit(o), root = o.root;
+    const { esc, day } = kit(o), root = o.root;
     root.innerHTML = '<h1>Attendance</h1><p class="sub">Your attendance for each course, from the registers your tutors take. Late counts as attended; excused lectures are not counted against you.</p><div data-a-out aria-live="polite"><p class="sub">Loading…</p></div>';
     const out = root.querySelector('[data-a-out]');
     let d; try { d = await learning(o.sb, o.fresh); } catch (e) { out.innerHTML = '<div class="notice e">' + esc(errText(e)) + '</div>'; return; }
@@ -239,7 +198,7 @@
   }
 
   async function studentMaterials(o) {
-    css(); const { esc, day, toast } = kit(o), root = o.root;
+    const { esc, day, toast } = kit(o), root = o.root;
     root.innerHTML = '<h1>Course materials</h1><p class="sub">Notes, slides and files your tutors share for your courses. Links open for 10 minutes; open them again from here at any time.</p><div data-s-out aria-live="polite"><p class="sub">Loading…</p></div>';
     const out = root.querySelector('[data-s-out]');
     let d; try { d = await learning(o.sb, o.fresh); } catch (e) { out.innerHTML = '<div class="notice e">' + esc(errText(e)) + '</div>'; return; }

@@ -35,7 +35,7 @@
     if (!box || !sb) return;
     var uid = "al" + Math.random().toString(36).slice(2, 7), shown = 0, fallback = null, timer = 0, seq = 0;
     box.innerHTML =
-      '<form class="al-filters" role="search" aria-label="Filter the activity log" onsubmit="return false">' +
+      '<form class="al-filters" role="search" aria-label="Filter the activity log" data-no-submit>' +
       '<label class="al-f al-search"><span>Search</span><input type="search" id="' + uid + 'q" placeholder="Name, action, record or note" autocomplete="off" maxlength="120"></label>' +
       '<label class="al-f"><span>Type</span><select id="' + uid + 'a"><option value="">All types</option></select></label>' +
       '<label class="al-f"><span>From</span><input type="date" id="' + uid + 'f"></label>' +

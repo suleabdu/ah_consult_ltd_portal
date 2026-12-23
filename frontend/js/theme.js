@@ -65,6 +65,7 @@
   }
   // Shared with the admin colour preview, so it shows the button colour visitors will really see.
   window.AHReadableOnWhite = function (hex) { return /^#[0-9a-f]{6}$/i.test(String(hex || "")) ? readableOnWhite(hex) : hex; };
+  var themeSheet = null;
   function applyCss(t) {
     if (!t) return;
     var css = ":root{", r;
@@ -79,8 +80,14 @@
     if (t.fontHeading) css += "h1,h2,h3,h4,.nav-link{font-family:var(--font-heading)!important}";
     if (base) css += tw ? "html{font-size:" + (base / 14 * 100).toFixed(1) + "%}" : "body{font-size:" + base + "px!important}";
     if (hs !== 1) css += "@supports(zoom:1){h1,h2,h3{zoom:" + hs + "}}";
-    var st = document.getElementById("theme-css"); if (!st) { st = document.createElement("style"); st.id = "theme-css"; document.head.appendChild(st); }
-    st.textContent = css;
+    // The site policy refuses inline style blocks, so the colours go in a constructed stylesheet (older browsers: a style block).
+    if (themeSheet || (document.adoptedStyleSheets && window.CSSStyleSheet && CSSStyleSheet.prototype.replaceSync)) {
+      if (!themeSheet) { themeSheet = new CSSStyleSheet(); document.adoptedStyleSheets = [].concat(Array.from(document.adoptedStyleSheets), themeSheet); }
+      themeSheet.replaceSync(css);
+    } else {
+      var st = document.getElementById("theme-css"); if (!st) { st = document.createElement("style"); st.id = "theme-css"; document.head.appendChild(st); }
+      st.textContent = css;
+    }
     [t.fontHeading, t.fontBody].forEach(function (f) { if (!f || document.getElementById("gf-" + f.replace(/\W/g, ""))) return; var l = document.createElement("link"); l.id = "gf-" + f.replace(/\W/g, ""); l.rel = "stylesheet"; l.href = gfont(f); document.head.appendChild(l); });
   }
   function paintContacts(contacts) {

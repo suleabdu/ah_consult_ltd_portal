@@ -28,7 +28,7 @@ assert.equal(sessionAal(reqWith('aal1')), 'aal1');
 assert.equal(sessionAal({ headers: { get: () => 'garbage' } }), '');
 
 // ---------- admin panel ----------
-assert.match(read('frontend/admin-dashboard.html'), /<script src="\/js\/staff-two-factor\.js\?v=1"><\/script>/);
+assert.match(read('frontend/admin-dashboard.html'), /<script src="\/js\/staff-two-factor\.js\?v=\d+"><\/script>/);
 const w = new JSDOM('<div id="root"></div>', { runScripts: 'outside-only' }).window;
 w.eval(read('frontend/js/staff-two-factor.js'));
 const called = [];

@@ -28,6 +28,8 @@ const WIDTHS = { phone: { width: 375, height: 812, isMobile: true, hasTouch: tru
 const want = { portals: list(process.env.PORTALS, ['student', 'tutor', 'admin', 'finance', 'hr']), widths: list(process.env.WIDTHS, Object.keys(WIDTHS)), themes: list(process.env.THEMES, ['light', 'dark']), shots: process.env.SHOTS !== '0' };
 if (want.shots) mkdirSync(OUT, { recursive: true });
 
+// The live site's own content policy, so a page that breaks it fails here first. Only the test address is added.
+const POLICY = JSON.parse(readFileSync(join(FRONT, 'vercel.json'), 'utf8')).headers[0].headers.find((h) => h.key === 'Content-Security-Policy').value.replaceAll('https://*.supabase.co', 'https://*.supabase.co ' + MOCK).replace('wss://*.supabase.co', 'wss://*.supabase.co ' + MOCK.replace('https', 'wss')).replace(/;\s*upgrade-insecure-requests/, '');
 // ---- static server with clean addresses (/portal -> portal.html), like the live site ----
 const server = createServer((req, res) => {
   let path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
@@ -35,7 +37,7 @@ const server = createServer((req, res) => {
   let file = normalize(join(FRONT, path));
   if (!extname(file) && existsSync(file + '.html')) file += '.html';
   if (!file.startsWith(FRONT) || !existsSync(file) || statSync(file).isDirectory()) { res.writeHead(404).end(); return; }
-  res.writeHead(200, { 'content-type': MIME[extname(file)] || 'application/octet-stream', 'cache-control': 'no-store' }).end(readFileSync(file));
+  res.writeHead(200, { 'content-type': MIME[extname(file)] || 'application/octet-stream', 'cache-control': 'no-store', 'content-security-policy': POLICY }).end(readFileSync(file));
 }).listen(0);
 const base = `http://localhost:${server.address().port}`;
 
@@ -165,7 +167,7 @@ for (const key of want.portals) {
     await ctx.route(/^https?:\/\/(?!localhost)/, (r) => (r.request().url().startsWith(MOCK) ? r.fallback() : r.abort()));
     const page = await ctx.newPage(), errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
-    page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|net::ERR_FAILED|ERR_BLOCKED|WebSocket connection to 'wss:\/\/mock\.supabase\.test/.test(m.text())) errors.push(m.text()); });
+    page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|Connecting to 'https:\/\/fonts\.googleapis|net::ERR_FAILED|ERR_BLOCKED|WebSocket connection to 'wss:\/\/mock\.supabase\.test/.test(m.text())) errors.push(m.text()); });
     await page.goto(base + portal.path, { waitUntil: 'load' });
     await page.waitForFunction(() => document.querySelectorAll('[data-v]').length > 0, null, { timeout: 15000 }).catch(() => {});
     const label = `${key} ${wname} ${theme}`;
@@ -206,6 +208,7 @@ for (const key of want.portals) {
           if (process.env.AXE_DETAIL) for (const n of x.nodes.slice(0, Number(process.env.AXE_DETAIL) > 1 ? 999 : 6)) console.log(`    ${x.id} [${v}] ${n.target.join(' ')} :: ${(n.any[0] || n.all[0] || n.none[0] || {}).message || ''}`.slice(0, 300));
         }
       }
+      if (want.shots) { await page.evaluate(() => { document.activeElement?.blur?.(); scrollTo(0, 0); }); await page.waitForTimeout(150); }
       if (want.shots) await page.screenshot({ path: join(OUT, `${key}_${v}_${wname}_${theme}.png`), fullPage: wname === 'phone' });
       const hash = await page.evaluate(() => location.hash);
       check(`${label} ${v}: opens at its own address`, hash === '#' + v, hash);

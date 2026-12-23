@@ -25,7 +25,7 @@ assert.match(read('scripts/test-sql.sh'), /v20_1_attendance_materials_regression
 
 // ---------- pages load the module and show the menu items ----------
 for (const page of ['tutor', 'portal', 'admin-dashboard']) {
-  assert.match(read('frontend/' + page + '.html'), /<script src="\/js\/attendance-materials\.js\?v=1"><\/script>(<script src="\/js\/(admin\/)?[a-z-]+\.js\?v=\d+"><\/script>)*<script src="\/js\/pages\/[a-z-]+\.js\?v=[0-9.]+"><\/script>/, page + ' loads the module before its page script');
+  assert.match(read('frontend/' + page + '.html'), /<script src="\/js\/attendance-materials\.js\?v=\d+"><\/script>(<script src="\/js\/(admin\/)?[a-z-]+\.js\?v=\d+"><\/script>)*<script src="\/js\/pages\/[a-z-]+\.js\?v=[0-9.]+"><\/script>/, page + ' loads the module before its page script');
 }
 const tutor = read('frontend/js/pages/tutor.js');
 assert.match(tutor, /\['attendance', 'Attendance', ''\], \['materials', 'Course materials', ''\]/);

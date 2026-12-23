@@ -1,3 +1,12 @@
+## V20.7 — Real-step tests, stricter page policy (23 December 2026)
+
+- **Fixed:** "Try again" on the Student and Tutor Portal error screens now works, and pressing Enter in the Activity log search no longer reloads the page. The live site was blocking both.
+- **Real-step tests:** every push starts a complete practice system on a GitHub machine and walks one person from application to published exam result: apply, pay by transfer, finance approves, admissions approves, Student Portal, own-data download, exam, marking, result. It also checks what an applicant, another person and finance must not be able to do.
+- **Stricter page policy:** the site refuses inline style blocks as well as inline scripts. The portal tests now run under the live site's own policy.
+- **Picture comparison:** every push reports which portal pages look different from the last version. It only reports.
+- Tools updated: supabase-js 2.121.0, fflate 0.8.4, eslint, globals and jsdom. `read-excel-file` stays at 5.8.5: version 9 returns data differently and 5.8.5 has no known vulnerability.
+- Page cache refreshed (`sw.js` version `ah-pages-v38`).
+
 ## V20.6 — Alerts, own-data download, record keeping; Google Sheet copy removed (23 December 2026)
 
 - **Google Sheet copy removed entirely:** the page, two server functions, the database queue and triggers, the scripts and the set-up steps (migration 095). CSV downloads stay. The spreadsheet itself is not touched.

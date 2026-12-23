@@ -135,3 +135,26 @@ jobs:
           npx --yes supabase@2.119.0 start -x studio,imgproxy,logflare,vector,realtime,postgres-meta,mailpit,supavisor > start.log 2>&1 || { tail -c 1500 start.log | tr '\n' ' ' | sed 's/^/::error::/'; exit 1; }
       - name: Walk one person from application to published exam result
         run: node tests/stack/journey.mjs
+
+  pictures:
+    name: Which portal pages look different from the last version (report only)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 2 }
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Take the same pictures of the last version and of this one, then compare
+        env: { CI: "1", SHOTS: "1", WIDTHS: "phone,laptop" }
+        run: |
+          git worktree add ../before HEAD^ && ln -s "$PWD/node_modules" ../before/node_modules
+          (cd ../before && node tests/browser/portals.browser.mjs > /dev/null 2>&1) &
+          node tests/browser/portals.browser.mjs > /dev/null || true
+          wait || true
+          node scripts/compare-pictures.mjs ../before/tests/browser/out/portals tests/browser/out/portals changed-pictures
+      - uses: actions/upload-artifact@v7
+        with: { name: changed-pictures, path: changed-pictures, if-no-files-found: ignore, retention-days: 14 }

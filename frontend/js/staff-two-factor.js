@@ -54,17 +54,5 @@
     catch (e) { o.root.innerHTML = '<div class="panel" style="margin-top:16px"><h3>Two-factor sign-in for staff</h3><p class="sub">Two-factor status could not be loaded. ' + o.esc(e && e.message ? e.message : "") + "</p></div>"; }
   }
 
-  function styles() {
-    if (document.getElementById("tf-css")) return;
-    var st = document.createElement("style"); st.id = "tf-css";
-    st.textContent = ".tf-list{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}" +
-      ".tf-row{display:grid;grid-template-columns:1fr auto auto;gap:6px 14px;align-items:center;padding:10px 12px;border:1px solid var(--line,#e5e7eb);border-radius:10px}" +
-      ".tf-who{display:flex;flex-direction:column;min-width:0}.tf-who small{color:var(--muted,#6b7280);overflow-wrap:anywhere}" +
-      ".tf-state{display:flex;flex-direction:column;align-items:flex-start;gap:2px}.tf-state small{color:var(--muted,#6b7280)}" +
-      "" +
-      "@media (max-width:560px){.tf-row{grid-template-columns:1fr auto}.tf-act{grid-column:1/-1}.tf-act .btn{width:100%;min-height:44px}}";
-    document.head.appendChild(st);
-  }
-
-  window.AHStaffTwoFactor = { mount: function (o) { if (!o || !o.root || !o.sb) return; styles(); o.root.innerHTML = '<div class="panel" style="margin-top:16px"><p class="sub">Loading two-factor status…</p></div>'; refresh(o); } };
+  window.AHStaffTwoFactor = { mount: function (o) { if (!o || !o.root || !o.sb) return; o.root.innerHTML = '<div class="panel" style="margin-top:16px"><p class="sub">Loading two-factor status…</p></div>'; refresh(o); } };
 })();

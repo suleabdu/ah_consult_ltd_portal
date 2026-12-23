@@ -5,6 +5,8 @@
     const target = ev.target;
     if (target instanceof HTMLElement && target.hasAttribute('data-hide-on-error')) target.style.display = 'none';
   }, true);
+  // Forms that filter the page they are on: Enter must not reload it.
+  document.addEventListener('submit', function (ev) { if (ev.target.hasAttribute?.('data-no-submit')) ev.preventDefault(); }, true);
   document.addEventListener('click', function (ev) {
     const button = ev.target.closest?.('[data-toggle-password],[data-link-to],[data-reload-page]');
     if (!button) return;

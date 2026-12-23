@@ -17,6 +17,10 @@ node tests/browser/homepage.browser.mjs                        # optional: real 
 2. New migrations: `supabase db push` after reviewing the SQL. **Never edit an applied migration;** add a new numbered file.
 3. Functions: `./scripts/deploy-functions.sh`.
 
+## Real-step tests and picture comparison (V20.7)
+- `tests/stack/journey.mjs` needs a local Supabase (`npx supabase@2.119.0 start`, about 3 GB of free memory) and refuses any other address. CI runs it on every push (job "Real steps").
+- The CI job "Which portal pages look different" keeps before-and-after pictures for 14 days: open the run on GitHub and download **changed-pictures**. A difference is often intended, so it never fails the run.
+
 ## Rebuilding vendored assets
 `npm ci && npm run build` regenerates `frontend/vendor/*`. CI fails if the committed files differ from a clean build.
 

@@ -10,7 +10,7 @@
    const LOCATIONS=[['homepage','Homepage'],['student_hub','Student Hub'],['recruitment','Careers page'],['services','Service pages']];
    const CATS=[['training','Training'],['projects','Projects'],['graduation','Graduation'],['events','Events'],['other','Other']],STAT=[['draft','Draft (hidden)'],['published','Live (published)'],['archived','Archived']];
    let items=[],flt='all',upLoc=['student_hub','homepage'],upCat='other',upPub=false;
-   const th=u=>u?`<img src="${esc(u)}" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover" onerror="this.style.display='none'">`:'';
+   const th=u=>u?`<img src="${esc(u)}" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover" data-hide-on-error>`:'';
    const opts=(list,v)=>list.map(([k,l])=>`<option value="${k}" ${k===v?'selected':''}>${l}</option>`).join('');
    const shown=()=>items.filter(x=>flt==='all'||x.status===flt);
    const nextOrder=()=>items.reduce((m,x)=>Math.max(m,x.sort_order||0),0)+10;

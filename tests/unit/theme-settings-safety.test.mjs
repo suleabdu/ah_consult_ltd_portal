@@ -24,6 +24,9 @@ await new Promise((resolve) => setTimeout(resolve, 20));
 assert.match(requested, /key=in\.\(branding,theme,images,location,gallery,contacts\)/, 'Only public setting keys are requested.');
 assert.equal(window.document.querySelector('img.lg').getAttribute('src'), '/original-logo.svg', 'Untrusted logo URL is ignored.');
 assert.match(window.document.querySelector('img[data-slot="hero"]').src, /^https:\/\/project\.supabase\.co\//, 'Configured Supabase media URL is accepted.');
-assert.doesNotMatch(window.document.getElementById('theme-css').textContent, /display:none|999|Roboto'\)/, 'Theme CSS is built only from allow-listed values.');
+// A constructed sheet where the browser has them, otherwise a style block (V20.7).
+const block = window.document.getElementById('theme-css'), themeCss = block ? block.textContent : [...window.document.adoptedStyleSheets].flatMap((x) => [...x.cssRules]).map((x) => x.cssText).join('\n');
+assert.match(themeCss, /:root/, 'The theme is applied.');
+assert.doesNotMatch(themeCss, /display:none|999|Roboto'\)/, 'Theme CSS is built only from allow-listed values.');
 assert.equal(window.SITE.official_website, undefined, 'Non-public settings are discarded client-side.');
 console.log('PASS public theme settings reject untrusted CSS, URLs and keys');
