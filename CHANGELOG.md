@@ -1,12 +1,12 @@
 ## V20.4.6 — New application window design (23 December 2026)
 
 - **Laptops:** a dark side panel shows the five steps, the chosen course and the total. **Phones and tablets:** one line ("Step 2 of 5 · Next: Contact") with a progress bar, and the course and total above the buttons.
-- **Course:** a small drawing for each course; someone coming from a course card sees that course with "Choose a different course". The Full Package no longer chooses courses for the applicant.
+- **Course:** a small drawing for each course, and long names such as "Lumion/Animation" break at the slash; someone coming from a course card sees that course with "Choose a different course". The Full Package no longer chooses courses for the applicant.
 - **Date of birth** is day, month name and year; **gender** is two large buttons.
 - **Photo:** face outline, what to do and avoid, and "Take a photo" on phones.
 - **Payment:** three numbered steps, and Copy buttons for the amount, account number and reference.
 - **Finish:** a success page with the student ID and what happens next; it stays open until the applicant moves on.
-- The same questions and answers are saved as before. Page cache refreshed (`sw.js` version `ah-pages-v34`).
+- The same questions and answers are saved as before. Page cache refreshed (`sw.js` version `ah-pages-v35`).
 
 ## V20.4.5 — Apply now, sharing pictures and photo areas (23 December 2026)
 

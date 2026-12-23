@@ -164,7 +164,7 @@
   function field(id, label, control, req, wide) { return '<div class="aw-field' + (wide ? " wide" : "") + '"><label for="aw_' + id + '">' + label + (req === false ? ' <small>(optional)</small>' : ' <span class="req">*</span>') + "</label>" + control + '<p class="aw-err" id="awe_' + id + '"></p></div>'; }
   function inp(id, type, ac, extra) { var v = S.form[id]; return '<input id="aw_' + id + '" type="' + type + '" autocomplete="' + ac + '" value="' + esc(v == null ? "" : v) + '"' + (extra || "") + ">"; }
   function radio(group, id, value, on, title, sub, fee, icon) {
-    return '<label class="aw-opt' + (on ? " on" : "") + '"><input type="radio" name="' + group + '" id="' + id + '" value="' + esc(value) + '"' + (on ? " checked" : "") + '>' + (icon || "") + '<span><b>' + esc(title) + "</b>" + (sub ? "<small>" + esc(sub) + "</small>" : "") + "</span>" + (fee ? "<em>" + fee + "</em>" : "") + "</label>";
+    return '<label class="aw-opt' + (on ? " on" : "") + '"><input type="radio" name="' + group + '" id="' + id + '" value="' + esc(value) + '"' + (on ? " checked" : "") + '>' + (icon || "") + '<span><b>' + esc(title).replace(/\//g, "/<wbr>") + "</b>" + (sub ? "<small>" + esc(sub) + "</small>" : "") + "</span>" + (fee ? "<em>" + fee + "</em>" : "") + "</label>";
   }
   // Opened from an "Apply now" button: category first, then the courses in it.
   function chooserHtml() {
