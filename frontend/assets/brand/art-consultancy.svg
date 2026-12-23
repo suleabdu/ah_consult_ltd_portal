@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 550" role="img" aria-label="Line drawing of a plan, a chart and a checklist">
+<rect width="800" height="550" fill="#242424"/>
+<g stroke="#fff" stroke-opacity=".06" stroke-width="1"><path d="M40 0V550 M80 0V550 M120 0V550 M160 0V550 M200 0V550 M240 0V550 M280 0V550 M320 0V550 M360 0V550 M400 0V550 M440 0V550 M480 0V550 M520 0V550 M560 0V550 M600 0V550 M640 0V550 M680 0V550 M720 0V550 M760 0V550 M0 35H800 M0 75H800 M0 115H800 M0 155H800 M0 195H800 M0 235H800 M0 275H800 M0 315H800 M0 355H800 M0 395H800 M0 435H800 M0 475H800 M0 515H800"/></g>
+<g fill="none" stroke="#f3efe9" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+<path d="M130 110H370V440H130Z"/><path d="M165 160H285" stroke-width="6"/><path stroke-width="3" stroke-opacity=".8" d="M220 225H335M220 285H335M220 345H335"/>
+<path stroke="#f0925a" stroke-width="6" d="M165 225L178 238L200 210M165 285L178 298L200 270"/><rect x="166" y="330" width="30" height="30"/>
+<path d="M440 170V440H690"/><path d="M475 440V360H520V440M545 440V310H590V440M615 440V250H660V440"/><path stroke="#f0925a" stroke-width="6" d="M475 310L565 245L660 165M622 162L662 162L660 202"/></g>
+</svg>

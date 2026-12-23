@@ -1,3 +1,12 @@
+## V20.4.5 — Apply now, sharing pictures and photo areas (23 December 2026)
+
+- **Apply now** (menu on every Student Hub page, first screen, "How it works" and How to apply) opens the application window at `/student-hub#apply`. The applicant chooses a category or the Full Package, then a course, and continues. Applying from a course in the list still opens with that course chosen.
+- **Sharing on WhatsApp, Facebook, LinkedIn and X:** the homepage, Student Hub, four service pages, careers and application pages now have a large preview picture, title and description. Addresses are complete, which these apps need. `node scripts/make-share-images.mjs` redraws the pictures.
+- **Service pages:** a line drawing of each service replaces the empty dark box. A photograph published in Website settings covers it.
+- **Homepage "Our work":** one designed panel with a link to the enquiry form replaces the bare "will appear here" note until project photographs are published.
+- **Tests:** browser checks cover the sharing tags, the picture files and the photo areas, with and without photographs.
+- Page cache refreshed (`sw.js` version `ah-pages-v33`).
+
 ## V20.4.4 — Order and direction (22 December 2026)
 
 - **Student Hub** lists each course once. The first level is open and opening another closes it, so the page is much shorter. Search still opens every level with a match.

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 550" role="img" aria-label="Line drawing of a building frame and a crane">
+<rect width="800" height="550" fill="#242424"/>
+<g stroke="#fff" stroke-opacity=".06" stroke-width="1"><path d="M40 0V550 M80 0V550 M120 0V550 M160 0V550 M200 0V550 M240 0V550 M280 0V550 M320 0V550 M360 0V550 M400 0V550 M440 0V550 M480 0V550 M520 0V550 M560 0V550 M600 0V550 M640 0V550 M680 0V550 M720 0V550 M760 0V550 M0 35H800 M0 75H800 M0 115H800 M0 155H800 M0 195H800 M0 235H800 M0 275H800 M0 315H800 M0 355H800 M0 395H800 M0 435H800 M0 475H800 M0 515H800"/></g>
+<g fill="none" stroke="#f3efe9" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+<path d="M90 440H710"/><path d="M160 440V200M270 440V200M380 440V200M160 200H380M160 280H380M160 360H380"/><path stroke-width="2" stroke-opacity=".7" d="M160 280L270 200M270 360L380 280M160 440L270 360"/>
+<path stroke="#f0925a" stroke-width="6" d="M560 440V110M600 440V110"/><path stroke="#f0925a" stroke-width="3" d="M560 440L600 395L560 350L600 305L560 260L600 215L560 170L600 125"/>
+<path stroke="#f0925a" stroke-width="6" d="M300 110H690M580 65L300 110M580 65L690 110M580 65V110"/><rect x="655" y="112" width="34" height="30"/>
+<path stroke-width="3" d="M340 112V152"/><path d="M300 152H380V166H300Z"/></g>
+</svg>

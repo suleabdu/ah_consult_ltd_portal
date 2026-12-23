@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 550" role="img" aria-label="Line drawing of a furnished living room">
+<rect width="800" height="550" fill="#242424"/>
+<g stroke="#fff" stroke-opacity=".06" stroke-width="1"><path d="M40 0V550 M80 0V550 M120 0V550 M160 0V550 M200 0V550 M240 0V550 M280 0V550 M320 0V550 M360 0V550 M400 0V550 M440 0V550 M480 0V550 M520 0V550 M560 0V550 M600 0V550 M640 0V550 M680 0V550 M720 0V550 M760 0V550 M0 35H800 M0 75H800 M0 115H800 M0 155H800 M0 195H800 M0 235H800 M0 275H800 M0 315H800 M0 355H800 M0 395H800 M0 435H800 M0 475H800 M0 515H800"/></g>
+<g fill="none" stroke="#f3efe9" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+<path d="M60 440H740"/><path stroke-width="2" stroke-opacity=".7" d="M60 90H740"/>
+<path stroke="#f0925a" stroke-width="6" d="M220 330V285Q220 265 240 265H480Q500 265 500 285V330"/><path stroke="#f0925a" stroke-width="6" d="M220 330Q190 330 190 355V415H530V355Q530 330 500 330"/><path stroke="#f0925a" stroke-width="4" d="M225 365H495M360 265V365"/>
+<path d="M210 415V440M510 415V440"/>
+<rect x="255" y="130" width="90" height="85"/><path stroke-width="3" d="M265 200L295 165L315 185L335 160"/><rect x="375" y="130" width="90" height="85"/><circle cx="420" cy="172" r="20"/>
+<path d="M620 440V235"/><path d="M590 440H650M585 235H655L635 180H605Z"/><path d="M105 440L112 385H148L155 440Z"/><path d="M130 385V320M130 350Q95 345 92 310Q125 312 130 350M130 335Q165 330 168 292Q135 296 130 335"/></g>
+</svg>

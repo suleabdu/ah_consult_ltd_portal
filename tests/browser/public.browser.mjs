@@ -101,6 +101,30 @@ async function payment(wname) {
   }
 }
 const jobs = widths.flatMap((w) => [...pages.map((p) => [`${w} ${p}`, () => publicPage(p, w)]), ...(pages.includes('/payment-success') ? [[`${w} payment`, () => payment(w)]] : []), ...(pages.includes('/apply') ? [[`${w} sign in`, () => signIn(w)]] : [])]);
+// Sharing tags: apps such as WhatsApp need a complete address and a real, reasonably small picture.
+function sharing() {
+  for (const f of ['index', 'student-hub', 'how-to-apply', 'apply', 'careers', 'recruitment', 'services-architecture', 'services-construction', 'services-interior', 'services-consultancy', 'privacy', 'terms', 'verify-document']) {
+    const html = readFileSync(join(FRONT, f + '.html'), 'utf8'), tag = (n) => [...html.matchAll(new RegExp(`<meta (?:property|name)="${n}" content="([^"]+)"`, 'g'))].map((m) => m[1]);
+    const img = tag('og:image'), file = join(FRONT, new URL(img[0] || 'x:/none').pathname), pic = existsSync(file) ? readFileSync(file) : null;
+    check(`sharing ${f}: one complete set of tags`, ['og:title', 'og:description', 'og:url', 'og:image', 'og:image:alt', 'twitter:card'].every((n) => tag(n).length === 1) && /^https:/.test(img[0]) && /^https:/.test(tag('og:url')[0]) && tag('twitter:card')[0] === 'summary_large_image');
+    // JPEG size is held in the start-of-frame marker.
+    let size = ''; if (pic) for (let i = 2; i < pic.length;) { if (pic[i + 1] >= 0xc0 && pic[i + 1] <= 0xc2) { size = pic.readUInt16BE(i + 7) + 'x' + pic.readUInt16BE(i + 5); break; } i += 2 + pic.readUInt16BE(i + 2); }
+    check(`sharing ${f}: the picture is 1200x630 and under 300 KB`, size === '1200x630' && pic.length < 300 * 1024, `${size} ${pic?.length}`);
+  }
+}
+// Photo areas: a drawing while nothing is published, the photograph once it is.
+async function photoAreas(wname, published) {
+  const label = `${wname} photo areas ${published ? 'with' : 'without'} photographs`, photo = '/assets/brand/hero-default.jpg', { ctx, page, errors } = await open(wname);
+  if (published) await ctx.route(/\/rest\/v1\/(site_settings|gallery_items)/, (r) => r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, body: JSON.stringify(/site_settings/.test(r.request().url()) ? [{ key: 'images', value: { svc_interior: photo } }] : [{ id: 'g1', image_url: photo, caption: 'Finished house', alt_text: 'A finished house' }]) }));
+  await page.goto(base + '/services-interior', { waitUntil: 'load' }); await page.waitForTimeout(900);
+  const s = await page.evaluate(() => { const e = document.querySelector('.service-art'), i = e.querySelector('img'), b = e.getBoundingClientRect(), q = i?.getBoundingClientRect(); return { drawing: /art-interior/.test(getComputedStyle(e).backgroundImage), ratio: b.width / b.height, covers: q ? Math.abs(q.width - b.width) < 2 && Math.abs(q.height - b.height) < 2 : null, tag: e.querySelector('.service-art-tag').getClientRects().length > 0 }; });
+  check(`${label}: service page`, s.drawing && s.ratio > 1.2 && s.ratio < 1.6 && (published ? s.covers === true && s.tag : s.covers === null && !s.tag), JSON.stringify(s));
+  await page.goto(base + '/', { waitUntil: 'load' }); await page.waitForTimeout(900);
+  const h = await page.evaluate(() => ({ photos: document.querySelectorAll('#project-highlights .project-photo img').length, panel: document.querySelectorAll('#project-highlights .project-soon').length, ask: document.querySelector('.project-soon a')?.getAttribute('href'), intro: !document.querySelector('#project-intro').hidden, wide: document.documentElement.scrollWidth - innerWidth }));
+  check(`${label}: homepage`, h.wide <= 1 && (published ? h.photos === 1 && !h.panel && h.intro : !h.photos && h.panel === 1 && h.ask === '#consult' && !h.intro), JSON.stringify(h));
+  check(`${label}: no script errors`, !errors.length, errors.join('; ')); await ctx.close();
+}
+if (pages.includes('/')) { sharing(); for (const w of widths) for (const on of [false, true]) jobs.push([`${w} photo areas`, () => photoAreas(w, on)]); }
 await Promise.all(Array.from({ length: Number(process.env.JOBS) || 4 }, async () => { while (jobs.length) { const [name, run] = jobs.shift(); await run().catch((e) => check(`${name}: can be checked`, false, e.message.split('\n')[0])); } }));
 await browser.close(); server.close();
 console.log(failures ? `\n${failures} of ${checks} public page check(s) failed` : `\nAll ${checks} public page checks passed`); process.exit(failures ? 1 : 0);

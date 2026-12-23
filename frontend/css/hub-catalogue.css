@@ -133,3 +133,14 @@ html body .aw #awTitle:focus,html body .aw #awTitle:focus-visible{outline:none!i
 .aw-field{align-content:start}
 .aw-sum-head{display:flex;align-items:center;justify-content:space-between;gap:12px}.aw-sum-head h3{margin:0}.aw-link{min-height:36px}
 .aw-photo-box{color:#63635e;text-align:center}
+/* Step 1 when opened from an "Apply now" button: category, then course (V20.4.5) */
+.aw-course h4{margin:10px 0 8px;font-size:1rem}.aw-opts+.aw-err,[role=radiogroup]+.aw-err{margin-top:8px}.aw-pick{margin-top:18px;scroll-margin:12px}
+.aw-opts{display:grid;gap:8px}
+.aw-opt{display:flex;align-items:center;gap:12px;min-height:52px;padding:8px 14px;border:1.5px solid #cfcfca;border-radius:12px;background:#fff;cursor:pointer}
+.aw-opt.on{border-color:var(--btn-bg,#ae4c1d);background:#fff7ed}
+.aw-opt input{width:20px;height:20px;flex:0 0 20px;margin:0;accent-color:var(--btn-bg,#ae4c1d)}
+.aw-opt span{flex:1;min-width:0;overflow-wrap:anywhere}.aw-opt small{display:block;color:var(--c-mute,#5b5b5b);font-size:.82rem}
+.aw-opt em{font-style:normal;font-weight:700;white-space:nowrap;color:var(--c-orange-ink,#99420e)}
+.aw-opt:focus-within{outline:2px solid var(--c-char,#1a1a1a);outline-offset:2px}
+.aw-course [role=radiogroup]:focus{outline:none}.aw-course .bad .aw-opt{border-color:#dc2626}
+@media (min-width:600px){.aw-opts{grid-template-columns:1fr 1fr}}

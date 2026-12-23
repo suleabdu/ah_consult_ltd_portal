@@ -32,13 +32,15 @@ err.hidden=true;var msg='Hello AH Consult, my name is '+n+(p?' ('+p+')':'')+'. I
 window.open('https://wa.me/2348037155105?text='+encodeURIComponent(msg),'_blank','noopener');
 });
 // Backward compatibility with homepage anchors that were relocated to Student Hub.
-if(location.pathname==='/'||/\/index(?:\.html)?$/.test(location.pathname)){var redirect={training:'training',courses:'training',programs:'training',register:'register',apply:'register',admissions:'register',applicants:'portal-access',gallery:'gallery',impact:'impact'};
+if(location.pathname==='/'||/\/index(?:\.html)?$/.test(location.pathname)){var redirect={training:'training',courses:'training',programs:'training',register:'register',apply:'apply',admissions:'register',applicants:'portal-access',gallery:'gallery',impact:'impact'};
 var anchorKey=decodeURIComponent(location.hash.slice(1));if(Object.prototype.hasOwnProperty.call(redirect,anchorKey)){location.replace('/student-hub#'+encodeURIComponent(redirect[anchorKey]));return;}}
 var stage=$('#project-highlights');if(!stage)return;
 var base=String(config.SUPABASE_URL||'').replace(/\/$/,''),publicAnonKey=config.SUPABASE_ANON_KEY;
-function info(message){stage.textContent='';var p=document.createElement('p');p.className='gallery-note';p.textContent=message;stage.appendChild(p)}
-if(!base||!publicAnonKey){info('Project photographs will appear here when the published gallery is connected.');return;}
+// No published photographs yet: one designed panel with a drawing (never passed off as a photograph) and a way to ask.
+function info(message){stage.textContent='';var box=document.createElement('div'),art=document.createElement('div'),copy=document.createElement('div'),h=document.createElement('h3'),p=document.createElement('p'),a=document.createElement('a');
+box.className='project-soon';art.className='project-soon-art art-architecture';art.setAttribute('aria-hidden','true');h.textContent=message;p.textContent='Have a project in mind? Tell us about it and we will talk through how we would approach it.';a.className='btn';a.href='#consult';a.textContent='Discuss your project';copy.append(h,p,a);box.append(art,copy);stage.appendChild(box)}
+if(!base||!publicAnonKey){info('Project photographs are on the way.');return;}
 fetch(base+'/rest/v1/gallery_items?select=id,image_url,caption,alt_text&status=eq.published&display_locations=cs.%7Bhomepage%7D&order=sort_order.asc,created_at.asc&limit=3',{headers:{apikey:publicAnonKey},cache:'no-store'})
-.then(function(r){if(!r.ok)throw Error('Gallery unavailable');return r.json()}).then(function(rows){if(!rows.length){info('New project photographs will appear here once published by the team.');return;}
-stage.textContent='';rows.forEach(function(r){var f=document.createElement('figure');f.className='project-photo';var img=document.createElement('img');img.src=r.image_url;img.alt=r.alt_text||r.caption||'Published project photograph';img.loading='lazy';img.decoding='async';img.width=640;img.height=450;var cap=document.createElement('figcaption');cap.textContent=r.caption||'AH Consult project';f.append(img,cap);stage.appendChild(f)})}).catch(function(){info('Project photographs are temporarily unavailable.')});
+.then(function(r){if(!r.ok)throw Error('Gallery unavailable');return r.json()}).then(function(rows){if(!rows.length){info('Project photographs are on the way.');return;}
+stage.textContent='';var intro=$('#project-intro');if(intro)intro.hidden=false;rows.forEach(function(r){var f=document.createElement('figure');f.className='project-photo';var img=document.createElement('img');img.src=r.image_url;img.alt=r.alt_text||r.caption||'Published project photograph';img.loading='lazy';img.decoding='async';img.width=640;img.height=450;var cap=document.createElement('figcaption');cap.textContent=r.caption||'AH Consult project';f.append(img,cap);stage.appendChild(f)})}).catch(function(){info('Project photographs could not be loaded right now.')});
 })();

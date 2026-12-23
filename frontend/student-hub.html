@@ -8,11 +8,21 @@
 <meta content="#222222" name="theme-color"/>
 <meta content="Explore published AH Student Hub courses, practical training, admissions, learning activities and applicant support." name="description"/>
 <title>AH Student Hub | Courses, Training and Admissions</title>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="AH Consult Ltd">
+<meta property="og:url" content="https://ahconsultportal.vercel.app/student-hub">
+<meta property="og:title" content="AH Student Hub | Courses, Training and Admissions">
+<meta property="og:description" content="Explore published AH Student Hub courses, practical training, admissions, learning activities and applicant support.">
+<meta property="og:image" content="https://ahconsultportal.vercel.app/assets/share/student-hub.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="AH Student Hub: practical learning, real possibilities">
+<meta name="twitter:card" content="summary_large_image">
 <link crossorigin="" href="https://lh3.googleusercontent.com" rel="preconnect"/>
 <link href="/css/home.css?v=20.4.3" rel="stylesheet"/>
 <link href="/css/hiring-notice.css?v=20.4.3" rel="stylesheet"/>
 <link href="/css/academic-calendar.css?v=20.4.3" rel="stylesheet"/>
-<link href="/css/hub-catalogue.css?v=20.4.3" rel="stylesheet"/>
+<link href="/css/hub-catalogue.css?v=20.4.5" rel="stylesheet"/>
 <link href="/css/student-hub.css?v=20.4.4" rel="stylesheet"/>
 <link href="/assets/brand/ah-logo.png" rel="icon"/>
 <script defer="" src="/js/config.js"></script>
@@ -20,15 +30,15 @@
 <script defer="" src="/js/home.js?v=20.4.4"></script>
 <script defer="" src="/vendor/supabase.min.js"></script>
 <script defer="" src="/js/passport-photo.js?v=1"></script>
-<script defer="" src="/js/form-errors.js?v=1"></script><script defer="" src="/js/apply-window.js?v=20.4.1"></script>
-<script defer="" src="/js/hub-catalogue.js?v=20.4.4"></script>
+<script defer="" src="/js/form-errors.js?v=1"></script><script defer="" src="/js/apply-window.js?v=20.4.5"></script>
+<script defer="" src="/js/hub-catalogue.js?v=20.4.5"></script>
 <script defer="" src="/js/academic-calendar.js?v=3"></script>
 <meta content="website" property="og:type"/>
 <meta content="AH Student Hub | Courses and training" property="og:title"/>
 <meta content="Practical training, published courses and student admissions from AH Consult Ltd." property="og:description"/>
 <meta content="assets/brand/ah-logo.png" property="og:image"/>
 <meta content="summary" name="twitter:card"/>
-<link rel="stylesheet" href="/css/site-typography.css?v=19.4"><link rel="stylesheet" href="/css/appearance.css?v=20.4.3"><script src="/js/appearance.js?v=2"></script><link rel="stylesheet" href="/css/dashboard-loader.css?v=20.4.3"><link rel="stylesheet" href="/css/public-refresh.css?v=20.4.4"><link rel="stylesheet" href="/css/brand.css?v=1"><link rel="stylesheet" href="/css/header-flow.css?v=20.4.3"></head>
+<link rel="stylesheet" href="/css/site-typography.css?v=19.4"><link rel="stylesheet" href="/css/appearance.css?v=20.4.3"><script src="/js/appearance.js?v=2"></script><link rel="stylesheet" href="/css/dashboard-loader.css?v=20.4.3"><link rel="stylesheet" href="/css/public-refresh.css?v=20.4.5"><link rel="stylesheet" href="/css/brand.css?v=1"><link rel="stylesheet" href="/css/header-flow.css?v=20.4.3"></head>
 <body class="public-v18 student-hub-page"><script src="/js/dashboard-loader.js?v=4"></script><script src="/js/instant-pages.js?v=1"></script>
 <a class="skip" href="#main">Skip to content</a>
 <header class="site-header">
@@ -36,9 +46,9 @@
 <a aria-label="AH Student Hub home" class="brand" href="/student-hub"><img alt="AH Consult Ltd" data-slot="logo" height="55" src="/assets/brand/ah-logo.png" width="180"/></a>
 <nav aria-label="Main navigation" class="menu" id="siteMenu">
 <div class="links"><a href="/">AH Consult</a><a href="#register">Courses</a><a href="/how-to-apply">How to apply</a><a href="#gallery">Gallery</a><a href="/exams">Exam Portal</a><a href="/verify-document">Verify a document</a><a href="#consult">Contact</a></div>
-<div class="acct"><a href="/apply#signin">Student login</a><a href="/staff-login">Staff login</a><a class="btn btn-primary" href="#register">Apply for training</a></div>
+<div class="acct"><a href="/apply#signin">Student login</a><a href="/staff-login">Staff login</a><a class="btn btn-primary" href="#apply">Apply now</a></div>
 </nav>
-<a class="btn btn-primary bar-apply" href="#register">Apply for training</a><button aria-controls="siteMenu" aria-expanded="false" class="menu-btn" id="menuBtn" type="button">Menu</button>
+<a class="btn btn-primary bar-apply" href="#apply">Apply now</a><button aria-controls="siteMenu" aria-expanded="false" class="menu-btn" id="menuBtn" type="button">Menu</button>
 </div>
 </header>
 <div class="cal-bar-host" data-ah-calendar-bar data-role="public" data-href="#calendar"></div>
@@ -51,15 +61,15 @@
 <p class="eyebrow">AH Student Hub · Training by AH Consult Ltd</p>
 <h1 id="hero-title">Practical learning.<br/><span>Real possibilities.</span></h1>
 <p class="lede">Hands-on courses from Beginner to Professional level. Choose a course, apply and pay in one simple window, then follow your classes, results and records in your Student Portal.</p>
-<div class="cta-row"><a class="btn btn-primary" href="#register">Browse courses</a><a class="btn" href="/how-to-apply">How to apply</a></div>
+<div class="cta-row"><a class="btn btn-primary" href="#apply">Apply now</a><a class="btn" href="#register">Browse courses</a></div>
 <ul class="sh-facts" aria-label="At a glance"><li><b>3 levels</b><span>Beginner, Intermediate and Professional</span></li><li><b>One window</b><span>Apply, pay and verify in minutes</span></li><li><b>Student Portal</b><span>Results, slips and records in one place</span></li></ul>
 </div>
 <figure class="hero-media"><img alt="AH Student Hub training and professional learning" data-slot="training" decoding="async" fetchpriority="high" height="850" src="/assets/brand/hero-default.jpg" width="680"/></figure>
 </div>
 </section>
-<section class="hub-portal-access section sh-start" id="portal-access" aria-labelledby="access-title"><div class="wrap"><div class="sec-head sh-head-row"><div><p class="eyebrow">Start here</p><h2 id="access-title">What would you like to do?</h2></div></div><div class="portal-entry-grid"><a class="portal-entry" href="#register"><span class="portal-entry-num">New applicant</span><strong>Apply for training</strong><span>Choose a course and apply, pay and verify in one window.</span><span class="journey-action" aria-hidden="true">Choose a course →</span></a><a class="portal-entry" href="/apply#signin"><span class="portal-entry-num">Applicant or student</span><strong>Student login</strong><span>Continue an application, check payment, see results and class records.</span><span class="journey-action" aria-hidden="true">Sign in →</span></a><a class="portal-entry" href="/how-to-apply"><span class="portal-entry-num">First time here</span><strong>How to apply</strong><span>A short step-by-step guide, from choosing a course to your first class.</span><span class="journey-action" aria-hidden="true">Read the guide →</span></a></div></div></section>
-<section aria-labelledby="register-title" class="section band sh-catalogue" id="register"><div class="wrap"><span id="training"></span><div class="sec-head"><p class="eyebrow">Courses</p><h2 id="register-title">Choose your course and apply.</h2><p>Select a level, open a course to read about it, then select <b>Apply now</b>.</p></div><div id="hubCatalogue" class="hub-catalogue" aria-live="polite"><p class="hc-empty">Loading courses…</p></div></div></section>
-<section aria-labelledby="applicants-title" class="section sh-how" id="applicants"><div class="wrap"><div class="sec-head"><p class="eyebrow">How it works</p><h2 id="applicants-title">From first click to first class.</h2></div><ol class="sh-steps"><li><b>Choose a course</b><span>Pick your course and level from the catalogue and read the details.</span></li><li><b>Fill in one form</b><span>Add your details and passport photo, and set your password.</span></li><li><b>Pay and verify</b><span>Pay online or by bank transfer, then select Verify payment.</span></li><li><b>Start learning</b><span>Sign in to your Student Portal for classes, results and records.</span></li></ol><p class="sh-how-foot"><a class="btn btn-primary" href="#register">Choose a course</a><a class="link-arrow" href="/how-to-apply">Read the full guide</a></p></div></section>
+<section class="hub-portal-access section sh-start" id="portal-access" aria-labelledby="access-title"><div class="wrap"><div class="sec-head sh-head-row"><div><p class="eyebrow">Start here</p><h2 id="access-title">What would you like to do?</h2></div></div><div class="portal-entry-grid"><a class="portal-entry" href="#apply"><span class="portal-entry-num">New applicant</span><strong>Apply for training</strong><span>Choose a category and course, fill in one form and pay, all in one window.</span><span class="journey-action" aria-hidden="true">Apply now →</span></a><a class="portal-entry" href="/apply#signin"><span class="portal-entry-num">Applicant or student</span><strong>Student login</strong><span>Continue an application, check payment, see results and class records.</span><span class="journey-action" aria-hidden="true">Sign in →</span></a><a class="portal-entry" href="/how-to-apply"><span class="portal-entry-num">First time here</span><strong>How to apply</strong><span>A short step-by-step guide, from choosing a course to your first class.</span><span class="journey-action" aria-hidden="true">Read the guide →</span></a></div></div></section>
+<section aria-labelledby="register-title" class="section band sh-catalogue" id="register"><div class="wrap"><span id="training"></span><span id="apply"></span><div class="sec-head"><p class="eyebrow">Courses</p><h2 id="register-title">Choose your course and apply.</h2><p>Select a level, open a course to read about it, then select <b>Apply now</b>.</p></div><div id="hubCatalogue" class="hub-catalogue" aria-live="polite"><p class="hc-empty">Loading courses…</p></div></div></section>
+<section aria-labelledby="applicants-title" class="section sh-how" id="applicants"><div class="wrap"><div class="sec-head"><p class="eyebrow">How it works</p><h2 id="applicants-title">From first click to first class.</h2></div><ol class="sh-steps"><li><b>Choose a course</b><span>Select Apply now, then your category and course. Course details are in the list above.</span></li><li><b>Fill in one form</b><span>Add your details and passport photo, and set your password.</span></li><li><b>Pay and verify</b><span>Pay online or by bank transfer, then select Verify payment.</span></li><li><b>Start learning</b><span>Sign in to your Student Portal for classes, results and records.</span></li></ol><p class="sh-how-foot"><a class="btn btn-primary" href="#apply">Apply now</a><a class="link-arrow" href="/how-to-apply">Read the full guide</a></p></div></section>
 <section aria-labelledby="calendar-title" class="section band" id="calendar" data-ah-calendar-section hidden><div class="wrap"><div class="sec-head"><p class="eyebrow">Academic calendar</p><h2 id="calendar-title">Key dates this session</h2><p>Admissions, registration, teaching, assessment, examinations and results follow the published calendar.</p></div><div class="cal-public" data-ah-calendar-view aria-live="polite"></div></div></section>
 <section aria-labelledby="gallery-title" class="section dark-band" id="gallery"><div class="wrap"><div class="sec-head"><p class="eyebrow">Student life · Training · Graduation</p><h2 id="gallery-title">Learning, projects and people.</h2></div><div class="gal-bar" hidden="" id="gal-tabs"></div><p class="gal-state" id="gal-state" role="status">Loading the gallery…</p><div aria-label="AH Consult published photographs" aria-roledescription="carousel" class="gal-grid" data-scope="student" hidden="" id="gal-grid" role="region" tabindex="0"></div>
 <div class="gal-controls" hidden="" id="gal-controls">

@@ -65,3 +65,8 @@ const vercel = JSON.parse(read('frontend/vercel.json'));
 for (const h of vercel.headers[0].headers) assert.ok(headers.includes(h.key + ': ' + h.value), '_headers carries ' + h.key);
 assert.match(headers, /\/sw\.js\n  Cache-Control: no-cache\n  Service-Worker-Allowed: \//);
 console.log('PASS Cloudflare Pages _headers mirror the security headers');
+// V20.4.5: every "Apply now" button opens the application window, where the category and course are chosen.
+for (const f of ['student-hub', 'how-to-apply', 'exams', 'verify-document', 'staff-login', 'forgot-password', 'admin-register', 'payment-success', 'staff-invite-accept']) {
+  const btns = [...read(`frontend/${f}.html`).matchAll(/<a class="btn btn-primary[^"]*" href="([^"]+)">Apply now<\/a>/g)].map((m) => m[1]);
+  assert.ok(btns.length >= 2 && btns.every((h) => h === (f === 'student-hub' ? '#apply' : '/student-hub#apply')), f + ': Apply now opens the application window');
+}

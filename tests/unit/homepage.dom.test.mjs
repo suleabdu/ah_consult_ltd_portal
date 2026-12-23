@@ -52,7 +52,7 @@ const $ = (d, s) => d.querySelector(s), $$ = (d, s) => [...d.querySelectorAll(s)
   ok('Student Hub training image remains theme-manageable', !!$(d, 'img[data-slot=training]'));
   ok('student contact details preserved', hrefs.includes('mailto:ahconsultltd02@gmail.com') && hrefs.some((h)=>h.startsWith('https://wa.me/')));
   ok('student hub has a clear return path to corporate services', hrefs.includes('/'));
-  ok('portal access has application, student login and How to apply entry points', ['#register', '/apply#signin', '/how-to-apply'].every(h => $$(d, '#portal-access a[href]').some(a => a.getAttribute('href') === h)));
+  ok('portal access has application, student login and How to apply entry points', ['#apply', '/apply#signin', '/how-to-apply'].every(h => $$(d, '#portal-access a[href]').some(a => a.getAttribute('href') === h)));
   ok('staff login is only in the header (V19.3)', $$(d, 'a[href="/staff-login"]').length > 0 && $$(d, 'a[href="/staff-login"]').every(a => a.closest('header')));
   ok('every form control has a label', $$(d, '#consultForm input, #consultForm select, #consultForm textarea').every((c) => d.querySelector('label[for="' + c.id + '"]')));
   ok('mobile menu button is labelled and wired', $(d, '#menuBtn').getAttribute('aria-controls') === 'siteMenu' && $(d, '#menuBtn').getAttribute('aria-expanded') === 'false');

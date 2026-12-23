@@ -50,7 +50,7 @@ async function open(theme, wname, { signedIn = true, app = null } = {}) {
       if (name === 'save_application_form') { const { whatsappConsent, ...f } = a.p_form; state.app = { ...state.app, form_data: { ...f, whatsapp_consent: whatsappConsent === true || f.whatsapp_consent === true }, passport_path: a.p_passport }; return reply(state.app); }
       return reply(null);
     }
-    if (p === '/functions/v1/create-application') { state.app = { ...state.app, ...APP({ status: 'pending_payment', form_data: state.app.form_data }) }; return reply({ application: state.app }); }
+    if (p === '/functions/v1/create-application') { state.calls.push([name, req.postDataJSON()]); state.app = { ...state.app, ...APP({ status: 'pending_payment', form_data: state.app.form_data }) }; return reply({ application: state.app }); }
     if (p.startsWith('/rest/v1/')) {
       const rows = { intakes: [{ id: 'i1', label: 'January 2027 intake', is_active: true }], courses, packages: [{ code: 'FULL', name: 'Full Package', fee_ngn: 165000, is_active: true }], applications: state.app ? [state.app] : [], application_courses: [{ course_code: 'B0', fee_ngn: 50000 }], profiles: [{ id: user.id, full_name: 'Ada Applicant', phone: '08012345678', email: user.email }] }[name] || [];
       return (req.headers().accept || '').includes('pgrst.object') ? (rows[0] ? reply(rows[0]) : reply({ code: 'PGRST116', message: 'No rows' }, 406)) : reply(rows);
@@ -155,8 +155,35 @@ async function applyWindow(theme, wname) {
   for (let i = 0; i < 3; i++) await b.page.click('#awNext'); check(`${label} window signed in: no email or password is asked for`, !(await b.page.$('#aw_pw,#aw_email')) && (await b.page.textContent('#awTitle')) === 'Your photo'); await b.page.click('#awNext'); await b.page.waitForSelector('#awPay'); check(`${label} window signed in: the saved photo is shown`, !!(await b.page.$('#awBody img'))); await b.look('window signed in', W); await b.ctx.close();
 }
 
+// "Apply now" away from a course card: the window opens with nothing chosen and asks for a category, then a course.
+async function applyNow(theme, wname) {
+  const { ctx, page, state, label, look } = await open(theme, wname, { signedIn: false }), W = 'dialog.aw', L = `${label} Apply now`, next = () => page.click('#awNext'), title = () => page.textContent('#awTitle');
+  const msgs = () => messages(page, '.aw-err'), picks = (n) => page.evaluate((q) => [...document.querySelectorAll(`[name=${q}]`)].map((r) => r.closest('label').innerText.replace(/\s+/g, ' ').trim() + (r.checked ? '*' : '')), n);
+  // From another page: the header button leads to the Student Hub and the window opens by itself.
+  await page.goto(base + '/how-to-apply'); const href = await page.evaluate(() => [...document.querySelectorAll('header .btn')].map((a) => a.textContent.trim() + ' ' + a.getAttribute('href'))); check(`${L}: the menu button on other pages leads to it`, href.length > 0 && href.every((x) => x === 'Apply now /student-hub#apply'), href.join());
+  await page.goto(base + '/student-hub#apply'); await page.waitForSelector('[name=aw_pickcat]'); const cats = await picks('aw_pickcat');
+  check(`${L}: opens on the category choice with nothing chosen`, (await title()) === 'Choose your course' && cats.length === 4 && /^Beginner 3 courses/.test(cats[0]) && /Package/.test(cats[3]) && !cats.join().includes('*') && !(await page.$('[name=aw_pickcourse]')), cats.join(' | '));
+  await look('choose category', W); await next(); let m = await msgs(); check(`${L}: a category is asked for`, m.length === 1 && /category/i.test(m[0]) && (await title()) === 'Choose your course', m.join()); await look('category message', W);
+  await page.click('label:has(#aw_pickcat1)'); const list = await picks('aw_pickcourse'); m = await msgs(); check(`${L}: that category's courses and fees appear, none chosen`, list.length === 3 && list.every((x) => /₦/.test(x)) && !list.join().includes('*') && !m.length, list.join(' | ') + m.join());
+  await next(); m = await msgs(); check(`${L}: a course is asked for`, m.length === 1 && /course/i.test(m[0]), m.join());
+  await page.click('label:has(#aw_pickcourse1)'); m = await msgs(); const box = await page.evaluate(() => { const b = document.querySelector('#awBody'); return { side: b.scrollWidth - b.clientWidth, small: [...document.querySelectorAll('.aw-opt')].filter((x) => x.offsetHeight < 44).length }; }); check(`${L}: the chosen course is shown as chosen`, (await picks('aw_pickcourse'))[1].endsWith('*') && (await page.$$('.aw-opt.on')).length === 2); check(`${L}: choosing a course clears the message and fits the screen`, !m.length && box.side <= 0 && !box.small, m.join() + JSON.stringify(box)); await look('choose course', W);
+  await next(); check(`${L}: Continue goes to the details`, (await title()) === 'About you'); await page.click('#awFoot .aw-btn.g'); check(`${L}: Back keeps the choice`, (await picks('aw_pickcat'))[1].endsWith('*') && (await picks('aw_pickcourse'))[1].endsWith('*'));
+  await page.focus('#aw_pickcat1'); await page.keyboard.press('ArrowUp'); check(`${L}: arrow keys change the category and clear the course`, (await picks('aw_pickcat'))[0].endsWith('*') && !(await picks('aw_pickcourse')).join().includes('*') && (await page.evaluate(() => document.activeElement.id)) === 'aw_pickcat0');
+  await page.click('label:has(#aw_pickcatP)'); await next(); m = await msgs(); check(`${L}: the Full Package asks for one course in each category`, m.length === 3, m.join(' | ')); await look('choose package', W);
+  for (const s of await page.$$('[data-aw-pkgcat]')) await s.selectOption({ index: 1 }); await next(); check(`${L}: the Full Package continues once all are chosen`, (await title()) === 'About you', (await msgs()).join());
+  await page.click('.aw-x'); check(`${L}: closing leaves a clean address`, !(await page.evaluate(() => location.hash)) && !(await page.$('dialog.aw[open]')));
+  const link = await page.evaluate(() => { const a = document.querySelector('.sh-hero a[href="#apply"]'); a.click(); return a.textContent.trim(); }); await page.waitForSelector('dialog.aw[open] [name=aw_pickcat]'); check(`${L}: the first screen button opens it again, empty`, link === 'Apply now' && !(await picks('aw_pickcat')).join().includes('*'));
+  // All the way to the check: the course chosen here is the one that is applied for.
+  await page.click('label:has(#aw_pickcat1)'); await page.click('label:has(#aw_pickcourse1)'); await next(); await page.fill('#aw_surname', 'Applicant'); await page.fill('#aw_firstName', 'Ada'); await page.fill('#aw_dob', '2000-05-05'); await page.selectOption('#aw_gender', 'Female'); await next();
+  await page.fill('#aw_phone', '08012345678'); await page.check('#aw_whatsappConsent'); await page.selectOption('#aw_state', 'Lagos'); await page.fill('#aw_address', '1 Test Street'); await next();
+  const sent = () => state.calls.filter((c) => /signup|application/.test(c[0])); check(`${L}: nothing is sent before the last step`, !sent().length, JSON.stringify(sent()));
+  await page.setInputFiles('#aw_photo', PHOTO); await page.waitForSelector('#awPhotoBox img'); await page.fill('#aw_email', user.email); await page.fill('#aw_pw', 'abcd12345'); await next(); await page.waitForSelector('#awPay');
+  const sum = await page.textContent('#awBody'); check(`${L}: the check shows the chosen course and fee`, /Revit/.test(sum) && /Intermediate/.test(sum) && /55,000/.test(sum), sum.slice(0, 200));
+  await page.check('#aw_confirm'); await page.click('#awPay'); await page.waitForSelector('#awVerify'); const made = JSON.stringify(state.calls.filter((c) => /application/.test(c[0]))); check(`${L}: the application is made for that course only`, made.includes('"I1"') && !/"[ABI][02]"|"[AB]1"/.test(made), made.slice(0, 400)); await ctx.close();
+}
+
 // The parts do not depend on each other, so a few run side by side (each in its own private browser window).
-const jobs = widths.flatMap((w) => themes.flatMap((t) => [['full page', applyPage, t, w], ['window', applyWindow, t, w]])).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+const jobs = widths.flatMap((w) => themes.flatMap((t) => [['full page', applyPage, t, w], ['window', applyWindow, t, w], ['apply now', applyNow, t, w]])).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
 const worker = async () => { for (let j; (j = jobs.shift());) { const [name, run, theme, wname] = j; await run(theme, wname).then(() => console.log(`  ${wname} ${theme}: ${name} checked`), (e) => check(`${wname} ${theme}: ${name} can be completed`, false, String(e.message).slice(0, 400))); } };
 await Promise.all(Array.from({ length: Number(process.env.JOBS) || 4 }, worker));
 await browser.close(); server.close();

@@ -127,6 +127,18 @@
     if (window.AHApplyWindow) window.AHApplyWindow.open(opts);
     else location.href = "/apply" + (opts.code ? "?" + new URLSearchParams({ code: opts.code }) : "");
   }
+  // Every "Apply now" button points to #apply: the application opens and asks for the category and course.
+  function fromHash() {
+    if (location.hash !== "#apply") return;
+    history.replaceState(null, "", location.pathname + location.search);   // so closing and refreshing does not open it again
+    openWindow({ mode: "choose" });
+  }
+  document.addEventListener("click", function (e) {
+    var a = e.target.closest && e.target.closest('a[href="#apply"]');
+    if (a && !e.ctrlKey && !e.metaKey && !e.shiftKey) { e.preventDefault(); openWindow({ mode: "choose" }); }
+  });
+  window.addEventListener("hashchange", fromHash);
+  if (document.readyState === "complete") fromHash(); else window.addEventListener("load", fromHash);
   // student-hub.html?course=CODE#register opens that course.
   function deepLink() {
     var q = new URLSearchParams(location.search), code = q.get("course");

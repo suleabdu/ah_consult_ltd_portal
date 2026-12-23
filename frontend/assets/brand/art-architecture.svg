@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 550" role="img" aria-label="Line drawing of a house elevation with dimensions">
+<rect width="800" height="550" fill="#242424"/>
+<g stroke="#fff" stroke-opacity=".06" stroke-width="1"><path d="M40 0V550 M80 0V550 M120 0V550 M160 0V550 M200 0V550 M240 0V550 M280 0V550 M320 0V550 M360 0V550 M400 0V550 M440 0V550 M480 0V550 M520 0V550 M560 0V550 M600 0V550 M640 0V550 M680 0V550 M720 0V550 M760 0V550 M0 35H800 M0 75H800 M0 115H800 M0 155H800 M0 195H800 M0 235H800 M0 275H800 M0 315H800 M0 355H800 M0 395H800 M0 435H800 M0 475H800 M0 515H800"/></g>
+<g fill="none" stroke="#f3efe9" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+<path d="M90 420H710"/><path d="M170 420V235H450V420"/><path d="M450 420V300H640V420"/><path d="M440 300H665"/>
+<path stroke="#f0925a" stroke-width="6" d="M140 245L310 125L480 245"/>
+<rect x="205" y="275" width="75" height="65"/><path d="M242 275V340M205 307H280"/><rect x="335" y="300" width="70" height="120"/><circle cx="391" cy="362" r="3"/>
+<rect x="485" y="330" width="120" height="50"/><path d="M525 330V380M565 330V380"/>
+<path stroke-width="2" stroke-opacity=".7" d="M170 455H640M170 445V465M450 445V465M640 445V465"/><path stroke-width="2" stroke-opacity=".7" d="M110 125V420M100 125H120M100 420H120"/>
+<path d="M690 420V350"/><circle cx="690" cy="322" r="30"/></g>
+</svg>
