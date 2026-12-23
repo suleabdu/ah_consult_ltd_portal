@@ -18,7 +18,7 @@ import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import AxeBuilder from '@axe-core/playwright';
-import { users, studentRpc, tutorTables, tutorRpc, adminTables, adminRpc, hrTables, hrRpc } from './portal-fixtures.mjs';
+import { users, studentRpc, tutorTables, tutorRpc, adminTables, adminRpc, hrTables, hrRpc, resetOperations } from './portal-fixtures.mjs';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url)), FRONT = join(HERE, '..', '..', 'frontend'), OUT = join(HERE, 'out', 'portals');
 const MOCK = 'https://mock.supabase.test';
@@ -57,7 +57,7 @@ const PORTALS = {
   hr: { path: '/hr-dashboard', user: users.hr, rpc: hrRpc, tables: hrTables }
 };
 // V20.3: pages only an administrator may open; none may appear for finance staff.
-const ADMIN_ONLY = ['team', 'perms', 'site', 'docTemplates', 'integrations', 'sync', 'payset', 'archives', 'recruitmentDeletion', 'danger'];
+const ADMIN_ONLY = ['team', 'perms', 'site', 'docTemplates', 'integrations', 'payset', 'archives', 'recruitmentDeletion', 'records', 'danger'];
 
 function mockSupabase(route, portal, s, seen) {
   const req = route.request(), url = new URL(req.url()), p = url.pathname, accept = req.headers()['accept'] || '';
@@ -66,6 +66,9 @@ function mockSupabase(route, portal, s, seen) {
   if (req.method() === 'OPTIONS') return reply(undefined, 204);
   if (p.startsWith('/auth/v1/user')) return reply(s.user);
   if (p.startsWith('/auth/v1/factors') || p.startsWith('/auth/v1/logout')) return reply({});
+  if (p.startsWith('/auth/v1/token') && url.searchParams.get('grant_type') === 'password') { // the password check before a download
+    return (req.postDataJSON() || {}).password === 'right-password' ? reply(JSON.parse(s.value)) : reply({ code: 400, error_code: 'invalid_credentials', msg: 'Invalid login credentials' }, 400);
+  }
   if (p.startsWith('/auth/v1/')) return reply({});
   if (p.startsWith('/rest/v1/rpc/')) {
     const name = p.slice('/rest/v1/rpc/'.length); seen.add('rpc:' + name);
@@ -120,6 +123,38 @@ async function questionEditor(page, label, portal) {
   page.off('dialog', yes); portal.rpc.reset(); await page.waitForTimeout(3600);
 }
 
+const axeClean = async (page, scope, name) => { await page.waitForTimeout(120); const bad = (await new AxeBuilder({ page }).include(scope).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()).violations.filter((x) => /critical|serious/.test(x.impact)); check(`${name}: accessible`, !bad.length, bad.map((x) => x.id + ' ' + x.nodes[0].target).join('; ')); };
+const smallButtons = (page, scope) => page.$$eval(scope + ' .btn', (b) => b.filter((x) => x.offsetParent && x.offsetHeight < 44).map((x) => x.textContent).join());
+
+// V20.6: alerts on System health.
+async function systemAlerts(page, label) {
+  const L = `${label} alerts`, text = () => page.innerText('#healthAlerts'); resetOperations(); await page.waitForSelector('#healthAlerts .al-item');
+  let t = await text(); check(`${L}: urgent first, shown as plain text`, /Urgent[\s\S]*Payment received[\s\S]*Warning[\s\S]*<b>x<\/b>/.test(t) && /Recently fixed \(1\)/.test(t), t.slice(0, 400));
+  check(`${L}: buttons are easy to tap`, !(await smallButtons(page, '#healthAlerts')));
+  await axeClean(page, '#healthAlerts', L);
+  await page.click('[data-al-seen=payment_not_applied]'); await page.waitForFunction(() => /is looking into it/.test(document.querySelector('#healthAlerts').innerText)); check(`${L}: an alert can be taken on once`, !(await page.$('[data-al-seen=payment_not_applied]')) && !!(await page.$('[data-al-seen=messages_waiting]')));
+  await page.click('[data-al-go=payments]'); await page.waitForTimeout(300); check(`${L}: opens the page that fixes it`, (await page.evaluate(() => location.hash)) === '#payments'); await page.goBack(); await page.waitForTimeout(400); resetOperations(); await page.waitForTimeout(3600);
+}
+
+// V20.6: record-keeping rules start off, show a count, and need a confirmation.
+async function recordKeeping(page, label) {
+  const L = `${label} record keeping`, card = '[data-rk=unpaid_applications]', text = () => page.innerText(card); resetOperations(); await page.waitForSelector(card);
+  check(`${L}: every rule starts switched off`, (await page.$$eval('.rk .pill', (p) => p.map((x) => x.textContent).join())) === 'Off,Off,Off,Off,Off'); check(`${L}: buttons are easy to tap`, !(await smallButtons(page, '#rkRoot'))); await axeClean(page, '#rkRoot', L);
+  await page.fill(card + ' input', '24'); await page.click(card + ' [data-rk-count]'); await page.waitForFunction((c) => /0 records are older than 24 months/.test(document.querySelector(c).innerText), card); check(`${L}: counts before saving`, true);
+  let asked = ''; page.once('dialog', (d) => { asked = d.message(); d.dismiss(); }); await page.fill(card + ' input', '12'); await page.click(card + ' [data-on]'); await page.waitForTimeout(300); check(`${L}: asks first, and Cancel changes nothing`, /1 record will be cleared tonight. This cannot be undone/.test(asked) && /Off/.test(await text()), asked);
+  page.once('dialog', (d) => d.accept()); await page.click(card + ' [data-on]'); await page.waitForSelector(card + ' [data-rk-off]'); check(`${L}: can be switched on`, /On/.test(await text())); await page.click(card + ' [data-rk-off]'); await page.waitForFunction((c) => !document.querySelector(c + ' [data-rk-off]'), card); check(`${L}: and off again`, /Off/.test(await text()));
+  resetOperations(); await page.waitForTimeout(3600);
+}
+
+// V20.6: a student downloads their own records after entering the password again.
+async function ownData(page, label) {
+  const L = `${label} own data`; await page.click('#mdOpen'); await page.fill('#mdPw', 'wrong'); await page.click('#mdForm button'); await page.waitForFunction(() => /not correct/.test(document.querySelector('#mdMsg').textContent));
+  const colour = await page.$eval('#mdMsg', (e) => getComputedStyle(e).color); check(`${L}: a wrong password is refused, in red`, /^rgb\((185, 28, 28|252, 165, 165)\)$/.test(colour), colour); check(`${L}: buttons are easy to tap`, !(await smallButtons(page, '#myData'))); await axeClean(page, '#myData', L);
+  await page.fill('#mdPw', 'right-password'); const [file] = await Promise.all([page.waitForEvent('download'), page.click('#mdForm button')]); const html = readFileSync(await file.path(), 'utf8');
+  check(`${L}: one readable file, with typed text kept harmless`, /^my-information-.*\.html$/.test(file.suggestedFilename()) && /Okoro/.test(html) && /Revit/.test(html) && !/<script/.test(html)); check(`${L}: the password is cleared and the data file is offered`, (await page.inputValue('#mdPw')) === '' && !!(await page.$('#mdJson')));
+  check(`${L}: the portal stays signed in`, await page.evaluate(() => !!localStorage.getItem('sb-mock-auth-token') && !Object.keys(localStorage).some((k) => /ah-my-data/.test(k))));
+}
+
 for (const key of want.portals) {
   const portal = PORTALS[key], s = session(portal.user), seen = new Set();
   for (const theme of want.themes) for (const wname of want.widths) {
@@ -157,6 +192,9 @@ for (const key of want.portals) {
       if (key === 'admin' && v === 'apps') { const phone = wname === 'phone', row = await page.evaluate(() => document.querySelector('.sc-apps tbody tr').offsetHeight); check(`${label}: filters wait behind a button on phones only`, (await page.isVisible('#fs')) !== phone && (await page.isVisible('#fToggle')) === phone); if (phone) { check(`${label}: a record card is short`, row < 130, row + 'px'); await page.click('#fToggle'); check(`${label}: the button shows the filters`, await page.isVisible('#fs')); check(`${label}: bulk actions wait for a tick`, !(await page.isVisible('#bulkAction'))); await page.click('.app-check'); check(`${label}: and appear after one`, await page.isVisible('#bulkAction')); await page.click('.app-check'); } }
       if (key === 'admin' && v === 'apps') { await page.evaluate(() => document.querySelector('#main tr.cl').click()); await page.waitForSelector('.mdl .kv'); const kv = await page.innerText('.mdl .kv'); check(`${label}: the record shows answers to added questions`, /How did you hear about us\?/i.test(kv) && /Facebook/.test(kv), kv.slice(0, 200)); await page.click('.mdl #cl'); }
       if (key === 'admin' && v === 'appQuestions') await questionEditor(page, label, portal);
+      if (key === 'admin' && v === 'health') await systemAlerts(page, label);
+      if (key === 'admin' && v === 'records') await recordKeeping(page, label);
+      if (key === 'student' && v === 'profile') await ownData(page, label);
       check(`${label} ${v}: no empty calendar strip`, !(await page.evaluate(() => /No period is running/.test((document.querySelector('.cal-bar:not([hidden])') || {}).innerText || ''))));
       check(`${label} ${v}: no script errors`, errors.length === 0, errors.slice(0, 3).join('; '));
       if (wname === 'phone' || want.widths.length === 1) {

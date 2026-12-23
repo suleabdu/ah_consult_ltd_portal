@@ -16,7 +16,7 @@ WHERE THIS FILE GOES
 
 AFTER YOU COPY OR CHANGE IT
    Redeploy the functions that use it (each keeps the copy it had when it was deployed):
-   PowerShell:  'create-application','cancel-application','submit-application','admin-register','admin-delete','admin-settings','verify-payment','payment-webhook','upperlink-webhook','sheet-sync' | ForEach-Object { supabase functions deploy $_ }
+   PowerShell:  'create-application','cancel-application','submit-application','admin-register','admin-delete','admin-settings','verify-payment','payment-webhook','upperlink-webhook' | ForEach-Object { supabase functions deploy $_ }
    Or run:      scripts/deploy-functions.ps1  (Windows)   or   bash scripts/deploy-functions.sh  (Mac/Linux)
 
 IMPORTS: ./crypto.ts  (crypto.ts must be in the same folder).

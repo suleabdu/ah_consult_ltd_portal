@@ -64,8 +64,8 @@ const db={
  }
 };
 const reg=await compile('supabase/functions/admin-register/index.ts',
- ['admin','clientIp','json','safe','withinRateLimit','sha256Hex','kickSheetSync','normalizeNigerianWhatsApp'],
- [()=>db,()=> '127.0.0.1',json,fn=>fn,async()=>true,async()=> 'hash',async()=>{},()=>'+2348031234567']);
+ ['admin','clientIp','json','safe','withinRateLimit','sha256Hex','normalizeNigerianWhatsApp'],
+ [()=>db,()=> '127.0.0.1',json,fn=>fn,async()=>true,async()=> 'hash',()=>'+2348031234567']);
 const request=()=>new Request('https://example.test',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({fullName:'Example HR',email:'hr@example.org',phone:'08031234567',whatsappConsent:true,position:'Human Resources',password:'A password 123',inviteCode:'HR-CODE-123'})});
 let response=await reg(request());assert.equal(response.status,200);assert.equal(staffRow.role,'hr');assert.equal(staffRow.status,'pending');assert.equal(calls[0][1].p_role,'hr');
 allowed=false;response=await reg(request());assert.equal(response.status,403);assert.equal(created,1,'wrong role code cannot create an account');

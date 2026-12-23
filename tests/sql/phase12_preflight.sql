@@ -48,7 +48,7 @@ select exists(
 
 -- 5. Sensitive tables without row-level security (empty result required).
 with required(name) as (values
-  ('profiles'),('applications'),('application_courses'),('payments'),('sheet_outbox'),('staff'),
+  ('profiles'),('applications'),('application_courses'),('payments'),('staff'),
   ('submissions'),('exam_results'),('assessment_attempts'),('student_notifications'),('student_documents'),
   ('document_jobs'),('communication_outbox'),('audit_log'),('intakes'),('courses'),('packages'),
   ('intake_counters'),('lecturers'),('lecturer_courses'),('lectures'),('assignments'),('exams'),
@@ -72,12 +72,7 @@ where n.nspname='public' and p.prosecdef
 order by p.proname;
 
 -- 7. Worker/external emitter privilege matrix. Server-only calls should be TRUE only for service_role.
-select 'sheet.claim' as rpc,
-       has_function_privilege('service_role','public.claim_sheet_jobs(text,integer)','EXECUTE') as service_allowed,
-       has_function_privilege('authenticated','public.claim_sheet_jobs(text,integer)','EXECUTE') as authenticated_allowed
-union all select 'sheet.complete',has_function_privilege('service_role','public.complete_sheet_job(bigint,text)','EXECUTE'),has_function_privilege('authenticated','public.complete_sheet_job(bigint,text)','EXECUTE')
-union all select 'sheet.fail',has_function_privilege('service_role','public.fail_sheet_job(bigint,text,integer)','EXECUTE'),has_function_privilege('authenticated','public.fail_sheet_job(bigint,text,integer)','EXECUTE')
-union all select 'communications.claim',has_function_privilege('service_role','public.claim_communication_jobs(text,integer)','EXECUTE'),has_function_privilege('authenticated','public.claim_communication_jobs(text,integer)','EXECUTE')
+select 'communications.claim' as rpc,has_function_privilege('service_role','public.claim_communication_jobs(text,integer)','EXECUTE') as service_allowed,has_function_privilege('authenticated','public.claim_communication_jobs(text,integer)','EXECUTE') as authenticated_allowed
 union all select 'communications.complete',has_function_privilege('service_role','public.complete_communication_job(bigint,text,text)','EXECUTE'),has_function_privilege('authenticated','public.complete_communication_job(bigint,text,text)','EXECUTE')
 union all select 'communications.fail',has_function_privilege('service_role','public.fail_communication_job(bigint,text,text)','EXECUTE'),has_function_privilege('authenticated','public.fail_communication_job(bigint,text,text)','EXECUTE')
 union all select 'notification.emit',has_function_privilege('service_role','public.emit_student_notification(uuid,text,text,uuid,jsonb)','EXECUTE'),has_function_privilege('authenticated','public.emit_student_notification(uuid,text,text,uuid,jsonb)','EXECUTE')
@@ -98,8 +93,6 @@ order by grading_model,published_at is not null,locked_at is not null;
 
 -- 10. Operational backlog counts. Non-zero queues must be reconciled/investigated before cutover.
 select
- (select count(*) from public.sheet_outbox where not done) as pending_sheet_jobs,
- (select count(*) from public.sheet_outbox where not done and coalesce(attempts,0)>=8) as exhausted_sheet_jobs,
  (select count(*) from public.communication_outbox where status='failed') as failed_communications,
  (select count(*) from public.document_jobs where status='failed') as failed_document_jobs,
  (select count(*) from public.exam_results where grading_model='needs_review') as legacy_result_review_rows;

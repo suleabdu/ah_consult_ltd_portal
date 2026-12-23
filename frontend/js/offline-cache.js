@@ -17,10 +17,10 @@
   var READS = ("can_read can_write portal_data portal_phase5_data portal_exam_analytics portal_current_intake portal_exam_course_roster " +
     "student_portal_access student_portal_exams student_academic_record student_deferment_options student_next_intake_eligibility " +
     "student_course_addition_options student_course_addition_eligibility tutor_roster tutor_submissions admin_tutor_accounts " +
-    "admin_lecturer_stats admin_action_center admin_sync_status admin_student_360 admin_student_360_detail admin_legacy_result_archive " +
+    "admin_lecturer_stats admin_action_center admin_student_360 admin_student_360_detail admin_legacy_result_archive " +
     "admin_verified_receipt_register admin_list_document_template_versions admin_read_document_draft admin_get_ai_assist_settings " +
     "admin_get_recruitment_ai_settings admin_staff_identity_ids audit_center system_health_snapshot system_audit_snapshot " +
-    "release_readiness_snapshot sheet_reconciliation management_analytics management_analytics_breakdown recruitment_review_applications " +
+    "release_readiness_snapshot management_analytics management_analytics_breakdown recruitment_review_applications " +
     "recruitment_feedback_history recruitment_feedback_tracking recruitment_public_vacancies recruitment_public_vacancy " +
     "academic_calendar_published communication_channel_settings governance_can_assign_role ahct_academic_document_eligibility").split(" ");
   var PREFIX = "ahc1:", MAX_ENTRIES = 160, MAX_BODY = 400000, STALL_MS = 10000;

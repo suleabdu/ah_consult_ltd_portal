@@ -1,0 +1,18 @@
+/* V20.6: alerts on System health, the Record keeping page, and "Your information" in the student and applicant profile. */
+.al-list{list-style:none;margin:10px 0;padding:0;display:grid;gap:10px}
+.al-item{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;padding:14px;border:1px solid var(--line,#e5e7eb);border-left:4px solid #b45309;border-radius:12px}
+.al-item.urgent{border-left-color:#dc2626}
+.al-text{flex:1 1 260px;min-width:0;overflow-wrap:anywhere}.al-text p{margin:6px 0 4px;line-height:1.5}
+.al-acts,.rk-row,.md-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.al-ok,.md-ok{margin:8px 0;font-weight:600}
+#healthAlerts summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600}
+.rk-grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));margin:14px 0}
+.rk{margin:0!important;display:flex;flex-direction:column;gap:8px}.rk .sub{margin:0}.rk small{display:block}
+.rk-top{display:flex;justify-content:space-between;align-items:center;gap:10px}.rk-top h3{margin:0}
+.rk label,.md label{font-weight:700;font-size:14px}.rk-count{margin:0;font-weight:600}
+.rk-row .in{width:110px;min-height:46px;font-size:16px}.rk-row:last-of-type{margin-top:auto}
+.md-row{margin-top:6px}.md-row .in{flex:1 1 220px;min-height:46px;font-size:16px;min-width:0}
+.md [hidden]{display:none!important}.md-msg{margin:8px 0 0;color:#b91c1c;font-weight:600}.md-msg:empty{display:none}
+html[data-ah-theme="dark"] body .md p.md-msg{color:#fca5a5!important}
+#healthAlerts .btn,.rk .btn,.md .btn,#rkRoot .btn{min-height:44px!important}
+@media(max-width:760px){html[data-ah-theme="dark"] body #healthAlerts.panel,html[data-ah-theme="dark"] body #healthAlerts~.panel{padding:14px!important}}

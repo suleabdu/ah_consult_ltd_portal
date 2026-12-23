@@ -11,4 +11,4 @@ trap 'docker rm -f "$NAME" >/dev/null 2>&1 || true' EXIT
 docker run -d --name "$NAME" -e POSTGRES_PASSWORD=test -e POSTGRES_DB=hub_test -v "$ROOT:/repo:ro" "${PG_IMAGE:-postgres:17}" >/dev/null
 # The image restarts the server once while setting up; the TCP port only opens when it is really ready.
 for _ in $(seq 1 60); do docker exec "$NAME" pg_isready -q -h 127.0.0.1 -U postgres -d hub_test && break; sleep 1; done
-docker exec -w /repo "$NAME" bash -c 'tr -d "\r" < tests/sql/ci_extension_stubs.sh | bash && mkdir -p /tmp/run/scripts && cp -r supabase tests /tmp/run/ 2>/dev/null; tr -d "\r" < scripts/test-sql.sh > /tmp/run/scripts/test-sql.sh && DATABASE_URL="postgres://postgres:test@127.0.0.1:5432/hub_test" bash /tmp/run/scripts/test-sql.sh'
+docker exec -w /repo "$NAME" bash -c 'tr -d "\r" < tests/sql/ci_extension_stubs.sh | bash && mkdir -p /tmp/run/scripts && cp -r supabase tests /tmp/run/ && for f in test-sql backup-drill; do tr -d "\r" < scripts/$f.sh > /tmp/run/scripts/$f.sh; done && DATABASE_URL="postgres://postgres:test@127.0.0.1:5432/hub_test" bash /tmp/run/scripts/test-sql.sh'

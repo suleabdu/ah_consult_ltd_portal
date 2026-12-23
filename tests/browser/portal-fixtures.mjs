@@ -116,4 +116,21 @@ export const hrTables = {
   recruitment_deletion_requests: [{ id: 'd1', application_id: 'r3', status: 'pending', reason: 'Duplicate', requested_at: day(1) }],
   hr_activities: [{ id: 'h1', title: 'Safety refresher', description: 'Yearly course.', kind: 'refresher', starts_at: day(-4), created_at: day(5) }, { id: 'h2', title: 'Team lunch', description: 'Done.', kind: 'activity', starts_at: day(9), created_at: day(20) }]
 };
-export const hrRpc = { can_read: true, can_write: true, governance_can_assign_role: true, academic_calendar_published: studentRpc.academic_calendar_published, system_health_snapshot: { database: 'ok', communications_queued: 0, communications_failed: 0, sheet_pending: 0, documents_issued: 4 }, audit_center: [] };
+export const hrRpc = { can_read: true, can_write: true, governance_can_assign_role: true, academic_calendar_published: studentRpc.academic_calendar_published, system_health_snapshot: { database: 'ok', communications_queued: 0, communications_failed: 0, documents_issued: 4 }, audit_center: [] };
+
+// V20.6: alerts, record-keeping rules and the own-data download. Small stand-ins that remember changes until reset.
+const alertStart = () => [
+  { key: 'payment_not_applied', severity: 'urgent', title: 'Payment received but the application did not move on', detail: '1 application(s) have a recorded payment but still show as unpaid. Open Payments and verify them.', first_seen: '2026-12-22T09:00:00Z', seen_name: null, seen_at: null },
+  { key: 'messages_waiting', severity: 'warning', title: 'Messages are not being sent <b>x</b>', detail: '42 message(s) have waited more than a day, the oldest since 26 Oct 2026.', first_seen: '2026-12-20T09:00:00Z', seen_name: null, seen_at: null }];
+const ruleStart = () => [['exam_devices', 12, 7], ['messages', 12, 340], ['notifications', 24, 0], ['unpaid_applications', 12, 1], ['whatsapp', 12, 0]].map(([key, months, would_remove]) => ({ key, months, would_remove, enabled: false, updated_at: '2026-12-23T08:00:00Z', updated_by_name: null, last_run: null, last_removed: 0 }));
+let alertRows = alertStart(), ruleRows = ruleStart();
+export const resetOperations = () => { alertRows = alertStart(); ruleRows = ruleStart(); };
+Object.assign(adminRpc, {
+  system_alerts_list: () => ({ last_scan: new Date().toISOString(), open: alertRows, resolved: [{ title: 'Payments are failing', first_seen: '2026-12-19T09:00:00Z', resolved_at: '2026-12-19T10:00:00Z' }] }),
+  system_alert_seen: (b) => { const a = alertRows.find((x) => x.key === b.p_key); if (!a || a.seen_at) return false; a.seen_at = new Date().toISOString(); a.seen_name = 'Admin User'; return true; },
+  retention_overview: () => ({ rules: ruleRows, photos_waiting: 0 }),
+  retention_count: (b) => (b.p_months >= 24 ? 0 : (ruleRows.find((x) => x.key === b.p_key) || {}).would_remove || 0),
+  retention_save: (b) => { Object.assign(ruleRows.find((x) => x.key === b.p_key), { months: b.p_months, enabled: b.p_enabled, updated_by_name: 'Admin User' }); return null; }
+});
+export const myData = { made_at: '2026-12-23T10:00:00Z', profile: { full_name: 'Ada <script>alert(1)</script>', email: 'ada@example.test' }, applications: [{ intake: 'January 2027', details: { surname: 'Okoro' }, courses: [{ course: 'Revit', fee_ngn: 1000 }] }], payments: [], results: [] };
+studentRpc.my_data_export = () => myData;

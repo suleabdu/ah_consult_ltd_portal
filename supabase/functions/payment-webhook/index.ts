@@ -34,10 +34,9 @@ COMMON PROBLEMS
    ============================================================================= */
 
 // Monnify calls this. Verifies signature + amount, then sets application to 'paid'.
-import { admin } from "../_shared/lib.ts";
+import { admin, reportFailure } from "../_shared/lib.ts";
 import { timingSafeEqual } from "../_shared/guards.ts";
 import { loadProvider } from "../_shared/pay.ts";
-import { kickSheetSync } from "../_shared/sync.ts";
 const hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
 Deno.serve(async (req) => {
   const raw = await req.text(); if (raw.length > 262144) return new Response("payload too large", { status: 413 }); const db = admin(), sig = req.headers.get("monnify-signature");
@@ -64,12 +63,9 @@ Deno.serve(async (req) => {
     if (settled.error) throw new Error("Verified payment could not be recorded");
   } catch (e) {
     console.error("PAYMENT SETTLEMENT FAILED", e);
+    reportFailure("payment-webhook", null, "SettlementFailed");
     return new Response("payment settlement failed", { status: 500 });
   }
   scheduleReceiptIssuance();
-  const kick = kickSheetSync();
-  // @ts-ignore EdgeRuntime exists on Supabase Edge Functions
-  if (typeof EdgeRuntime !== "undefined") EdgeRuntime.waitUntil(kick);
-  else void kick;
   return new Response("ok"); // duplicate webhooks are idempotent
 });

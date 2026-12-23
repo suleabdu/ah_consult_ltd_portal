@@ -154,7 +154,7 @@ gateway_checks = (
     and "check_rate_limit" in text(FUNCS / "admin-create-user" / "index.ts")
 )
 check("only explicitly expected gateway JWT exceptions (all with handler-side checks)", open_fns == sorted(expected_open_fns) and gateway_checks, str(open_fns))
-check("sheet-review (two-way sheet control) is gone", "sheet-review" not in fn_dirs and "sheet-review" not in cfg)
+check("the Google Sheet copy is gone (functions, settings, shared code)", not any("sheet" in f or f == "admin-sync" for f in fn_dirs) and "sheet" not in cfg and not (FUNCS / "_shared" / "sync.ts").exists())
 for name in ("deploy-functions.sh", "deploy-functions.ps1", "check-setup.sh", "check-setup.ps1"):
     listed = set(re.findall(r"[a-z]+(?:-[a-z]+)+", text(ROOT / "scripts" / name)))
     check(f"scripts/{name} lists every function", set(fn_dirs) <= listed, str(sorted(set(fn_dirs) - listed)))

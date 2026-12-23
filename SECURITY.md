@@ -1,7 +1,7 @@
 # Security
 
 ## Model in one paragraph
-Browsers hold only the public anon key. Students and staff authenticate with Supabase Auth; **row-level security** limits each user to their own rows or their role's permissions. Money and approvals run in **Edge Functions or SECURITY DEFINER functions** that use the service role, which never leaves the server. The Google Sheet is a **read-only mirror**.
+Browsers hold only the public anon key. Students and staff authenticate with Supabase Auth; **row-level security** limits each user to their own rows or their role's permissions. Money and approvals run in **Edge Functions or SECURITY DEFINER functions** that use the service role, which never leaves the server.
 
 ## Controls
 - RLS enabled on every `public` table; `tests/sql/security_posture.sql` fails CI if any table lacks it.
@@ -19,7 +19,6 @@ Browsers hold only the public anon key. Students and staff authenticate with Sup
 - Staff sign-up is protected by a single access code plus admin approval; MFA is not enforced.
 - Hosted Supabase environments must retain email confirmation and a verified SMTP sender; this repository can only set the local-development equivalent.
 - The Upperlink adapter infers response field names; verify against their sandbox before going live.
-- The mirror sheet contains personal data. Share it as Viewer only and review its editors regularly.
 
 ## Credential hygiene (one-time, if earlier packages were ever shared)
 Earlier packages of this project shipped real configuration files. If any copy left your control, rotate: the Supabase service-role key and database password, the Google service-account key, the Google OAuth client secret and refresh token, any payment-provider secrets, and `SETTINGS_ENCRYPTION_KEY` (re-save provider secrets afterwards).

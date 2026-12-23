@@ -16,7 +16,9 @@ declare
     -- The published academic calendar for the website (published calendar, public periods only; staff-only periods need a staff role):
     || array['academic_calendar_published']
     -- The published application questions (wording and choices only; no drafts, staff names or answers):
-    || array['application_form_get'];
+    || array['application_form_get']
+    -- Yes or no for the outside watch: are the checks running, does anything urgent need attention:
+    || array['system_watch_status'];
   -- Reviewed, intentionally public read-only tables (row-level security still applies):
   allowed_anon_tables    text[] := array['courses', 'intakes', 'packages', 'site_settings', 'gallery_items', 'public_pages'];
   problems text[] := '{}';

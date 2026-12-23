@@ -31,8 +31,6 @@ where tgrelid='public.audit_log'::regclass and tgname='audit_log_immutable' and 
 
 -- 4. Check queue counts without exposing message bodies or secrets.
 select
-  (select count(*) from public.sheet_outbox where not done) as sheet_pending,
-  (select count(*) from public.sheet_outbox where not done and coalesce(attempts,0)>=8) as sheet_failed,
   (select count(*) from public.communication_outbox where status='failed') as communication_failed,
   (select count(*) from public.document_jobs where status='failed') as document_failed;
 

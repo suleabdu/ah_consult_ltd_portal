@@ -7,8 +7,7 @@ Browser (Vercel, static)  --anon key + user JWT-->  Supabase Postgres (RLS)   <-
         | JWT                                          | service role (server only)
         v                                              |
   Edge Functions (Deno) -------------------------------+--> payment providers (Monnify, Upperlink)
-        |                                                 --> Google Sheets API (read-only mirror)
-        +-- sheet-sync / communication-worker: pull jobs from outbox tables
+        +-- communication-worker: pulls jobs from the message queue
 ```
 
 ## Edge Functions (17)
@@ -21,21 +20,20 @@ Browser (Vercel, static)  --anon key + user JWT-->  Supabase Postgres (RLS)   <-
 | upperlink-webhook | no | Only a trigger: re-verifies with the provider before marking anything paid; rate-limited. |
 | admin-register | no | Staff sign-up with an access code; rate-limited; account stays pending until an admin approves. |
 | admin-bulk-import | yes (administrator or registrar) | Validates and atomically imports paper applications from the managed template. |
-| admin-delete, admin-settings, admin-sync | yes (admin) | Administration, encrypted provider settings, manual mirror refresh. |
-| sheet-sync | service | Drains `sheet_outbox` into the read-only Google Sheet. |
+| admin-delete, admin-settings | yes (admin) | Administration, encrypted provider settings. |
 | communication-worker | service | Outbound communication processing. |
 | document-issue | yes (admin, finance or service role) | Recovery/retry worker that archives verified per-payment receipts. |
 | student-document | yes (owner or service role) | Canonical PDF renderer and private archive, including watermarked admin previews. |
 | document-branding | yes (admin) | Manages institutional identity and the approved document-rendering configuration. |
 | document-verify | no (public verification) | Public hash-based document verification; no PII exposure. |
 
-Shared code lives in `_shared/`: `lib.ts` (CORS, auth, safe wrapper), `guards.ts` (pure, unit-tested security helpers), `crypto.ts`, `pay.ts`, `documents.ts`, `sync.ts`.
+Shared code lives in `_shared/`: `lib.ts` (CORS, auth, safe wrapper), `guards.ts` (pure, unit-tested security helpers), `crypto.ts`, `pay.ts`, `documents.ts`.
 
 ## Data and authorization
 - Roles: administrator, registrar, finance, academic, operations, tutor, viewer, plus students. Permissions are rows in `role_permissions`, evaluated by SECURITY DEFINER helper functions inside RLS policies.
 - Money state changes only through server code (`mark_paid` style functions, `admin_review_payment`). Students can neither write payments nor change their application status.
 - `audit_log` is append-only (immutable trigger). Every administrative action writes to it.
-- Outbox pattern: database triggers insert rows into `sheet_outbox` and communication queues; workers claim, process, retry with back-off, and mark failures (`fail_sheet_job`).
+- Outbox pattern: database triggers insert rows into the communication queue; workers claim, process, retry with back-off, and mark failures (`fail_communication_job`).
 - Scheduled jobs: `expire-unpaid` (hourly) and `expire-drafts` (daily) via pg_cron. Worker invocation schedules are created by you; see docs/STEP_BY_STEP_SETUP_GUIDE.md.
 - Public configuration is least-privilege: anonymous browsers can read only approved branding, theme, image, location and legacy gallery settings. Operational settings remain administrator/server-side only.
 - Media uses two safety zones: existing `site-assets` serves reviewed public assets, while `media-drafts` is a private, identity-scoped staging bucket. Do not use drafts on public pages; move only reviewed derivatives through an authorised server-side promotion flow.
@@ -52,6 +50,6 @@ The `033` migration queues a pending canonical receipt per **verified payment ID
 
 ## Architecture decision records
 
-- [ADR 001: read-only spreadsheet mirror](adr/001-sheet-mirror.md)
+- [ADR 001: read-only spreadsheet copy (retired)](adr/001-sheet-mirror.md)
 - [ADR 002: server-side pricing and provider verification](adr/002-pricing-and-payments.md)
 - [ADR 003: outbox-driven delivery](adr/003-outbox.md)

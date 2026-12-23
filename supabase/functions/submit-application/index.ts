@@ -1,6 +1,5 @@
 // Final step: validate form + passport, assign Student ID, mark 'submitted'.
 import { admin, json, safe, userFrom } from "../_shared/lib.ts";
-import { kickSheetSync } from "../_shared/sync.ts";
 Deno.serve(safe(async (req) => {
   const user = await userFrom(req); if (!user) return json({ error: "Please sign in again." }, 401);
   const { applicationId, form, passportPath } = await req.json();
@@ -38,6 +37,5 @@ Deno.serve(safe(async (req) => {
     console.error("Finalization failed", finalizeError.message);
     return json({ error: "Your application could not be finalized. No additional student ID was issued. Please retry or contact admissions." }, 409);
   }
-  await kickSheetSync().catch((error) => console.error("Sheet sync scheduled after submission", error));
   return json({ studentId: id });
 }));

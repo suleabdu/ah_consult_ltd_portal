@@ -1,5 +1,5 @@
 # ADR 001 — Google Sheets is a projection, not a control plane
-**Status:** Accepted · 28 October 2026
+**Status:** Retired · 23 December 2026 (V20.6). The Google Sheet copy was removed; staff download CSV files instead. Kept as history.
 
 **Context:** Spreadsheets are convenient for nontechnical staff but lack the authorization, consistency and audit guarantees required for financial and student records.
 

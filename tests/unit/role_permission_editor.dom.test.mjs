@@ -15,7 +15,7 @@ root.querySelector('[data-role-add]').click();
 assert.equal(root.querySelector('[data-role-add]').getAttribute('aria-expanded'),'true');
 assert.equal(root.querySelector('[data-role-browser]').hidden,false);
 const governanceText=root.querySelector('[data-role-group="4"]').closest('details').textContent;
-for(const name of ['Reports & analytics','Sheet sync','Payment methods','Staff & access','Role permissions','Website settings','Audit trail','System health','Release checks','Archives','Career application deletion requests','Restricted deletion']) assert.ok(governanceText.includes(name),name+' is explained');
+for(const name of ['Reports & analytics','Payment methods','Staff & access','Role permissions','Website settings','Audit trail','System health','Release checks','Archives','Career application deletion requests','Restricted deletion']) assert.ok(governanceText.includes(name),name+' is explained');
 assert.match(governanceText,/Super administrator only/);
 const recruitGroup=root.querySelector('[data-role-group="3"]');
 assert.equal(recruitGroup.checked,true);

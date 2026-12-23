@@ -7,10 +7,10 @@ From an empty computer to a live, secure system. Follow the phases **in order**;
 **What you are building**
 
 ```
-Students / staff  ->  Vercel (website)  ->  Supabase (database, login, functions)  ->  Google Sheet (read-only copy)
+Students / staff  ->  Vercel (website)  ->  Supabase (database, login, functions)
 ```
 
-The **database is the single source of truth**. The Google Sheet is a read-only mirror; nothing done in the sheet can approve a payment or change a record.
+The **database is the single source of truth**. Staff can download CSV files for use in a spreadsheet.
 
 ---
 
@@ -22,7 +22,6 @@ The **database is the single source of truth**. The Google Sheet is a read-only 
 | GitHub | Stores the code, runs automatic tests | github.com |
 | Supabase | Database, login, backend functions | supabase.com |
 | Vercel | Hosts the website | vercel.com (sign up with GitHub) |
-| Google | The mirror sheet and its service account | accounts.google.com |
 
 ### 0.2 Install these tools on your computer
 1. **Git**: git-scm.com
@@ -160,14 +159,12 @@ Copy `supabase/secrets.example.env` to a file **outside the project folder** (fo
 | `SETTINGS_ENCRYPTION_KEY` | A long random value. Generate with `openssl rand -base64 48`. Store it in your password manager; **if you lose it, saved payment-provider secrets cannot be recovered.** |
 | `PAY_MODE`, `BANK_NAME`, `BANK_ACCOUNT_NAME`, `BANK_ACCOUNT_NUMBER` | Bank-transfer fallback details. |
 
-The Google Sheet values (`SHEET_ID`, `GOOGLE_SERVICE_ACCOUNT_B64`) come in Phase 8; add them then.
-
 ### 7.2 Upload the secrets
 ```bash
 supabase secrets set --env-file ~/ahct-secrets.env
 ```
 
-### 7.3 Deploy all 17 functions
+### 7.3 Deploy all functions
 Mac/Linux:
 ```bash
 ./scripts/deploy-functions.sh
@@ -188,63 +185,12 @@ In Supabase, **Edge Functions** should list 17 functions.
 
 ---
 
-## Phase 8: The Google Sheet mirror (25 minutes)
+## Phase 8: Background jobs (nothing to do)
+The database migrations schedule every job the system needs: closing exams, expiring unpaid applications and checking for failures. **System health** in the Admin dashboard shows when the checks last ran.
 
-### 8.1 Create a service account (a robot login for the sync)
-1. Go to console.cloud.google.com and create a project (name it `ahct-sheet-sync`).
-2. **APIs & Services, Library**: search **Google Sheets API**, click **Enable**.
-3. **IAM & Admin, Service Accounts, Create service account**. Name it `sheet-sync`. Skip the optional role and access steps.
-4. Open the new account, **Keys, Add key, Create new key, JSON**. A `.json` file downloads. **Treat it like a password.**
-5. Copy the account's email (it looks like `sheet-sync@ahct-sheet-sync.iam.gserviceaccount.com`).
+The earlier Google Sheet copy was retired in V20.6. If you set it up before, delete its service account in Google Cloud and remove the `SHEET_ID`, `SHEET_TAB`, `ADMIN_TAB` and `GOOGLE_SERVICE_ACCOUNT_B64` secrets.
 
-### 8.2 Create and share the spreadsheet
-1. Create a new Google Sheet named `AH Student Hub Mirror`.
-2. Click **Share** and add the service-account email as **Editor**.
-3. Copy the sheet ID from its address: `docs.google.com/spreadsheets/d/`**`THIS_PART`**`/edit`.
-
-### 8.3 Add the two secrets
-Encode the key file as one line of text:
-- **Mac/Linux:** `base64 -w0 key.json` (Mac: `base64 -i key.json | tr -d '\n'`)
-- **Windows PowerShell:** `[Convert]::ToBase64String([IO.File]::ReadAllBytes("key.json"))`
-
-Add to your private secrets file:
-```
-SHEET_ID=THE_ID_YOU_COPIED
-GOOGLE_SERVICE_ACCOUNT_B64=THE_LONG_BASE64_TEXT
-```
-Upload again with `supabase secrets set --env-file ~/ahct-secrets.env`, then **delete `key.json`** from your computer (keep a copy in your password manager only if your policy requires it).
-
-### 8.4 Run the built-in diagnostic
-```bash
-curl -s "https://YOUR_PROJECT_REF.supabase.co/functions/v1/sheet-sync?check=1" \
-  -H "Authorization: Bearer YOUR_SERVICE_ROLE_KEY"
-```
-**Checkpoint:** every step in the JSON reply has `"ok": true`. A failure message names exactly what to fix (usually the sheet is not shared with the service account as Editor).
-
-The tabs and column headings are created automatically the first time the sync runs, so the next step must happen **after** that.
-
-### 8.5 Schedule the workers (so syncing is automatic)
-In **SQL Editor** run the following once. It stores your service-role key in Supabase **Vault** (encrypted) instead of in plain text in a job definition:
-```sql
-select vault.create_secret('YOUR_SERVICE_ROLE_KEY', 'service_role_key');
-
-select cron.schedule('sheet-sync', '* * * * *', $$
-  select net.http_post(
-    url     := 'https://YOUR_PROJECT_REF.supabase.co/functions/v1/sheet-sync',
-    headers := jsonb_build_object('Content-Type', 'application/json',
-               'Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'service_role_key')),
-    body    := '{}'::jsonb
-  );
-$$);
-```
-Optional: schedule `communication-worker` the same way, every 5 minutes (`'*/5 * * * *'`), if you set up email/SMS/WhatsApp secrets. If Supabase has changed the Vault or pg_cron syntax, follow their current documentation; the idea is unchanged.
-
-Two housekeeping jobs (expire unpaid applications after 48 hours, expire old drafts after 30 days) were already scheduled by the migrations.
-
-### 8.6 Lock the sheet so it is read-only (after the first sync, Phase 11)
-You will do this in Phase 11 once a test application has created the tabs.
-
----
+If you add an email sender (`RESEND_API_KEY`, `RESEND_FROM_EMAIL`), the message worker also needs a schedule; see the [runbook](RUNBOOK.md).
 
 ## Phase 9: Create the first administrator (10 minutes)
 
@@ -284,7 +230,7 @@ Choose one or combine:
 
 ---
 
-## Phase 11: Smoke test and lock the sheet (20 minutes)
+## Phase 11: Smoke test (20 minutes)
 
 ### 11.0 Check the public homepage
 Open your site's home page and confirm: the new design loads; there is **no** list of student names or marks; the **Gallery** shows photographs and the filter tabs work; clicking a photograph opens the viewer (arrow keys and Esc work); and a programme level button such as *AutoCAD, Beginner* opens the application with that course pre-selected after you sign in. The **Learning Impact** section stays hidden until real figures exist; that is intentional. See `docs/HOMEPAGE.md` for how to manage gallery photographs from the Admin Dashboard.
@@ -293,21 +239,7 @@ Open your site's home page and confirm: the new design loads; there is **no** li
 1. Open `/apply`, click **Create account** to register a test student, complete the application, select courses, and pay or claim payment.
 2. In the Admin Dashboard confirm the application appears and the payment can be reviewed.
 3. Open **Audit Centre**: every admin action should be listed.
-4. Open the Google Sheet. Within about a minute the tabs **Online Applications** and **Admin Registrations** appear and fill in.
 
-### 11.2 Make the sheet read-only
-1. In the sheet open **Extensions, Apps Script**. Delete any old code and paste the whole of `sheets/Code.gs`. Save.
-2. **Project Settings, Script Properties, Add**: `SERVICE_ACCOUNT_EMAIL` = your service-account email from Phase 8.
-3. Run these functions one at a time (select the function, click **Run**, approve permissions the first time):
-   1. `ahctRetireLegacyReview`
-   2. `ahctProtectMirror`
-   3. `ahctDiagnose`
-4. Open **View, Execution log**.
-5. Share the spreadsheet with staff as **Viewer** only.
-
-**Checkpoint:** the log shows `PASS` for every line and the file editors are only you and the service account. The sync keeps working because the service account stays an editor.
-
----
 
 ## Phase 12: Go-live checklist
 
@@ -318,7 +250,6 @@ Open your site's home page and confirm: the new design loads; there is **no** li
 - [ ] Payment methods tested in sandbox, then switched to live keys.
 - [ ] Own SMTP configured for Supabase Auth emails.
 - [ ] Intake dates, course fees and bank details reviewed.
-- [ ] Mirror sheet shared as Viewer only; `ahctDiagnose` all PASS.
 - [ ] Supabase **Database, Backups** reviewed (daily backups are on paid plans; consider a plan that fits your data).
 - [ ] The service-role key, database password and service-account key are stored only in your password manager.
 - [ ] If any earlier copy of this project (or its old config files) was ever shared, you rotated the credentials listed in `SECURITY.md`.
@@ -360,7 +291,7 @@ See `docs/RUNBOOK.md` for details.
 | Change fees or intake | Table Editor: `courses`, `intakes`; or the matching Admin Dashboard screens |
 | Deploy a code change | Push to `main`; CI tests it; Vercel publishes it. For functions run `./scripts/deploy-functions.sh` |
 | Database change | Add a **new** numbered file in `supabase/migrations/`; never edit an applied one; `supabase db push` |
-| Monthly | Review who has Editor access to the sheet and who has the `administrator` role |
+| Monthly | Review who has the `administrator` role |
 
 ---
 
@@ -373,7 +304,6 @@ See `docs/RUNBOOK.md` for details.
 | Pages load but login or data fail; browser console mentions CORS | `ALLOWED_ORIGINS` is missing or doesn't match the site origin exactly (scheme + host, no trailing slash). Fix, re-run `supabase secrets set`, retry. |
 | Staff registration returns "not enabled yet" | No active access code exists. Use the temporary `ADMIN_INVITE_CODE` (Phase 9) or have an administrator create a code. |
 | "Too many attempts" at staff registration | Rate limit (10 per hour per network). Wait an hour, or an administrator can clear it (see `docs/RUNBOOK.md`). |
-| Sheet stays empty | Run the Phase 8.4 diagnostic. Usually the sheet isn't shared with the service account as Editor, or the cron job from 8.5 wasn't created. |
 | `ahctProtectMirror` says to set SERVICE_ACCOUNT_EMAIL | Add the script property exactly as in Phase 11.2. |
 | Student paid but still "pending" | Admin Dashboard, Payments, **Verify**; check the provider's dashboard and the function logs for `payment-webhook` / `upperlink-webhook`. |
 | CI job fails | Open the job log; the first red line names the cause. For SQL failures, confirm migrations weren't edited after being applied. |

@@ -1,3 +1,14 @@
+## V20.6 — Alerts, own-data download, record keeping; Google Sheet copy removed (23 December 2026)
+
+- **Google Sheet copy removed entirely:** the page, two server functions, the database queue and triggers, the scripts and the set-up steps (migration 095). CSV downloads stay. The spreadsheet itself is not touched.
+- **Failure alerts** (migration 096): the system checks itself every five minutes for stuck payments, failing payments or jobs, server errors, messages that are not sent and a closed application form. Alerts are on System health, and on Home for administrators. They close by themselves.
+- **Outside watch:** GitHub opens the live site every half hour and emails the owner if it does not open or an urgent alert is waiting.
+- **Download my information** (migration 097) in the Student Portal profile and on the application page. Asks for the password again; gives one readable file, and a data file. Each download is in the activity log.
+- **Record keeping** (migration 098), Settings, administrators only: how long unpaid applications, sent messages, read notices, WhatsApp messages and exam device details are kept. Every rule starts **switched off** and shows how many records it would clear first.
+- **Backup practice:** every push backs up a practice database, restores it and compares the two.
+- "Application questions" and "Record keeping" can be hidden per role in Role permissions.
+- Page cache refreshed (`sw.js` version `ah-pages-v37`).
+
 ## V20.5 — Application question editor (23 December 2026)
 
 - **New page, Admissions → Application questions**, for administrators and registrars. Reword the standard questions, or add your own: short or long answer, choose one, choose several, Yes or No, number, date.

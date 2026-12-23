@@ -1,6 +1,5 @@
 // Lets an applicant change their courses before paying: cancels the unpaid application (and its payment reference).
 import { admin, json, safe, userFrom } from "../_shared/lib.ts";
-import { kickSheetSync } from "../_shared/sync.ts";
 import { z } from "npm:zod@3.23.8";
 const CancelInput = z.object({ applicationId: z.string().uuid() }).strict();
 Deno.serve(safe(async (req) => {
@@ -23,6 +22,5 @@ Deno.serve(safe(async (req) => {
   if ((count ?? 0) > 0) return json({ error: "A payment has already been received for this application. Please contact the training office." }, 409);
   if (app.payment_claimed_at && app.payment_review === "pending") return json({ error: "You have already told us you have paid. Please contact the training office before changing your courses." }, 409);
   await db.from("applications").update({ status: "expired" }).eq("id", app.id);
-  await kickSheetSync();
   return json({ ok: true });
 }));

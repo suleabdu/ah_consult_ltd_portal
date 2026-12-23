@@ -31,6 +31,14 @@ export function corsHeaders(req: Request) {
   const allow = any ? "*" : (local || list.includes(origin)) ? origin : (list[0] ?? "");
   return { ...(allow ? { "Access-Control-Allow-Origin": allow } : {}), "Vary": "Origin", "Access-Control-Allow-Headers": "authorization, content-type, x-client-info, apikey", "Access-Control-Allow-Methods": "GET, POST, OPTIONS" };
 }
+// Records that a request crashed (function name and error type only), so System health can raise an alert. Never throws or delays the reply.
+export function reportFailure(source: string, ref: string | null, kind: string): void {
+  try {
+    const work = Promise.resolve(admin().rpc("log_function_error", { p_source: source, p_ref: ref, p_kind: kind })).then(() => {}, () => {});
+    const runtime = (globalThis as { EdgeRuntime?: { waitUntil(p: Promise<unknown>): void } }).EdgeRuntime;
+    if (runtime) runtime.waitUntil(work);
+  } catch { /* reporting must never break a request */ }
+}
 // Wrap every browser-facing function: CORS preflight, request-aware CORS on every response, and crashes become JSON errors.
 export const safe = (fn: (req: Request) => Promise<Response>) => async (req: Request) => {
   const requestId = crypto.randomUUID();
@@ -38,7 +46,7 @@ export const safe = (fn: (req: Request) => Promise<Response>) => async (req: Req
   if (req.method === "OPTIONS") return new Response("ok", { headers: h });
   let res: Response;
   try { res = await fn(req); }
-  catch (e) { const ref = requestId.slice(0, 8); console.error(JSON.stringify({ level: "error", event: "function_failed", request_id: requestId, method: req.method, path: new URL(req.url).pathname, error_type: e instanceof Error ? e.name : "UnknownError" })); res = json({ error: "Something went wrong on our side. Please try again.", ref }, 500); }
+  catch (e) { const ref = requestId.slice(0, 8); console.error(JSON.stringify({ level: "error", event: "function_failed", request_id: requestId, method: req.method, path: new URL(req.url).pathname, error_type: e instanceof Error ? e.name : "UnknownError" })); reportFailure(new URL(req.url).pathname.split("/").filter(Boolean).pop() ?? "function", ref, e instanceof Error ? e.name : "UnknownError"); res = json({ error: "Something went wrong on our side. Please try again.", ref }, 500); }
   const out = new Headers(res.headers); out.set("X-Request-ID", requestId); for (const [k, v] of Object.entries(h)) out.set(k, v);
   return new Response(res.body, { status: res.status, headers: out });
 };

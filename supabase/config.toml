@@ -7,8 +7,6 @@ verify_jwt = false
 [functions.upperlink-webhook]
 verify_jwt = false
 
-[functions.sheet-sync]
-verify_jwt = true
 [functions.document-verify]
 verify_jwt = false
 

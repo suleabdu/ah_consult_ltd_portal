@@ -2,7 +2,6 @@
 // A paid application status is NOT proof that an archived receipt exists.
 import { admin, json, safe, userFrom } from "../_shared/lib.ts";
 import { envProvider, loadProvider, markPaid, verifyPayment } from "../_shared/pay.ts";
-import { kickSheetSync } from "../_shared/sync.ts";
 import { kickReceiptIssuance } from "../_shared/documents.ts";
 
 type ReceiptState = "ready" | "pending" | "missing_verified_payment" | "issuance_error";
@@ -82,7 +81,6 @@ Deno.serve(safe(async (req) => {
     const result=await verifyPayment(prov,app);
     if(!result.paid)return json({paid:false,receipt_status:"missing_verified_payment",note:result.note||"Payment not yet verified."});
     await markPaid(db,app,result.amount??app.total_ngn,app.pay_gateway_ref?"UL-"+app.pay_gateway_ref:null,{source:"verify",note:result.note,provider_evidence:result.evidence||{}});
-    await kickSheetSync();
   }else if(!alreadyPaid){
     return json({paid:false,receipt_status:"missing_verified_payment",note:"This application is not awaiting payment verification."});
   }

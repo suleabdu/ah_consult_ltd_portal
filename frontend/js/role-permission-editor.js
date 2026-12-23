@@ -10,7 +10,7 @@
  ];
  const GOVERNANCE_TABS=[
   ['Reports & analytics','Availability depends on the role and dashboard settings.'],
-  ['Sheet sync','Super administrator only.'],['Payment methods','Super administrator only.'],
+  ['Payment methods','Super administrator only.'],
   ['Staff & access','Super administrator only in the Admin dashboard; Team & access controls delegated HR workspace access.'],
   ['Role permissions','Super administrator only in the Admin dashboard; Role management controls delegated HR workspace access.'],
   ['Website settings','The super administrator may grant editing to the Operations role.'],['Audit trail','Delegable through Audit centre.'],
@@ -38,10 +38,10 @@
  ];
  // These control dashboard navigation only. They do not grant data or task access.
  const TABS=[
-  ['Admin · admissions & finance', [['admin.apps','Applications'],['admin.bulkImport','Register many students'],['admin.payments','Payments'],['admin.enrolment','Course enrolment'],['admin.deferments','Deferral requests'],['admin.intakes','Start dates (intakes)']]],
+  ['Admin · admissions & finance', [['admin.apps','Applications'],['admin.bulkImport','Register many students'],['admin.payments','Payments'],['admin.enrolment','Course enrolment'],['admin.deferments','Deferral requests'],['admin.intakes','Start dates (intakes)'],['admin.appQuestions','Application questions']]],
   ['Admin · academic delivery', [['admin.courses','Courses'],['admin.lecturers','Tutors']]],
   ['Admin · documents & engagement', [['admin.documents','Student documents'],['admin.docTemplates','Document designer'],['admin.media','Homepage gallery'],['admin.whatsapp','WhatsApp communications']]],
-  ['Admin · governance & system', [['admin.intelligence','Reports & analytics'],['admin.sync','Google Sheet copy'],['admin.payset','Payment methods'],['admin.team','Users & accounts'],['admin.perms','Role permissions'],['admin.site','Website settings'],['admin.audit','Activity log'],['admin.health','System health'],['admin.release','Release checks'],['admin.archives','Application archives'],['admin.recruitmentDeletion','Career application deletion requests'],['admin.danger','Restricted deletion']]],
+  ['Admin · governance & system', [['admin.intelligence','Reports & analytics'],['admin.payset','Payment methods'],['admin.team','Users & accounts'],['admin.perms','Role permissions'],['admin.site','Website settings'],['admin.audit','Activity log'],['admin.health','System health'],['admin.release','Release checks'],['admin.archives','Application archives'],['admin.recruitmentDeletion','Career application deletion requests'],['admin.records','Record keeping'],['admin.danger','Restricted deletion']]],
   ['HR · careers', [['hr.vacancies','Vacancies'],['hr.applications','Applications']]],
   ['HR · people & development', [['hr.activities','Activities & refresher courses'],['hr.email','Email the team']]],
   ['HR · governance & system', [['hr.team','Team access'],['hr.roles','Roles & permissions'],['hr.invite','Invite staff'],['hr.audit','Activity log'],['hr.health','System health']]]
@@ -52,7 +52,7 @@
   if(level!=='read'&&level!=='write')return [];
   const write=level==='write',adminWorkspace=role!=='tutor';
   const mapping={
-   applications:[...(adminWorkspace?['admin.apps','admin.documents','admin.deferments']:[]),...(role==='registrar'&&write?['admin.bulkImport']:[])],
+   applications:[...(adminWorkspace?['admin.apps','admin.documents','admin.deferments']:[]),...(role==='registrar'&&write?['admin.bulkImport','admin.appQuestions']:[])],
    payments:adminWorkspace?['admin.payments',...((write||role==='registrar'||role==='academic')?['admin.enrolment']:[])]:[],
    intakes:adminWorkspace?['admin.intakes']:[],courses:adminWorkspace?['admin.courses']:[],lecturers:adminWorkspace?['admin.lecturers']:[],
    media:adminWorkspace&&write?['admin.media']:[],website_settings:role==='operations'&&write?['admin.site']:[],

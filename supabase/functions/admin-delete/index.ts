@@ -1,7 +1,6 @@
-// Permanent deletion (Administrator only). Removes the record AND its files, writes an audit entry, and removes the Google Sheet row.
+// Permanent deletion (Administrator only). Removes the record AND its files, and writes an audit entry.
 import { admin, json, safe, userFrom } from "../_shared/lib.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.118.0";
-import { kickSheetSync } from "../_shared/sync.ts";
 Deno.serve(safe(async (req) => {
   const user = await userFrom(req); if (!user) return json({ error: "Please sign in again." }, 401);
   const db = admin();
@@ -10,16 +9,25 @@ Deno.serve(safe(async (req) => {
   const { kind, id, confirm, reason, deleteAccount } = await req.json();
   const why = String(reason ?? "").trim();
   if (why.length < (kind === "application" ? 10 : 5)) return json({ error: "Please provide a detailed reason; application deletion requires at least 10 characters." }, 422);
-  const kick = () => {
-    const p = kickSheetSync();
-    // @ts-ignore EdgeRuntime exists on Supabase Edge Functions
-    if (typeof EdgeRuntime !== "undefined") EdgeRuntime.waitUntil(p);
-    else void p;
-  };
+
+  if (kind === "files") {
+    // Photos of applications cleared by a record-keeping rule (migration 098): storage first, then the queue entry.
+    const { data: waiting, error } = await db.from("file_cleanup_queue").select("id,bucket,path").order("id").limit(200);
+    if (error) return json({ error: "The list of files could not be read. Please try again." }, 500);
+    const list = (waiting ?? []).filter((x: { bucket: string }) => x.bucket === "passports");
+    if (!list.length) return json({ ok: true, removed: 0 });
+    // Never remove a photo that an application still uses.
+    const { data: used, error: usedError } = await db.from("applications").select("passport_path").in("passport_path", list.map((x: { path: string }) => x.path));
+    if (usedError) return json({ error: "The files could not be checked. Nothing was removed." }, 500);
+    const keep = new Set((used ?? []).map((x: { passport_path: string }) => x.passport_path)), gone = list.filter((x: { path: string }) => !keep.has(x.path));
+    if (gone.length) { const { error: fileError } = await db.storage.from("passports").remove(gone.map((x: { path: string }) => x.path)); if (fileError) return json({ error: "The photos could not be removed. Please try again." }, 502); }
+    await db.from("file_cleanup_queue").delete().in("id", list.map((x: { id: number }) => x.id));
+    return json({ ok: true, removed: gone.length });
+  }
 
   if (kind === "application") {
     // The database RPC implements transaction-scoped verification, dependent row deletion,
-    // Sheet tombstone queueing and audit. This function only cleans up the passport after commit.
+    // and audit. This function only cleans up the passport after commit.
     // Admitted or formally issued academic records are protected. Non-admitted records can be removed with retained financial evidence.
     const scoped = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
       global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } },
@@ -46,8 +54,6 @@ Deno.serve(safe(async (req) => {
       if (fileError) { passportCleanupPending = true; console.error("Post-delete passport cleanup is pending", fileError.message); }
     }
     // Never automatically delete the authentication account: it may own other records.
-    // Dispatch the queued Sheet tombstone after database commit, without blocking the browser.
-    kick();
     return json({ ok: true, reference: result?.reference, passportCleanupPending,
       message: passportCleanupPending ? "The application was deleted. Its passport file still needs administrator cleanup." : "The non-admitted application was deleted." });
   }
@@ -62,11 +68,9 @@ Deno.serve(safe(async (req) => {
       if ((count ?? 0) === 0) return json({ error: "You cannot delete the last approved administrator." }, 422);
     }
     await db.from("audit_log").insert({ actor: me.id, actor_name: me.full_name, action: "staff_deleted", target: s.full_name, note: `${why} | ${s.email} | ${s.role}` });
-    await db.from("sheet_outbox").delete().eq("application_id", id).eq("kind", "staff").eq("done", false);
-    await db.from("sheet_outbox").insert({ application_id: id, kind: "delete_staff" });
     const { error } = await db.auth.admin.deleteUser(id);   // staff row is removed by cascade
     if (error) return json({ error: "Could not delete the account." }, 500);
-    kick(); return json({ ok: true });
+    return json({ ok: true });
   }
   return json({ error: "Unknown request." }, 400);
 }));

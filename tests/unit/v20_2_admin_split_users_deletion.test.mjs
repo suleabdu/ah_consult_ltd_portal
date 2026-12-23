@@ -39,7 +39,7 @@ function setup(file, global, D, { error = null, ok = true, apiError = null } = {
 
 // ---------- Users & accounts ----------
 const staff = () => ({ staff: [{ id: 'me', full_name: 'Grace', email: 'g@x', role: 'administrator', status: 'approved' }, { id: 'p1', full_name: 'Pen <b>', email: 'p@x', role: 'tutor', status: 'pending' }, { id: 's1', full_name: 'Sam', email: 's@x', role: 'tutor', status: 'approved' }, { id: 's2', full_name: 'Sue', email: 'u@x', role: 'tutor', status: 'suspended' }],
-  roles: [{ code: 'tutor', name: 'Tutor' }], sync: null, codes: [{ id: 'c1', label: 'Oct', uses: 1, max_uses: 1, active: true }, { id: 'c2', label: 'Nov', uses: 0, active: true }] });
+  roles: [{ code: 'tutor', name: 'Tutor' }], codes: [{ id: 'c1', label: 'Oct', uses: 1, max_uses: 1, active: true }, { id: 'c2', label: 'Nov', uses: 0, active: true }] });
 const users = o => setup('users', 'AHAdminUsers', staff(), o);
 let t = users();
 assert.ok(t.M.innerHTML.includes('Pen &lt;b&gt;'), 'names are escaped');
@@ -61,8 +61,7 @@ t = users({ ok: false }); t.q('[data-ac="del"]').click(); await tick(); assert.d
 t.q('#newCode').click(); let m = t.log.modals[0]; m.querySelector('#c_l').value = ' Dec '; m.querySelector('input[value="tutor"]').checked = true; m.querySelector('#c_go').click(); await tick();
 assert.deepEqual(t.log.calls, [['admin-settings', { action: 'code_create', label: 'Dec', allowedRoles: ['tutor'], maxUses: '', expiresDays: '', custom: '' }]]);
 assert.equal(t.log.modals[1].querySelector('.code').textContent, 'NEW<1>', 'the new code is shown once');
-t = users({ apiError: 'Offline' }); t.q('[data-sync="all"]').click(); await tick();
-assert.deepEqual(t.log.calls.map(c => c[0]), ['admin_resync_sheet', 'admin-sync']); assert.deepEqual(t.log.toasts.at(-1), ['Offline', true]); assert.equal(t.q('[data-sync="all"]').disabled, false);
+assert.equal(users({}).q('[data-sync]'), null, 'the Google Sheet panel is gone');
 
 // ---------- Restricted deletion ----------
 const recs = () => ({ apps: [{ id: 'a1', n: 'Ada', pay_reference: 'P1' }, { id: 'a2', n: 'Bola', pay_reference: 'P2', admission_decision: 'approved' }, { id: 'a3', n: 'Chi', pay_reference: 'P3', admin_archived_at: 'x' }, { id: 'a4', n: 'Dan', pay_reference: 'P4', profiles: { email: 'dan@x' } }],

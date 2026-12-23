@@ -1,7 +1,6 @@
 // "Proceed to payment": locks the price server-side (per-course or Full Package), creates the application and a payment account.
 import { admin, json, safe, safeReturnUrl, userFrom } from "../_shared/lib.ts";
 import { createPayment, envProvider, loadProvider } from "../_shared/pay.ts";
-import { kickSheetSync } from "../_shared/sync.ts";
 Deno.serve(safe(async (req) => {
   const user = await userFrom(req); if (!user) return json({ error: "Please sign in again." }, 401);
   const body = await req.json();
@@ -107,6 +106,5 @@ Deno.serve(safe(async (req) => {
     if (courseError) { console.error("save courses", courseError.message); return json({ error: "Could not save your selected courses. Please try again." }, 500); }
   }
   await db.from("payment_attempts").update({status:"completed",application_id:app.id,provider_reference:app.pay_reference,provider_transaction_id:app.pay_gateway_ref,completed_at:new Date().toISOString()}).eq("user_id",user.id).eq("idempotency_key",idempotencyKey);
-  await kickSheetSync();
   return json({ application: app });
 }));

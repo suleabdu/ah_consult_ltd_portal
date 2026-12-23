@@ -15,7 +15,7 @@ const css = readFileSync('frontend/css/staff-ui.css', 'utf8');
 const groups = admin.match(/const NAV_GROUPS=\[([\s\S]*?)\n \];/)[1];
 const labels = [...groups.matchAll(/label:'([^']+)'/g)].map((m) => m[1]);
 assert.deepEqual(labels, ['Home', 'Admissions', 'Students', 'Teaching', 'Finance', 'Reports', 'Settings']);
-assert.match(groups, /key:'settings',label:'Settings',ids:\['team','perms','site','media','docTemplates','integrations','sync','health','release','recruitmentDeletion','danger'\]/);
+assert.match(groups, /key:'settings',label:'Settings',ids:\['team','perms','site','media','docTemplates','integrations','health','release','recruitmentDeletion','records','danger'\]/);
 assert.match(groups, /key:'students',label:'Students',ids:\['documents','enrolment','archives'\]/);
 assert.match(groups, /key:'reports',label:'Reports',ids:\['intelligence','audit'\]/, 'activity log lives in Reports');
 // Settings cards are grouped under headings, and every Settings page has exactly one card.
@@ -32,7 +32,7 @@ const grouped = [...groups.matchAll(/ids:\[([^\]]*)\]/g)].flatMap((m) => m[1].sp
 for (const id of nav2) assert.equal(grouped.filter((g) => g === id).length, 1, id + ' is in exactly one menu group');
 
 // Plain words; menu label and page heading agree.
-for (const [id, label] of [['overview', 'Home'], ['bulkImport', 'Register many students'], ['intakes', 'Start dates (intakes)'], ['courses', 'Courses'], ['lecturers', 'Tutors'], ['sync', 'Google Sheet copy'], ['deferments', 'Deferral requests'], ['audit', 'Activity log'], ['archives', 'Application archives']])
+for (const [id, label] of [['overview', 'Home'], ['bulkImport', 'Register many students'], ['intakes', 'Start dates (intakes)'], ['courses', 'Courses'], ['lecturers', 'Tutors'], ['deferments', 'Deferral requests'], ['audit', 'Activity log'], ['archives', 'Application archives']])
   assert.ok(admin.includes(`['${id}','${label}'`), id + ' is labelled "' + label + '"');
 for (const old of ['Institutional Intelligence', 'Release Readiness', 'Audit Centre', 'Deferment Requests', 'Google Sheets Reconciliation', 'Website &amp; Branding', 'Data &amp; Deletion', 'Roles &amp; Permissions'])
   assert.ok(!admin.includes('<h1>' + old + '</h1>'), 'old heading "' + old + '" is gone');

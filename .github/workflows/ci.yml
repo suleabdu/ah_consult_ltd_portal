@@ -61,7 +61,7 @@ jobs:
           sudo service postgresql start
           sudo -u postgres psql -c "create role runner superuser login" -c "create database hub_test owner runner"
       - run: bash tests/sql/ci_extension_stubs.sh
-      - name: Apply every migration and run all SQL tests
+      - name: Apply every migration, run all SQL tests and practise a backup and restore
         run: DATABASE_URL="postgres:///hub_test?host=/var/run/postgresql" bash ./scripts/test-sql.sh
 
   frontend-build:

@@ -9,8 +9,8 @@ AH Consult Ltd combines a professional-services website with a distinct Student 
 
 - A corporate public website for architecture, construction, interior design and consultancy.
 - A separate public Student Hub for course discovery, training applications, student access and staff access.
-- A governed Supabase platform for admissions, payments, academic records, student documents, role-based administration and a read-only Google Sheets reporting mirror.
-- Twenty-six Supabase Edge Functions and eighty-nine ordered database migrations.
+- A governed Supabase platform for admissions, payments, academic records, student documents and role-based administration.
+- Twenty-four Supabase Edge Functions and ninety-eight ordered database migrations.
 - Unit, browser, SQL, security-posture and load-test starter coverage, with CI checks for secrets, static quality, Deno functions, SQL migrations and vendored assets.
 
 ## Repository guide
@@ -22,7 +22,6 @@ AH Consult Ltd combines a professional-services website with a distinct Student 
 | `tests/` | Unit, browser, SQL and load-test starter checks. |
 | `scripts/` | Local validation, deployment helpers and configuration generation. |
 | `docs/` | Architecture, operations, policy, review, release and archival material. |
-| `sheets/` | Read-only reporting-mirror Apps Script. |
 
 Start with the [documentation guide](docs/README.md), then use the [panel review guide](docs/PANEL_REVIEW.md) for a focused evidence route.
 
@@ -35,8 +34,7 @@ flowchart LR
     UI -->|Authenticated requests| Edge[Deno Edge Functions]
     Edge -->|Server-side price and verified status| DB
     Edge -->|Provider callbacks / verification| Pay[Approved payment provider]
-    DB -->|Transactional outbox| Worker[Sheet and communication workers]
-    Worker -->|Read-only projection| Sheet[Google Sheet]
+    DB -->|Transactional outbox| Worker[Communication worker]
     DB -->|Issue + SHA-256| Docs[Private PDF archive / public verifier]
 ```
 

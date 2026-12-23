@@ -30,19 +30,29 @@ function setup({ see = true, result }) {
   return { M, calls };
 }
 
-let t = setup({ result: { data: { database: 'ok', applications: 12, communications_failed: 0, sheet_failed: '<b>2</b>' } } });
-assert.deepEqual(t.calls, ['swr:health', 'system_health_snapshot']);
+let t = setup({ result: { data: { database: 'ok', applications: 12, communications_failed: 0, documents_issued: '<b>2</b>' } } });
+assert.deepEqual(t.calls, ['swr:alerts', 'system_alerts_list', 'swr:health', 'system_health_snapshot'], 'alerts are asked for first');
 const cards = [...t.M.querySelectorAll('#healthKpi .card')].map(c => [c.querySelector('small').textContent, c.querySelector('b').textContent]);
-assert.equal(cards.length, 9);
+assert.equal(cards.length, 7);
 assert.deepEqual(cards[0], ['Database', 'ok']);
 assert.deepEqual(cards[4], ['Communications failed', '0'], 'zero is shown as 0');
 assert.deepEqual(cards[2], ['Notifications 24h', '-'], 'a missing count shows a dash, not "undefined"');
-assert.equal(t.M.querySelector('#healthKpi .card:nth-child(7) b').innerHTML, '&lt;b&gt;2&lt;/b&gt;', 'values are escaped');
+assert.equal(t.M.querySelector('#healthKpi .card:nth-child(6) b').innerHTML, '&lt;b&gt;2&lt;/b&gt;', 'values are escaped');
 
 t = setup({ result: { error: { message: 'Permission denied' } } });
-assert.equal(t.M.querySelector('.warnbox').textContent, 'Permission denied');
+assert.equal(t.M.querySelector('#healthKpi .warnbox').textContent, 'Permission denied');
 
 t = setup({ see: false, result: { data: {} } });
 assert.deepEqual(t.calls, [], 'nothing is loaded for staff who may not see it');
 assert.equal(t.M.querySelector('h1').textContent, 'System health');
+
+// V20.6: alerts. Late checks are said plainly, and "all well" is never shown when the checks have stopped.
+t = setup({ result: { data: { last_scan: '2020-01-01T00:00:00Z', open: [] } } });
+assert.match(t.M.querySelector('#healthAlerts').textContent, /automatic checks have stopped/);
+assert.doesNotMatch(t.M.querySelector('#healthAlerts').textContent, /Everything checked is working/);
+t = setup({ result: { data: { last_scan: new Date().toISOString(), open: [] } } });
+assert.match(t.M.querySelector('#healthAlerts').textContent, /Everything checked is working/);
+t = setup({ result: { data: { last_scan: new Date().toISOString(), open: [{ key: 'a', severity: 'urgent', title: '<i>x</i>', detail: 'd', first_seen: new Date().toISOString() }] } } });
+assert.equal(t.M.querySelector('.al-item b').innerHTML, '&lt;i&gt;x&lt;/i&gt;');
+assert.equal(t.M.querySelector('[data-al-seen]'), null, 'only administrators can take an alert on');
 console.log('PASS V20.2 admin split: System health page in its own file');

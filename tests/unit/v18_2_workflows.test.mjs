@@ -8,8 +8,6 @@ const apply=pageSource('frontend/apply.html');
 const doc=R('frontend/js/official-documents.js');
 const home=R('frontend/js/home.js');
 const vercel=JSON.parse(R('frontend/vercel.json'));
-const sync=R('supabase/functions/admin-sync/index.ts');
-const worker=R('supabase/functions/sheet-sync/index.ts');
 const renderer=R('supabase/functions/student-document/index.ts');
 const asrt=(condition,msg)=>assert.ok(condition,msg);
 for(const name of ['admission-letter','deferment-letter','payment-receipt','result','transcripts']){
@@ -27,6 +25,4 @@ asrt(/create or replace function public.public_homepage_metrics\(\) returns json
 for(const key of ['published_at is not null','grading_model <> \'needs_review\'','drop policy if exists assessment_attempts_own'])asrt(sql.includes(key),'Grade privacy '+key);
 asrt(doc.includes('result_statement')&&doc.includes('payment_receipt'),'Official client supports result and receipt PDF keys');
 asrt(renderer.includes('requestedKey !== key'),'Student-issued PDF ID and type verified');
-asrt(worker.includes('p_limit: 5'),'Shorter worker batches reduce lock duration');
-asrt(sync.includes('action === "diagnose"'),'Protected worker diagnostics');
 console.log('V18.2 workflow, document, admin, security and homepage checks: PASS');

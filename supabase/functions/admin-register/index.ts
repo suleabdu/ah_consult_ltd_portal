@@ -2,7 +2,6 @@
 // Every account starts as 'pending' until an Administrator approves it (Admin Dashboard).
 import { admin, clientIp, json, safe, withinRateLimit } from "../_shared/lib.ts";
 import { sha256Hex } from "../_shared/crypto.ts";
-import { kickSheetSync } from "../_shared/sync.ts";
 import { normalizeNigerianWhatsApp } from "../_shared/whatsapp.ts";
 const ROLE: Record<string, string> = { "Administrator": "administrator", "Registrar / Admissions": "registrar", "Finance / Accounts": "finance", "Academic Coordinator": "academic", "Human Resources": "hr", "Operations": "operations", "Tutor / Lecturer": "tutor", "Other": "viewer" };
 Deno.serve(safe(async (req) => {
@@ -29,6 +28,5 @@ Deno.serve(safe(async (req) => {
   const { error: e2 } = await db.from("staff").insert({ id: created.user.id, full_name: name, email: mail, phone: whatsapp, whatsapp_e164: whatsapp, whatsapp_opt_in_at: new Date().toISOString(), whatsapp_opt_in_source: "staff_enrolment", position: position ?? null, role, status: "pending" });
   if (e2) { await db.auth.admin.deleteUser(created.user.id); console.error("staff insert failed", e2); return json({ error: "Could not save your registration. Please try again." }, 500); }
   if (dbOk === true) await db.rpc("redeem_access_code", { p_hash: hash, p_role: role, p_consume: true });   // count the use only after success
-  await kickSheetSync();
   return json({ ok: true });
 }));

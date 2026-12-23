@@ -24,10 +24,24 @@ node tests/browser/homepage.browser.mjs                        # optional: real 
 | Symptom | First checks |
 |---|---|
 | Student paid but still "pending" | Admin Dashboard > Payments > Verify; provider dashboard; function logs for `payment-webhook` / `upperlink-webhook`. |
-| Sheet not updating | `sheet_outbox` rows with attempts > 0 and `last_error`; confirm the service account is still an editor; function logs for `sheet-sync`. |
 | Browser CORS errors | `ALLOWED_ORIGINS` includes the exact Vercel origin (scheme + host, no trailing slash). |
 | Staff locked out of registering | Rate limit: 10 attempts per IP per hour. Clear with `delete from rate_limits where key like 'adminreg:%'` (service role). |
+| "Urgent system alert" on Home, or an email that "Watch the live site" failed | Admin Dashboard > Settings > System health. Each alert says what is wrong and opens the page that fixes it. For a site that does not open: Vercel status, then Supabase status. |
 | Suspected key leak | Rotate per SECURITY.md, redeploy functions, review `audit_log`. |
+
+## Failure alerts and the outside watch (V20.6)
+- `system_alert_scan()` runs every 5 minutes (pg_cron job `system-alert-scan`) and keeps one open alert per problem: payments not applied, failing payments, unchecked payment claims, server errors, messages not sent, failed documents, failing scheduled jobs, no open intake. Alerts close by themselves.
+- `.github/workflows/watch.yml` opens the live site every half hour. A failed run makes GitHub email the owner: at most every 6 hours for the site and every 24 hours for an urgent alert nobody has marked "I am looking into it". GitHub switches scheduled workflows off after 60 days without activity in the repository; switch it on again under Actions.
+- Server functions report crashes through `log_function_error` (function name and error type only; kept 30 days).
+
+## Record-keeping rules (V20.6)
+Admin Dashboard > Settings > Record keeping. All rules start switched off. `retention_run()` runs nightly at 01:20 UTC (job `retention-run`) for rules that are on. Photos of cleared applications wait in `file_cleanup_queue` until an administrator presses "Remove now" on that page.
+
+## Backup and restore
+- **Practice:** `scripts/backup-drill.sh` backs up a scratch database of invented records, restores it and compares every table, function, access rule, trigger and constraint. CI runs it on every push. It shows that this database can be restored; it does not back up the live project.
+- **Live backups:** check with `npx supabase backups list`. On 23 December 2026 the live project had **no backups**. Supabase makes daily backups only on paid plans.
+- **By hand** (Docker must be running; the files hold personal data, so keep them encrypted and outside this folder): `npx supabase db dump --linked -f roles.sql --role-only`, then `-f schema.sql`, then `-f data.sql --data-only --use-copy`. To restore into a new project, run the three files in that order with `psql -v ON_ERROR_STOP=1`; run `data.sql` with `session_replication_role = replica`.
+- Database backups **do not contain uploaded files** (passport photos, course files, exam papers, job applications). Those need a separate copy of the storage buckets.
 
 ## Migration history note
 Migrations 021 and 022 contain consolidated repair logic for earlier drift. Always start new environments from 001 and apply all files in order; do not replay individual old migrations on an existing database.

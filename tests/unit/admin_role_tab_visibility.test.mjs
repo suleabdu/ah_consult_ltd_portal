@@ -14,7 +14,7 @@ assert.deepEqual(visible().map(row=>row[0]),['overview'],'navigation fails close
 assert.deepEqual(build(D,{role:'administrator'},true,NAV2,{apps:'applications',documents:'applications'})().map(row=>row[0]),['overview','apps','documents'],'super administrator retains protected access');
 const sectionStart=source.indexOf(' const siteSections=['),sectionEnd=source.indexOf(' const landing=',sectionStart);
 assert.ok(sectionStart>0&&sectionEnd>sectionStart,'website workspace groups exist');
-const allItems=[['media','Homepage gallery'],['documents','Documents'],['docTemplates','Document designer'],['integrations','Communications & AI settings'],['intelligence','Reports & analytics'],['sync','Sheet sync'],['payset','Payment methods'],['health','System health'],['release','Release checks'],['archives','Archives'],['recruitmentDeletion','Career application deletion requests'],['danger','Restricted deletion']];
+const allItems=[['media','Homepage gallery'],['documents','Documents'],['docTemplates','Document designer'],['integrations','Communications & AI settings'],['intelligence','Reports & analytics'],['payset','Payment methods'],['health','System health'],['release','Release checks'],['archives','Archives'],['recruitmentDeletion','Career application deletion requests'],['records','Record keeping'],['danger','Restricted deletion']];
 const createSections=new Function('NAV2','navf','esc','const V={};'+source.slice(sectionStart,sectionEnd)+';return {siteSections,siteSectionIds,siteSectionsMarkup}');
 const sections=createSections(allItems,()=>[allItems[0]],x=>String(x));
 assert.deepEqual(sections.siteSectionIds,allItems.map(item=>item[0]),'all requested areas appear in website settings');
