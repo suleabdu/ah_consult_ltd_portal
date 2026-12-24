@@ -18,7 +18,7 @@ import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import AxeBuilder from '@axe-core/playwright';
-import { users, studentRpc, tutorTables, tutorRpc, adminTables, adminRpc, hrTables, hrRpc, resetOperations, resetResults } from './portal-fixtures.mjs';
+import { users, studentRpc, tutorTables, tutorRpc, adminTables, adminRpc, hrTables, hrRpc, resetOperations, resetResults, bulkImport } from './portal-fixtures.mjs';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url)), FRONT = join(HERE, '..', '..', 'frontend'), OUT = join(HERE, 'out', 'portals');
 const MOCK = 'https://mock.supabase.test';
@@ -90,6 +90,7 @@ function mockSupabase(route, portal, s, seen) {
     return reply(rows);
   }
   if (p.startsWith('/storage/v1/')) return reply({ signedURL: '/storage/v1/object/sign/x', signedUrl: MOCK + '/storage/v1/object/sign/x' });
+  if (p === '/functions/v1/admin-bulk-import') return reply(bulkImport(req.postDataJSON()));
   if (p.startsWith('/functions/v1/')) return reply({ ok: true });
   if (p.startsWith('/realtime/')) return route.abort();
   return reply({});
@@ -158,11 +159,25 @@ async function courseResults(page, label) {
   await page.setInputFiles('#crFile', { name: 'wrong.csv', mimeType: 'text/csv', buffer: Buffer.from('Name,Mark\nAda,5') }); await page.waitForSelector('.toast.e'); check(`${L}: another spreadsheet is refused with a reason`, /not the results template/.test(await page.innerText('.toast.e')));
   await page.setInputFiles('#crFile', { name: 'marks.csv', mimeType: 'text/csv', buffer: Buffer.from('Student ID,Student Name,Course Code,Attendance,CA,Exams\nAHS-2027-001,Ada,CAD-B,35,25,28\nAHS-2027-002,Ngozi,CAD-B,30,20,25\nNOPE,X,CAD-B,1,1,1\nAHS-2027-009,Later,CAD-B,,,') });
   await page.waitForSelector('.cr-box'); let t = await page.innerText('.cr-box'); check(`${L}: every row is checked before saving`, /1 new[\s\S]*1 changed[\s\S]*1 to fix/.test(t) && /1 row without marks/.test(t) && /was 30 \+ 20 \+ 20/.test(t) && /No student has this Student ID/.test(t) && !(await page.evaluate(() => document.querySelector('.cr-box').scrollWidth > document.querySelector('.cr-box').clientWidth + 1)), t.slice(0, 500)); check(`${L}: preview buttons are easy to tap`, !(await smallButtons(page, '.cr-box'))); await axeClean(page, '.cr-box', L + ' preview');
+  await page.click('#crClose');
+  await page.setInputFiles('#crFile', { name: 'names.csv', mimeType: 'text/csv', buffer: Buffer.from('Student ID,Student Name,Course Code,Attendance,CA,Exams\nAHS-2027-001,Ada,CAD-B,35,25,28\nAHS-2027-002,Wrong X,CAD-B,30,20,25') }); await page.waitForSelector('.cr-box [data-cr-ok]');
+  const say = () => page.innerText('#crSave'), before = await say(); await axeClean(page, '.cr-box', L + ' confirm'); if (want.shots) await page.screenshot({ path: join(OUT, L.replace(/\W+/g, '_') + '_confirm.png') }); await page.click('.cr-tick'); check(`${L}: a name that does not match is saved only after a tick`, /Save 1 result /.test(before) && /Save 2 results /.test(await say()) && /belongs to Eze/.test(await page.innerText('.cr-box')), before + ' / ' + (await say()));
   await page.click('#crSave'); await page.waitForFunction(() => /Draft \(2\)/.test(document.querySelector('#crRoot').innerText)); check(`${L}: good rows are saved as drafts`, /88/.test(await text()));
   let asked = ''; page.once('dialog', (d) => { asked = d.message(); d.dismiss(); }); await page.click('#crPublish'); await page.waitForTimeout(200); check(`${L}: publishing asks first, and Cancel changes nothing`, /Publish 2 results\?/.test(asked) && /Draft \(2\)/.test(await text()), asked);
   page.once('dialog', (d) => d.accept()); await page.click('#crPublish'); await page.waitForFunction(() => /Published \(3\)/.test(document.querySelector('#crRoot').innerText));
   await page.click('[data-cr-open=res2]'); await page.click('#crDo'); check(`${L}: reopening needs a reason`, /at least 10/.test(await page.innerText('.mdl .cr-err'))); await axeClean(page, '.mbox', L + ' reopen'); await page.fill('#crWhy', 'Marks were added up wrongly'); await page.click('#crDo'); await page.waitForFunction(() => /Draft \(1\)/.test(document.querySelector('#crRoot').innerText)); check(`${L}: a reopened mark is a draft again`, true);
   resetResults(); await page.waitForTimeout(3600);
+}
+
+// V20.9: repeated students are refused, and a possible duplicate needs its own tick.
+async function registerMany(page, label) {
+  const L = `${label} register many`, head = 'Source Reference,First Name,Surname,Email,Phone,Intake,Course Codes,Date of Birth,Gender,Registration Note\n', csv = (name) => ({ name, mimeType: 'text/csv', buffer: Buffer.from(head + 'P-001,Ada,Bello,a@example.test,08011112222,January 2027,CAD-B,,,\n,,,,,,,,,\nP-002,Musa,Eze,m@example.test,08033334444,January 2027,CAD-B,,,\n') });
+  await page.setInputFiles('#importFile', csv('repeat.csv')); await page.click('#importPreview'); await page.waitForSelector('#importReport .bi-list'); const t = await page.innerText('#importReport');
+  check(`${L}: every copy of a repeated student is listed by name`, /2 rows to fix\. Nothing was imported/.test(t) && /Row 2 · Ada <b>Bello<\/b>/.test(t) && /Row 4 · Ada Bello/.test(t), t); await page.check('#importConfirm'); check(`${L}: and cannot be confirmed`, await page.isDisabled('#importCommit')); await axeClean(page, '#importReport', L);
+  await page.setInputFiles('#importFile', csv('ok.csv')); await page.click('#importPreview'); await page.waitForSelector('[data-import-different]'); await page.check('#importConfirm'); const shut = await page.isDisabled('#importCommit');
+  check(`${L}: rows are easy to tick and fit the screen`, (await page.$eval('.bi-tick', (e) => e.getBoundingClientRect().height)) >= 44 && !(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1))); await axeClean(page, '#importReport', L + ' possible duplicate'); if (want.shots) await page.locator('#importReport').screenshot({ path: join(OUT, L.replace(/\W+/g, '_') + '.png') });
+  await page.click('.bi-tick'); check(`${L}: a possible duplicate must be ticked first`, shut && !(await page.isDisabled('#importCommit')));
+  page.once('dialog', (d) => d.accept()); await page.click('#importCommit'); await page.waitForFunction(() => /2 created/.test(document.querySelector('#importReport')?.innerText || '') || !document.querySelector('[data-import-different]')); check(`${L}: then the students are created`, true); await page.waitForTimeout(3600);
 }
 
 // V20.6: a student downloads their own records after entering the password again.
@@ -214,6 +229,7 @@ for (const key of want.portals) {
       if (key === 'admin' && v === 'health') await systemAlerts(page, label);
       if (key === 'admin' && v === 'records') await recordKeeping(page, label);
       if (key === 'admin' && v === 'results') await courseResults(page, label);
+      if (key === 'admin' && v === 'bulkImport') await registerMany(page, label);
       if (key === 'student' && v === 'profile') await ownData(page, label);
       check(`${label} ${v}: no empty calendar strip`, !(await page.evaluate(() => /No period is running/.test((document.querySelector('.cal-bar:not([hidden])') || {}).innerText || ''))));
       check(`${label} ${v}: no script errors`, errors.length === 0, errors.slice(0, 3).join('; '));

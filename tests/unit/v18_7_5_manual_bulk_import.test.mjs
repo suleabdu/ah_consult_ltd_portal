@@ -30,7 +30,7 @@ assert.match(fn,/status:'processing'/);
 assert.match(fn,/action === 'preview'/);
 assert.match(fn,/action==='commit'/);
 assert.match(fn,/action === 'cancel'/);
-assert.match(fn,/existingEmails/);
+assert.match(fn,/bulk_registration_matches/);
 assert.match(fn,/workflow_status!=='published'/);
 assert.match(fn,/row\.invited_user_id/);
 assert.match(migration,/p_user,i.id,'draft',total,app/);

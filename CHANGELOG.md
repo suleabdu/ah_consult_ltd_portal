@@ -1,3 +1,11 @@
+## V20.9 — Duplicate checks in both bulk uploads (24 December 2026)
+
+- **Register many students:** the same person is now found even with a different email or a phone number typed another way. Same email, or same name with the same phone number or date of birth: refused, naming the student already registered. Only the name or only the phone number matches: an officer must tick "Different person" for that row.
+- The check runs again at the moment of saving, so someone who registered after the preview is not created twice. Confirmations go to the activity log.
+- Uploading a corrected file now replaces your own unconfirmed preview (before, every row was refused as "already staged"). Row numbers match the spreadsheet, and problems show the student's name.
+- **Course results:** when a student and course appear twice, every copy is refused (before, the first was saved). A name that does not match the Student ID, or two students with the same name on one course, must be confirmed first. The tutor import has the repeat and name checks too.
+- Database migration 100. Edge Function `admin-bulk-import` updated.
+
 ## V20.8 — Course results: upload, publish and share the work (24 December 2026)
 
 - **New page, Teaching → Course results**, for administrators and the academic coordinator. Download a template that already lists the students who need marks, fill it in, upload it, check every row, save as draft.

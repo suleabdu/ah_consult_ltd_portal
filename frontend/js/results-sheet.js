@@ -1,12 +1,13 @@
 /* V20.8: the results spreadsheet, shared by the Course results page and the tutor's Students & Grades page.
  *   AHResultsSheet.download(fileName, rows)  - a ready-filled .xlsx template, one row per student and course
- *   AHResultsSheet.read(file)                - Promise of [{ row, student_id, course_code, attendance, ca, exams }]
+ *   AHResultsSheet.read(file)                - Promise of { rows: [{ row, student_id, name, course_code, attendance, ca, exams }], skipped }
+ *   AHResultsSheet.sameName(a, b)            - whether two spellings can be the same person (order and middle names do not matter)
  * Marks stay as typed text here; the database checks them. Rows with no marks at all are left out. */
 (function () {
   'use strict';
   var HEAD = ['Student ID', 'Student Name', 'Course Code', 'Attendance', 'CA', 'Exams'], MAX_BYTES = 5 * 1024 * 1024, MAX_ROWS = 1000;
   var HELP = ['How to use this template', '', '1. Open the Results sheet. Each row is one student on one course.', '2. Type the marks: Attendance 0 to 40, CA 0 to 30, Exams 0 to 30. Whole numbers only.',
-    '3. Do not change the headings, Student ID or Course Code.', '4. Type 0 only when the mark really is zero. Leave all three marks empty to skip a student for now.', '5. Save the file as .xlsx or .csv, then choose Upload results and check the preview.',
+    '3. Do not change the headings, Student ID, Student Name or Course Code, and keep one row for each student and course.', '4. Type 0 only when the mark really is zero. Leave all three marks empty to skip a student for now.', '5. Save the file as .xlsx or .csv, then choose Upload results and check the preview.',
     '', 'The total and grade are worked out by the system: 70 and above Distinction, 60 to 69 Credit, 50 to 59 Pass, below 50 Fail.', 'Uploaded marks are drafts. Students see them only after they are published.'];
   var NS = 'http://schemas.openxmlformats.org/', XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
   // Control characters are not allowed in a spreadsheet file.
@@ -68,12 +69,12 @@
     try { grid = /\.csv$/i.test(file.name) ? csv(await file.text()) : await window.readXlsxFile(file); } catch (e) { throw new Error('This file could not be read. Save it again as .xlsx and try once more.'); }
     var key = function (v) { return String(v == null ? '' : v).toLowerCase().replace(/[^a-z]/g, ''); }, at = -1, cols = {};
     for (var i = 0; i < Math.min(grid.length, 10) && at < 0; i++) if ((grid[i] || []).map(key).indexOf('studentid') >= 0) at = i;
-    if (at >= 0) (grid[at] || []).forEach(function (h, n) { var k = { studentid: 'student_id', coursecode: 'course_code', attendance: 'attendance', ca: 'ca', exams: 'exams', exam: 'exams' }[key(h)]; if (k && cols[k] === undefined) cols[k] = n; });
+    if (at >= 0) (grid[at] || []).forEach(function (h, n) { var k = { studentid: 'student_id', studentname: 'name', name: 'name', coursecode: 'course_code', attendance: 'attendance', ca: 'ca', exams: 'exams', exam: 'exams' }[key(h)]; if (k && cols[k] === undefined) cols[k] = n; });
     var missing = [['student_id', 'Student ID'], ['course_code', 'Course Code'], ['attendance', 'Attendance'], ['ca', 'CA'], ['exams', 'Exams']].filter(function (c) { return cols[c[0]] === undefined; }).map(function (c) { return c[1]; });
     if (missing.length) throw new Error('This is not the results template. Missing heading: ' + missing.join(', ') + '.');
     var rows = [], skipped = 0;
     grid.slice(at + 1).forEach(function (g, n) {
-      var v = function (k) { var c = g[cols[k]]; return c == null ? '' : String(c).trim(); }, r = { row: at + n + 2, student_id: v('student_id'), course_code: v('course_code'), attendance: v('attendance'), ca: v('ca'), exams: v('exams') };
+      var v = function (k) { var c = g[cols[k]]; return c == null ? '' : String(c).trim(); }, r = { row: at + n + 2, student_id: v('student_id'), name: cols.name === undefined ? '' : v('name'), course_code: v('course_code'), attendance: v('attendance'), ca: v('ca'), exams: v('exams') };
       var marks = r.attendance + r.ca + r.exams;
       if (!marks) { if (r.student_id || r.course_code) skipped++; return; }
       rows.push(r);
@@ -82,5 +83,9 @@
     if (rows.length > MAX_ROWS) throw new Error('Upload up to 1,000 results at a time. This file has ' + rows.length.toLocaleString() + '.');
     return { rows: rows, skipped: skipped };
   }
-  window.AHResultsSheet = { download: download, build: build, read: read };
+  function sameName(a, b) {
+    var words = function (t) { return String(t || '').toLowerCase().replace(/['’`.]/g, '').split(/[^\p{L}\p{N}]+/u).filter(Boolean); }, x = words(a), y = words(b), inside = function (p, q) { return p.every(function (w) { return q.indexOf(w) >= 0; }); };
+    return !x.length || !y.length || inside(x, y) || inside(y, x);
+  }
+  window.AHResultsSheet = { download: download, build: build, read: read, sameName: sameName };
 })();

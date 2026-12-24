@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   var STATE = { none: ['none', 'No marks'], draft: ['wait', 'Draft'], published: ['ok', 'Published'], review: ['bad', 'Needs checking'] };
-  var OUTCOME = { 'new': ['ok', 'New'], change: ['wait', 'Changed'], same: ['none', 'No change'], error: ['bad', 'Fix this'] };
+  var OUTCOME = { check: ['wait', 'Confirm'], 'new': ['ok', 'New'], change: ['wait', 'Changed'], same: ['none', 'No change'], error: ['bad', 'Fix this'] };
   function make(ctx) {
     var sb = ctx.sb, D = ctx.D, esc = ctx.esc, toast = ctx.toast, F = { course: '', intake: '', state: '', q: '' };
     var plural = function (n, one) { return n.toLocaleString() + ' ' + one + (n === 1 ? '' : 's'); };
@@ -80,16 +80,21 @@
         preview(file.name, got, r.data);
       }
       function preview(name, got, res) {
-        var c = res.counts, good = c['new'] + c.change, order = { error: 0, change: 1, 'new': 2, same: 3 }, by = {}; got.rows.forEach(function (x) { by[x.row] = x; });
-        var rows = res.rows.slice().sort(function (a, b) { return order[a.state] - order[b.state] || a.row - b.row; });
-        var m = ctx.modal('<h3>Check before saving</h3><p class="sub">' + esc(name) + '. Nothing is saved yet.</p><p class="cr-sum">' + [[c['new'], 'new', 'ok'], [c.change, 'changed', 'wait'], [c.same, 'with no change', 'none'], [c.error, 'to fix', 'bad']].filter(function (x) { return x[0]; }).map(function (x) { return '<span class="pill ' + x[2] + '">' + x[0] + ' ' + x[1] + '</span>'; }).join(' ') + '</p>' +
+        var c = res.counts, good = c['new'] + c.change, doubt = res.rows.filter(function (x) { return x.check; }), stateOfRow = function (x) { return x.check ? 'check' : x.state; }, order = { error: 0, check: 1, change: 2, 'new': 3, same: 4 }, by = {}; got.rows.forEach(function (x) { by[x.row] = x; });
+        var rows = res.rows.slice().sort(function (a, b) { return order[stateOfRow(a)] - order[stateOfRow(b)] || a.row - b.row; });
+        var m = ctx.modal('<h3>Check before saving</h3><p class="sub">' + esc(name) + '. Nothing is saved yet.</p><p class="cr-sum">' + [[c['new'], 'new', 'ok'], [c.change, 'changed', 'wait'], [c.same, 'with no change', 'none'], [doubt.length, 'to confirm', 'wait'], [c.error, 'to fix', 'bad']].filter(function (x) { return x[0]; }).map(function (x) { return '<span class="pill ' + x[2] + '">' + x[0] + ' ' + x[1] + '</span>'; }).join(' ') + '</p>' +
           (got.skipped ? '<p class="sub">' + plural(got.skipped, 'row') + ' without marks left out.</p>' : '') + (c.error && good ? '<div class="warnbox">Rows to fix are not saved. Correct them in the file and upload it again; rows already saved stay the same.</div>' : '') +
-          '<ul class="cr-rows" tabindex="0" aria-label="Rows in the file">' + rows.slice(0, 300).map(function (x) { var t = by[x.row] || {}, o = x.before; return '<li><div><b>' + esc(x.name || x.student_id || 'Row ' + x.row) + '</b><small>Row ' + x.row + ' · ' + esc(x.student_id) + ' · ' + esc(x.course_code) + '</small>' + (x.message ? '<p class="cr-why">' + esc(x.message) + '</p>' : '<p>' + esc(t.attendance) + ' + ' + esc(t.ca) + ' + ' + esc(t.exams) + ' = <b>' + x.total + '</b>' + (x.state === 'change' && o ? ' <span class="cr-old">was ' + o.attendance + ' + ' + o.ca + ' + ' + o.exams + '</span>' : '') + '</p>') + '</div>' + pill(OUTCOME[x.state]) + '</li>'; }).join('') + '</ul>' + (rows.length > 300 ? '<p class="sub">Showing the first 300 of ' + rows.length + ' rows.</p>' : '') +
+          (doubt.length ? '<div class="warnbox"><b>Some marks may be for the wrong student.</b> Tick a row only after checking it. Rows you leave unticked are not saved.</div>' : '') +
+          '<ul class="cr-rows" tabindex="0" aria-label="Rows in the file">' + rows.slice(0, Math.max(300, c.error + doubt.length)).map(function (x) { var t = by[x.row] || {}, o = x.before; return '<li><div><b>' + esc(x.name || x.student_id || 'Row ' + x.row) + '</b><small>Row ' + x.row + ' · ' + esc(x.student_id) + ' · ' + esc(x.course_code) + '</small>' + (x.message ? '<p class="cr-why">' + esc(x.message) + '</p>' : '<p>' + esc(t.attendance) + ' + ' + esc(t.ca) + ' + ' + esc(t.exams) + ' = <b>' + x.total + '</b>' + (x.state === 'change' && o ? ' <span class="cr-old">was ' + o.attendance + ' + ' + o.ca + ' + ' + o.exams + '</span>' : '') + '</p>') + (x.check ? '<p class="cr-why">' + esc(x.check) + '</p><label class="cr-tick"><input type="checkbox" data-cr-ok="' + x.row + '"> <span>I checked. These marks are for ' + esc(x.name) + '.</span></label>' : '') + '</div>' + pill(OUTCOME[stateOfRow(x)]) + '</li>'; }).join('') + '</ul>' + (rows.length > Math.max(300, c.error + doubt.length) ? '<p class="sub">Showing the first ' + Math.max(300, c.error + doubt.length) + ' of ' + rows.length + ' rows.</p>' : '') +
           '<div class="row">' + (good ? '<button type="button" class="btn" id="crSave">Save ' + plural(good, 'result') + ' as draft</button>' : '') + '<button type="button" class="btn g" id="crClose">' + (good ? 'Cancel' : 'Close') + '</button></div>');
         m.querySelector('.mbox').classList.add('cr-box'); m.querySelector('#crClose').onclick = function () { m.remove(); };
-        var save = m.querySelector('#crSave'); if (save) save.onclick = async function () {
+        var ticks = [].slice.call(m.querySelectorAll('[data-cr-ok]')), save = m.querySelector('#crSave');
+        var label = function () { var n = good - ticks.filter(function (t) { return !t.checked; }).length; save.textContent = n ? 'Save ' + plural(n, 'result') + ' as draft' : 'Nothing to save yet'; save.disabled = !n; };
+        if (save) { ticks.forEach(function (t) { t.onchange = label; }); label(); }
+        if (save) save.onclick = async function () {
+          ticks.forEach(function (t) { by[t.dataset.crOk].confirmed = t.checked; t.disabled = true; });
           save.disabled = true; save.textContent = 'Saving…'; var r = await sb.rpc('results_import', { p_rows: got.rows, p_save: true });
-          if (r.error) { save.disabled = false; save.textContent = 'Try again'; return toast(r.error.message, 1); }
+          if (r.error) { ticks.forEach(function (t) { t.disabled = false; }); save.disabled = false; save.textContent = 'Try again'; return toast(r.error.message, 1); }
           m.remove(); var n = r.data.counts; toast(plural(n['new'] + n.change, 'result') + ' saved as draft.' + (n.error ? ' ' + n.error + ' not saved.' : '')); F.state = ''; load();
         };
       }

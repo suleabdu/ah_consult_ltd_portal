@@ -13,6 +13,10 @@
 .cr-rows .pill{flex:none}.cr-old{opacity:.8}
 .cr-why,.cr-err{color:#b91c1c;font-weight:600}.cr-err:empty{display:none}
 html[data-ah-theme="dark"] body .cr-why,html[data-ah-theme="dark"] body p.cr-err{color:#fca5a5!important}
+/* Ticks for rows a person must confirm: course results and "Register many students". */
+.cr-tick,.bi-tick{display:flex;gap:10px;align-items:center;min-height:44px;font-weight:600;cursor:pointer;margin-top:4px}
+.cr-tick input,.bi-tick input{width:22px;height:22px;flex:none;margin:0;accent-color:#ae4c1d}
+.bi-list{list-style:none;margin:8px 0 0;padding:0;max-height:46vh;overflow:auto}.bi-list li{padding:10px 0;border-top:1px solid rgba(146,64,14,.25);overflow-wrap:anywhere}
 @media(max-width:760px){.cr-tools .row .btn,.cr-bar .btn{flex:1 1 140px}.cr-bar .in{max-width:none;flex-basis:100%}
 /* One short card per student: name and status, course, the four numbers side by side, then the button. */
 #crList .rt tbody tr{display:grid!important;grid-template-columns:1.35fr .7fr .9fr 1.35fr;gap:6px 10px;padding:14px!important;align-items:start}
