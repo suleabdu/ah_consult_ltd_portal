@@ -66,3 +66,5 @@
 .corporate-contact-route{margin:18px 0}
 @media(max-width:900px){.hero-hub-card{padding:clamp(20px,4vw,30px)}}
 @media(max-width:600px){.journey-choice{padding:17px}.corporate-page .hero-media img{aspect-ratio:4/5}.hero-hub-card{gap:7px;padding:20px}.hero-hub-card .journey-label{font-size:.78rem;letter-spacing:.1em}.hero-hub-card strong{font-size:clamp(2rem,10vw,2.75rem)}.hero-hub-card>span:nth-of-type(2){font-size:1rem;line-height:1.45}.hero-hub-card .journey-action{min-height:46px;margin-top:10px;padding:0 20px;font-size:.95rem}}
+/* Small phones: the banner grows with its words, so the label and button are never cut off. */
+@media(max-width:430px){html body.corporate-page .hero-media img{height:auto;min-height:290px;object-fit:cover}.hero-hub-card .journey-label{font-size:.75rem}}

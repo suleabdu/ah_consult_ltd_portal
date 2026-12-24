@@ -344,3 +344,5 @@ html[data-ah-theme="dark"] body.ex-page .site-header .menu{background:#11141a}
 html[data-theme="dark"] .ex-portal-note{background:rgba(234,88,12,.12);border-color:rgba(234,88,12,.35)}
 /* While the portal opens, keep the footer below the first screen so nothing jumps. */
 .ex-page .ex-main:has(>.gate){min-height:100vh}
+html[data-ah-theme="dark"] body.ex-page main :is(h1,.ex-page-title){color:#f3f4f6!important}html[data-ah-theme="dark"] body.ex-page main .sub{color:#c4c8d0!important}html[data-ah-theme="dark"] body.ex-page :is(.ex-help,.ex-placeholder){color:#c4c8d0}html[data-ah-theme="dark"] .ex-sched-state.is-none{color:#fdba74}html[data-ah-theme="dark"] .ex-sched-none .sub{color:#d6d3d1}
+html body ol.ex-steps{padding:0;margin-left:0}

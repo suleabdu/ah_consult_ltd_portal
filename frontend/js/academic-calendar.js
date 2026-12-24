@@ -114,7 +114,7 @@
     function editor() {
       return '<div class="panel"><div class="cal-ed-head"><h3>Manage calendars</h3><button class="btn s" type="button" data-cal="new">New calendar</button></div>' +
         '<p class="sub">Draft a calendar, add its periods, then publish it. Publishing replaces the current calendar on every dashboard and the Student Hub. Turn on <b>Enforce schedule</b> to require exam windows inside exam or CA periods, lectures inside teaching periods and intake application windows inside admissions periods.</p>' +
-        (cals.length ? '<div class="tw"><table><thead><tr><th>Session</th><th>Title</th><th>Dates</th><th>Status</th><th>Enforced</th><th></th></tr></thead><tbody>' + cals.map(function (c) {
+        (cals.length ? '<div class="tw"><table class="rt"><thead><tr><th>Session</th><th>Title</th><th>Dates</th><th>Status</th><th>Enforced</th><th></th></tr></thead><tbody>' + cals.map(function (c) {
           return "<tr><td><b>" + esc(c.session_label) + "</b></td><td>" + esc(c.title) + "</td><td>" + esc(day(c.starts_on)) + " – " + esc(day(c.ends_on)) + '</td><td><span class="pill ' + (c.status === "published" ? "ok" : c.status === "draft" ? "info" : "") + '">' + esc(c.status) + "</span></td><td>" + (c.enforce ? "Yes" : "No") +
             '</td><td class="row"><button class="btn s g" data-cal="open" data-id="' + esc(c.id) + '">Periods</button>' + (c.status !== "published" ? '<button class="btn s" data-cal="publish" data-id="' + esc(c.id) + '">Publish</button>' : '<button class="btn s g" data-cal="archive" data-id="' + esc(c.id) + '">Archive</button>') + "</td></tr>";
         }).join("") + "</tbody></table></div>" : '<div class="notice i">No calendars yet. Create the first one.</div>') + '<div id="calPeriods"></div></div>';
@@ -155,7 +155,7 @@
         if (r.error) { box.innerHTML = '<div class="notice e">' + esc(r.error.message) + "</div>"; return; }
         periods = r.data || [];
         box.innerHTML = '<div class="cal-ed-head"><h3>' + esc(sel.session_label) + " · periods</h3><div class=\"row\"><button class=\"btn s g\" type=\"button\" data-p=\"editcal\">Edit calendar</button><button class=\"btn s\" type=\"button\" data-p=\"add\">Add period</button></div></div>" +
-          (periods.length ? '<div class="tw"><table><thead><tr><th>Type</th><th>Title</th><th>Starts</th><th>Ends</th><th>Visible to</th><th></th></tr></thead><tbody>' + periods.map(function (p) {
+          (periods.length ? '<div class="tw"><table class="rt"><thead><tr><th>Type</th><th>Title</th><th>Starts</th><th>Ends</th><th>Visible to</th><th></th></tr></thead><tbody>' + periods.map(function (p) {
             return '<tr><td><span class="cal-kind" style="--k:' + (KINDS[p.kind] || [0, "#475569"])[1] + '">' + esc(kindLabel(p.kind)) + "</span></td><td>" + esc(p.title) + "</td><td>" + esc(day(p.starts_at)) + "</td><td>" + esc(day(p.ends_at)) + "</td><td>" + (p.is_public ? "Everyone" : "Staff only") +
               '</td><td class="row"><button class="btn s g" data-p="edit" data-id="' + esc(p.id) + '">Edit</button><button class="btn s g" data-p="del" data-id="' + esc(p.id) + '">Remove</button></td></tr>';
           }).join("") + "</tbody></table></div>" : '<div class="notice i">No periods yet. Add admissions, registration, teaching, CA, exams and results periods.</div>');

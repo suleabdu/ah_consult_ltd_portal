@@ -9,7 +9,7 @@
   function draw(){
    const visible=rows.filter(row=>filter.value==='all'||row.channel===filter.value);
    if(!visible.length){results.innerHTML='<p class="sub">No feedback events match this view.</p>';return;}
-   results.innerHTML='<div class="tw"><table><thead><tr><th>Applicant &amp; position</th><th>Channel &amp; subject</th><th>Status</th><th>Latest information</th></tr></thead><tbody>'+visible.map(row=>{
+   results.innerHTML='<div class="tw"><table class="rt"><thead><tr><th>Applicant &amp; position</th><th>Channel &amp; subject</th><th>Status</th><th>Latest information</th></tr></thead><tbody>'+visible.map(row=>{
     const status=labels[row.tracking_status]||labels.unknown,channel=row.channel==='email'?'Email':row.channel==='whatsapp_manual'?'Manual WhatsApp':'WhatsApp API';
     let info='Queued: '+fmt(row.created_at);
     if(row.tracking_status==='manual_unknown')info='Option accessed: '+fmt(row.created_at)+'. Sending and delivery cannot be verified.';

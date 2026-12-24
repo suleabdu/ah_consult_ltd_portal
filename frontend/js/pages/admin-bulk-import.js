@@ -41,7 +41,7 @@ function mount({root,api,toast,load,render}){
    const result=await api('admin-bulk-import',{action:'preview',fileName:file.name,columns:headers,rows,lines});
    if(!result.ready){report.innerHTML=renderErrors(result.errors||[{row:0,reason:'This import has already been started. Check with an administrator before retrying.'}]);return;}
    batchId=result.batchId;report.innerHTML=`<div class="notice i"><b>${result.valid} verified row(s) ready for confirmation.</b> No applications have been created yet.</div>`+
-    `<div style="overflow-x:auto" tabindex="0" role="region" aria-label="Rows ready to import"><table><thead><tr><th>Row</th><th>Paper reference</th><th>Applicant</th><th>Courses</th></tr></thead><tbody>${(result.preview||[]).map(r=>`<tr><td>${Number(r.row)}</td><td>${safe(r.source)}</td><td>${safe(r.name)}</td><td>${safe(r.courses)}</td></tr>`).join('')}</tbody></table></div>`+
+    `<div style="overflow-x:auto" tabindex="0" role="region" aria-label="Rows ready to import"><table class="rt"><thead><tr><th>Row</th><th>Paper reference</th><th>Applicant</th><th>Courses</th></tr></thead><tbody>${(result.preview||[]).map(r=>`<tr><td>${Number(r.row)}</td><td>${safe(r.source)}</td><td>${safe(r.name)}</td><td>${safe(r.courses)}</td></tr>`).join('')}</tbody></table></div>`+
     (result.valid>10?`<p class="sub">First 10 shown; all ${result.valid} rows were validated.</p>`:'')+renderDoubts(result.warnings);watchDoubts();
   }catch(err){report.innerHTML=renderErrors([{row:0,reason:err.message||'File could not be validated'}]);toast(err.message||'Validation failed',1);}finally{setProcessing(false,'');}
  };

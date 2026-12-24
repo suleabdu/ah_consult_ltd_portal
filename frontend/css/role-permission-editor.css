@@ -1,6 +1,6 @@
 .role-permission-editor{margin-top:1rem}
 .role-permission-table-wrap{max-width:100%;margin-bottom:.75rem}
-.role-permission-table{min-width:580px}
+@media(min-width:721px){.role-permission-table{min-width:580px}}
 .role-permission-table td strong,.role-permission-table td small{display:block}
 .role-permission-table td small{margin-top:.2rem;color:#6b7280;max-width:24rem;white-space:normal}
 .role-permission-toggle{display:inline-flex;align-items:center;gap:.4rem;white-space:nowrap}

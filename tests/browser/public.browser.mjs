@@ -11,6 +11,7 @@ import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import AxeBuilder from '@axe-core/playwright';
+import { layoutProblems } from './layout-check.mjs';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url)), FRONT = join(HERE, '..', '..', 'frontend'), OUT = join(HERE, 'out', 'public'), MOCK = 'https://mock.supabase.co';
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2' };
@@ -57,6 +58,7 @@ async function open(wname, { signedIn = false, app = null, theme = 'light' } = {
 async function look(page, errors, label, wname, shot) {
   const m = await page.evaluate((w) => ({ wide: document.documentElement.scrollWidth - w, screen: innerWidth - w, shift: window.__shift.reduce((a, x) => a + x[0], 0), why: window.__shift.filter((x) => x[0] > 0.01).map((x) => x[1]).join(' | ') }), WIDTHS[wname].width);
   check(`${label}: fits the screen`, m.wide <= 1 && m.screen <= 1, JSON.stringify(m)); check(`${label}: does not jump while loading`, m.shift < 0.1, m.shift.toFixed(3) + ' ' + m.why); check(`${label}: no script errors`, !errors.length, errors.join('; ').slice(0, 250));
+  { const bad = await page.evaluate(layoutProblems); check(`${label}: text and buttons have room`, !bad.length, bad.slice(0, 6).join(' | ')); }
   if (wname === 'phone' || wname === 'laptop') { const bad = (await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()).violations.filter((x) => /critical|serious/.test(x.impact)); check(`${label}: accessibility`, !bad.length, bad.map((x) => x.id + ': ' + x.nodes.slice(0, 4).map((n) => n.target.join(' ') + ' ' + (n.any[0]?.message || '').slice(0, 110)).join(' | ')).join('; ')); }
   if (shots) await page.screenshot({ path: join(OUT, `${shot}_${wname}.png`), fullPage: true });
 }
@@ -124,6 +126,9 @@ async function photoAreas(wname, published) {
   check(`${label}: homepage`, h.wide <= 1 && (published ? h.photos === 1 && !h.panel && h.intro : !h.photos && h.panel === 1 && h.ask === '#consult' && !h.intro), JSON.stringify(h));
   check(`${label}: no script errors`, !errors.length, errors.join('; ')); await ctx.close();
 }
+// The Exam page has a theme button, so it must also be readable in the dark theme.
+async function darkExams(wname) { const { ctx, page, errors } = await open(wname, { theme: 'dark' }); await page.goto(base + '/exams', { waitUntil: 'load' }); await page.waitForTimeout(1100); check(`${wname} /exams dark: the dark theme is on`, (await page.evaluate(() => document.documentElement.dataset.ahTheme)) === 'dark'); await look(page, errors, `${wname} /exams dark`, wname, 'exams_dark'); await ctx.close(); }
+if (pages.includes('/exams')) for (const w of widths) jobs.push([`${w} exams dark`, () => darkExams(w)]);
 if (pages.includes('/')) { sharing(); for (const w of widths) for (const on of [false, true]) jobs.push([`${w} photo areas`, () => photoAreas(w, on)]); }
 await Promise.all(Array.from({ length: Number(process.env.JOBS) || 4 }, async () => { while (jobs.length) { const [name, run] = jobs.shift(); await run().catch((e) => check(`${name}: can be checked`, false, e.message.split('\n')[0])); } }));
 await browser.close(); server.close();

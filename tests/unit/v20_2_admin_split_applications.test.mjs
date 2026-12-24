@@ -34,7 +34,7 @@ function setup({ role = 'administrator', apps = LIST(), note = 'A good long reas
 }
 
 // ---------- list, filters, search, export ----------
-let t = setup(); assert.deepEqual(t.ids(), ['a1', 'a2', 'a3']); assert.ok(t.M.innerHTML.includes('Ada &lt;b&gt;')); assert.equal(t.q('[data-perm-del="a2"]'), null, 'admitted students cannot be deleted'); assert.match(t.M.textContent, /Admitted — protected/);
+let t = setup(); assert.deepEqual(t.ids(), ['a1', 'a2', 'a3']); assert.ok(t.M.innerHTML.includes('Ada &lt;b&gt;')); assert.equal(t.q('[data-perm-del="a2"]'), null, 'admitted students cannot be deleted'); assert.match(t.M.textContent, /Protected/);
 t.q('[data-perm-del="a1"]').click(); assert.deepEqual(t.log.del, [['application', 'a1']], 'deleting goes through the protected dialog'); assert.equal(t.box(), null, 'and does not also open the record');
 t.set('#fs', 'Admitted'); assert.deepEqual(t.ids(), ['a2']); t.set('#fs', ''); t.set('#fi', 'i2'); assert.deepEqual(t.ids(), ['a3']); t.set('#fi', ''); t.set('#fc', 'C2'); assert.deepEqual(t.ids(), ['a2']); t.set('#fc', '');
 t.q('#fq').value = 'ADA@'; t.q('#fq').oninput({ target: t.q('#fq') }); await wait(230); assert.deepEqual(t.ids(), ['a1']); assert.equal(t.w.document.activeElement.id, 'fq', 'typing can continue');

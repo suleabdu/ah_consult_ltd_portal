@@ -7,7 +7,7 @@ import { launch, stop } from './harness.mjs';
 import { parts, help, glossary } from './content.mjs';
 const HERE = fileURLToPath(new URL('.', import.meta.url)), ROOT = join(HERE, '..', '..'), PICS = resolve(process.argv[2]), OUT = resolve(process.argv[3]);
 const marks = JSON.parse(readFileSync(join(PICS, 'marks.json'))), url = (f) => pathToFileURL(f).href;
-const VERSION = 'Version 20.9', EDITION = 'December 2026', SITE = 'ahconsultportal.vercel.app';
+const VERSION = 'Version 20.10', EDITION = 'December 2026', SITE = 'ahconsultportal.vercel.app';
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;'), rich = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
 globalThis.window = {}; // the icons are the website's own
 const icons = (() => { const src = readFileSync(join(ROOT, 'frontend/js/hub-cards.js'), 'utf8'); const w = {}; new Function('window', 'document', src)(w, { addEventListener() {}, querySelectorAll: () => [], readyState: 'loading' }); return w.AHHub.icon; })();

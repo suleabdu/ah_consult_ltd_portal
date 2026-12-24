@@ -1,3 +1,15 @@
+## V20.10 — Layout review of every page (24 December 2026)
+
+- **Tables on phones:** each record is now a card with the label on the left and its text beside it. Before, names, notes and buttons shared one row as narrow columns, down to a few letters per line, and some buttons were cut off. Fixed in every portal.
+- Tables that had to be dragged sideways on phones now become cards too: calendars and their periods, role permissions, the Register many students preview, applicant feedback and the tutor's exam list.
+- **Laptops:** admin pages now use the full width (a limit meant for the application form held them at 1,020px); the last button on Applications is no longer cut off; dates and Student IDs stay on one line.
+- **Windows:** the HR activity and vacancy forms have full-size boxes, the Student 360° list fits, and messages appear above an open window instead of over its buttons.
+- **Small phones (320px):** the Student Hub banner on the homepage shows all its words and its button, and table labels no longer break mid-word.
+- **Dark theme:** the Exam page heading and the "No exam is open" notice can be read.
+- "Defer a course" has one tick box per line; a course fee stays inside its sentence; status labels and menu headings are at least 11px; the calendar strip on phones shows only what is running now.
+- **New automatic test** (`tests/browser/layout-check.mjs`): every push checks every page for squeezed or broken text, cut-off buttons, sideways tables and very small text.
+- Page cache refreshed (`sw.js` version `ah-pages-v41`). No database change.
+
 ## V20.9 — Duplicate checks in both bulk uploads (24 December 2026)
 
 - **Register many students:** the same person is now found even with a different email or a phone number typed another way. Same email, or same name with the same phone number or date of birth: refused, naming the student already registered. Only the name or only the phone number matches: an officer must tick "Different person" for that row.
