@@ -4,6 +4,7 @@ This directory is organized for technical due diligence, operational handover an
 
 ## Start here
 
+- [User manual](manual/README.md) — illustrated A4 guide (PDF) for applicants, students, tutors and every staff role.
 - [Panel review guide](PANEL_REVIEW.md) — concise evidence route, validation commands and review boundary.
 - [Architecture](ARCHITECTURE.md) — components, roles, trust boundaries and architecture decisions.
 - [Operations runbook](RUNBOOK.md) — deployment, operational recovery and day-to-day procedures.

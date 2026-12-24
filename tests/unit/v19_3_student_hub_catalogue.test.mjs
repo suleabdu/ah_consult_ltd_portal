@@ -2,7 +2,7 @@
 // staff-edited course details, results only in the Student Portal, and temporary first passwords.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-const read = (p) => readFileSync(new URL('../../' + p, import.meta.url), 'utf8');
+const read = (p) => readFileSync(new URL('../../' + p, import.meta.url), 'utf8').replace(/\r\n/g, '\n'); // same result on Windows and on GitHub
 
 const sql = read('supabase/migrations/090_student_hub_catalogue.sql');
 // 1. Published courses are readable by visitors without the staff-only can_read() check.

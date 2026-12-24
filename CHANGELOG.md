@@ -1,3 +1,8 @@
+## User manual (23 December 2026)
+
+- **New illustrated manual** (`docs/manual/AH_Consult_User_Manual.pdf`): 69 A4 pages in 11 parts, for applicants, students, exam candidates, tutors and every staff role. Real screens of V20.7 on invented records, with numbered buttons that match the steps.
+- `scripts/manual/` takes the pictures and builds the PDF again after a change. No page of the site changed.
+
 ## V20.7 — Real-step tests, stricter page policy (23 December 2026)
 
 - **Fixed:** "Try again" on the Student and Tutor Portal error screens now works, and pressing Enter in the Activity log search no longer reloads the page. The live site was blocking both.
