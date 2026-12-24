@@ -38,7 +38,7 @@ assert.match(portal, /AHLearning\.studentMaterials\(/);
 const admin = read('frontend/js/pages/admin-dashboard.js');
 assert.match(admin, /\['attendance','Attendance',\(\)=>isAdmin\|\|\['academic','registrar','operations','viewer'\]\.includes\(me\.role\)\]/);
 assert.match(admin, /\['materials','Course materials',\(\)=>isAdmin\|\|me\.role==='academic'\]/);
-assert.match(admin, /ids:\['courses','lecturers','attendance','materials','examPortal','calendar'\]/);
+assert.match(admin, /ids:\['courses','lecturers','attendance','materials','examPortal','results','calendar'\]/);
 assert.match(read('frontend/css/appearance.css'), /html\[data-ah-app\]\[data-ah-theme="dark"\] \.alm-card/, 'dark theme covers the new cards');
 
 // ---------- the module in a browser-like page ----------

@@ -7,7 +7,7 @@ import { launch, stop } from './harness.mjs';
 import { parts, help, glossary } from './content.mjs';
 const HERE = fileURLToPath(new URL('.', import.meta.url)), ROOT = join(HERE, '..', '..'), PICS = resolve(process.argv[2]), OUT = resolve(process.argv[3]);
 const marks = JSON.parse(readFileSync(join(PICS, 'marks.json'))), url = (f) => pathToFileURL(f).href;
-const VERSION = 'Version 20.7', EDITION = 'December 2026', SITE = 'ahconsultportal.vercel.app';
+const VERSION = 'Version 20.8', EDITION = 'December 2026', SITE = 'ahconsultportal.vercel.app';
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;'), rich = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
 globalThis.window = {}; // the icons are the website's own
 const icons = (() => { const src = readFileSync(join(ROOT, 'frontend/js/hub-cards.js'), 'utf8'); const w = {}; new Function('window', 'document', src)(w, { addEventListener() {}, querySelectorAll: () => [], readyState: 'loading' }); return w.AHHub.icon; })();
@@ -28,7 +28,7 @@ const guide = (p, pn, g, i) => {
 };
 const eyebrow = (t) => `<p class="eyebrow">${esc(t)}</p>`;
 const ROLES = [['Registrar', 'Finance', 'Academic', 'Operations', 'Viewer', 'Administrator'],
-  ['Applications and admissions', 'F', 'V', 'V', 'V', 'V', 'F'], ['Payments and receipts', 'V', 'F', '', '', '', 'F'], ['Start dates (intakes)', 'F', 'V', 'F', 'V', 'V', 'F'], ['Courses and tutors', 'V', 'V', 'F', 'V', 'V', 'F'], ['Exam Portal', '', '', 'F', '', '', 'F'], ['Website and gallery', '', '', '', 'F', '', 'F'], ['Users, roles and system', '', '', '', '', '', 'F']];
+  ['Applications and admissions', 'F', 'V', 'V', 'V', 'V', 'F'], ['Payments and receipts', 'V', 'F', '', '', '', 'F'], ['Start dates (intakes)', 'F', 'V', 'F', 'V', 'V', 'F'], ['Courses and tutors', 'V', 'V', 'F', 'V', 'V', 'F'], ['Exam Portal', '', '', 'F', '', '', 'F'], ['Course results', 'V', '', 'F', '', '', 'F'], ['Website and gallery', '', '', '', 'F', '', 'F'], ['Users, roles and system', '', '', '', '', '', 'F']];
 const matrix = `<table class="matrix"><thead><tr><th></th>${ROLES[0].map((x) => `<th>${x}</th>`).join('')}</tr></thead><tbody>${ROLES.slice(1).map((r) => `<tr><td><b>${r[0]}</b></td>${r.slice(1).map((x) => `<td>${x === 'F' ? '<span class="full">Can change</span>' : x === 'V' ? '<span class="view">Can look</span>' : '<span class="no">–</span>'}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
 
 const flow = [ // front matter, then each part: an opening page followed by its guides

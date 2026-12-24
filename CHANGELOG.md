@@ -1,3 +1,13 @@
+## V20.8 — Course results: upload, publish and share the work (24 December 2026)
+
+- **New page, Teaching → Course results**, for administrators and the academic coordinator. Download a template that already lists the students who need marks, fill it in, upload it, check every row, save as draft.
+- **Publishing course marks now has a button.** Before this, marks entered by tutors could not reach students' results, transcripts or statements. A published mark can be reopened with a reason.
+- **Permission to pass on:** "Course results" is a new area in Role permissions (no access, view only, view and edit). Uploading, publishing and reopening can each be switched off for a role. The registrar starts with view only.
+- **Safer uploads:** an empty mark is never read as zero, repeated rows and unknown students are reported, and a published mark is never overwritten. Every saved mark is in the activity log.
+- Tutors can download the same template on Students & Grades.
+- **Fixed:** giving a built-in role (Finance, Registrar, Academic, Viewer) one more area in Role permissions no longer hides its other pages.
+- Database migration 099. Page cache refreshed (`sw.js` version `ah-pages-v39`). User manual updated.
+
 ## User manual (23 December 2026)
 
 - **New illustrated manual** (`docs/manual/AH_Consult_User_Manual.pdf`): 69 A4 pages in 11 parts, for applicants, students, exam candidates, tutors and every staff role. Real screens of V20.7 on invented records, with numbered buttons that match the steps.

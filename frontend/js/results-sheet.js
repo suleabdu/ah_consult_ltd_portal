@@ -1,0 +1,86 @@
+/* V20.8: the results spreadsheet, shared by the Course results page and the tutor's Students & Grades page.
+ *   AHResultsSheet.download(fileName, rows)  - a ready-filled .xlsx template, one row per student and course
+ *   AHResultsSheet.read(file)                - Promise of [{ row, student_id, course_code, attendance, ca, exams }]
+ * Marks stay as typed text here; the database checks them. Rows with no marks at all are left out. */
+(function () {
+  'use strict';
+  var HEAD = ['Student ID', 'Student Name', 'Course Code', 'Attendance', 'CA', 'Exams'], MAX_BYTES = 5 * 1024 * 1024, MAX_ROWS = 1000;
+  var HELP = ['How to use this template', '', '1. Open the Results sheet. Each row is one student on one course.', '2. Type the marks: Attendance 0 to 40, CA 0 to 30, Exams 0 to 30. Whole numbers only.',
+    '3. Do not change the headings, Student ID or Course Code.', '4. Type 0 only when the mark really is zero. Leave all three marks empty to skip a student for now.', '5. Save the file as .xlsx or .csv, then choose Upload results and check the preview.',
+    '', 'The total and grade are worked out by the system: 70 and above Distinction, 60 to 69 Credit, 50 to 59 Pass, below 50 Fail.', 'Uploaded marks are drafts. Students see them only after they are published.'];
+  var NS = 'http://schemas.openxmlformats.org/', XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+  // Control characters are not allowed in a spreadsheet file.
+  function x(v) { return String(v == null ? '' : v).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, '').replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function text(ref, v, s) { return '<c r="' + ref + '" t="inlineStr" s="' + s + '"><is><t xml:space="preserve">' + x(v) + '</t></is></c>'; }
+  function parts(rows) {
+    var last = Math.max(rows.length + 1, 2), rule = function (col, top) { return '<dataValidation type="whole" allowBlank="1" showErrorMessage="1" errorTitle="Check this mark" error="Type a whole number from 0 to ' + top + '." sqref="' + col + '2:' + col + last + '"><formula1>0</formula1><formula2>' + top + '</formula2></dataValidation>'; };
+    var body = rows.map(function (r, i) {
+      var n = i + 2, mark = function (col, v) { return v == null || v === '' ? '<c r="' + col + n + '" s="2"/>' : '<c r="' + col + n + '" s="2"><v>' + Number(v) + '</v></c>'; };
+      return '<row r="' + n + '">' + text('A' + n, r.student_id, 0) + text('B' + n, r.name, 0) + text('C' + n, r.course_code, 0) + mark('D', r.attendance) + mark('E', r.ca) + mark('F', r.exams) + '</row>';
+    }).join('');
+    var type = 'application/vnd.openxmlformats-officedocument.spreadsheetml.', rel = NS + 'officeDocument/2006/relationships';
+    return {
+      '[Content_Types].xml': XML + '<Types xmlns="' + NS + 'package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="' + type + 'sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="' + type + 'worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="' + type + 'worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="' + type + 'styles+xml"/></Types>',
+      '_rels/.rels': XML + '<Relationships xmlns="' + NS + 'package/2006/relationships"><Relationship Id="rId1" Type="' + rel + '/officeDocument" Target="xl/workbook.xml"/></Relationships>',
+      'xl/workbook.xml': XML + '<workbook xmlns="' + NS + 'spreadsheetml/2006/main" xmlns:r="' + rel + '"><sheets><sheet name="Results" sheetId="1" r:id="rId1"/><sheet name="Instructions" sheetId="2" r:id="rId2"/></sheets></workbook>',
+      'xl/_rels/workbook.xml.rels': XML + '<Relationships xmlns="' + NS + 'package/2006/relationships"><Relationship Id="rId1" Type="' + rel + '/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="' + rel + '/worksheet" Target="worksheets/sheet2.xml"/><Relationship Id="rId3" Type="' + rel + '/styles" Target="styles.xml"/></Relationships>',
+      'xl/styles.xml': XML + '<styleSheet xmlns="' + NS + 'spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts><fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFAE4C1D"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFF7ED"/></patternFill></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="3"><xf/><xf fontId="1" fillId="2" applyFont="1" applyFill="1"/><xf fillId="3" applyFill="1"/></cellXfs></styleSheet>',
+      'xl/worksheets/sheet1.xml': XML + '<worksheet xmlns="' + NS + 'spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="1" width="20" customWidth="1"/><col min="2" max="2" width="32" customWidth="1"/><col min="3" max="6" width="14" customWidth="1"/></cols><sheetData><row r="1">' + HEAD.map(function (h, i) { return text('ABCDEF'[i] + '1', h, 1); }).join('') + '</row>' + body + '</sheetData><dataValidations count="3">' + rule('D', 40) + rule('E', 30) + rule('F', 30) + '</dataValidations></worksheet>',
+      'xl/worksheets/sheet2.xml': XML + '<worksheet xmlns="' + NS + 'spreadsheetml/2006/main"><cols><col min="1" max="1" width="120" customWidth="1"/></cols><sheetData>' + HELP.map(function (h, i) { return '<row r="' + (i + 1) + '">' + text('A' + (i + 1), h, 0) + '</row>'; }).join('') + '</sheetData></worksheet>'
+    };
+  }
+  // A plain, uncompressed zip: all an .xlsx needs.
+  var TABLE = null;
+  function crc(b) {
+    if (!TABLE) { TABLE = []; for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; TABLE[n] = c >>> 0; } }
+    var r = 0xffffffff; for (var i = 0; i < b.length; i++) r = TABLE[(r ^ b[i]) & 255] ^ (r >>> 8); return (r ^ 0xffffffff) >>> 0;
+  }
+  function zip(files) {
+    var enc = new TextEncoder(), out = [], dir = [], at = 0, dirSize = 0, le = function (n, size) { var a = []; for (var i = 0; i < size; i++) a.push((n >>> (8 * i)) & 255); return a; };
+    Object.keys(files).forEach(function (name) {
+      var nm = enc.encode(name), data = enc.encode(files[name]), common = [].concat(le(20, 2), le(0x0800, 2), le(0, 2), le(0, 2), le(0x21, 2), le(crc(data), 4), le(data.length, 4), le(data.length, 4), le(nm.length, 2), le(0, 2));
+      out.push(new Uint8Array([80, 75, 3, 4].concat(common)), nm, data);
+      dir.push(new Uint8Array([80, 75, 1, 2].concat(le(20, 2), common, le(0, 2), le(0, 2), le(0, 2), le(0, 4), le(at, 4))), nm);
+      at += 30 + nm.length + data.length; dirSize += 46 + nm.length;
+    });
+    var count = Object.keys(files).length;
+    return out.concat(dir, [new Uint8Array([80, 75, 5, 6, 0, 0, 0, 0].concat(le(count, 2), le(count, 2), le(dirSize, 4), le(at, 4), le(0, 2)))]);
+  }
+  function build(rows) { return new Blob(zip(parts(rows)), { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }); }
+  function download(name, rows) {
+    var a = document.createElement('a'); a.href = URL.createObjectURL(build(rows)); a.download = name.replace(/[^\w.-]+/g, '-'); document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+  function csv(t) {
+    var rows = [[]], cell = '', q = false, first = t.replace(/^\ufeff/, ''), line = first.split(/\r?\n/, 1)[0], sep = line.indexOf(',') < 0 && line.indexOf(';') >= 0 ? ';' : ',';
+    for (var i = 0; i < first.length; i++) {
+      var c = first[i];
+      if (q) { if (c === '"' && first[i + 1] === '"') { cell += c; i++; } else if (c === '"') q = false; else cell += c; }
+      else if (c === '"') q = true; else if (c === sep) { rows[rows.length - 1].push(cell); cell = ''; }
+      else if (c === '\n') { rows[rows.length - 1].push(cell); cell = ''; rows.push([]); } else if (c !== '\r') cell += c;
+    }
+    rows[rows.length - 1].push(cell); return rows;
+  }
+  async function read(file) {
+    if (!/\.(xlsx|csv)$/i.test(file.name)) throw new Error('Choose the results template saved as .xlsx or .csv.');
+    if (file.size > MAX_BYTES) throw new Error('This file is too large. Use the results template.');
+    var grid;
+    try { grid = /\.csv$/i.test(file.name) ? csv(await file.text()) : await window.readXlsxFile(file); } catch (e) { throw new Error('This file could not be read. Save it again as .xlsx and try once more.'); }
+    var key = function (v) { return String(v == null ? '' : v).toLowerCase().replace(/[^a-z]/g, ''); }, at = -1, cols = {};
+    for (var i = 0; i < Math.min(grid.length, 10) && at < 0; i++) if ((grid[i] || []).map(key).indexOf('studentid') >= 0) at = i;
+    if (at >= 0) (grid[at] || []).forEach(function (h, n) { var k = { studentid: 'student_id', coursecode: 'course_code', attendance: 'attendance', ca: 'ca', exams: 'exams', exam: 'exams' }[key(h)]; if (k && cols[k] === undefined) cols[k] = n; });
+    var missing = [['student_id', 'Student ID'], ['course_code', 'Course Code'], ['attendance', 'Attendance'], ['ca', 'CA'], ['exams', 'Exams']].filter(function (c) { return cols[c[0]] === undefined; }).map(function (c) { return c[1]; });
+    if (missing.length) throw new Error('This is not the results template. Missing heading: ' + missing.join(', ') + '.');
+    var rows = [], skipped = 0;
+    grid.slice(at + 1).forEach(function (g, n) {
+      var v = function (k) { var c = g[cols[k]]; return c == null ? '' : String(c).trim(); }, r = { row: at + n + 2, student_id: v('student_id'), course_code: v('course_code'), attendance: v('attendance'), ca: v('ca'), exams: v('exams') };
+      var marks = r.attendance + r.ca + r.exams;
+      if (!marks) { if (r.student_id || r.course_code) skipped++; return; }
+      rows.push(r);
+    });
+    if (!rows.length) throw new Error('No marks were found in this file. Fill in Attendance, CA and Exams first.');
+    if (rows.length > MAX_ROWS) throw new Error('Upload up to 1,000 results at a time. This file has ' + rows.length.toLocaleString() + '.');
+    return { rows: rows, skipped: skipped };
+  }
+  window.AHResultsSheet = { download: download, build: build, read: read };
+})();

@@ -5,7 +5,7 @@
  'use strict';
  function make(ctx){
   const {sb,D,esc,toast,modal}=ctx;
-  const MODS=[['applications','Applications','Admissions and student applications'],['payments','Payments','Payment review'],['intakes','Intakes','Intake management'],['courses','Courses','Course catalogue'],['media','Homepage gallery','Published media'],['website_settings','Website settings','Manage website appearance, contact information and images (Operations only)'],['lecturers','Lecturers','Teaching staff'],['recruitment','Careers','Vacancies and career applications'],['hr_activities','HR activities','Staff activities and learning'],['governance_team','Team & access','View or manage staff within delegated scope'],['governance_roles','Role management','View or manage custom roles within delegated scope'],['governance_user_invite','Invite users','Invite staff to permitted non-administrator roles'],['governance_audit','Audit centre','Read-only operational audit history'],['governance_health','System health','Read-only operational status']];
+  const MODS=[['applications','Applications','Admissions and student applications'],['payments','Payments','Payment review'],['intakes','Intakes','Intake management'],['courses','Courses','Course catalogue'],['results','Course results','Upload, publish and reopen course marks'],['media','Homepage gallery','Published media'],['website_settings','Website settings','Manage website appearance, contact information and images (Operations only)'],['lecturers','Lecturers','Teaching staff'],['recruitment','Careers','Vacancies and career applications'],['hr_activities','HR activities','Staff activities and learning'],['governance_team','Team & access','View or manage staff within delegated scope'],['governance_roles','Role management','View or manage custom roles within delegated scope'],['governance_user_invite','Invite users','Invite staff to permitted non-administrator roles'],['governance_audit','Audit centre','Read-only operational audit history'],['governance_health','System health','Read-only operational status']];
   const view=()=>`<h1>Role permissions</h1><p class="sub">Create roles, select their dashboard areas, and assign access. Sensitive operations may also require a designated institutional role.</p><div class="row"><button class="btn" id="roleCreate">Create role</button><button class="btn g" id="editAdminProfile">Edit administrator duties</button></div><div class="panel">${D.roles.filter(r=>r.code!=='administrator').map(r=>`<div class="item"><div class="hd"><div><b>${esc(r.name)}</b> <small>${esc(r.code)}</small><p>${esc(r.description||'No description provided.')}</p></div><div class="row"><button class="btn s g" data-edit-role="${esc(r.code)}">Edit</button>${r.is_system?'':`<button class="btn s r" data-delete-role="${esc(r.code)}">Delete</button>`}</div></div></div>`).join('')||'<p class="sub">Role catalogue unavailable. Apply migration 051.</p>'}</div><p class="sub">Administrator access is protected. Reassign staff before deleting a custom role.</p>`;
   function roleDialog(role){
    const r=role||{code:'',name:'',description:'',dashboard_modules:[]};
@@ -23,7 +23,7 @@
     const conflicts=MODS.filter(([id])=>{
      const level=(D.perms.find(p=>p.role===r.code&&p.module===id)||{}).level||'none';
      const related=window.AHRolePermissionEditor.tabsForModule(id,level,r.code);
-     return related.length&&(!(r.dashboard_modules||[]).includes(id)||related.some(tab=>hiddenTabs.has(tab)));
+     return related.length&&((!window.AHRolePermissionEditor.seesAll(r)&&!(r.dashboard_modules||[]).includes(id))||related.some(tab=>hiddenTabs.has(tab)));
     });
     if(conflicts.length){
      const notice=document.createElement('div');notice.className='notice w';notice.innerHTML='<p>Some granted areas or their tabs are hidden from this role. Reveal an area only if you intend staff to see it, then save the role.</p><div data-visibility-conflicts></div>';tabRoot.prepend(notice);
@@ -34,12 +34,12 @@
    }).catch(()=>{if(m.isConnected)actionRoot.textContent='Task restrictions could not be loaded. Please refresh and try again.';});
    m.querySelector('#roleClose').onclick=()=>m.remove();
    m.querySelector('#roleSave').onclick=async e=>{
-    const {permissions,modules}=editor.value();if(modules.some(x=>permissions[x]==='none'))return toast('Give each visible dashboard area at least view access.',1);
+    const {permissions,modules,shown}=editor.value();if(modules.some(x=>permissions[x]==='none'))return toast('Give each visible dashboard area at least view access.',1);
     e.currentTarget.disabled=true;
     if(!actions||!tabs){e.currentTarget.disabled=false;return toast('Task restrictions or dashboard tabs are still loading.',1)}
     // Reveal newly eligible tabs for newly shown areas or upgraded access,
     // while respecting an explicit tab choice made in this editing session.
-    modules.forEach(id=>{const previous=(D.perms.find(p=>p.role===r.code&&p.module===id)||{}).level||'none';const oldTabs=(r.dashboard_modules||[]).includes(id)?window.AHRolePermissionEditor.tabsForModule(id,previous,r.code):[];window.AHRolePermissionEditor.tabsForModule(id,permissions[id],r.code).filter(tab=>!oldTabs.includes(tab)).forEach(tab=>tabs.revealIfUntouched(tab));});
+    shown.forEach(id=>{const previous=(D.perms.find(p=>p.role===r.code&&p.module===id)||{}).level||'none';const oldTabs=(window.AHRolePermissionEditor.seesAll(r)||(r.dashboard_modules||[]).includes(id))?window.AHRolePermissionEditor.tabsForModule(id,previous,r.code):[];window.AHRolePermissionEditor.tabsForModule(id,permissions[id],r.code).filter(tab=>!oldTabs.includes(tab)).forEach(tab=>tabs.revealIfUntouched(tab));});
     const profile=window.AHRoleDuties.values(m);const out=await sb.rpc('admin_save_role_with_profile',{p_code:m.querySelector('#roleCode').value.trim(),p_name:m.querySelector('#roleName').value.trim(),p_description:m.querySelector('#roleDescription').value.trim(),p_dashboard_modules:modules,p_permissions:permissions,p_denied_actions:actions.value(),p_hidden_tabs:tabs.value(),p_duties:profile.duties,p_highlight:profile.highlight});
     if(out.error){e.currentTarget.disabled=false;return toast(out.error.message,1)}
     m.remove();toast('Role saved.');await ctx.load();ctx.render(true);

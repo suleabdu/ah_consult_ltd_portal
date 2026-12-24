@@ -102,6 +102,18 @@ export const adminRpc = {
   staff_two_factor_status: [{ staff_id: AID, full_name: 'Grace Admin', email: 'grace.admin@example.test', role: 'administrator', has_authenticator: true, authenticator_added: day(10) }]
 };
 
+// V20.8: course results behave like the database (099), with fewer rules.
+let courseMarks;
+export const resetResults = () => { courseMarks = [['AHS-2027-001', 'Student Ada', 'CAD-B', null], ['AHS-2027-002', 'Eze <b>Ngozi</b>', 'CAD-B', [30, 20, 20]], ['AHS-2027-003', 'Bello Musa', 'CAD-B', [38, 28, 27], true]].map(([student_id, name, course_code, m, pub], i) => ({ student_id, name, course_code, intake_label: 'January 2027', application_id: 'app' + (i + 1), result_id: m ? 'res' + (i + 1) : null, attendance: m && m[0], ca: m && m[1], exams: m && m[2], grading_model: m && 'attendance_ca_exams_40_30_30', published_at: pub ? day(2) : null })); };
+resetResults();
+const band = (t) => (t >= 70 ? 'Distinction' : t >= 60 ? 'Credit' : t >= 50 ? 'Pass' : 'Fail'), sum = (r) => r.attendance + r.ca + r.exams;
+Object.assign(adminRpc, {
+  results_overview: () => ({ can: { upload: true, publish: true, reopen: true }, rows: courseMarks.map((r) => ({ ...r, total: r.result_id ? sum(r) : null, band: r.result_id ? band(sum(r)) : null })) }),
+  results_import: (b) => { const counts = { new: 0, change: 0, same: 0, error: 0 }, rows = b.p_rows.map((x) => { const r = courseMarks.find((k) => k.student_id === x.student_id && k.course_code === x.course_code), m = [x.attendance, x.ca, x.exams].map(Number); let state, message; if (!r) { state = 'error'; message = 'No student has this Student ID.'; } else if (m[0] > 40 || x.ca === '') { state = 'error'; message = 'CA is empty. Type 0 only if the mark really is zero.'; } else state = !r.result_id ? 'new' : r.attendance === m[0] && r.ca === m[1] && r.exams === m[2] ? 'same' : 'change'; counts[state]++; const before = r && r.result_id ? { attendance: r.attendance, ca: r.ca, exams: r.exams } : undefined; if (b.p_save && /new|change/.test(state)) Object.assign(r, { result_id: r.result_id || 'res-' + r.application_id, attendance: m[0], ca: m[1], exams: m[2], grading_model: 'attendance_ca_exams_40_30_30' }); return { row: x.row, student_id: x.student_id, course_code: x.course_code, name: r && r.name, state, message, before, total: m[0] + m[1] + m[2] }; }); return { saved: b.p_save, counts, rows }; },
+  results_publish: (b) => { const l = courseMarks.filter((r) => b.p_results.includes(r.result_id) && !r.published_at); l.forEach((r) => { r.published_at = day(0); }); return l.length; },
+  reopen_result_for_correction: (b) => { courseMarks.find((r) => r.result_id === b.p_result).published_at = null; return {}; }
+});
+
 const HR_AREAS = ['recruitment', 'hr_activities', 'governance_team', 'governance_roles', 'governance_audit', 'governance_health', 'governance_user_invite'];
 const person = (id, name, vacancy_id, review_status, d) => ({ id, vacancy_id, full_name: name, email: id + '@example.test', phone: '08000000009', submitted_at: day(d), review_status, answers: {} });
 export const hrTables = {

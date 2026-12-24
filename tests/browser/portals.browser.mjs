@@ -18,7 +18,7 @@ import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import AxeBuilder from '@axe-core/playwright';
-import { users, studentRpc, tutorTables, tutorRpc, adminTables, adminRpc, hrTables, hrRpc, resetOperations } from './portal-fixtures.mjs';
+import { users, studentRpc, tutorTables, tutorRpc, adminTables, adminRpc, hrTables, hrRpc, resetOperations, resetResults } from './portal-fixtures.mjs';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url)), FRONT = join(HERE, '..', '..', 'frontend'), OUT = join(HERE, 'out', 'portals');
 const MOCK = 'https://mock.supabase.test';
@@ -148,6 +148,23 @@ async function recordKeeping(page, label) {
   resetOperations(); await page.waitForTimeout(3600);
 }
 
+// V20.8: download the template, upload it, check, save as draft, publish, reopen.
+async function courseResults(page, label) {
+  const L = `${label} course results`, text = () => page.innerText('#crRoot'); resetResults(); await page.evaluate(() => { const s = document.querySelector('#crCourse'); s.dispatchEvent(new Event('change')); }); await page.waitForSelector('#crList tbody tr'); await page.waitForTimeout(250);
+  check(`${L}: shows who has marks, as plain text`, /All \(3\)[\s\S]*No marks \(1\)[\s\S]*Draft \(1\)[\s\S]*Published \(1\)/.test(await text()) && /Eze <b>Ngozi<\/b>/.test(await text())); check(`${L}: buttons are easy to tap`, !(await smallButtons(page, '#main'))); await axeClean(page, '#main', L);
+  const [file] = await Promise.all([page.waitForEvent('download'), page.click('#crTemplate')]), path = await file.path(), name = file.suggestedFilename();
+  const rows = await page.evaluate(async (b) => (await window.readXlsxFile(new File([Uint8Array.from(b)], 't.xlsx'))).map((r) => r.join('|')), [...readFileSync(path)]);
+  check(`${L}: the template lists only students who still need marks`, /^Results-.*\.xlsx$/.test(name) && rows.length === 3 && rows[0] === 'Student ID|Student Name|Course Code|Attendance|CA|Exams' && /^AHS-2027-001\|Student Ada\|CAD-B/.test(rows[1]) && /30\|20\|20$/.test(rows[2]), JSON.stringify(rows));
+  await page.setInputFiles('#crFile', { name: 'wrong.csv', mimeType: 'text/csv', buffer: Buffer.from('Name,Mark\nAda,5') }); await page.waitForSelector('.toast.e'); check(`${L}: another spreadsheet is refused with a reason`, /not the results template/.test(await page.innerText('.toast.e')));
+  await page.setInputFiles('#crFile', { name: 'marks.csv', mimeType: 'text/csv', buffer: Buffer.from('Student ID,Student Name,Course Code,Attendance,CA,Exams\nAHS-2027-001,Ada,CAD-B,35,25,28\nAHS-2027-002,Ngozi,CAD-B,30,20,25\nNOPE,X,CAD-B,1,1,1\nAHS-2027-009,Later,CAD-B,,,') });
+  await page.waitForSelector('.cr-box'); let t = await page.innerText('.cr-box'); check(`${L}: every row is checked before saving`, /1 new[\s\S]*1 changed[\s\S]*1 to fix/.test(t) && /1 row without marks/.test(t) && /was 30 \+ 20 \+ 20/.test(t) && /No student has this Student ID/.test(t) && !(await page.evaluate(() => document.querySelector('.cr-box').scrollWidth > document.querySelector('.cr-box').clientWidth + 1)), t.slice(0, 500)); check(`${L}: preview buttons are easy to tap`, !(await smallButtons(page, '.cr-box'))); await axeClean(page, '.cr-box', L + ' preview');
+  await page.click('#crSave'); await page.waitForFunction(() => /Draft \(2\)/.test(document.querySelector('#crRoot').innerText)); check(`${L}: good rows are saved as drafts`, /88/.test(await text()));
+  let asked = ''; page.once('dialog', (d) => { asked = d.message(); d.dismiss(); }); await page.click('#crPublish'); await page.waitForTimeout(200); check(`${L}: publishing asks first, and Cancel changes nothing`, /Publish 2 results\?/.test(asked) && /Draft \(2\)/.test(await text()), asked);
+  page.once('dialog', (d) => d.accept()); await page.click('#crPublish'); await page.waitForFunction(() => /Published \(3\)/.test(document.querySelector('#crRoot').innerText));
+  await page.click('[data-cr-open=res2]'); await page.click('#crDo'); check(`${L}: reopening needs a reason`, /at least 10/.test(await page.innerText('.mdl .cr-err'))); await axeClean(page, '.mbox', L + ' reopen'); await page.fill('#crWhy', 'Marks were added up wrongly'); await page.click('#crDo'); await page.waitForFunction(() => /Draft \(1\)/.test(document.querySelector('#crRoot').innerText)); check(`${L}: a reopened mark is a draft again`, true);
+  resetResults(); await page.waitForTimeout(3600);
+}
+
 // V20.6: a student downloads their own records after entering the password again.
 async function ownData(page, label) {
   const L = `${label} own data`; await page.click('#mdOpen'); await page.fill('#mdPw', 'wrong'); await page.click('#mdForm button'); await page.waitForFunction(() => /not correct/.test(document.querySelector('#mdMsg').textContent));
@@ -196,6 +213,7 @@ for (const key of want.portals) {
       if (key === 'admin' && v === 'appQuestions') await questionEditor(page, label, portal);
       if (key === 'admin' && v === 'health') await systemAlerts(page, label);
       if (key === 'admin' && v === 'records') await recordKeeping(page, label);
+      if (key === 'admin' && v === 'results') await courseResults(page, label);
       if (key === 'student' && v === 'profile') await ownData(page, label);
       check(`${label} ${v}: no empty calendar strip`, !(await page.evaluate(() => /No period is running/.test((document.querySelector('.cal-bar:not([hidden])') || {}).innerText || ''))));
       check(`${label} ${v}: no script errors`, errors.length === 0, errors.slice(0, 3).join('; '));
@@ -235,7 +253,7 @@ for (const key of want.portals) {
       check(`${label}: Find a page says when nothing matches`, await page.evaluate(() => !document.getElementById('navFindNone').hidden));
     }
     const pages = views.filter((v) => !v.startsWith('area-'));
-    if (key === 'admin') check(`${label}: every admin page is reachable from the menu and cards`, pages.length === 30, pages.length + ' pages');
+    if (key === 'admin') check(`${label}: every admin page is reachable from the menu and cards`, pages.length === 31, pages.length + ' pages');
     if (key === 'hr') check(`${label}: every HR page is reachable from the menu`, pages.length === 10, pages.length + " pages: " + pages.join());
     if (key === 'tutor') check(`${label}: every tutor page is reachable from the menu and cards`, pages.length === 11, pages.length + ' pages');
     if (key === 'student') check(`${label}: every student page is reachable from the menu and cards`, pages.length === 16, pages.length + ' pages');

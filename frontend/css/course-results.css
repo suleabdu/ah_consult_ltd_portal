@@ -1,0 +1,25 @@
+/* V20.8: Course results page (js/admin/results.js). */
+.cr-filters{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));margin-bottom:12px}
+.cr-filters label{display:grid;gap:6px;font-weight:700;font-size:14px;min-width:0}
+.cr-filters .in,.cr-bar .in{min-height:46px;font-size:16px;width:100%;min-width:0;margin:0}
+.cr-help{margin:10px 0 0!important}
+.cr-counts{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.cr-bar{align-items:center;margin:0 0 12px}.cr-bar .in{flex:1 1 220px;max-width:420px}
+.cr-tools .btn,.cr-counts .btn,.cr-bar .btn,#crList .btn,.cr-box .btn{min-height:44px!important}
+.cr-sum{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.cr-rows{list-style:none;margin:12px 0;padding:0;max-height:46vh;overflow:auto;border:1px solid var(--line,#e5e7eb);border-radius:12px}
+.cr-rows li{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:12px 14px;border-bottom:1px solid var(--line,#e5e7eb)}
+.cr-rows li:last-child{border-bottom:0}.cr-rows li>div{min-width:0;overflow-wrap:anywhere}.cr-rows small{display:block}.cr-rows p{margin:4px 0 0}
+.cr-rows .pill{flex:none}.cr-old{opacity:.8}
+.cr-why,.cr-err{color:#b91c1c;font-weight:600}.cr-err:empty{display:none}
+html[data-ah-theme="dark"] body .cr-why,html[data-ah-theme="dark"] body p.cr-err{color:#fca5a5!important}
+@media(max-width:760px){.cr-tools .row .btn,.cr-bar .btn{flex:1 1 140px}.cr-bar .in{max-width:none;flex-basis:100%}
+/* One short card per student: name and status, course, the four numbers side by side, then the button. */
+#crList .rt tbody tr{display:grid!important;grid-template-columns:1.35fr .7fr .9fr 1.35fr;gap:6px 10px;padding:14px!important;align-items:start}
+#crList .rt tbody td{display:block!important;padding:0!important;border:0!important;background:none!important;text-align:left!important;min-width:0;word-break:normal;overflow-wrap:anywhere}
+#crList .rt td:nth-child(1){grid-column:1/4;grid-row:1}#crList .rt tbody td:nth-child(7){grid-column:4;grid-row:1;text-align:right!important}
+#crList .rt td:nth-child(2){grid-column:1/5;grid-row:2}#crList .rt td:nth-child(n+3):nth-child(-n+6){grid-row:3}
+#crList .rt tbody td::before{content:none!important}
+#crList .rt tbody td:nth-child(n+3):nth-child(-n+6)::before{content:attr(data-l)!important;display:block;max-width:none;font-size:11px;letter-spacing:0;text-transform:none;white-space:nowrap}
+#crList .rt td:nth-child(8){grid-column:1/5;grid-row:4;padding-top:4px!important}#crList .rt td:nth-child(8) .btn{width:100%}
+#crList .rt tbody td.cr-none{display:none!important}#crList .rt tbody td[colspan]{grid-column:1/5}}
