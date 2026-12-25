@@ -57,9 +57,13 @@
   }
   function clearStored() { try { Object.keys(sessionStorage).forEach(function (k) { if (k.indexOf(PREFIX) === 0) sessionStorage.removeItem(k); }); } catch (e) {} }
   function clear() { mem.clear(); clearStored(); }
+  // First paint: while a dashboard starts, a copy saved in this tab in the last 10 minutes is shown at once and the
+  // real answer updates the copy. The dashboard then refreshes itself, so nothing old stays on screen.
+  var preferring = false, usedSaved = false, FRESH_MS = 600000;
+  function prefer(on) { preferring = !!on; if (on) usedSaved = false; return usedSaved; }
   function answer(v, why) {
     var h = new Headers(v.h || {}); h.set("x-ah-saved-copy", "1");
-    showNotice(why);
+    if (why !== "first") showNotice(why);
     return new Response(v.b, { status: v.s, statusText: "OK", headers: h });
   }
   // The notice appears once per connection problem (not on every tab switch), bottom right,
@@ -105,6 +109,7 @@
       return res;
     });
     if (!saved) return net;
+    if (preferring && saved.t && Date.now() - saved.t < FRESH_MS) { usedSaved = true; net.catch(function () {}); return Promise.resolve(answer(saved, "first")); }
     // A stalled connection: answer from the saved copy; the real answer still updates the copy.
     // The timer is cancelled as soon as the real answer (or error) arrives, so the notice only
     // appears when the saved copy is really shown to the person.
@@ -115,5 +120,5 @@
         function (err) { clearTimeout(timer); if (done) return; done = true; var v = load(d.key); if (v) ok(answer(v)); else fail(err); });
     });
   };
-  window.AHOfflineCache = { clear: clear, isRead: function (input, init) { return !!describe(input, init); } };
+  window.AHOfflineCache = { clear: clear, prefer: prefer, isRead: function (input, init) { return !!describe(input, init); } };
 })();

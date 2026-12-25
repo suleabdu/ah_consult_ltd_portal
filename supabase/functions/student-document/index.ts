@@ -8,7 +8,8 @@ const ACCENT_RGB: Record<string, ReturnType<typeof rgb>> = {
 };
 let ORANGE = ACCENT_RGB.brand_orange;
 const INK = rgb(0.10, 0.12, 0.16);
-const MUTED = rgb(0.39, 0.42, 0.47);
+// Dark enough to stay clear on an ordinary office printer.
+const MUTED = rgb(0.22, 0.25, 0.32);
 const LINE = rgb(0.88, 0.89, 0.91);
 const PAPER = rgb(0.98, 0.98, 0.98);
 const escFile = (v: unknown) => String(v ?? "document").normalize("NFKD").replace(/[^a-z0-9_-]+/gi, "-").replace(/^-+|-+$/g, "").slice(0, 70) || "document";
@@ -325,6 +326,16 @@ function makeDraw(pdf: PDFDocument, regular: any, bold: any, identity: Instituti
   return draw;
 }
 
+// The published logo rarely changes, and each upload has its own path: keep the last one in memory between requests.
+let lastLogo:{path:string;bytes:ArrayBuffer}|null=null;
+async function logoBytes(db:ReturnType<typeof admin>,path:string):Promise<ArrayBuffer|null>{
+  if(lastLogo?.path===path)return lastLogo.bytes;
+  const {data,error}=await db.storage.from('institution-document-logos').download(path);
+  if(error||!data)return null;
+  lastLogo={path,bytes:await data.arrayBuffer()};
+  return lastLogo.bytes;
+}
+
 Deno.serve(safe(async (req) => {
   if (req.method !== "POST") return json({ error: "POST required" }, 405);
   const serviceKey=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")||"";
@@ -346,13 +357,15 @@ Deno.serve(safe(async (req) => {
   if (!preview && (!documentId || !/^[0-9a-f-]{36}$/i.test(documentId))) return json({ error: "A valid document ID is required." }, 400);
 
   // A document must already have been formally issued by an authorised staff workflow.
-  const {data:staffAccess}=!internal&&user?await db.from('staff').select('role,status').eq('id',user.id).maybeSingle():{data:null};
+  // The staff check and the record are looked up together; ownership is enforced on the record below.
+  const [{data:staffAccess},found]=await Promise.all([
+    !internal&&user?db.from('staff').select('role,status').eq('id',user.id).maybeSingle():Promise.resolve({data:null}),
+    preview?Promise.resolve({data:null,error:null}):db.from("student_documents").select("id,user_id,application_id,title,document_type,status,document_key,issued_at,metadata,file_url").eq("id", documentId).maybeSingle()
+  ]);
   const staffCanView=staffAccess?.status==='approved'&&['administrator','finance'].includes(staffAccess.role);
-  let docQuery=db.from("student_documents").select("id,user_id,application_id,title,document_type,status,document_key,issued_at,metadata,file_url").eq("id", documentId);
-  if (!internal&&!staffCanView) docQuery=docQuery.eq("user_id",user!.id);
   const { data: doc, error: docError } = preview
     ? {data:{id:'00000000-0000-4000-8000-000000000000',user_id:user!.id,application_id:realPreview?body.application_id:'00000000-0000-4000-8000-000000000001',title:'SAMPLE DOCUMENT',document_type:requestedKey,status:'available',document_key:requestedKey,issued_at:null,metadata:{},file_url:null},error:null}
-    : await docQuery.maybeSingle();
+    : found.data&&!internal&&!staffCanView&&found.data.user_id!==user!.id ? {data:null,error:null} : found;
   if (docError || !doc) return json({ error: "Document not found for this account." }, 404);
   // Financial staff can retrieve receipts, not unrelated academic or personal files.
   if(!preview&&!internal&&doc.user_id!==user!.id&&(!staffCanView||
@@ -427,6 +440,11 @@ Deno.serve(safe(async (req) => {
     if(key!=="payment_receipt")return json({error:'Only archived financial documents may be retained without an application.'},409);
     return (await readArchived())||json({error:'This historic receipt has no archived PDF; contact the records office.'},409);
   }
+  // The wording, letterhead and logo do not depend on the application, so they load at the same time.
+  const templateLookup=db.from("document_templates").select("version,letterhead,body_text,signatory_name,signatory_title,footer_text")
+    .eq("key",key).eq("active",true).maybeSingle().then(x=>x);
+  const identityLookup=db.from('institution_document_identity').select('*').eq('id',true).maybeSingle().then(x=>x);
+  const logoLookup=Promise.resolve(identityLookup).then(({data})=>data?.logo_path?logoBytes(db,data.logo_path):null).catch(()=>null);
   const { data: app, error: appError } = preview&&!realPreview
     ? {data:{id:doc.application_id,user_id:doc.user_id,status:'approved',admission_decision:'approved',admission_note:'',student_id:'SAMPLE-001',total_ngn:150000,package_code:'',form_data:{firstName:'Amina',surname:'Example'},passport_path:null,intake_id:null,paid_at:new Date().toISOString(),submitted_at:new Date().toISOString(),created_at:new Date().toISOString()},error:null}
     : await (realPreview ? db.from("applications").select("id,user_id,status,admission_decision,admission_note,student_id,total_ngn,package_code,form_data,passport_path,intake_id,paid_at,submitted_at,created_at").eq("id",doc.application_id) : db.from("applications").select("id,user_id,status,admission_decision,admission_note,student_id,total_ngn,package_code,form_data,passport_path,intake_id,paid_at,submitted_at,created_at").eq("id", doc.application_id).eq("user_id", doc.user_id)).maybeSingle();
@@ -451,9 +469,7 @@ Deno.serve(safe(async (req) => {
   const selectedCourses = (appCourses || []).map((c: any) => ({ ...c, ...(courseByCode.get(String(c.course_code)) || {}) }));
   // All portals use the same approved template at first issuance. Never silently
   // fall back to hard-coded wording if a published template is unavailable.
-  const { data: storedTemplate, error: publishedTemplateError } = await db.from("document_templates")
-    .select("version,letterhead,body_text,signatory_name,signatory_title,footer_text")
-    .eq("key",key).eq("active",true).maybeSingle();
+  const { data: storedTemplate, error: publishedTemplateError } = await templateLookup;
   if (publishedTemplateError || !storedTemplate) return json({error:"No active published template is available for this document type. Contact the administrator."},503);
   const drafts=preview&&body.template&&typeof body.template==='object'?body.template:{};
   const template=preview?{
@@ -510,17 +526,17 @@ Deno.serve(safe(async (req) => {
   const regular = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
   // Institution identity is authoritative, not derived from an uploaded full-page letterhead.
-  const {data:identity,error:identityError}=await db.from('institution_document_identity').select('*').eq('id',true).maybeSingle();
+  const {data:identity,error:identityError}=await identityLookup;
   if(identityError||!identity)return json({error:'Institutional document identity has not been configured. Apply migration 040.'},503);
   if(!preview&&(!identity.updated_by||!String(identity.postal_address||'').trim()||!(String(identity.phone||'').trim()||String(identity.email||'').trim())))
     return json({error:'Official document issuance is temporarily unavailable until the institution publishes its official address and contact details in Document Designer.'},503);
   pdf.setAuthor(String(identity.organisation_name||'AH Consult Ltd'));
   let logo: any=null;
   if(identity.logo_path){
-    const {data:asset,error:assetError}=await db.storage.from('institution-document-logos').download(identity.logo_path);
-    if(assetError||!asset)return json({error:'The official institutional logo is unavailable; contact the administrator.'},503);
+    const raw=await logoLookup;
+    if(!raw)return json({error:'The official institutional logo is unavailable; contact the administrator.'},503);
     try{
-      const raw=await asset.arrayBuffer();logo=identity.logo_mime==='image/png'?await pdf.embedPng(raw):await pdf.embedJpg(raw);
+      logo=identity.logo_mime==='image/png'?await pdf.embedPng(raw):await pdf.embedJpg(raw);
     }catch{return json({error:'The institutional logo is unreadable. Contact the administrator.'},503)}
   }
   const d=makeDraw(pdf,regular,bold,identity as InstitutionIdentity,logo);
@@ -684,7 +700,7 @@ Deno.serve(safe(async (req) => {
   // Audit only after the official PDF is stored and its registry is reconciled.
   // Sample preview never writes a document issuance event.
   const auditOfficial=async (kind:'receipt_pdf_issued'|'document_pdf_issued')=>{
-    try {await db.from('audit_log').insert({actor:internal?null:user!.id,actor_name:internal?'Receipt issue worker':profile?.full_name||user?.email||'Student',action:kind,target:studentId,note:`${key} | ${reference} | ${doc.id}`});}
+    try {await db.from('audit_log').insert({actor:internal?null:user!.id,actor_name:internal?'Document worker':profile?.full_name||user?.email||'Student',action:kind,target:studentId,note:`${key} | ${reference} | ${doc.id}`});}
     catch(e){console.warn('Official issuance audit could not be written:',e);}
   };
   const bytes = await pdf.save();
@@ -723,13 +739,13 @@ Deno.serve(safe(async (req) => {
     const metadata={...(doc.metadata||{}),pdf_path:storagePath,sha256:hash,archived_at:new Date().toISOString(),template_version:template?.version||null,identity_revision:identity.revision||null};
     const {error:registryError}=await db.from('student_documents').update({metadata,status:'available',issued_at:doc.issued_at||new Date().toISOString()}).eq('id',doc.id).eq('user_id',doc.user_id);
     if(registryError)return json({error:'Archived PDF found but registry reconciliation failed. Contact records office.'},503);
-    await auditOfficial(internal?'receipt_pdf_issued':'document_pdf_issued');
+    await auditOfficial(internal&&key==='payment_receipt'?'receipt_pdf_issued':'document_pdf_issued');
     return new Response(archived,{headers:{...corsHeaders(req),'Content-Type':'application/pdf','Content-Disposition':`attachment; filename="AHCT-${escFile(key)}-${escFile(app.student_id||app.id)}.pdf"`,'Cache-Control':'private, no-store','X-Document-SHA256':hash}});
   }
   const metadata={...(doc.metadata||{}),pdf_path:storagePath,sha256:fingerprint,archived_at:new Date().toISOString(),template_version:template?.version||null,template_snapshot:{body_text:template?.body_text||'',signatory_name:template?.signatory_name||'',signatory_title:template?.signatory_title||'',footer_text:template?.footer_text||''},identity_revision:identity.revision||null,identity_logo_path:identity.logo_path||null};
   const {error:markError}=await db.from('student_documents').update({metadata,status:'available',issued_at:doc.issued_at||new Date().toISOString()}).eq('id',doc.id).eq('user_id',doc.user_id).in('status',['pending','available']);
   if(markError){console.error('PDF stored but metadata update failed',doc.id,markError.message);return json({error:'Official PDF saved but issuance registry update failed; contact administrator before retrying'},503)}
-  await auditOfficial(internal?'receipt_pdf_issued':'document_pdf_issued');
+  await auditOfficial(internal&&key==='payment_receipt'?'receipt_pdf_issued':'document_pdf_issued');
   const filename = `AHCT-${escFile(key)}-${escFile(app.student_id || String(app.id).slice(0, 8))}.pdf`;
   return new Response(bytes as unknown as BodyInit, { status: 200, headers: { ...corsHeaders(req), "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="${filename}"`, "Cache-Control": "private, no-store, max-age=0", "X-Content-Type-Options": "nosniff", "X-Document-SHA256": fingerprint } });
 }));

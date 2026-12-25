@@ -25,7 +25,20 @@ const application = {
   ]
 };
 
+// V20.12: one online and one paper exam, both published, and the full result made from them.
+const INSTITUTION = { organisation_name: 'AH Consult Ltd', organisation_tagline: 'Training & Consultancy', postal_address: '1 Sample Street', phone: '08000000000', email: 'office@example.test', website: 'example.test', stationery_style: 'ah_consult_diagonal', accent_color: 'brand_orange' };
+const examResult = (score, max, extra) => ({ score, max_score: max, percent: Math.round(score / max * 100), pass_mark: max / 2, passed: score >= max / 2, slip_ref: 'EXS-2027-0001', marked_by: 'Tunde Tutor', published_at: day(1), feedback: 'Neat work. Check your line weights.', sections: [], ...extra });
+const EXAM_RESULTS = { institution: INSTITUTION, sets: [{ name: 'Ada Student', candidate_ref: 'AHS-2027-001', exams: [
+  { title: 'AutoCAD final', course_name: 'AutoCAD Essentials', state: 'published', submitted_at: day(6), exam_mode: 'online', result: examResult(42, 60, { sections: [{ kind: 'single', questions: 10, marks: 20, score: 16 }, { kind: 'essay', questions: 2, marks: 40, score: 26 }] }) },
+  { title: 'Revit practical', course_name: 'Revit Architecture', state: 'published', submitted_at: day(5), exam_mode: 'paper', result: examResult(33.5, 50) },
+  { title: 'Drafting test', course_name: 'AutoCAD Essentials', state: 'being_marked', submitted_at: day(2), exam_mode: 'online' }] }] };
+export const FULL_RESULT = { state: 'ready', total: 2, published: 2, average: 68.5, grade: 'Credit', reference: 'AHR-2027-7F3A21', published_at: day(1), institution: INSTITUTION, student: { name: 'Ada <b>Student</b>', student_id: 'AHS-2027-001', intake: 'January 2027' }, courses: [
+  { code: 'CAD-B', name: 'AutoCAD Essentials', category: 'Beginner', total: 70, grade: 'Distinction', source: 'exam', items: [{ title: 'AutoCAD final', mode: 'online', score: 42, max: 60 }] },
+  { code: 'REV-I', name: 'Revit Architecture', category: 'Intermediate', total: 67, grade: 'Credit', source: 'exam', items: [{ title: 'Revit practical', mode: 'paper', score: 33.5, max: 50 }] }] };
+export const HELD_RESULT = { state: 'held', total: 2, published: 1, courses: [{ code: 'CAD-B', name: 'AutoCAD Essentials', ready: true }, { code: 'REV-I', name: 'Revit Architecture', ready: false }] };
+
 export const studentRpc = {
+  student_portal_enter: true, student_password_is_id: true, my_full_result: FULL_RESULT,
   student_portal_access: true,
   portal_data: {
     profile: { full_name: 'Ada Student', phone: '08000000001', email: 'ada.student@example.test' },
@@ -40,7 +53,7 @@ export const studentRpc = {
   student_next_intake_eligibility: { eligible: false, reason: 'You are enrolled for the current intake.' },
   student_portal_exams: [],
   student_course_addition_options: [], student_course_addition_eligibility: { eligible: false, reason: 'Course additions are closed.' },
-  published_student_results: [], my_exam_results: [],
+  published_student_results: [], my_exam_results: EXAM_RESULTS,
   academic_calendar_published: { calendar: { title: '2027 session' }, periods: [{ id: 'p1', kind: 'teaching', title: 'Teaching', starts_on: day(30).slice(0, 10), ends_on: day(-60).slice(0, 10), audience: 'public' }] },
   my_learning: {
     attendance: [{ course_code: 'CAD-B', course_name: 'AutoCAD Essentials', course_category: 'Beginner', lectures_held: 6, present: 4, late: 1, absent: 1, excused: 0, percent: 83, recent: [{ title: 'Layers and blocks', held_at: day(2), status: 'present' }, { title: 'Dimensions', held_at: day(6), status: 'absent' }] }],
@@ -48,7 +61,29 @@ export const studentRpc = {
   }
 };
 
+// V20.12: a paper exam with three candidates, one of them already marked.
+const PAPER = { id: '00000000-0000-4000-8000-0000000000e1', title: 'AutoCAD paper exam', status: 'published', course_code: 'CAD-B', intake_id: 'i1', created_by: TID, created_by_name: 'Tunde Tutor', duration_minutes: 90, exam_mode: 'paper', paper_total: 60, pass_mark: 30, retakes_allowed: 0, retake_policy: 'highest', max_file_mb: 10, allowed_file_types: ['pdf'], opens_at: day(3), closes_at: null, results_published_at: null, created_at: day(9) };
+const NEW_EXAM = { ...PAPER, id: '00000000-0000-4000-8000-0000000000e2', title: 'New practical exam', status: 'draft', exam_mode: 'online', paper_total: null, opens_at: null };
+const cand = (n, name) => ({ id: '00000000-0000-4000-8000-0000000000f' + n, exam_id: PAPER.id, full_name: name, email: `c${n}@example.test`, candidate_ref: 'AHS-2027-00' + n, enrolment: 'enrolled', extra_attempts: 0 });
+const CANDS = [cand(1, 'Ada Student'), cand(2, 'Eze <b>Ngozi</b>'), cand(3, 'Musa Ali')];
+const attempt = (c, mark, absent) => ({ id: 'at' + c.candidate_ref, exam_id: PAPER.id, candidate_id: c.id, attempt_no: 1, status: 'graded', needs_marking: false, mode: 'paper', absent: !!absent, manual_total: absent ? null : mark, final_score: absent ? 0 : mark, max_score: 60, started_at: day(3), submitted_at: day(3), proctor_warnings: 0, proctor_events: [], manual_scores: {}, answers: {} });
+const MARKS = [];
+export const resetMarks = () => { MARKS.splice(0, MARKS.length, attempt(CANDS[0], 41)); }; resetMarks();
+const offlineMarks = (b) => {
+  const counts = { new: 0, change: 0, same: 0, error: 0 };
+  const rows = b.p_rows.map((r) => {
+    const c = CANDS.find((x) => x.id === r.candidate_id || x.candidate_ref === r.student_id), abs = r.absent === true || /^abs/i.test(r.mark || ''), mark = abs ? 0 : Number(r.mark), old = c && MARKS.find((x) => x.candidate_id === c.id), o = { row: r.row, student_id: r.student_id || c?.candidate_ref, name: c?.full_name };
+    if (!c) { counts.error++; return { ...o, state: 'error', message: 'This student is not a candidate for this exam.' }; }
+    if (!(mark >= 0 && mark <= 60)) { counts.error++; return { ...o, state: 'error', message: 'The mark must be a number from 0 to 60.' }; }
+    const state = !old ? 'new' : old.final_score === mark && old.absent === abs ? 'same' : 'change', warning = r.name && !c.full_name.includes(r.name.split(' ')[0]) ? `The file says ${r.name}.` : undefined; counts[state]++;
+    if (b.p_save && (!warning || r.confirmed)) { if (old) MARKS.splice(MARKS.indexOf(old), 1); MARKS.push(attempt(c, mark, abs)); }
+    return { ...o, state, warning, mark, absent: abs, before: old && { mark: old.final_score, absent: old.absent } };
+  });
+  return { saved: !!b.p_save, total: 60, counts, rows };
+};
+
 export const tutorTables = {
+  portal_exams: [PAPER, NEW_EXAM], portal_exam_questions: [], portal_exam_candidates: CANDS, portal_exam_attempts: MARKS,
   staff: [{ id: TID, full_name: 'Tunde Tutor', email: 'tunde.tutor@example.test', phone: '08000000002', role: 'tutor', status: 'approved' }],
   staff_roles: [{ code: 'tutor', duties: ['Teach your courses', 'Take attendance', 'Mark assessments'], dashboard_highlight: 'Your teaching this week' }],
   lecturers: [{ id: 'l1', full_name: 'Tunde Tutor', email: 'tunde.tutor@example.test', user_id: TID, is_active: true }],
@@ -59,6 +94,8 @@ export const tutorTables = {
 };
 
 export const tutorRpc = {
+  portal_current_intake: 'i1', portal_exam_course_roster: [], portal_exam_offline_marks: offlineMarks,
+  portal_exam_publish_results: (b) => { PAPER.results_published_at = b.p_publish ? new Date().toISOString() : null; return null; },
   tutor_roster: [{ application_id: 'app1', student_id: 'AHS-2027-001', name: 'Ada Student', email: 'ada.student@example.test', phone: '08000000001', intake_id: 'i1', intake_label: 'January 2027', course_code: 'CAD-B', course_name: 'AutoCAD Essentials', course_category: 'Beginner', result: null }],
   tutor_feedback: [], portal_exam_analytics: [],
   academic_calendar_published: studentRpc.academic_calendar_published,

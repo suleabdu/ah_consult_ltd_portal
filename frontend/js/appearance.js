@@ -32,7 +32,7 @@
   var FONTS = { readable: "Atkinson+Hyperlegible:wght@400;700", lexend: "Lexend:wght@300;400;500;700" };
   // Pages where the full theme (dark mode, contrast, accent) is supported.
   var APP_PAGES = /(^|\/)(portal|tutor|admin-dashboard|hr-dashboard|exams|apply)(\.html)?$/i;
-  var root = document.documentElement, state = read(), media = null;
+  var root = document.documentElement, state = read(), media = null, printing = false;
 
   function clean(v) {
     var out = {}, k, ok;
@@ -61,18 +61,18 @@
     (document.head || root).appendChild(l);
   }
   function apply() {
-    var v = state.v, app = isApp();
+    var v = state.v, app = isApp(), dark = !printing && darkWanted(v);
     root.setAttribute("data-ah-text", v.text);
     root.setAttribute("data-ah-motion", v.motion);
     root.setAttribute("data-ah-font", v.font);
     if (v.font !== "default") loadFont(v.font);
     if (app) {
       root.setAttribute("data-ah-app", "");
-      root.setAttribute("data-ah-theme", darkWanted(v) ? "dark" : "light");
+      root.setAttribute("data-ah-theme", dark ? "dark" : "light");
       root.setAttribute("data-ah-contrast", v.contrast);
       root.setAttribute("data-ah-density", v.density);
       root.setAttribute("data-ah-accent", v.accent);
-      root.style.colorScheme = darkWanted(v) ? "dark" : "light";
+      root.style.colorScheme = dark ? "dark" : "light";
     }
   }
   apply();
@@ -81,6 +81,11 @@
     var onChange = function () { if (state.v.theme === "system") apply(); };
     if (media.addEventListener) media.addEventListener("change", onChange); else if (media.addListener) media.addListener(onChange);
   } catch (e) { /* older browser: theme follows the saved choice only */ }
+
+  // Paper is white: while a page is being printed the dark theme is off, then it comes back.
+  var paper = function (on) { if (printing !== on) { printing = on; apply(); } };
+  window.addEventListener("beforeprint", function () { paper(true); }); window.addEventListener("afterprint", function () { paper(false); });
+  try { var pm = window.matchMedia("print"), pc = function (e) { paper(e.matches); }; if (pm.addEventListener) pm.addEventListener("change", pc); else if (pm.addListener) pm.addListener(pc); } catch (e) { /* the events above are enough */ }
 
   // ---- account sync (signed-in people only) --------------------------------
   function session() {

@@ -1,0 +1,15 @@
+/* css/exam-paper-marks.css - the Enter marks window for paper and practical exams (js/exam-paper-marks.js, V20.12). */
+.mdl .mbox.pm-box{width:min(760px,100%);max-width:760px}
+.pm-box .btn{min-height:44px!important}
+.pm-top{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;margin:12px 0}
+.pm-box .in{min-height:46px;font-size:16px;margin:0;width:100%;min-width:0;box-sizing:border-box}
+.pm-list{list-style:none;margin:14px 0;padding:0;border:1px solid var(--line,#e5e7eb);border-radius:12px}
+.pm-list li{display:grid;grid-template-columns:minmax(0,1fr) 120px auto;gap:8px 14px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line,#e5e7eb)}
+.pm-list li[hidden]{display:none}.pm-list li:last-child{border-bottom:0}
+.pm-who{min-width:0;overflow-wrap:anywhere}.pm-who small{display:block;color:var(--muted,#4b5563)}
+.pm-abs{display:flex;gap:8px;align-items:center;min-height:44px;font-weight:600;cursor:pointer}.pm-abs input{width:22px;height:22px;margin:0;accent-color:#ae4c1d}
+.pm-more,.pm-qs,.pm-list .cr-why{grid-column:1/-1;margin:0}.pm-more{display:flex;gap:8px;flex-wrap:wrap}
+.pm-qs{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:10px}.pm-qs[hidden]{display:none}
+.pm-qs span{display:block;font-size:12.5px;font-weight:600;margin-bottom:4px;color:var(--muted,#4b5563)}
+.pm-foot{position:sticky;bottom:0;background:var(--dk-surface,#fff);padding:12px 0;margin-bottom:0}
+@media (max-width:560px){.pm-list li{grid-template-columns:minmax(0,1fr) auto}.pm-who{grid-column:1/-1}.pm-file .btn,.pm-foot .btn{flex:1 1 140px}}

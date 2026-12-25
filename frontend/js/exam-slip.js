@@ -19,7 +19,10 @@
       '<dl class="ex-slip-grid"><div><dt>Candidate</dt><dd>' + esc(data.name) + "</dd></div><div><dt>Candidate ID</dt><dd>" + esc(data.candidate_ref) + "</dd></div>" +
       "<div><dt>Examination</dt><dd>" + esc(x.title) + "</dd></div><div><dt>Course</dt><dd>" + esc(x.course_name || x.course_code || "—") + "</dd></div>" +
       "<div><dt>Date sat</dt><dd>" + esc(when(x.submitted_at)) + "</dd></div><div><dt>Slip reference</dt><dd>" + esc(r.slip_ref) + "</dd></div></dl>" +
+      (x.absent ? '<p class="ex-slip-feedback">The candidate was absent from this examination.</p>' : "") +
       '<table class="ex-slip-table"><thead><tr><th>Section</th><th>Questions</th><th>Marks available</th><th>Marks scored</th></tr></thead><tbody>' +
+      // A paper or practical exam marked with one total has no sections.
+      (!(r.sections || []).length ? "<tr><td>" + (x.exam_mode === "practical" ? "Practical exam" : x.exam_mode === "paper" ? "Paper exam" : "Examination") + "</td><td>—</td><td>" + esc(r.max_score) + "</td><td>" + esc(r.score) + "</td></tr>" : "") +
       (r.sections || []).map(function (s) { return "<tr><td>" + esc(KIND[s.kind] || s.kind) + "</td><td>" + esc(s.questions) + "</td><td>" + esc(s.marks) + "</td><td>" + esc(Math.round(Number(s.score) * 100) / 100) + "</td></tr>"; }).join("") +
       '</tbody><tfoot><tr><th colspan="2">Total</th><th>' + esc(r.max_score) + "</th><th>" + esc(r.score) + "</th></tr></tfoot></table>" +
       '<div class="ex-slip-summary"><div><span>Percentage</span><b>' + esc(r.percent != null ? r.percent + "%" : "—") + "</b></div>" + (r.pass_mark != null ? "<div><span>Pass mark</span><b>" + esc(r.pass_mark) + "</b></div><div><span>Outcome</span><b class=\"" + (r.passed ? "is-pass" : "is-fail") + "\">" + (r.passed ? "PASS" : "BELOW PASS MARK") + "</b></div>" : "") + "</div>" +

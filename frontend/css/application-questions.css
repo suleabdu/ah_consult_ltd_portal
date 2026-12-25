@@ -6,7 +6,7 @@
 .aq-label{margin:0;font-weight:700;font-size:.92rem;line-height:1.4}
 .aq-field small{font-weight:400}
 .aq-field .req{color:#b91c1c}
-.aq-help{margin:0;font-size:.88rem;line-height:1.5;color:var(--c-mute,#5b5b5b)}
+.aq-help{margin:0;font-size:.88rem;line-height:1.5;color:var(--c-mute,#4b5563)}
 .aq-opts{display:grid;gap:8px}.aq-opts:focus{outline:none}.aq-opts.two{grid-template-columns:1fr 1fr}
 body .aq-field label.aq-opt{display:flex!important;align-items:center;gap:12px;min-height:50px;margin:0;padding:8px 14px;border:1.5px solid #cfcfca;border-radius:12px;background:#fff;color:#262626;font-weight:600!important;cursor:pointer}
 body .aq-field label.aq-opt input{width:20px!important;height:20px!important;min-width:0!important;min-height:0!important;flex:0 0 20px;margin:0!important;padding:0!important;accent-color:var(--btn-bg,#ae4c1d)}
@@ -41,7 +41,7 @@ html[data-ah-theme="dark"] .aqe-bar{--aqe-bar:#1f1f22}
 html[data-ah-theme="dark"] .aqe-err{color:#fca5a5}
 .aqe-prev{max-width:430px;margin:12px auto 0;padding:16px;border:1px solid #dcdcd8;border-radius:16px;background:#fff;color:#262626;display:grid;gap:14px}
 .aqe-prev h4{margin:6px 0 0;font-size:1rem;color:#1a1a1a!important}.aqe-prev .aq-opts:not(.two){grid-template-columns:1fr}
-.aqe-prev :is(label,.aq-label){color:#262626!important;font-weight:700}.aqe-prev small{color:#5b5b5b!important;font-weight:400}
+.aqe-prev :is(label,.aq-label){color:#262626!important;font-weight:700}.aqe-prev small{color:#4b5563!important;font-weight:400}
 .aqe-prev :is(input:not([type=radio],[type=checkbox]),textarea){width:100%;min-height:46px;padding:10px 12px;border:1.5px solid #cfcfca;border-radius:10px;background:#fff!important;color:#262626!important;font:inherit;font-size:16px;font-weight:400}
 html[data-ah-theme="dark"] .aqe-prev .aq-help{color:#5b5b5b!important}html[data-ah-theme="dark"] .aqe-prev .aq-field .req{color:#b91c1c!important}
 html[data-ah-theme="dark"] body .aqe-prev label.aq-opt{background:#fff!important;border-color:#cfcfca!important;color:#262626!important}

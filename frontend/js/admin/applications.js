@@ -6,7 +6,7 @@
  function make(ctx){
   const {sb,D,me,isAdmin,can,L,ROLES,esc,name,stat,pill,naira,day,live,submitted,tbl,trow,toast,modal,askNote,api,delDialog}=ctx;
   const F={q:'',st:'',intake:'',course:'',open:false},selectedApps=new Set();let timer=0; // search, filters and ticks are kept while the dashboard is open
-  // After an admission approval: office-registered students get the temporary password 12345678, changed at first sign-in (migration 090).
+  // After an admission approval: the new student ID becomes the first password of office-registered students, and their admission letter is prepared (migration 102).
   const activateStudents=()=>sb.functions.invoke('exam-portal',{body:{action:'activate_students'}}).catch(()=>null);
   const filtered=()=>live().filter(a=>{const q=F.q.toLowerCase(),hay=(name(a)+' '+(a.student_id||'')+' '+(a.profiles?.email||'')+' '+(a.profiles?.phone||'')+' '+a.pay_reference).toLowerCase();
    return(!q||hay.includes(q))&&(!F.st||stat(a)[1]===F.st)&&(!F.intake||a.intake_id===F.intake)&&(!F.course||a.application_courses.some(x=>x.course_code===F.course))});

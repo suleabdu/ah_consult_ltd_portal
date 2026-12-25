@@ -5,6 +5,16 @@
 (function(){
  'use strict';
  const DOC_TEMPLATE_TYPES=Object.freeze([['admission_letter','Admission letter'],['deferment_letter','Deferment letter'],['payment_receipt','Payment receipt'],['academic_transcript','Transcript'],['result_statement','Result statement'],['certificate','Certificate']]);
+ // A logo prints at about 3 cm, so 640 pixels is plenty. A smaller file makes every PDF quicker to prepare.
+ async function compactLogo(file,side=640){
+  if(file.size<=131072)return file;
+  const picture=await createImageBitmap(file).catch(()=>null);if(!picture)throw new Error('This picture could not be read. Choose a PNG or JPEG logo.');
+  const scale=Math.min(1,side/Math.max(picture.width,picture.height));if(scale===1&&file.size<=262144)return file;
+  const c=document.createElement('canvas');c.width=Math.max(1,Math.round(picture.width*scale));c.height=Math.max(1,Math.round(picture.height*scale));
+  const g=c.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(picture,0,0,c.width,c.height);
+  const small=await new Promise(done=>c.toBlob(done,file.type,.92));if(!small)throw new Error('This picture could not be resized. Choose another logo.');
+  return small.size<file.size?new File([small],file.name,{type:file.type}):file;
+ }
  function make(ctx){
   const {sb,C,esc,toast,modal,askNote,api,fnUrl}=ctx;
   let ddStep='look',designerSelectedKind='admission_letter'; // the open step and document are kept while the dashboard is open
@@ -18,7 +28,7 @@
   <div class="grid"><label>Telephone<input class="in" id="nativePhone" maxlength="80"></label><label>Contact email<input class="in" id="nativeEmail" type="email" maxlength="150"></label></div>
   <div class="grid"><label>Official website (HTTPS)<input class="in" id="nativeWebsite" type="url" maxlength="250" placeholder="https://"></label><label>Masthead alignment<select class="in" id="nativeAlign"><option value="left">Left aligned</option><option value="center">Centered</option></select></label><label class="dd-field-hidden" hidden>Document design<select class="in" id="nativeStationery"><option value="ah_consult_diagonal">AH Consult diagonal</option><option value="classic_frame">Classic frame</option><option value="modern_band">Modern band</option><option value="executive_sidebar">Executive sidebar</option><option value="minimal_corner">Minimal corner</option><option value="native">Clean (no decoration)</option></select></label></div>
   <div class="grid"><label class="dd-field-hidden" hidden>Accent colour<select class="in" id="nativeAccent"><option value="brand_orange">AH brand orange</option><option value="navy">Navy</option><option value="royal_blue">Royal blue</option><option value="emerald">Emerald</option><option value="burgundy">Burgundy</option><option value="charcoal">Charcoal</option></select></label><label>Watermark<select class="in" id="nativeWatermark"><option value="true">Show a faint logo watermark</option><option value="false">No watermark</option></select></label></div>
-  <h4 class="dd-sub">Logo</h4><div class="row" style="margin-top:4px"><label>Compact logo (PNG/JPEG, max 1 MB)<input class="in" id="nativeLogoUpload" type="file" accept="image/png,image/jpeg"></label><button type="button" class="btn g" id="uploadNativeLogo">Save logo to draft</button><button type="button" class="btn r" id="removeNativeLogo">Delete selected logo</button></div>
+  <h4 class="dd-sub">Logo</h4><div class="row" style="margin-top:4px"><label>Logo (PNG or JPEG; resized for you)<input class="in" id="nativeLogoUpload" type="file" accept="image/png,image/jpeg"></label><button type="button" class="btn g" id="uploadNativeLogo">Save logo to draft</button><button type="button" class="btn r" id="removeNativeLogo">Delete selected logo</button></div>
   <div id="nativeLogoPreview" class="sub" role="status" aria-live="polite"></div>
   <div class="dd-actions"><div class="row"><button type="button" class="btn g" id="newNativeIdentity">New identity</button><button type="button" class="btn" id="saveNativeIdentity">Save draft</button><button type="button" class="btn" id="publishNativeIdentity">Publish as default</button><button type="button" class="btn r" id="deleteNativeIdentity">Delete style</button></div></div>
   <details class="dd-adv"><summary>Saved styles</summary><p class="sub">Keep several styles and publish one as the default. The AH Consult diagonal stationery is drawn as scalable PDF vectors, not an uploaded A4 image. Archived originals are never replaced; authorised certified copies are issued separately.</p>  <div class="grid"><label>Saved identities<select class="in" id="nativeProfilePicker" aria-label="Saved institutional identities"><option value="">Loading…</option></select></label>
@@ -219,9 +229,9 @@
       catch(err){toast(err.message,1);}finally{btn.disabled=false;}};
     M.querySelector('#uploadNativeLogo').onclick=async(e)=>{const file=M.querySelector('#nativeLogoUpload').files[0],p=selectedProfile();
       if(!p||p.is_default)return toast('Save a draft identity before uploading a logo.',1);
-      if(!file)return toast('Choose a compact PNG/JPEG logo.',1);
-      if(!['image/png','image/jpeg'].includes(file.type)||file.size>1048576)return toast('PNG/JPEG up to 1 MB only.',1);
-      const btn=e.currentTarget;btn.disabled=true;try{const data=new FormData();data.append('profile_id',currentId);data.append('logo',file);
+      if(!file)return toast('Choose a PNG or JPEG logo.',1);
+      if(!['image/png','image/jpeg'].includes(file.type)||file.size>10485760)return toast('Choose a PNG or JPEG picture of up to 10 MB.',1);
+      const btn=e.currentTarget;btn.disabled=true;try{const data=new FormData();data.append('profile_id',currentId);data.append('logo',await compactLogo(file));
         await brandFetch(brandingUrl,{method:'POST',body:data});M.querySelector('#nativeLogoUpload').value='';await refreshIdentity(currentId);toast('Draft logo saved. Publish the identity to make it visible.');}
       catch(err){toast(err.message,1);}finally{btn.disabled=false;}};
     M.querySelector('#removeNativeLogo').onclick=async(e)=>{if(!selectedProfile()?.has_logo)return;

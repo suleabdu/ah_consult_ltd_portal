@@ -6,6 +6,8 @@
    exam against a timer. The server sets and enforces the deadline; this page
    shows the countdown, saves answers automatically, uploads the required
    document and submits automatically when time runs out.
+   Published scores show here. "See my full result" signs in to the Student Portal with the same
+   email and ID (V20.12), so nothing has to be typed again unless the student chose a password.
    All requests go to the exam-portal Edge Function.
    ============================================================================= */
 (function () {
@@ -51,18 +53,47 @@
   // Current and upcoming exams for the signed-in candidate (left, below the instructions).
   function upcomingHtml(exams, skipId) {
     var cur = [], soon = [];
-    (exams || []).forEach(function (x) { if (x.id === skipId) return; var k = stateOf(x)[0]; if (x.can_retake || k === "open" || k === "progress") cur.push(x); else if (k === "soon") soon.push(x); });
+    (exams || []).forEach(function (x) { if (x.id === skipId) return; var k = stateOf(x)[0]; if (x.can_retake || k === "open" || k === "progress") cur.push(x); else if (k === "soon" || k === "paper") soon.push(x); });
     soon.sort(function (a, b) { return Date.parse(a.opens_at || 0) - Date.parse(b.opens_at || 0); });
-    var li = function (x, isNow) { return "<li><b>" + esc(x.title) + "</b><small>" + (isNow ? (x.closes_at ? "Open until " + esc(when(x.closes_at)) : "Open now") : "Opens " + esc(when(x.opens_at))) + "</small></li>"; };
+    var li = function (x, isNow) { return "<li><b>" + esc(x.title) + "</b><small>" + (isNow ? (x.closes_at ? "Open until " + esc(when(x.closes_at)) : "Open now") : x.opens_at ? (offline(x) ? "On " : "Opens ") + esc(when(x.opens_at)) : offline(x) ? "Your tutor gives you the date" : "") + "</small></li>"; };
     return '<h3 class="ex-box-sub">Current exams</h3>' + (cur.length ? '<ul class="ex-sched">' + cur.map(function (x) { return li(x, true); }).join("") + "</ul>" : '<p class="sub">None open right now.</p>') +
       '<h3 class="ex-box-sub">Upcoming exams</h3>' + (soon.length ? '<ul class="ex-sched">' + soon.slice(0, 6).map(function (x) { return li(x, false); }).join("") + "</ul>" : '<p class="sub">None scheduled yet.</p>');
   }
-  root.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest("[data-logout]"); if (b) logout(); });
+  root.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-logout],[data-full-result]"); if (!b) return;
+    if (b.hasAttribute("data-logout")) logout(); else fullResult(b);
+  });
+  // Opens the Student Portal results with the details already used here: the student ID is also the first
+  // password. It is an ordinary sign-in, so a student who chose a personal password is asked for that one.
+  function library() {
+    if (window.supabase && window.supabase.createClient) return Promise.resolve();
+    return new Promise(function (ok, no) { var s = document.createElement("script"); s.src = "/vendor/supabase.min.js"; s.onload = ok; s.onerror = function () { s.remove(); no(new Error("The page could not be loaded. Check your connection and try again.")); }; document.head.appendChild(s); });
+  }
+  function fullResult(b) {
+    if (!creds) return showLogin();
+    var label = b.textContent; b.disabled = true; b.textContent = "Opening your result…";
+    library().then(function () {
+      var sb = window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY), email = creds.email.trim().toLowerCase();
+      return sb.auth.getSession().then(function (s) {
+        var u = s.data && s.data.session && s.data.session.user;
+        if (u && String(u.email || "").toLowerCase() === email) return {};
+        var ids = [list && list.candidate_ref, creds.id, creds.id.toUpperCase()].filter(function (v, i, a) { return v && a.indexOf(v) === i; });
+        // Supabase answers "invalid credentials" for a wrong password; anything else (too many tries, no network) is shown as it is.
+        var next = function (i) { return sb.auth.signInWithPassword({ email: email, password: ids[i] }).then(function (r) { return r.error && /invalid/i.test(r.error.message) && i + 1 < ids.length ? next(i + 1) : r; }); };
+        return next(0);
+      });
+    }).then(function (r) {
+      if (!r.error) { location.assign("/portal#results"); return; }
+      if (!/invalid/i.test(r.error.message)) throw new Error(/rate|many/i.test(r.error.message) ? "Too many attempts. Wait a few minutes and try again." : "Your result could not be opened. Please try again.");
+      try { localStorage.setItem("ahct_email", creds.email); sessionStorage.setItem("ahct_auth_flash", "Sign in with the password you chose for your Student Portal. Forgot it? Use the reset link below."); } catch (e) { /* private mode */ }
+      location.assign("/apply?next=results#signin");
+    }).catch(function (e) { b.disabled = false; b.textContent = label; toast(e.message || "Your result could not be opened. Please try again.", true); });
+  }
   function logout() {
     if (paper && !confirm("You are in the middle of an exam. Your answers are saved, and you can sign in again to continue before time runs out. Log out?")) return;
     signOut();
   }
-  // Sign-in loads the exam list. Results are never shown here: students view them in the Student Portal.
+  // Sign-in loads the exam list, with the score of each published exam. The full result is in the Student Portal.
   function loadBoth() { return call({ action: "login", email: creds.email, id: creds.id }); }
   function store(k, v) { try { if (v == null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* private mode */ } }
   function load(k) { try { return JSON.parse(sessionStorage.getItem(k) || "null"); } catch (e) { return null; } }
@@ -97,18 +128,18 @@
     try { handoff = JSON.parse(sessionStorage.getItem("ahExamHandoff") || "null"); sessionStorage.removeItem("ahExamHandoff"); } catch (e) { handoff = null; }
     if (handoff && (!handoff.t || Date.now() - handoff.t > 600000)) handoff = null;
     var signIn = '<div class="ex-login-card"><h2 class="ex-login-title">Sign in to your exam</h2>' +
-      '<p class="sub">Use your <b>email address</b> and the <b>candidate ID</b> your tutor gave you. No account is needed.</p>' +
+      '<p class="sub">Use your <b>email address</b> and your <b>student ID</b> as the password. The same details open your Student Portal.</p>' +
       (handoff ? '<div class="notice i" role="status">Your details were filled in from your Student Portal. Check them, then press <b>Continue</b>.</div>' : "") +
       (message ? '<div class="notice e" role="alert">' + esc(message) + "</div>" : "") +
       '<form id="exLogin" novalidate><label class="f" for="exEmail">Email address</label><input class="in" id="exEmail" type="email" autocomplete="email" inputmode="email" required maxlength="254" value="' + esc(typed || handoff && handoff.email || creds && creds.email || "") + '">' +
-      '<label class="f" for="exId">Candidate ID (password)</label><div class="ex-pass"><input class="in" id="exId" type="password" autocomplete="current-password" required maxlength="64" spellcheck="false" value="' + esc(handoff && handoff.id || "") + '"><button type="button" class="btn g s" id="exShow" aria-pressed="false">Show</button></div>' +
+      '<label class="f" for="exId">Student ID (password)</label><div class="ex-pass"><input class="in" id="exId" type="password" autocomplete="current-password" required maxlength="64" spellcheck="false" value="' + esc(handoff && handoff.id || "") + '"><button type="button" class="btn g s" id="exShow" aria-pressed="false">Show</button></div>' +
       '<p class="ex-field-error" id="exErr" role="alert" hidden></p>' +
       '<button class="btn ex-wide" type="submit" id="exGo">Continue</button></form></div>';
-    var about = '<h1 class="ex-page-title">Exam Portal</h1><p class="ex-lead">Sit your registered exams, follow their status and print your published result slips.</p>' +
-      '<ol class="ex-steps"><li><b>Sign in</b><span>Use the email address and candidate ID your tutor registered.</span></li>' +
+    var about = '<h1 class="ex-page-title">Exam Portal</h1><p class="ex-lead">Sit your registered exams, and see your scores as soon as they are published.</p>' +
+      '<ol class="ex-steps"><li><b>Sign in</b><span>Use your email address and student ID.</span></li>' +
       "<li><b>Start the open exam</b><span>Your exams are listed with their opening and closing times.</span></li>" +
       "<li><b>Answer and submit</b><span>Your answers save as you go. Press Submit when you finish.</span></li>" +
-      "<li><b>See your result</b><span>When your tutor publishes it, view and print your result slip here.</span></li></ol>" +
+      "<li><b>See your result</b><span>Your score appears here once it is published. One press opens your full result.</span></li></ol>" +
       '<div class="ex-placeholder" aria-hidden="true">Your exam questions appear here after you sign in and start an exam.</div>' +
       '<p class="ex-help">Already a student? <a href="/portal#exams">Open Exams in your Student Portal</a> and press <b>Start this exam</b>: your details are filled in for you.</p>';
     var sched = RULES + '<div id="exSchedule" class="ex-schedule" aria-live="polite" aria-labelledby="exSchedTitle">' + (schedData ? scheduleHtml(schedData) : '<h2 id="exSchedTitle" class="ex-box-title">Current and upcoming exams</h2><p class="sub">Checking which exams are open…</p>') + "</div>";
@@ -124,7 +155,7 @@
       var err = document.getElementById("exErr"), bad = function (el, msg) { err.textContent = msg; err.hidden = false; el.setAttribute("aria-invalid", "true"); el.focus(); };
       document.getElementById("exEmail").removeAttribute("aria-invalid"); id.removeAttribute("aria-invalid"); err.hidden = true;
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email)) return bad(document.getElementById("exEmail"), "Enter a valid email address, for example name@example.com.");
-      if (ref.length < 2) return bad(id, "Enter the candidate ID your tutor gave you.");
+      if (ref.length < 2) return bad(id, "Enter your student ID.");
       var btn = document.getElementById("exGo"), label = btn.textContent; btn.disabled = true; btn.textContent = "Signing in…";
       creds = { email: email, id: ref }; results = null;
       loadBoth().then(function (data) { store(CREDS, creds); listOrStatus(data); })
@@ -176,12 +207,23 @@
   signOutBtn.onclick = logout;
 
   // ---------------- exam list ----------------
+  // Paper and practical exams are listed like the others, but are not started on this page.
+  function offline(x) { return !!x.exam_mode && x.exam_mode !== "online"; }
+  function points(n) { return String(Math.round(Number(n || 0) * 100) / 100); }
+  // "42 / 60" for a published exam, or Absent.
+  function scoreHtml(x) {
+    if (x.absent) return '<p class="ex-score"><b>Absent</b><span>You are recorded as absent from this exam. Contact your tutor if this is wrong.</span></p>';
+    if (x.graded_score == null || !(Number(x.graded_max) > 0)) return '<p class="ex-score"><span>Your result is published.</span></p>';
+    return '<p class="ex-score"><b>' + points(x.graded_score) + " / " + points(x.graded_max) + "</b><span>" + Math.round(Number(x.graded_score) / Number(x.graded_max) * 100) + "%" +
+      (x.graded_passed == null ? "" : x.graded_passed ? ' · <span class="pill ok">Pass</span>' : ' · <span class="pill bad">Below pass mark</span>') + "</span></p>";
+  }
   function stateOf(x) {
     var t = now(), opens = x.opens_at ? Date.parse(x.opens_at) : null, closes = x.closes_at ? Date.parse(x.closes_at) : null;
-    if (x.attempt_status === "graded") return x.result_ready ? ["graded", "Result published"] : ["submitted", "Being marked"];
+    if (x.attempt_status === "graded") return x.result_ready ? ["graded", x.absent ? "Absent" : "Result published"] : ["submitted", "Being marked"];
     if (x.attempt_status === "submitted") return ["submitted", "Submitted"];
     if (x.attempt_status === "in_progress") return x.deadline_at && Date.parse(x.deadline_at) < t ? ["submitted", "Time ended"] : ["progress", "In progress"];
     if (x.status !== "published" || (closes && closes <= t)) return ["closed", "Closed"];
+    if (offline(x)) return ["paper", x.exam_mode === "practical" ? "Practical exam" : "Paper exam"];
     if (opens && opens > t) return ["soon", "Opens " + when(x.opens_at)];
     return ["open", "Open now"];
   }
@@ -191,7 +233,7 @@
     return '<div class="ex-history"><b>Attempts: ' + used + " of " + allowed + " used</b>" + (used > 1 ? ' <span class="pill info">Retaken ' + (used - 1) + " time" + (used - 1 === 1 ? "" : "s") + "</span>" : "") + (allowed > 1 ? ' <span class="sub">(' + (x.retake_policy === "latest" ? "your latest attempt counts" : "your highest marked attempt counts") + "; a retake is offered only if an attempt was submitted automatically, and only while the exam is open)</span>" : "") +
       (h.length ? '<ol class="ex-attempts">' + h.map(function (a) {
         var s = a.status === "in_progress" ? "In progress" : a.status === "graded" ? "Marked" : "Submitted, being marked";
-        return "<li><span>Attempt " + esc(a.attempt_no) + "</span><span>" + esc(a.submitted_at ? when(a.submitted_at) : when(a.started_at)) + "</span><span>" + esc(s) + (a.auto_submitted ? " · submitted automatically" : "") + "</span>" + (a.counts && h.length > 1 ? '<span class="ex-counts">Counts</span>' : "") + "</li>";
+        return "<li><span>Attempt " + esc(a.attempt_no) + "</span><span>" + esc(a.submitted_at ? when(a.submitted_at) : when(a.started_at)) + "</span><span>" + esc(s) + (a.score != null && x.result_ready ? " · <b>" + points(a.score) + (Number(a.max || x.graded_max) ? " / " + points(a.max || x.graded_max) : "") + "</b>" : "") + (a.auto_submitted ? " · submitted automatically" : "") + "</span>" + (a.counts && h.length > 1 ? '<span class="ex-counts">Counts</span>' : "") + "</li>";
       }).join("") + "</ol>" : "") + "</div>";
   }
   function examCard(x, busy) {
@@ -204,20 +246,21 @@
     var retakeNote = x.can_retake ? '<div class="ex-retake-note" role="note"><b>Retake available.</b> ' + (last && last.auto_submitted ? "Your last attempt was submitted automatically" : "Your last attempt was voided") + ", so you may sit this exam again" + (x.closes_at ? " until <b>" + esc(when(x.closes_at)) + "</b>" : " while it is open") + ". " + (x.retake_policy === "latest" ? "Your latest attempt counts." : "Your highest marked attempt counts.") + "</div>" : "";
     var r = null;
     var published = r || x.result_ready || x.state === "published";
-    var result = published ? '<div class="ex-portal-note"><p><b>Your result is published.</b> Sign in to your Student Portal to view and print it.</p><a class="btn s" href="/portal#results">View result in Student Portal</a></div>'
-      : x.attempt_status && x.attempt_status !== "in_progress" ? '<p class="sub">Submitted ' + esc(when(x.submitted_at)) + ". When your tutor publishes the result, view it in your Student Portal.</p>" : "";
+    var result = published ? '<div class="ex-portal-note">' + scoreHtml(x) + '<button class="btn s" type="button" data-full-result>See my full result</button></div>'
+      : x.attempt_status && x.attempt_status !== "in_progress" ? '<p class="sub">Submitted ' + esc(when(x.submitted_at)) + ". Your score appears here when it is published.</p>"
+      : st[0] === "paper" ? '<p class="sub">This exam is ' + (x.exam_mode === "practical" ? "a practical" : "written on paper") + ". Your tutor tells you where to go. Your score appears here when it is published.</p>" : "";
     var histHtml = hist.length > 1 || Number(x.retakes_allowed) > 0 ? historyHtml(x) : "";
     return '<article class="ex-card panel is-' + st[0] + '"><div class="ex-card-top"><div><h3>' + esc(x.title) + "</h3>" + (x.course_name || x.course_code ? '<p class="sub">' + esc(x.course_name || x.course_code) + "</p>" : "") + '</div><span class="ex-state is-' + st[0] + '">' + esc(x.can_retake ? "Retake available" : st[1]) + "</span></div>" +
-      '<dl class="ex-facts"><div><dt>Time allowed</dt><dd>' + esc(mins(x.duration_minutes)) + "</dd></div><div><dt>Questions</dt><dd>" + esc(x.question_count) + " · " + esc(marks(x.total_marks)) + "</dd></div>" +
+      '<dl class="ex-facts"><div><dt>Time allowed</dt><dd>' + esc(mins(x.duration_minutes)) + "</dd></div><div><dt>" + (Number(x.question_count) ? "Questions" : "Marks") + "</dt><dd>" + (Number(x.question_count) ? esc(x.question_count) + " · " : "") + esc(marks(x.total_marks)) + "</dd></div>" +
       (x.opens_at ? "<div><dt>Opens</dt><dd>" + esc(when(x.opens_at)) + "</dd></div>" : "") + (x.closes_at ? "<div><dt>Closes</dt><dd>" + esc(when(x.closes_at)) + "</dd></div>" : "") +
-      "<div><dt>Document upload</dt><dd>" + (x.document_required ? "Required (" + esc((x.allowed_file_types || []).join(", ").toUpperCase()) + ", up to " + esc(x.max_file_mb) + " MB)" : "Not required") + "</dd></div></dl>" +
-      (x.requirements && (st[0] === "open" || st[0] === "soon" || x.can_retake) ? '<div class="ex-req"><b>Requirements</b><p>' + esc(x.requirements) + "</p></div>" : "") + retakeNote + result + histHtml + (action ? '<div class="ex-actions">' + action + "</div>" : "") + "</article>";
+      (offline(x) ? "" : "<div><dt>Document upload</dt><dd>" + (x.document_required ? "Required (" + esc((x.allowed_file_types || []).join(", ").toUpperCase()) + ", up to " + esc(x.max_file_mb) + " MB)" : "Not required") + "</dd></div>") + "</dl>" +
+      (x.requirements && (st[0] === "open" || st[0] === "soon" || st[0] === "paper" || x.can_retake) ? '<div class="ex-req"><b>Requirements</b><p>' + esc(x.requirements) + "</p></div>" : "") + retakeNote + result + histHtml + (action ? '<div class="ex-actions">' + action + "</div>" : "") + "</article>";
   }
   function showList(data, notice) {
     stopTimers(); paper = null; list = data; if (data.server_now) skew = Date.parse(data.server_now) - Date.now();
     who.textContent = data.name || ""; signOutBtn.hidden = false;
     var exams = data.exams || [], now_ = [], soon = [], done = [];
-    exams.forEach(function (x) { var k = stateOf(x)[0]; (x.can_retake || k === "open" || k === "progress" ? now_ : k === "soon" ? soon : done).push(x); });
+    exams.forEach(function (x) { var k = stateOf(x)[0]; (x.can_retake || k === "open" || k === "progress" ? now_ : k === "soon" || k === "paper" ? soon : done).push(x); });
     // One exam at a time: while one is running, the others cannot be started (migration 085).
     var running = exams.filter(function (x) { return stateOf(x)[0] === "progress"; })[0], busy = running ? running.id : null;
     // Many exams (a student may have dozens): each group is sorted, shows the first few cards and
@@ -235,8 +278,8 @@
     var side = candidateHtml(data.name) +
       '<dl class="ex-side-sum"><div><dt>Available now</dt><dd>' + now_.length + "</dd></div><div><dt>Upcoming</dt><dd>" + soon.length + "</dd></div><div><dt>Completed</dt><dd>" + done.length + "</dd></div></dl>" +
       (running ? '<div class="ex-side-note"><b>Exam in progress:</b> ' + esc(running.title) + '. <button class="btn s" type="button" data-start="' + esc(running.id) + '">Resume</button></div>' : "") +
-      '<div class="ex-side-actions"><button class="btn g s" id="exRefresh" type="button">Refresh</button><a class="btn g s" href="/portal#results">My results (Student Portal)</a></div>';
-    var main = '<div class="ex-head"><h1 class="ex-page-title">My exams</h1><p class="sub">Welcome, ' + esc((data.name || "").split(" ")[0] || "candidate") + '. Start an exam while it is open. Your results are in your <a href="/portal#results">Student Portal</a>.</p></div>' +
+      '<div class="ex-side-actions"><button class="btn g s" id="exRefresh" type="button">Refresh</button><button class="btn g s" type="button" data-full-result>My full result</button></div>';
+    var main = '<div class="ex-head"><h1 class="ex-page-title">My exams</h1><p class="sub">Welcome, ' + esc((data.name || "").split(" ")[0] || "candidate") + '. Start an exam while it is open. Scores appear here once they are published.</p></div>' +
       (notice ? '<div class="notice s" role="status">' + esc(notice) + "</div>" : "") +
       (exams.length > 8 ? '<label class="ex-filter"><input class="in" type="search" id="exFilter" aria-label="Find an exam" placeholder="Find an exam by title or course" autocomplete="off"></label>' : "") +
       (exams.length ? group("Available now", now_, "No exam is open for you right now.", "is-now") + group("Upcoming", soon, "No upcoming exams.", "is-soon") + group("Completed and closed", done, "Nothing completed yet.", "is-done")
@@ -254,16 +297,15 @@
         g.hidden = !!q && !shown;
       });
     };
-    root.querySelectorAll("[data-results]").forEach(function (b) { b.onclick = loadResults; });
     root.querySelectorAll("[data-start]").forEach(function (b) { b.onclick = function () { confirmStart(exams.filter(function (x) { return x.id === b.dataset.start; })[0]); }; });
   }
   // After signing in to sit an exam: if nothing is left to sit (every registered exam is
   // already submitted or marked), go straight to the exam status and results view.
   function finished(x) { return !x.can_retake && (x.attempt_status === "submitted" || x.attempt_status === "graded" || (x.attempt_status === "in_progress" && x.deadline_at && Date.parse(x.deadline_at) < now())); }
   function listOrStatus(data) {
-    var exams = data.exams || [], actionable = exams.filter(function (x) { var st = stateOf(x)[0]; return x.can_retake || st === "open" || st === "progress" || st === "soon"; });
+    var exams = data.exams || [], actionable = exams.filter(function (x) { var st = stateOf(x)[0]; return x.can_retake || st === "open" || st === "progress" || st === "soon" || st === "paper"; });
     var n = exams.filter(finished).length;
-    showList(data, exams.length && !actionable.length && n ? "You have submitted " + (n === 1 ? "your exam" : "all " + n + " of your exams") + ", so there is nothing left to sit. Your exam status is below. Published results are in your Student Portal." : null);
+    showList(data, exams.length && !actionable.length && n ? "You have submitted " + (n === 1 ? "your exam" : "all " + n + " of your exams") + ", so there is nothing left to sit. Your exams and published scores are below." : null);
   }
   // Refreshing the exam list keeps the current list on screen and repaints only if something
   // changed (quiet = background refresh: no messages at all, even on errors).
@@ -357,7 +399,7 @@
   // ---------------- sitting the exam ----------------
   function start(examId) {
     return call({ action: "start", email: creds.email, id: creds.id, exam_id: examId }).catch(function (e) {
-      if (/already submitted/i.test(e.message || "")) { loadResults("This exam has already been submitted. Here is its status."); e.handled = true; }
+      if (/already submitted/i.test(e.message || "")) { e.handled = true; loadBoth().then(function (d) { showList(d, "This exam has already been submitted. Its status is below."); }).catch(function (e2) { showLogin(e2.message); }); }
       throw e;
     }).then(function (p) {
       paper = p; skew = Date.parse(p.server_now) - Date.now();
@@ -532,8 +574,8 @@
   function done(r, auto) {
     var e = paper.exam; store(PAPER, null); paper = null; endSupervision(); var w = document.querySelector(".px-warn"); if (w) w.remove();
     root.innerHTML = '<section class="ex-done panel"><div class="ex-done-icon" aria-hidden="true">✓</div><h1>Exam submitted</h1><p><b>' + esc(e.title) + "</b> was submitted " + esc(when(r.submitted_at)) + (r.reason ? " automatically " + esc(r.reason) : auto || r.auto_submitted ? " automatically when time ran out" : "") + ".</p>" +
-      '<p class="sub">When your tutor publishes the result, you can view and print it in your <b>Student Portal</b>. Sign in with your email address; first-time students use the temporary password from the training office, then choose their own.</p>' +
-      '<div class="row"><a class="btn" href="/portal#results">Go to Student Portal</a><button class="btn g" id="exBack" type="button">Back to my exams</button><button class="btn g" id="exOut" type="button">Log out</button></div></section>';
+      '<p class="sub">Your score appears under <b>My exams</b> when it is published. You do not need to do anything else.</p>' +
+      '<div class="row"><button class="btn" id="exBack" type="button">Back to my exams</button><button class="btn g" id="exOut" type="button">Log out</button></div></section>';
     document.getElementById("exBack").onclick = backToList; document.getElementById("exOut").onclick = signOut;
   }
   function endSupervision() { if (proctor) proctor.stop(); proctor = null; if (supervised && supervised.stream) supervised.stream.getTracks().forEach(function (t) { t.stop(); }); supervised = null; }
@@ -542,22 +584,6 @@
   window.addEventListener("beforeunload", function (e) { if (paper && !submitting) { if (dirty) { try { navigator.sendBeacon && save(); } catch (_) { /* best effort */ } } e.preventDefault(); e.returnValue = ""; } });
   document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden" && paper && dirty) save(); });
 
-  // ---------------- results: only in the Student Portal ----------------
-  function loadResults(notice) {
-    if (!creds) return showLogin();
-    stopTimers(); paper = null;
-    var main = '<div class="ex-head"><div><h1 class="ex-page-title">Results</h1><p class="sub">Exam results and result slips are kept safely in your Student Portal.</p></div></div>' +
-      (typeof notice === "string" && notice ? '<div class="notice s" role="status">' + esc(notice) + "</div>" : "") +
-      '<section class="ex-portal-card panel"><h2>View your results in the Student Portal</h2><ol class="ex-steps">' +
-      '<li>Select <b>Sign in to the Student Portal</b>.</li>' +
-      '<li>Sign in with the email address you used for this exam. First time? Use the temporary password your training office gave you, then choose your own password.</li>' +
-      '<li>Open <b>Results</b> to view and print your result slip.</li></ol>' +
-      '<div class="row"><a class="btn" href="/portal#results">Sign in to the Student Portal</a><button class="btn g" type="button" id="exToList">Back to my exams</button></div>' +
-      '<p class="sub">Forgot your password? <a href="/forgot-password">Reset it here</a>.</p></section>';
-    var about = '<h2 class="ex-box-title">About results</h2><ul class="ex-rules"><li>Results appear once your tutor has marked and published them.</li><li>For your privacy, scores are shown only after you sign in to the Student Portal.</li></ul>' + (list && list.exams ? upcomingHtml(list.exams) : "");
-    root.innerHTML = frame("results", candidateHtml((list && list.name) || ""), about, main);
-    document.getElementById("exToList").onclick = backToList;
-  }
   var results = null;
 
   // ---------------- boot ----------------

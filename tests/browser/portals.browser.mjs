@@ -10,7 +10,7 @@
  *
  * Setup: npm ci (installs playwright and @axe-core/playwright). Locally the run uses the installed Microsoft Edge or
  * Google Chrome; in CI run `npx playwright install --with-deps chromium` first.
- * Run:   npm run test:portals          Options: PORTALS=student,tutor,admin  WIDTHS=phone  THEMES=dark  SHOTS=0
+ * Run:   npm run test:portals          Options: PORTALS=student,tutor,admin  VIEWS=results,xportal  WIDTHS=phone  THEMES=dark  SHOTS=0
  */
 import { createServer } from 'node:http';
 import { mkdirSync, readFileSync, existsSync, statSync } from 'node:fs';
@@ -18,11 +18,11 @@ import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import AxeBuilder from '@axe-core/playwright';
-import { layoutProblems } from './layout-check.mjs';
-import { users, studentRpc, tutorTables, tutorRpc, adminTables, adminRpc, hrTables, hrRpc, resetOperations, resetResults, bulkImport } from './portal-fixtures.mjs';
+import { layoutProblems, faintText } from './layout-check.mjs';
+import { users, studentRpc, tutorTables, tutorRpc, adminTables, adminRpc, hrTables, hrRpc, resetOperations, resetResults, resetMarks, HELD_RESULT, bulkImport } from './portal-fixtures.mjs';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url)), FRONT = join(HERE, '..', '..', 'frontend'), OUT = join(HERE, 'out', 'portals');
-const MOCK = 'https://mock.supabase.test';
+const MOCK = 'https://mock.supabase.co';
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.ico': 'image/x-icon', '.woff2': 'font/woff2' };
 const list = (v, all) => (v ? v.split(',').map((x) => x.trim()).filter(Boolean) : all);
 const WIDTHS = { phone: { width: 375, height: 812, isMobile: true, hasTouch: true }, tablet: { width: 820, height: 1180, hasTouch: true }, laptop: { width: 1366, height: 800 } };
@@ -190,6 +190,40 @@ async function ownData(page, label) {
   check(`${L}: the portal stays signed in`, await page.evaluate(() => !!localStorage.getItem('sb-mock-auth-token') && !Object.keys(localStorage).some((k) => /ah-my-data/.test(k))));
 }
 
+const readable = async (page, scope, name, min = 6.5) => { const bad = await page.evaluate(faintText, { min, scope }); check(`${name}: every word is easy to read`, !bad.length, bad.slice(0, 8).join(' | ')); };
+
+// V20.12: the slip and the full result are white paper with dark ink in both themes, on screen and in print.
+async function fullResult(page, label) {
+  const L = `${label} full result`; await page.waitForSelector('[data-frs-open]'); const t = await page.innerText('#main'); check(`${L}: is ready, with each course mark`, /Your full result is ready/.test(t) && /68\.5%/.test(t) && /AutoCAD Essentials/.test(t) && /33\.5/.test(t), t.slice(0, 500));
+  for (const [open, what, want_] of [['[data-frs-open]', 'statement', /AHR-2027-7F3A21/], ['[data-mxr-slip]', 'slip', /EXS-2027-0001/]]) {
+    await page.click(open); await page.waitForSelector('.slip-host'); check(`${L} ${what}: shows the result as plain text`, want_.test(await page.innerText('.slip-host')) && !(await page.$('.ex-slip dd b')));
+    const bad = await page.evaluate(layoutProblems); check(`${L} ${what}: text has room`, !bad.length, bad.slice(0, 5).join(' | ')); await readable(page, '.slip-host', `${L} ${what} on screen`); if (want.shots) await page.screenshot({ path: join(OUT, `${L}_${what}.png`.replace(/ /g, '_')), fullPage: false });
+    await page.emulateMedia({ media: 'print' }); await page.waitForTimeout(80); const p = await page.evaluate(() => ({ foot: !!document.querySelector('.ex-slip-foot').getClientRects().length, theme: document.documentElement.dataset.ahTheme, paper: getComputedStyle(document.querySelector('.ex-slip')).backgroundColor, rest: [...document.body.children].filter((e) => !e.matches('.slip-host') && e.getClientRects().length).length }));
+    check(`${L} ${what}: prints alone on white, with its closing lines`, p.foot && p.theme === 'light' && p.paper === 'rgb(255, 255, 255)' && !p.rest, JSON.stringify(p)); await readable(page, '.ex-slip', `${L} ${what} in print`); if (want.shots) await page.screenshot({ path: join(OUT, `${L}_${what}_print.png`.replace(/ /g, '_')) });
+    await page.emulateMedia({ media: null }); await page.waitForTimeout(80); await page.keyboard.press('Escape'); check(`${L} ${what}: closes with Escape and the theme returns`, !(await page.$('.slip-host')) && (await page.evaluate(() => document.documentElement.dataset.ahTheme)) === label.split(' ').at(-1));
+  }
+}
+
+// V20.12: marks for a paper exam: type, mark absent, upload a file, then publish with a warning about anyone left out.
+async function paperMarks(page, label) {
+  const L = `${label} paper marks`, main = () => page.innerText('#examPortalRoot'); resetMarks(); const talk = []; const onDialog = (d) => { talk.push(d.message()); d.accept(); }; page.on('dialog', onDialog);
+  page.setDefaultTimeout(8000); await page.click('[data-row-open$=e2]'); await page.waitForSelector('[name=exam_mode]'); const shown = () => page.evaluate(() => ['paper_total', 'require_camera', 'retakes_allowed'].map((n) => +!!document.querySelector(`[name=${n}]`).getClientRects().length).join(''));
+  const online = await shown(); await page.selectOption('[name=exam_mode]', 'practical'); check(`${L}: only the settings that apply are shown`, online === '011' && (await shown()) === '100', online + ' ' + (await shown())); await page.fill('[name=title]', 'New practical exam'); await page.click('[data-details] [type=submit]'); await page.waitForSelector('.toast.e'); check(`${L}: a paper or practical exam needs its total`, /total marks/.test(await page.innerText('.toast.e'))); await readable(page, '#examPortalRoot', L + ' settings');
+  if (await page.isVisible('[data-back]')) await page.click('[data-back]'); await page.waitForSelector('[data-row-open$=e1]'); await page.click('[data-row-open$=e1]');
+  await page.waitForSelector('[data-tab=submissions]'); await page.click('[data-tab=submissions]'); await page.waitForSelector('[data-paper]'); await page.click('[data-paper]'); await page.waitForSelector('.pm-box');
+  check(`${L}: lists every candidate as plain text`, /Eze <b>Ngozi<\/b>/.test(await page.innerText('.pm-box')) && (await page.$$('[data-pm]')).length === 3); check(`${L}: buttons are easy to tap`, !(await smallButtons(page, '.pm-box'))); await axeClean(page, '.pm-box', L); await readable(page, '.pm-box', L); { const bad = await page.evaluate(layoutProblems); check(`${L}: fits the screen`, !bad.length, bad.slice(0, 5).join(' | ')); }
+  if (want.shots) await page.screenshot({ path: join(OUT, L.replace(/ /g, '_') + '.png') });
+  const [file] = await Promise.all([page.waitForEvent('download'), page.click('[data-pm-template]')]), rows = await page.evaluate(async (b) => (await window.readXlsxFile(new File([Uint8Array.from(b)], 't.xlsx'))).map((r) => r.join('|')), [...readFileSync(await file.path())]);
+  check(`${L}: the template is filled in`, rows.length === 4 && rows[0] === 'Student ID|Student Name|Mark|Feedback' && /^AHS-2027-001\|Ada Student\|41/.test(rows[1]), JSON.stringify(rows));
+  await page.setInputFiles('[data-pm-input]', { name: 'm.csv', mimeType: 'text/csv', buffer: Buffer.from('Student ID,Student Name,Mark,Feedback\nAHS-2027-001,Ada Student,45,\nAHS-2027-002,Wrong Name,30,\nNOPE,X,10,\nAHS-2027-003,Musa Ali,,') }); await page.waitForSelector('.cr-box [data-pm-ok]');
+  const t = await page.innerText('.cr-box'), go = () => page.innerText('[data-pm-go]'), before = await go(); await axeClean(page, '.cr-box', L + ' check'); await readable(page, '.cr-box', L + ' check'); if (want.shots) await page.screenshot({ path: join(OUT, L.replace(/ /g, '_') + '_check.png') }); await page.click('.cr-box .cr-tick');
+  check(`${L}: a file is checked first, and another name needs a tick`, /1 to fix/.test(t) && /was 41/.test(t) && /1 row without a mark/.test(t) && before === 'Save 1 mark' && (await go()) === 'Save 2 marks', before + ' ' + t.slice(0, 300)); await page.click('.cr-box [data-pm-x]');
+  await page.fill('[data-pm]:nth-child(2) [data-pm-mark]', '99'); await page.click('[data-pm-save]'); await page.waitForSelector('.pm-box .cr-why:not([hidden])'); check(`${L}: a mark over the total is refused beside the name`, /0 to 60/.test(await page.innerText('.pm-box .cr-why:not([hidden])')));
+  await page.fill('[data-pm]:nth-child(2) [data-pm-mark]', '37.5'); await page.click('[data-pm-save]'); await page.waitForSelector('.pm-box', { state: 'detached' }); await page.waitForFunction(() => /37\.5/.test(document.querySelector('#examPortalRoot').innerText)); talk.length = 0;
+  await page.click('[data-publish="1"]'); await page.waitForTimeout(400); check(`${L}: publishing names anyone without a mark`, /1 candidate has no mark yet[\s\S]*Musa Ali/.test(talk[0] || ''), talk.join(' / ')); await page.waitForSelector('[data-publish="0"]'); await readable(page, '#examPortalRoot', L + ' submissions');
+  await page.click('[data-publish="0"]'); await page.waitForSelector('[data-publish="1"]'); check(`${L}: marks and wording are shown`, /Paper exam/.test(await main())); page.off('dialog', onDialog); resetMarks(); page.setDefaultTimeout(30000); await page.waitForTimeout(3600);
+}
+
 for (const key of want.portals) {
   const portal = PORTALS[key], s = session(portal.user), seen = new Set();
   for (const theme of want.themes) for (const wname of want.widths) {
@@ -200,13 +234,14 @@ for (const key of want.portals) {
     await ctx.route(/^https?:\/\/(?!localhost)/, (r) => (r.request().url().startsWith(MOCK) ? r.fallback() : r.abort()));
     const page = await ctx.newPage(), errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
-    page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|Connecting to 'https:\/\/fonts\.googleapis|net::ERR_FAILED|ERR_BLOCKED|WebSocket connection to 'wss:\/\/mock\.supabase\.test/.test(m.text())) errors.push(m.text()); });
+    page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|Connecting to 'https:\/\/fonts\.googleapis|net::ERR_FAILED|ERR_BLOCKED|WebSocket connection to 'wss:\/\/mock\.supabase\.co/.test(m.text())) errors.push(m.text()); });
     await page.goto(base + portal.path, { waitUntil: 'load' });
     await page.waitForFunction(() => document.querySelectorAll('[data-v]').length > 0, null, { timeout: 15000 }).catch(() => {});
     const label = `${key} ${wname} ${theme}`;
     if (!(await page.evaluate(() => document.querySelectorAll('[data-v]').length > 0))) { check(label + ': portal opens', false, (await page.evaluate(() => (document.querySelector('#gate:not([hidden])') || document.querySelector('#root') || document.body).innerText).catch(() => '')).slice(0, 200) + ' @' + page.url() + ' ' + errors.join('; ')); await ctx.close(); continue; }
     // Start from the menu; on the admin dashboard also follow every hub card (V20.3) to its page.
     const views = await page.evaluate(() => [...new Set([...document.querySelectorAll('[data-v]')].filter((b) => b.getAttribute('aria-disabled') !== 'true').map((b) => b.dataset.v))]);
+    if (process.env.VIEWS) views.splice(0, views.length, ...list(process.env.VIEWS, [])); // only some pages, while working on them
     let tried = false;
     for (let vi = 0; vi < views.length; vi++) {
       const v = views[vi];
@@ -233,6 +268,9 @@ for (const key of want.portals) {
       if (key === 'admin' && v === 'results') await courseResults(page, label);
       if (key === 'admin' && v === 'bulkImport') await registerMany(page, label);
       if (key === 'student' && v === 'profile') await ownData(page, label);
+      if (key === 'student' && v === 'results') await fullResult(page, label);
+      if (key === 'tutor' && v === 'xportal') await paperMarks(page, label);
+      await readable(page, 'body', `${label} ${v}`, theme === 'dark' ? 7 : 6);
       check(`${label} ${v}: no empty calendar strip`, !(await page.evaluate(() => /No period is running/.test((document.querySelector('.cal-bar:not([hidden])') || {}).innerText || ''))));
       check(`${label} ${v}: no script errors`, errors.length === 0, errors.slice(0, 3).join('; '));
       if (wname === 'phone' || want.widths.length === 1) {
@@ -279,6 +317,17 @@ for (const key of want.portals) {
     console.log(`  ${label}: ${pages.length} pages and ${views.length - pages.length} hubs checked`);
     await ctx.close();
   }
+}
+// V20.12: the first sign-in. The portal must open once and stay, or stop on the results page: never go back and forth.
+if (want.portals.includes('student')) for (const [what, enter, end] of [['a new student', true, '/portal'], ['someone not admitted yet', false, '/apply']]) {
+  const s = session(users.student), ctx = await browser.newContext({ viewport: WIDTHS.phone, serviceWorkers: 'block' }), seen = new Set(), visits = [], rpc = { ...studentRpc, student_portal_access: false, student_portal_enter: enter, my_full_result: HELD_RESULT };
+  await ctx.addInitScript(([k, v]) => { try { if (!sessionStorage.getItem('seeded')) { localStorage.setItem(k, v); sessionStorage.setItem('seeded', '1'); } } catch (_) { /* storage blocked */ } }, ['sb-mock-auth-token', s.value]);
+  await ctx.route('**/js/config.js', (r) => r.fulfill({ status: 200, contentType: 'text/javascript', body: `window.APP_ENV='local';window.APPLY_CONFIG={SUPABASE_URL:'${MOCK}',SUPABASE_ANON_KEY:'anon-test-key',ENV:'local',LIVE_DATA:false};` }));
+  await ctx.route(/^https?:\/\/(?!localhost)/, (r) => (r.request().url().startsWith(MOCK) ? mockSupabase(r, { rpc, tables: { courses: [], intakes: [] } }, s, seen) : r.abort()));
+  const page = await ctx.newPage(); page.on('framenavigated', (f) => { if (f === page.mainFrame()) visits.push(new URL(f.url()).pathname); });
+  await page.goto(base + '/portal#results'); await page.waitForTimeout(5000); const at = new URL(page.url()).pathname, loads = visits.length; await page.waitForTimeout(1500);
+  check(`first sign-in, ${what}: settles on one page`, at === end && visits.length === loads && new Set(visits.filter((x, i) => x !== visits[i - 1])).size === visits.filter((x, i) => x !== visits[i - 1]).length, visits.join(' > '));
+  check(`first sign-in, ${what}: the loading screen goes and the result state shows`, !(await page.$('.ah-loader')) && /1 of 2/.test(await page.innerText('body')), (await page.innerText("body")).slice(0, 200)); if (want.shots) await page.screenshot({ path: join(OUT, 'first_' + (enter ? 'student' : 'waiting') + '.png') }); await ctx.close();
 }
 for (const [id, f] of findings) check(`accessibility ${id}`, false, `${f.help} (${[...f.views].join(', ')}) e.g. ${f.sample}`);
 await browser.close(); server.close();

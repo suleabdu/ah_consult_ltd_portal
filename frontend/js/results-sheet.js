@@ -2,6 +2,7 @@
  *   AHResultsSheet.download(fileName, rows)  - a ready-filled .xlsx template, one row per student and course
  *   AHResultsSheet.read(file)                - Promise of { rows: [{ row, student_id, name, course_code, attendance, ca, exams }], skipped }
  *   AHResultsSheet.sameName(a, b)            - whether two spellings can be the same person (order and middle names do not matter)
+ *   AHResultsSheet.downloadExam(fileName, rows, top) / readExam(file) - the same for one paper or practical exam: { row, student_id, name, mark, feedback }
  * Marks stay as typed text here; the database checks them. Rows with no marks at all are left out. */
 (function () {
   'use strict';
@@ -13,6 +14,17 @@
   // Control characters are not allowed in a spreadsheet file.
   function x(v) { return String(v == null ? '' : v).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, '').replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function text(ref, v, s) { return '<c r="' + ref + '" t="inlineStr" s="' + s + '"><is><t xml:space="preserve">' + x(v) + '</t></is></c>'; }
+  // One paper or practical exam: a mark (or the word Absent) for each candidate.
+  var EXAM_HEAD = ['Student ID', 'Student Name', 'Mark', 'Feedback'];
+  function examParts(rows, top) {
+    var last = Math.max(rows.length + 1, 2), p = parts([]), help = ['How to use this template', '', '1. Open the Results sheet. Each row is one candidate for this exam.', '2. Type the mark, from 0 to ' + top + '. Type Absent for a student who did not take the exam.', '3. Do not change the headings, Student ID or Student Name, and keep one row for each student.',
+      '4. Type 0 only when the mark really is zero. Leave the mark empty to skip a student for now.', '5. Feedback is optional. The student sees it with the result.', '6. Save the file as .xlsx or .csv, then choose Upload marks and check the preview.', '', 'Students see the marks only after you publish the results.'];
+    var body = rows.map(function (r, i) { var n = i + 2, m = String(r.mark == null ? '' : r.mark); return '<row r="' + n + '">' + text('A' + n, r.student_id, 0) + text('B' + n, r.name, 0) + (m === '' ? '<c r="C' + n + '" s="2"/>' : isNaN(m) ? text('C' + n, m, 2) : '<c r="C' + n + '" s="2"><v>' + Number(m) + '</v></c>') + text('D' + n, r.feedback, 0) + '</row>'; }).join('');
+    p['xl/worksheets/sheet1.xml'] = XML + '<worksheet xmlns="' + NS + 'spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="1" width="20" customWidth="1"/><col min="2" max="2" width="32" customWidth="1"/><col min="3" max="3" width="14" customWidth="1"/><col min="4" max="4" width="50" customWidth="1"/></cols><sheetData><row r="1">' + EXAM_HEAD.map(function (h, i) { return text('ABCD'[i] + '1', h, 1); }).join('') + '</row>' + body +
+      '</sheetData><dataValidations count="1"><dataValidation type="custom" allowBlank="1" showErrorMessage="1" errorTitle="Check this mark" error="Type a number from 0 to ' + top + ', or Absent." sqref="C2:C' + last + '"><formula1>OR(LOWER(C2)=&quot;absent&quot;,AND(ISNUMBER(C2),C2&gt;=0,C2&lt;=' + Number(top) + '))</formula1></dataValidation></dataValidations></worksheet>';
+    p['xl/worksheets/sheet2.xml'] = XML + '<worksheet xmlns="' + NS + 'spreadsheetml/2006/main"><cols><col min="1" max="1" width="120" customWidth="1"/></cols><sheetData>' + help.map(function (h, i) { return '<row r="' + (i + 1) + '">' + text('A' + (i + 1), h, 0) + '</row>'; }).join('') + '</sheetData></worksheet>';
+    return p;
+  }
   function parts(rows) {
     var last = Math.max(rows.length + 1, 2), rule = function (col, top) { return '<dataValidation type="whole" allowBlank="1" showErrorMessage="1" errorTitle="Check this mark" error="Type a whole number from 0 to ' + top + '." sqref="' + col + '2:' + col + last + '"><formula1>0</formula1><formula2>' + top + '</formula2></dataValidation>'; };
     var body = rows.map(function (r, i) {
@@ -47,9 +59,9 @@
     var count = Object.keys(files).length;
     return out.concat(dir, [new Uint8Array([80, 75, 5, 6, 0, 0, 0, 0].concat(le(count, 2), le(count, 2), le(dirSize, 4), le(at, 4), le(0, 2)))]);
   }
-  function build(rows) { return new Blob(zip(parts(rows)), { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }); }
-  function download(name, rows) {
-    var a = document.createElement('a'); a.href = URL.createObjectURL(build(rows)); a.download = name.replace(/[^\w.-]+/g, '-'); document.body.appendChild(a); a.click();
+  function build(rows, top) { return new Blob(zip(top == null ? parts(rows) : examParts(rows, top)), { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }); }
+  function download(name, rows, top) {
+    var a = document.createElement('a'); a.href = URL.createObjectURL(build(rows, top)); a.download = name.replace(/[^\w.-]+/g, '-'); document.body.appendChild(a); a.click();
     setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
   }
   function csv(t) {
@@ -61,6 +73,26 @@
       else if (c === '\n') { rows[rows.length - 1].push(cell); cell = ''; rows.push([]); } else if (c !== '\r') cell += c;
     }
     rows[rows.length - 1].push(cell); return rows;
+  }
+  async function readExam(file) {
+    var g = await grid(file), key = function (v) { return String(v == null ? '' : v).toLowerCase().replace(/[^a-z]/g, ''); }, at = -1, cols = {};
+    for (var i = 0; i < Math.min(g.length, 10) && at < 0; i++) if ((g[i] || []).map(key).indexOf('studentid') >= 0) at = i;
+    if (at >= 0) (g[at] || []).forEach(function (h, n) { var k = { studentid: 'student_id', studentname: 'name', name: 'name', mark: 'mark', marks: 'mark', score: 'mark', feedback: 'feedback' }[key(h)]; if (k && cols[k] === undefined) cols[k] = n; });
+    if (cols.student_id === undefined || cols.mark === undefined) throw new Error('This is not the marks template. It needs the headings Student ID and Mark.');
+    var rows = [], skipped = 0;
+    g.slice(at + 1).forEach(function (line, n) {
+      var v = function (k) { var c = cols[k] === undefined ? '' : line[cols[k]]; return c == null ? '' : String(c).trim(); }, r = { row: at + n + 2, student_id: v('student_id'), name: v('name'), mark: v('mark'), feedback: v('feedback') };
+      if (!r.mark) { if (r.student_id) skipped++; return; }
+      rows.push(r);
+    });
+    if (!rows.length) throw new Error('No marks were found in this file. Fill in the Mark column first.');
+    if (rows.length > MAX_ROWS) throw new Error('Upload up to 1,000 marks at a time. This file has ' + rows.length.toLocaleString() + '.');
+    return { rows: rows, skipped: skipped };
+  }
+  async function grid(file) {
+    if (!/\.(xlsx|csv)$/i.test(file.name)) throw new Error('Choose the template saved as .xlsx or .csv.');
+    if (file.size > MAX_BYTES) throw new Error('This file is too large. Use the template.');
+    try { return /\.csv$/i.test(file.name) ? csv(await file.text()) : await window.readXlsxFile(file); } catch (e) { throw new Error('This file could not be read. Save it again as .xlsx and try once more.'); }
   }
   async function read(file) {
     if (!/\.(xlsx|csv)$/i.test(file.name)) throw new Error('Choose the results template saved as .xlsx or .csv.');
@@ -87,5 +119,5 @@
     var words = function (t) { return String(t || '').toLowerCase().replace(/['’`.]/g, '').split(/[^\p{L}\p{N}]+/u).filter(Boolean); }, x = words(a), y = words(b), inside = function (p, q) { return p.every(function (w) { return q.indexOf(w) >= 0; }); };
     return !x.length || !y.length || inside(x, y) || inside(y, x);
   }
-  window.AHResultsSheet = { download: download, build: build, read: read, sameName: sameName };
+  window.AHResultsSheet = { download: download, build: build, read: read, sameName: sameName, downloadExam: download, readExam: readExam };
 })();

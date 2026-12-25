@@ -1,3 +1,4 @@
+import type { admin } from './lib.ts';
 /** Internal-only receipt queue kick. Public callers must never see service-role credentials. */
 export async function kickReceiptIssuance(documentId?: string): Promise<{ok:boolean; error?:string; issued?:number}> {
   const base = Deno.env.get('SUPABASE_URL');
@@ -23,4 +24,24 @@ export function scheduleReceiptIssuance() {
   // @ts-ignore EdgeRuntime is supplied by Supabase's deployed runtime
   if(typeof EdgeRuntime!=='undefined') EdgeRuntime.waitUntil(task);
   else return task;
+}
+/** Prepares the PDFs of documents that were just issued, after the reply is sent, so the student's first click opens a ready file.
+ *  Nothing is lost if this fails: the PDF is then made when the student first opens it, as before. */
+export function prepareIssuedDocuments(db: ReturnType<typeof admin>, limit = 5): void {
+  const work = (async () => {
+    const base = Deno.env.get('SUPABASE_URL'), key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+    if (!base || !key) return;
+    const { data } = await db.from('student_documents').select('id').eq('status', 'available').eq('document_type', 'admission_letter')
+      .is('metadata->>pdf_path', null).not('application_id', 'is', null).order('created_at', { ascending: false }).limit(limit);
+    for (const doc of data || []) {
+      const r = await fetch(`${base.replace(/\/$/, '')}/functions/v1/student-document`, {
+        method: 'POST', headers: { Authorization: `Bearer ${key}`, apikey: key, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ document_id: doc.id }), signal: AbortSignal.timeout(30000)
+      });
+      await r.body?.cancel();
+      if (!r.ok) { console.warn('Document not prepared in advance', doc.id, r.status); return; }
+    }
+  })().catch((e) => console.warn('Documents not prepared in advance:', e instanceof Error ? e.message : String(e)));
+  const runtime = (globalThis as { EdgeRuntime?: { waitUntil(p: Promise<unknown>): void } }).EdgeRuntime;
+  if (runtime) runtime.waitUntil(work);
 }

@@ -9,7 +9,7 @@
   --ah-orange-dark:#ae4c1d;
   --ah-ink:#171717;
   --ah-text:#27272a;
-  --ah-muted:#71717a;
+  --ah-muted:#4b5563;
   --ah-line:#e4e4e7;
   --ah-soft:#fafafa;
   --ah-warm:#fff7ed;
@@ -32,7 +32,7 @@
 .ahds .top button:hover{background:#292929}
 .ahds .shell{grid-template-columns:248px minmax(0,1fr)}
 .ahds nav{padding:18px 12px;background:#fff;border-right:1px solid var(--ah-line)}
-.ahds nav .cap{margin:12px 10px 6px;color:#a1a1aa;font-size:10px;letter-spacing:.12em}
+.ahds nav .cap{margin:12px 10px 6px;color:#4b5563;font-size:10px;letter-spacing:.12em}
 .ahds nav button{min-height:42px;padding:10px 12px;border-radius:10px;color:#3f3f46}
 .ahds nav button:hover{background:#fafafa;color:#18181b}
 .ahds nav button.act{background:#fff7ed;color:var(--ah-orange-dark);box-shadow:inset 3px 0 0 var(--ah-orange)}
@@ -44,7 +44,7 @@
 .ahds .cards{grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin-bottom:22px}
 .ahds .card{border:1px solid var(--ah-line);border-radius:var(--ah-radius);padding:18px;background:#fff;box-shadow:var(--ah-shadow)}
 .ahds .card:hover{transform:translateY(-1px);box-shadow:0 10px 32px rgba(17,24,39,.055)}
-.ahds .card small{font-size:10px;letter-spacing:.1em;color:#a1a1aa}
+.ahds .card small{font-size:10px;letter-spacing:.1em;color:#4b5563}
 .ahds .card b{font-size:1.7rem;letter-spacing:-.035em;margin-top:5px;color:#18181b}
 .ahds .card.o b{color:var(--ah-orange)}
 .ahds .panel,.ahds .item{border:1px solid var(--ah-line);border-radius:var(--ah-radius);background:#fff;box-shadow:var(--ah-shadow);padding:18px}
@@ -79,7 +79,7 @@
 .ahds .qrow:hover{border-left-color:var(--ah-orange)}
 .ahds .opt{border:1px solid #e4e4e7!important;border-radius:9px!important;padding:9px 11px!important;background:#fff}
 .ahds .opt:hover{background:#fffaf5;border-color:#fed7aa!important}
-.ahds footer{padding:22px;color:#a1a1aa}
+.ahds footer{padding:22px;color:#4b5563}
 /* Application/auth experience */
 .ahds .authbox{border:1px solid var(--ah-line)!important;border-radius:18px!important;box-shadow:0 18px 55px rgba(17,24,39,.08)!important}
 .ahds .hero{border-right:1px solid rgba(255,255,255,.08)}

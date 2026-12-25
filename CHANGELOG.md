@@ -1,3 +1,15 @@
+## V20.12 — One exam flow, results straight after sign-in, faster pages (25 December 2026)
+
+- **First sign-in:** a new student no longer moves back and forth between two pages. An admitted student goes straight into the Student Portal.
+- **Registration ID is the first password.** Students registered by the office sign in with their email and their registration (student) ID. Nobody is made to change it; it can be changed in the Student Portal, which suggests doing so and asks for a personal password before a copy of all records can be downloaded. Accounts still on 12345678 are moved to the ID, or locked until an ID is issued. Bulk import gives the ID at once and offers a sign-in list to download.
+- **Online, paper and practical exams are one flow.** "How it is taken" is a setting of the exam. For paper and practical exams the tutor presses **Enter marks**: type them, or upload the exam's own template with the same duplicate and name checks as the other uploads. A student can be marked absent, which counts as 0. Publishing names anyone who still has no mark.
+- **Scores on the Exam Portal:** each score shows as soon as that exam is published. **See my full result** opens the Student Portal with the details already typed. Students who chose their own password type it once.
+- **Full result:** one result slip for every course the student is enrolled on, even if it is only one. It is held back until every course is marked and published, and says which courses are still waiting.
+- **Loading screens:** dashboards show the outline of the page at once. Other pages show a thin line at the top and are never covered.
+- **Documents:** official PDFs are prepared when they are issued, Print uses the copy already open, and large logos are made smaller when they are uploaded. Documents already issued do not change.
+- **Easier to read:** faint grey text was darkened (light theme, print and new PDFs) or lightened (dark theme) in every portal, the Exam Portal, the application pages and the result slip. Pages always print dark on white. Switched-off buttons can be read. The page tests now check this on every screen.
+- Database migration 102. Edge Functions `exam-portal`, `admin-bulk-import`, `student-document`, `verify-payment` and `payment-webhook` updated. Page cache refreshed (`sw.js` version `ah-pages-v43`).
+
 ## V20.11 — Live backups and an up-to-date privacy notice (24 December 2026)
 
 - **Backups of the live system:** `scripts/live-backup.mjs` copies the whole database and every uploaded file to the owner's computer as one encrypted file, checks it, and can prove that it restores. `scripts/schedule-backup.ps1` runs it every day. It gives up on a stalled connection and tries again.

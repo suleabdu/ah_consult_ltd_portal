@@ -2,7 +2,7 @@
 .recruitment-documents{border-top:1px solid #e5e7eb;margin-top:1.5rem;padding-top:1rem}
 .recruitment-document-row{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.8rem 0;border-bottom:1px solid #eee}
 .recruitment-document-row>div,.recruitment-preview-head>div:first-child{display:flex;flex-direction:column;min-width:0;gap:.25rem}
-.recruitment-document-row small,.recruitment-preview-head span{font-size:12px;color:#6b7280;overflow-wrap:anywhere}
+.recruitment-document-row small,.recruitment-preview-head span{font-size:12px;color:#4b5563;overflow-wrap:anywhere}
 .recruitment-preview{margin-top:1.25rem;border:1px solid #dedbd7;border-radius:10px;overflow:hidden;background:#f7f6f4}
 .recruitment-preview-head{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;background:#fff;padding:1rem;border-bottom:1px solid #e5e7eb}
 .recruitment-preview-head .row{margin:0}

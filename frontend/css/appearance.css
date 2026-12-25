@@ -34,7 +34,7 @@ html[data-ah-app][data-ah-density="compact"] .cards{gap:8px!important;margin-bot
 
 /* ---------- dark theme (app pages) ---------- */
 html[data-ah-app][data-ah-theme="dark"]{
-  --dk-bg:#0f1115;--dk-surface:#171a21;--dk-raised:#1e222b;--dk-line:#2c313c;--dk-text:#e6e8ec;--dk-muted:#a2a9b6;--dk-soft:#232835;
+  --dk-bg:#0f1115;--dk-surface:#171a21;--dk-raised:#1e222b;--dk-line:#2c313c;--dk-text:#e6e8ec;--dk-muted:#c6ccd7;--dk-soft:#232835;
   --ink:var(--dk-text);--muted:var(--dk-muted);--line:var(--dk-line);
   background:var(--dk-bg);
 }
@@ -56,8 +56,8 @@ html[data-ah-app][data-ah-theme="dark"] :is(.notification-item.unread,.doc-templ
 html[data-ah-app][data-ah-theme="dark"] .card.o{background:linear-gradient(135deg,#2a1f17,var(--dk-surface))!important}
 html[data-ah-app][data-ah-theme="dark"] :is(.in,input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),textarea,select,.tools input,.tools select){
   background:var(--dk-raised)!important;border-color:var(--dk-line)!important;color:var(--dk-text)!important}
-html[data-ah-app][data-ah-theme="dark"] :is(input,textarea)::placeholder{color:#7d8594!important}
-html[data-ah-app][data-ah-theme="dark"] :is(input,select,textarea):disabled{opacity:.65}
+html[data-ah-app][data-ah-theme="dark"] :is(input,textarea)::placeholder{color:#a9b1be!important;opacity:1}
+html[data-ah-app][data-ah-theme="dark"] :is(input,select,textarea):disabled{opacity:1;color:var(--dk-muted)!important;-webkit-text-fill-color:var(--dk-muted)}
 html[data-ah-app][data-ah-theme="dark"] :is(table,td){border-color:var(--dk-line)!important;color:var(--dk-text)}
 html[data-ah-app][data-ah-theme="dark"] :is(th,thead th){background:var(--dk-raised)!important;color:var(--dk-muted)!important;border-color:var(--dk-line)!important}
 html[data-ah-app][data-ah-theme="dark"] tr.cl:hover td,html[data-ah-app][data-ah-theme="dark"] tbody tr:hover td{background:var(--dk-raised)!important}
@@ -79,7 +79,19 @@ html[data-ah-app][data-ah-theme="dark"] .site-footer{background:#0b0d11!importan
 html[data-ah-app][data-ah-theme="dark"] a:not(.btn){color:#fdba74}
 html[data-ah-app][data-ah-theme="dark"] :is(details,summary){color:var(--dk-text)}
 html[data-ah-app][data-ah-theme="dark"] .gate{color:var(--dk-muted)}
+html[data-ah-app][data-ah-theme="dark"] body :is(nav,#nav) .cap,html[data-ah-app][data-ah-theme="dark"] .rt td[colspan]{color:var(--dk-muted)!important}
 html[data-ah-app][data-ah-theme="dark"] img{opacity:.96}
+
+/* Result slips and statements are white paper in every theme (V20.12): the theme's own colours are
+   turned back to ink here, so bold text and table headings never become light text on white. */
+html[data-ah-app][data-ah-theme="dark"] :is(.ex-slip,.dd-page){
+  --dk-bg:#fff;--dk-surface:#fff;--dk-raised:#f9fafb;--dk-line:#d1d5db;--dk-text:#111827;--dk-muted:#374151;--dk-soft:#f3f4f6;
+  --ah-ink:#111827;--ah-text:#111827;--ah-muted:#374151;--ah-line:#d1d5db;--muted:#374151;--line:#d1d5db;color:#111827;color-scheme:light
+}
+html[data-ah-app][data-ah-theme="dark"] .ex-slip-table thead th{background:var(--acc)!important;color:#fff!important;border-color:var(--acc)!important}
+html[data-ah-app][data-ah-theme="dark"] .ex-slip-table tfoot th{color:#111827!important}
+html[data-ah-app][data-ah-theme="dark"] .ex-slip-mark{color:#fff}
+html[data-ah-app][data-ah-theme="dark"] .ex-slip.design-modern_band .ex-slip-head :is(h2,p){color:#fff}
 
 /* ---------- high contrast (app pages) ---------- */
 html[data-ah-app][data-ah-contrast="high"]{--ah-line:#52525b;--line:#52525b}
@@ -102,7 +114,7 @@ html[data-ah-theme="dark"] .ah-ap-fab{background:#1e222b;color:#fff;border-color
 .ah-ap-head{display:flex;align-items:center;justify-content:space-between}
 .ah-ap-head h2{margin:0;font-size:18px}
 .ah-ap-close{border:0;background:none;font-size:26px;line-height:1;cursor:pointer;color:inherit;padding:2px 8px;border-radius:8px}
-.ah-ap-note{margin:6px 0 10px;color:#71717a;font-size:12.5px}
+.ah-ap-note{margin:6px 0 10px;color:#4b5563;font-size:12.5px}
 .ah-ap-group{border:0;margin:0 0 12px;padding:0}
 .ah-ap-group legend{font-weight:700;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:#52525b;margin-bottom:6px;padding:0}
 .ah-ap-options{display:flex;flex-wrap:wrap;gap:6px}
@@ -117,7 +129,7 @@ html[data-ah-theme="dark"] .ah-ap-fab{background:#1e222b;color:#fff;border-color
 .ah-ap-foot button{border-radius:9px;padding:8px 14px;font:600 13px var(--font,Arial,sans-serif);cursor:pointer;border:1px solid #d4d4d8;background:#f4f4f5;color:#18181b}
 .ah-ap-foot .ah-ap-done{background:#ea580c;border-color:#ea580c;color:#fff}
 html[data-ah-theme="dark"] .ah-ap-dialog{background:#171a21;color:#e6e8ec}
-html[data-ah-theme="dark"] .ah-ap-note,html[data-ah-theme="dark"] .ah-ap-group legend{color:#a2a9b6}
+html[data-ah-theme="dark"] .ah-ap-note,html[data-ah-theme="dark"] .ah-ap-group legend{color:#c6ccd7}
 html[data-ah-theme="dark"] .ah-ap-option span{background:#1e222b;border-color:#2c313c;color:#e6e8ec}
 html[data-ah-theme="dark"] .ah-ap-option input:checked+span{background:#2a1f17;color:#fdba74;border-color:#ea580c}
 @media (max-width:560px){.ah-ap-backdrop{padding:12px;align-items:flex-end}.ah-ap-dialog{max-height:85vh}}
@@ -183,3 +195,11 @@ html[data-ah-app][data-ah-theme="dark"] .website-settings-index-links{border-lef
 html[data-ah-app][data-ah-theme="dark"] .website-settings-index-links a{color:var(--dk-muted)!important;background:transparent!important}
 html[data-ah-app][data-ah-theme="dark"] .website-settings-index-links a:is(:hover,[aria-current="location"]){color:#fdba74!important;background:var(--dk-raised)!important}
 html[data-ah-app][data-ah-theme="dark"] .website-settings-index{background:var(--dk-bg)!important}
+
+/* Anything printed uses dark ink on white. js/appearance.js also switches the dark theme off while printing. */
+@media print{
+  html,html[data-ah-app] body{--muted:#374151;--ah-muted:#374151;color:#111827}
+  html[data-ah-app] :is(.sub,small,.muted){color:#374151}
+  html[data-ah-app] img{opacity:1}
+}
+html[data-ah-app][data-ah-theme="dark"] body #nav .nav-guide{color:var(--dk-muted)!important}

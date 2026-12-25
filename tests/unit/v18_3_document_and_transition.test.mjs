@@ -6,7 +6,7 @@ const app=pageSource('frontend/apply.html'),portal=pageSource('frontend/portal.h
 const pdf=read('supabase/functions/student-document/index.ts'),admin=pageSource('frontend/admin-dashboard.html'),del=read('supabase/functions/admin-delete/index.ts');
 const tests=[
  ['academic links removed from application status',!app.includes('href="transcripts.html"')&&!app.includes('href="result.html"')],
- ['transition requires positive acceptance and is persisted',app.includes('p_accepted:true')&&migration.includes('student_portal_transitions')],
+ ['transition into the portal is persisted',app.includes('student_portal_enter')&&migration.includes('student_portal_transitions')],
  ['student portal gates before loading RPC data',portal.indexOf("sb.rpc('student_portal_access')")<portal.indexOf("async function load()")],
  ['student documents use common PDF renderer',doc.includes("functions/v1/student-document")&&portal.includes("AHOfficialDocuments.action")],
  ['student document pages no longer build alternate letters',!doc.includes("Dear ${d.name")&&!doc.includes('d.body_text')],

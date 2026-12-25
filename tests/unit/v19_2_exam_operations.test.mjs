@@ -63,15 +63,13 @@ assert.match(m82, /missing_doc := e\.document_required and prev\.document_path i
 // ---------- staff function: add candidates via email + student ID ----------
 const fn = read('supabase/functions/exam-portal/index.ts');
 assert.match(fn, /action === "add_candidates"/);
-assert.match(fn, /created_from: "exam_portal", must_change_password: true/, 'created students must change their first password');
-assert.match(fn, /student_set_temporary_password/, 'created students get the temporary first password 12345678');
+assert.match(fn, /created_from: "exam_portal"/); assert.doesNotMatch(fn, /must_change_password/, 'V20.12: nobody is made to change the first password');
 {
-  // V19.3 (migration 090): every office-created student account gets the same temporary first
-  // password, 12345678, set only through student_set_temporary_password (never in the function
-  // itself) and replaced by the student at first sign-in (must_change_password).
+  // V20.12 (migration 102): the registration ID is the first password of office-created students, set only
+  // through student_set_temporary_password (never in the function itself). They may change it, but need not.
   assert.equal((fn.match(/[{,] password:/g) || []).length, 0, 'no password is written by the function itself');
   assert.equal((fn.match(/student_set_temporary_password/g) || []).length, 3, 'exam candidates, internal registration and activation use the temporary password');
-  assert.match(read('supabase/migrations/090_student_hub_catalogue.sql'), /crypt\('12345678'/);
+  assert.match(read('supabase/migrations/102_one_exam_flow.sql'), /function public\.student_set_temporary_password\(p_user uuid\)/);
 }
 assert.match(fn, /portal_exam_candidate_precheck/);
 
@@ -166,7 +164,7 @@ console.log('v19.2 exam operations: all checks passed');
   for (const f of pages) {
     const h = read('frontend/' + f);
     if (reading.has(f)) { assert.ok(!h.includes('id="ahLoader"'), f + ' opens without the loading screen'); continue; }
-    assert.ok(h.includes('id="ahLoader"') && h.includes('dashboard-loader.js?v=4') && /dashboard-loader\.css\?v=([5-9]|\d{2,})\b/.test(h), f + ' has the loading screen');
+    assert.ok(h.includes('id="ahLoader"') && h.includes('dashboard-loader.js?v=5') && /dashboard-loader\.css\?v=([5-9]|\d{2,})\b/.test(h), f + ' has the loading screen');
   }
   assert.match(read('frontend/exams.html'), /data-kind="page" data-ready="#exRoot"/);
   for (const f of ['admin-dashboard.html', 'tutor.html', 'portal.html', 'hr-dashboard.html', 'exams.html']) assert.ok(read('frontend/' + f).includes('js/ah-refresh.js'), f + ' loads ah-refresh.js');
@@ -261,7 +259,7 @@ console.log('v19.2 exam operations: all checks passed');
   assert.match(m87, /portal_exam_candidate_search\(p_exam uuid, p_query text default '', p_filter text default 'all', p_limit integer default 30\)/);
   assert.match(m87, /'not_registered'/); assert.match(m87, /new\.student_id := public\.next_student_id\(new\.intake_id\)/, 'approval issues the student ID');
   assert.match(m87, /'admission_letter'/); assert.match(m87, /ahct\.portal_exam_relink/);
-  assert.match(fn, /action === "register_student"/); assert.match(fn, /action === "activate_students"/); assert.match(fn, /must_change_password: true/);
+  assert.match(fn, /action === "register_student"/); assert.match(fn, /action === "activate_students"/);
   assert.match(fn, /last_sign_in_at/, 'never overwrites a password the person already uses');
   assert.match(mgr, /data-filter="' \+ f\[0\]/); assert.match(mgr, /Register student/); assert.match(mgr, /"register_student"/);
   assert.match(adm, /Internally registered/); assert.match(read('frontend/js/admin/applications.js'), /activate_students/);

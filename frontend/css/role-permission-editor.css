@@ -2,7 +2,7 @@
 .role-permission-table-wrap{max-width:100%;margin-bottom:.75rem}
 @media(min-width:721px){.role-permission-table{min-width:580px}}
 .role-permission-table td strong,.role-permission-table td small{display:block}
-.role-permission-table td small{margin-top:.2rem;color:#6b7280;max-width:24rem;white-space:normal}
+.role-permission-table td small{margin-top:.2rem;color:#4b5563;max-width:24rem;white-space:normal}
 .role-permission-toggle{display:inline-flex;align-items:center;gap:.4rem;white-space:nowrap}
 .role-permission-toggle input{width:auto}
 .role-permission-browser{margin-top:1rem;padding:1rem;border:1px solid #e5e7eb;border-radius:10px;background:#faf9f7}
@@ -10,7 +10,7 @@
 .role-permission-browser summary{cursor:pointer;font-weight:700;padding:.75rem 0}
 .role-permission-option{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.6rem 0}
 .role-permission-option strong,.role-permission-option small{display:block}
-.role-permission-option small{color:#6b7280}
+.role-permission-option small{color:#4b5563}
 .role-action-settings{margin:1.25rem 0;padding:1rem;border:1px solid #e5e7eb;border-radius:10px}
 .role-action-settings h4{margin:0 0 .4rem}
 .role-action-settings details+details{border-top:1px solid #e5e7eb}

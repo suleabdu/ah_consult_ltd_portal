@@ -9,7 +9,7 @@
   --c-orange-ink: #99420e;                                    /* darker tone for small orange TEXT on white (AA contrast) */
   --c-char: rgb(var(--black-rgb, 26 26 26));                   /* charcoal */
   --c-ink: #262626;
-  --c-mute: #5b5b5b;                                          /* secondary text, 6.9:1 on white */
+  --c-mute: #4a4a4a;                                          /* secondary text, 6.9:1 on white */
   --c-line: #dcdcd8;                                          /* hairlines */
   --c-soft: #f4f4f2;                                          /* light grey bands */
   --c-white: #fff;

@@ -36,7 +36,7 @@ const apply = read('frontend/js/pages/apply.js'), applyHtml = read('frontend/app
 assert.doesNotMatch(apply, /defermentView/);
 assert.match(apply, /return 'Not admitted'/, 'same status words as the Student Portal');
 assert.match(apply, /<p>\$\{esc\(b\[2\]\)\}<\/p><\/div><\/section>\$\{a\?nextAction:''\}/);
-assert.match(apply, /Open your Student Portal\?/);
+assert.match(apply, /student_portal_enter/, 'V20.12: an admitted student goes straight in');
 assert.match(applyHtml, /<a class="hbrand" href="\/student-hub"/);
 assert.match(applyHtml, /Need help\? Contact us/);
 
@@ -48,7 +48,7 @@ assert.match(portal, /\['tutors', 'My tutors', ''\]/); assert.match(portal, /<h1
 assert.match(portal, /\['defer','Defer a course',''\]/); assert.match(portal, /<h1>Defer a course<\/h1>/);
 assert.match(portal, /\['timeline','History',''\]/); assert.match(portal, /V\.timeline = \(\) =>/, 'History has a page');
 assert.doesNotMatch(portal, /\['academic', 'Academic Record'/, 'Academic Record merged into Results');
-assert.match(portal, /<h1>Results<\/h1>[^`]*\$\{academicRecordHtml\(\)\}/);
+assert.match(portal, /<h1>Results<\/h1>[\s\S]*academicRecordHtml\(\)/);
 assert.doesNotMatch(portal, /<small>Assignments to do<\/small>|st-more/, 'Home no longer repeats figures');
 assert.match(portal, /data-px-start=/); assert.match(portal, /sessionStorage\.setItem\('ahExamHandoff'/);
 

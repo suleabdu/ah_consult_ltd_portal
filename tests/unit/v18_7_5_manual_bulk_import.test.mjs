@@ -22,9 +22,9 @@ assert.match(admin,/\['bulkImport','Register many students'/);
 assert.match(admin,/AHCTBulkRegistration\?\.mount/);
 assert.match(page,/read-excel-file\.min\.js/);
 assert.match(page,/admin-bulk-import\.js/);
-// V19.3: imported students get the temporary first password 12345678 (changed at first sign-in) instead of an email invitation.
+// V20.12: imported students sign in with their registration ID, given at import, and are never made to change it.
 assert.match(fn,/createUser\(\{email:row\.email,email_confirm:true/);
-assert.match(fn,/must_change_password:true/);
+assert.doesNotMatch(fn,/must_change_password/);
 assert.match(fn,/student_set_temporary_password/);
 assert.match(fn,/status:'processing'/);
 assert.match(fn,/action === 'preview'/);

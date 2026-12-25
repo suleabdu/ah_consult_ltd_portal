@@ -6,10 +6,10 @@ body.pay-page .site-header,body.pay-page .site-footer{width:100%;max-width:none}
 html body.pay-page>main#m{grid-row:2;box-sizing:border-box;width:calc(100% - 32px)!important;max-width:560px!important;margin:clamp(24px,6vh,64px) auto!important;padding:clamp(22px,5vw,36px)!important;background:#fff;color:#1f2937;border:1px solid #dcdcd8;border-radius:16px;box-shadow:0 12px 32px rgba(0,0,0,.06);text-align:center}
 .pay-page .tick{display:grid;place-items:center;width:60px;height:60px;margin:0 auto 16px;border-radius:50%;background:#15803d;color:#fff;font-size:30px;line-height:1}
 .pay-page .tick.w{background:#b45309}.pay-page .tick.x{background:#b91c1c}.pay-page .tick.i{background:#ae4c1d}
-.pay-page #m h1{margin:0 0 8px!important}.pay-page #m p{margin:0 0 14px;color:#5b5b62;font-size:15px;line-height:1.6}
+.pay-page #m h1{margin:0 0 8px!important}.pay-page #m p{margin:0 0 14px;color:#4b5563;font-size:15px;line-height:1.6}
 .pay-page #m .kv{max-height:none;margin:18px 0;overflow:visible;text-align:left}
 .pay-page #m .kv div{display:flex;justify-content:space-between;gap:16px;padding:11px 0;border-bottom:1px solid #ececea}
-.pay-page #m .kv span{color:#5b5b62;font-size:14px;font-weight:600}.pay-page #m .kv b{font-size:14px;text-align:right;overflow-wrap:anywhere}
+.pay-page #m .kv span{color:#4b5563;font-size:14px;font-weight:600}.pay-page #m .kv b{font-size:14px;text-align:right;overflow-wrap:anywhere}
 .pay-page #m .total{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 18px;border-radius:12px;background:#252525;color:#fff;font-weight:700}
 .pay-page #m .total span:last-child{font-size:20px;font-weight:800}
 .pay-page #m .btns{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:20px}

@@ -1,5 +1,5 @@
 /* css/dashboard-loader.css  -  dashboard loading card (js/dashboard-loader.js). */
-.ah-loader{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;padding:20px;background:radial-gradient(circle at 50% 35%,#fff 0%,#f6f5f3 60%,#efece8 100%);font-family:'Open Sans','Helvetica Neue',Arial,sans-serif;color:#1f2937;opacity:1;transition:opacity .35s ease}
+.ah-loader{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;padding:20px;background:radial-gradient(circle at 50% 35%,#fff 0%,#f6f5f3 60%,#efece8 100%);font-family:'Open Sans','Helvetica Neue',Arial,sans-serif;color:#1f2937;opacity:1;transition:opacity .18s ease}
 .ah-loader.is-leaving{opacity:0;pointer-events:none}
 html.ah-loading,html.ah-loading body{overflow:hidden}
 .ah-loader-card{width:min(420px,100%);padding:30px 28px 24px;border:1px solid #e7e2dc;border-radius:18px;background:#fff;box-shadow:0 18px 50px rgba(31,41,55,.12);text-align:center}
@@ -10,7 +10,7 @@ html.ah-loading,html.ah-loading body{overflow:hidden}
 .ah-spinner::after{border-top-color:#ae4c1d;border-right-color:#ae4c1d;animation:ah-spin .9s linear infinite}
 @keyframes ah-spin{to{transform:rotate(360deg)}}
 .ah-loader h2{margin:0 0 6px;font:700 1.15rem/1.3 Montserrat,'Helvetica Neue',Arial,sans-serif;color:#111827}
-.ah-loader-step{margin:0 0 18px;min-height:1.4em;color:#6b7280;font-size:.92rem}
+.ah-loader-step{margin:0 0 18px;min-height:1.4em;color:#4b5563;font-size:.92rem}
 .ah-loader-stages{list-style:none;margin:0;padding:0;display:grid;gap:8px;text-align:left}
 .ah-loader-stages li{display:flex;align-items:center;gap:10px;font-size:.86rem;color:#9ca3af}
 .ah-loader-stages li::before{content:"";flex:none;width:18px;height:18px;border-radius:50%;border:2px solid #e5e7eb;background:#fff;box-sizing:border-box}
@@ -36,8 +36,47 @@ html[data-ah-theme="dark"] .ah-loader-stages li::before{background:#171a21;borde
 .ah-offline-close:hover,.ah-offline-close:focus-visible{background:rgba(255,255,255,.12);color:#fff;outline:2px solid transparent}
 @media (max-width:480px){.ah-offline-note{right:12px;bottom:12px;max-width:calc(100% - 24px);font-size:.8rem}}
 @media (prefers-reduced-motion:reduce){.ah-offline-note{transition:none}}
-/* Pages that are ready quickly (most are, from the device's saved copy) never flash the card:
-   it appears only if the page takes longer than about half a second. Dashboards wait less. */
+/* Dashboards: the outline of the page appears at once and the real page fades in over it (js/dashboard-loader.js). */
+.ah-loader.is-skeleton{display:block;place-items:normal;padding:0;background:#f6f5f3;animation:none;overflow:hidden}
+.ah-skel i{display:block;border-radius:10px;background:#e7e4e0;background-image:linear-gradient(90deg,transparent 0,rgba(255,255,255,.65) 50%,transparent 100%);background-size:220px 100%;background-repeat:no-repeat;animation:ah-shimmer 1.3s ease-in-out infinite}
+@keyframes ah-shimmer{from{background-position:-220px 0}to{background-position:calc(100% + 220px) 0}}
+.ah-skel-top{display:flex;align-items:center;justify-content:space-between;height:60px;padding:0 20px;background:#fff;border-bottom:1px solid #e7e2dc}
+.ah-skel i.ah-skel-logo{width:132px;height:28px}.ah-skel i.ah-skel-pill{width:96px;height:32px;border-radius:16px}
+.ah-skel-body{display:grid;grid-template-columns:230px minmax(0,1fr)}
+.ah-skel-nav{padding:22px 14px;border-right:1px solid #e7e2dc;background:#fff;height:100vh;display:grid;gap:12px;align-content:start}
+.ah-skel i.ah-skel-link{height:36px}
+.ah-skel-main{padding:28px 26px;display:grid;gap:16px;align-content:start;max-width:1180px}
+.ah-skel i.ah-skel-h{width:min(320px,70%);height:30px}.ah-skel i.ah-skel-p{width:min(460px,90%);height:14px}
+.ah-skel-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.ah-skel i.ah-skel-tile{height:92px;border-radius:14px}.ah-skel i.ah-skel-panel{height:150px;border-radius:14px}
+/* The message becomes a small label at the bottom. */
+.is-skeleton .ah-loader-card{position:absolute;left:50%;bottom:max(24px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 10px;width:max-content;max-width:calc(100% - 32px);padding:10px 18px;border-radius:24px;box-shadow:0 8px 28px rgba(31,41,55,.14);box-sizing:border-box}
+.is-skeleton .ah-loader-logo,.is-skeleton .ah-loader-card h2,.is-skeleton .ah-loader-stages{display:none}
+.is-skeleton .ah-spinner{width:18px;height:18px;margin:0}.is-skeleton .ah-spinner::before,.is-skeleton .ah-spinner::after{border-width:2px}
+.is-skeleton .ah-loader-step{margin:0;min-height:0;color:#4b5563;font-weight:600;font-size:.86rem}
+.is-skeleton .ah-loader-slow{margin:0;flex:1 1 100%}
+@media (max-width:860px){.ah-skel-body{grid-template-columns:1fr}.ah-skel-nav{display:none}.ah-skel-main{padding:20px 16px}.ah-skel-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+html[data-ah-theme="dark"] .ah-loader.is-skeleton{background:#0f1115}
+html[data-ah-theme="dark"] .ah-skel-top,html[data-ah-theme="dark"] .ah-skel-nav{background:#171a21;border-color:#2c313c}
+html[data-ah-theme="dark"] .ah-skel i{background-color:#232833;background-image:linear-gradient(90deg,transparent 0,rgba(255,255,255,.06) 50%,transparent 100%)}
+html[data-ah-theme="dark"] .is-skeleton .ah-loader-step{color:#d1d5db}
+html[data-ah-theme="dark"] .ah-loader-slow{color:#fcd34d}html[data-ah-theme="dark"] .ah-loader-slow button{color:#fdba74}
+/* Every other page: a slim line at the top, only when the page takes longer than about half a second.
+   The page itself stays visible and usable. */
 .ah-loader{animation:ah-loader-show 0s linear .45s both}
-.ah-loader:not(.is-page){animation-delay:.25s}
 @keyframes ah-loader-show{from{visibility:hidden}to{visibility:visible}}
+.ah-loader.is-page{inset:0 0 auto;display:block;place-items:normal;height:3px;padding:0;background:none;pointer-events:none}
+.ah-loader.is-page::before{content:"";position:absolute;inset:0;background:#ae4c1d;transform-origin:0 50%;animation:ah-line 6s cubic-bezier(.1,.7,.2,1) .45s both}
+.ah-loader.is-page.is-leaving::before{animation:none;transform:none}
+@keyframes ah-line{from{transform:scaleX(0)}to{transform:scaleX(.92)}}
+.is-page .ah-loader-card{position:static;width:auto;padding:0;border:0;background:none;box-shadow:none}
+.is-page .ah-loader-card>*:not(.ah-loader-slow){position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.is-page .ah-loader-slow{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);margin:0;padding:10px 18px;border:1px solid #e7e2dc;border-radius:20px;background:#fff;box-shadow:0 8px 28px rgba(31,41,55,.14);box-sizing:border-box;pointer-events:auto}
+/* data-empty: a page that has nothing to show until it is ready. After a second a small label says that it is coming. */
+.is-page[data-empty] .ah-loader-card>.ah-loader-step.ah-loader-step{position:fixed;left:50%;top:40%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);height:auto;margin:0;padding:10px 18px;min-height:0;clip-path:none;border:1px solid #e7e2dc;border-radius:20px;background:#fff;box-shadow:0 8px 28px rgba(31,41,55,.14);color:#374151;font-weight:600;font-size:.86rem;animation:ah-label-in .2s ease 1s both}
+.is-page.is-leaving .ah-loader-step{visibility:hidden}
+@keyframes ah-label-in{from{opacity:0}to{opacity:1}}
+html[data-ah-theme="dark"] .is-page[data-empty] .ah-loader-card>.ah-loader-step.ah-loader-step{background:#171a21;border-color:#2c313c;color:#e5e7eb}
+html[data-ah-theme="dark"] .is-page .ah-loader-card{background:none}
+html[data-ah-theme="dark"] .is-page .ah-loader-slow{background:#171a21;border-color:#2c313c}
+@media (prefers-reduced-motion:reduce){.ah-skel i{animation:none;background-image:none}.ah-loader.is-page::before{animation-timing-function:linear}}

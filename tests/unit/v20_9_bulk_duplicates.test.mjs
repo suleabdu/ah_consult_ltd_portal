@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { transformSync } from 'esbuild';
 import { JSDOM } from 'jsdom';
 const read = (p) => readFileSync(p, 'utf8').replace(/\r\n/g, '\n');
-const ME = 'me', T = { staff: [{ id: ME, role: 'registrar', status: 'approved' }], intakes: [{ id: 'i1', label: 'January 2027' }], courses: [{ code: 'CAD-B', workflow_status: 'published', is_active: true }], manual_import_batches: [], manual_import_rows: [], manual_registration_sources: [], audit_log: [] };
+const ME = 'me', T = { staff: [{ id: ME, role: 'registrar', status: 'approved' }], intakes: [{ id: 'i1', label: 'January 2027' }], courses: [{ code: 'CAD-B', workflow_status: 'published', is_active: true }], manual_import_batches: [], manual_import_rows: [], manual_registration_sources: [], audit_log: [], applications: [] };
 let matches = () => [], accounts = [], n = 0;
 function from(name) {
   const tests = []; let op = 'select', payload, single = false, order;
@@ -17,7 +17,7 @@ function from(name) {
     return { data: single ? rows[0] || null : rows, error: null };
   };
   const q = { select: () => q, insert: (x) => { op = 'insert'; payload = x; return q; }, update: (x) => { op = 'update'; payload = x; return q; }, delete: () => { op = 'delete'; return q; }, eq: (k, v) => { tests.push((r) => r[k] === v); return q; }, in: (k, v) => { tests.push((r) => v.includes(r[k])); return q; },
-    gte: () => q, lt: () => q, limit: () => q, order: (k) => { order = k; return q; }, single: () => { single = true; return q; }, maybeSingle: () => { single = true; return q; }, then: (a, b) => Promise.resolve(run()).then(a, b) };
+    not: () => q, gte: () => q, lt: () => q, limit: () => q, order: (k) => { order = k; return q; }, single: () => { single = true; return q; }, maybeSingle: () => { single = true; return q; }, then: (a, b) => Promise.resolve(run()).then(a, b) };
   return q;
 }
 const db = { from, auth: { admin: { createUser: async ({ email }) => { accounts.push(email); return { data: { user: { id: 'u-' + email } }, error: null }; } } },

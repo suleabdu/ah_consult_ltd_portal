@@ -1,6 +1,6 @@
 /* =============================================================================
    js/my-exam-results.js  -  a signed-in student's published Exam Portal results (V19.3).
-   The public Exam Portal no longer shows scores; students see them here after signing in.
+   The Exam Portal shows the published score; the slip and the full result are here.
    AHMyResults.mount(host, sb)  renders the list into host and wires the result slips
    (js/exam-slip.js, css/exam-slip.css).
    ============================================================================= */
@@ -15,11 +15,12 @@
     var body = r
       ? '<div class="mxr-score"><b>' + esc(r.score) + '<small> / ' + esc(r.max_score) + '</small></b>' +
         (r.percent != null ? '<span>' + esc(r.percent) + '%</span>' : '') +
-        (r.passed != null ? '<span class="pill ' + (r.passed ? 'ok' : 'bad') + '">' + (r.passed ? 'Pass' : 'Below pass mark') + '</span>' : '') + '</div>' +
+        (x.absent ? '<span class="pill none">Absent</span>' : r.passed != null ? '<span class="pill ' + (r.passed ? 'ok' : 'bad') + '">' + (r.passed ? 'Pass' : 'Below pass mark') + '</span>' : '') + '</div>' +
         '<button class="btn s" type="button" data-mxr-slip="' + si + ':' + ei + '">View and print result slip</button>'
       : x.state === "being_marked" ? '<p class="sub">Submitted ' + esc(day(x.submitted_at)) + '. Your tutor is marking it; the result appears here once published.</p>'
       : x.state === "in_progress" ? '<p class="sub">You started this exam. Continue it on the <a href="/exams">Exam Portal</a> before time runs out.</p>'
-      : '<p class="sub">Not taken yet. Exams are sat on the <a href="/exams">Exam Portal</a>.</p>';
+      : x.exam_mode && x.exam_mode !== "online" ? '<p class="sub">This is a ' + (x.exam_mode === "paper" ? "paper" : "practical") + ' exam. Your result appears here when your tutor publishes it.</p>'
+      : '<p class="sub">Not taken yet. Online exams are sat on the <a href="/exams">Exam Portal</a>.</p>';
     return '<article class="mxr-card"><div class="mxr-top"><div><h4>' + esc(x.title) + '</h4>' +
       (x.course_name || x.course_code ? '<p class="sub">' + esc(x.course_name || x.course_code) + '</p>' : '') +
       '</div><span class="pill ' + st[0] + '">' + esc(st[1]) + '</span></div>' + body + '</article>';

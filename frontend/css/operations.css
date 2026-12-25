@@ -20,9 +20,9 @@ html[data-ah-theme="dark"] body .md p.md-msg{color:#fca5a5!important}
 .tf-list{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
 .tf-row{display:grid;grid-template-columns:1fr auto auto;gap:6px 14px;align-items:center;padding:10px 12px;border:1px solid var(--line,#e5e7eb);border-radius:10px}
 .tf-who{display:flex;flex-direction:column;min-width:0}
-.tf-who small{color:var(--muted,#6b7280);overflow-wrap:anywhere}
+.tf-who small{color:var(--muted,#4b5563);overflow-wrap:anywhere}
 .tf-state{display:flex;flex-direction:column;align-items:flex-start;gap:2px}
-.tf-state small{color:var(--muted,#6b7280)}
+.tf-state small{color:var(--muted,#4b5563)}
 @media (max-width:560px){.tf-row{grid-template-columns:1fr auto}
 .tf-act{grid-column:1/-1}
 .tf-act .btn{width:100%;min-height:44px}}

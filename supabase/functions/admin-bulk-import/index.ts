@@ -174,14 +174,14 @@ Deno.serve(safe(async (req) => {
       try{
         if(!uid){
           if(blocked.has(row.row_number))throw new Error('Not created. '+blocked.get(row.row_number));
-          // Office-created students sign in with the temporary password 12345678 and must replace it at first sign-in.
+          // The account stays locked until the import below gives the registration ID, which is then the first password.
           const {data:invite,error:inviteErr}=await db.auth.admin.createUser({email:row.email,email_confirm:true,
-            user_metadata:{full_name:row.data.first_name+' '+row.data.surname,phone:row.data.phone,manual_import:true,must_change_password:true}
+            user_metadata:{full_name:row.data.first_name+' '+row.data.surname,phone:row.data.phone,manual_import:true}
           });
           if(inviteErr||!invite.user)throw new Error('Could not create the student account. Check whether this email already has an account.');
           uid=invite.user.id;
           const {error:pwErr}=await db.rpc('student_set_temporary_password',{p_user:uid});
-          if(pwErr)throw new Error('The account was created but its temporary password could not be set. Retry this row.');
+          if(pwErr)throw new Error('The account was created but it could not be locked for first use. Retry this row.');
           const {error:saveErr}=await db.from('manual_import_rows').update({invited_user_id:uid,status:'invited',updated_at:new Date().toISOString()}).eq('id',row.id);
           if(saveErr)throw new Error('Account invitation was sent but staging could not be updated. Contact support before retrying.');
         }
@@ -199,7 +199,11 @@ Deno.serve(safe(async (req) => {
     const failed=(summary||[]).filter(x=>x.status==='failed').length;
     const pending=(summary||[]).filter(x=>['validated','invited'].includes(x.status)).length;
     await db.from('manual_import_batches').update({status:(failed||pending)?'partial':'completed',updated_at:new Date().toISOString()}).eq('id',batchId);
-    return json({status:(failed||pending)?'partial':'completed',imported,failed,pending,errors:(summary||[]).filter(x=>x.status==='failed').map(x=>({row:x.row_number,reason:x.error_message||'Failed'}))});
+    // The list the office gives to students: each one signs in with the email address and the registration ID.
+    const users=(await db.from('manual_import_rows').select('invited_user_id').eq('batch_id',batchId).eq('status','imported').not('invited_user_id','is',null)).data||[];
+    const {data:issued}=users.length?await db.from('applications').select('student_id,user_id,profiles!applications_user_id_fkey(full_name,email)').in('user_id',users.map(x=>x.invited_user_id)).not('student_id','is',null).order('student_id'):{data:[]};
+    const students=((issued||[]) as any[]).map(a=>({name:a.profiles?.full_name||'',email:a.profiles?.email||'',student_id:a.student_id}));
+    return json({status:(failed||pending)?'partial':'completed',imported,failed,pending,students,errors:(summary||[]).filter(x=>x.status==='failed').map(x=>({row:x.row_number,reason:x.error_message||'Failed'}))});
   }
   return fail('Choose preview or commit');
 }));

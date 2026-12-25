@@ -5,22 +5,23 @@
  // An approved additional course has its own immutable record, but intentionally
  // renders with the governed admission-letter template instead of a free-form key.
  const normalKey=doc=>doc.document_type==='payment_receipt'?'payment_receipt':isAdmissionUpdate(doc)?'admission_letter':doc.document_key;
- const cache=new Map(), MAX_PDF_CACHE=3, MAX_CACHE_BYTES=5*1024*1024;
+ const cache=new Map(), MAX_PDF_CACHE=5, MAX_CACHE_BYTES=5*1024*1024;
  const title=key=>({admission_letter:'Admission Letter',payment_receipt:'Official Payment Receipt',academic_transcript:'Academic Transcript',result_statement:'Result Statement',deferment_letter:'Deferment Letter',certificate:'Certificate of Completion'})[key]||'Official Document';
  const displayTitle=doc=>isAdmissionUpdate(doc)?'Revised Admission Letter':title(normalKey(doc));
  // Keep only a few already verified PDFs in memory, scoped to the signed-in user.
  // A cached copy is never persisted to browser storage; SHA-256 revision identifies the bytes.
  async function pdf(sb,config,record,currentStyle=false){
   const {data:{session}}=await sb.auth.getSession();if(!session)throw Error('Your session expired. Please sign in again.');
-  const key=[session.user?.id,record.id,record.metadata?.sha256||''].join(':');
-  if(!currentStyle&&record.metadata?.sha256&&cache.has(key))return cache.get(key);
+  // An issued PDF never changes, so its record id is enough to find the copy already open on this page.
+  const archived=!!(record.metadata?.sha256||record.metadata?.pdf_path),key=[session.user?.id,record.id,record.metadata?.sha256||''].join(':');
+  if(!currentStyle&&archived&&cache.has(key))return cache.get(key);
   const response=await fetch(config.SUPABASE_URL.replace(/\/$/,'')+'/functions/v1/student-document',{
    method:'POST',headers:{'Content-Type':'application/json',apikey:config.SUPABASE_ANON_KEY,Authorization:'Bearer '+session.access_token},
    body:JSON.stringify({document_id:record.id,document_key:normalKey(record),current_style:currentStyle})
   });
   if(!response.ok){const message=await response.json().catch(()=>({}));throw Error(message.error||'Official PDF could not be prepared. Please contact the records office.');}
   const blob=await response.blob();if(blob.type!=='application/pdf'&&!blob.type.startsWith('application/pdf;'))throw Error('Unexpected document format.');
-  if(!currentStyle&&record.metadata?.sha256&&blob.size<=MAX_CACHE_BYTES){cache.set(key,blob);while(cache.size>MAX_PDF_CACHE)cache.delete(cache.keys().next().value);}
+  if(!currentStyle&&archived&&blob.size<=MAX_CACHE_BYTES){cache.set(key,blob);while(cache.size>MAX_PDF_CACHE)cache.delete(cache.keys().next().value);}
   return blob;
  }
  const pending=new Map();
@@ -32,7 +33,7 @@
   return pending.get(key);
  }
  function warmOnIntent(button,sb,config,record){
-  if(!button||!record?.metadata?.sha256)return;
+  if(!button||!(record?.metadata?.sha256||record?.metadata?.pdf_path))return;
   // Set handlers, not repeated listeners, as the receipts view refreshes.
   const warm=()=>{getPdf(sb,config,record).catch(()=>{});};
   button.onpointerenter=warm;
@@ -60,9 +61,11 @@
    const a=document.createElement('a');a.href=url;a.download='AHCT-'+normalKey(record)+'-'+record.id.slice(0,8)+'.pdf';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),3000);
   }
  }
+ // Preview, Download and Print use the same issued PDF, so Print is immediate after a preview.
+ // mode 'restyle' prints a separate copy in the institution's current design (made on the server, so slower).
  async function action(sb,config,record,mode,button){
   const previous=button?.textContent;if(button){button.disabled=true;button.textContent='Preparing secure PDF…';}
-  try{open(await getPdf(sb,config,record,mode==='print'),record,mode);return true;}
+  try{open(await getPdf(sb,config,record,mode==='restyle'),record,mode==='restyle'?'print':mode);return true;}
   finally{if(button){button.disabled=false;button.textContent=previous;}}
  }
  async function fetchRecords(sb,applicationId,options={}){
@@ -85,7 +88,7 @@
   for(const doc of docs){
    const row=document.createElement('div');row.className='official-document-row';row.style.cssText='display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;border-top:1px solid #e5e7eb;padding:12px 0';
    const info=document.createElement('div'),strong=document.createElement('strong'),meta=document.createElement('small');
-   strong.textContent=displayTitle(doc);meta.style.cssText='display:block;color:var(--muted,#6b7280);margin-top:4px';
+   strong.textContent=displayTitle(doc);meta.style.cssText='display:block;color:var(--muted,#4b5563);margin-top:4px';
    meta.textContent=(doc.status==='available'?'Issued '+(doc.issued_at?new Date(doc.issued_at).toLocaleDateString('en-GB'):'—'):normalKey(doc)==='payment_receipt'?'Verified payment · preparing receipt PDF':'Official document being prepared')+(doc.metadata?.payment_reference?' · '+doc.metadata.payment_reference:'');
    info.append(strong,meta);
    const payment=options.receiptsOnly?(options.payments||[]).find(p=>String(p.id)===String(doc.metadata?.payment_id)):null;
@@ -111,7 +114,7 @@
    for(const mode of modes){
     const b=document.createElement('button');b.type='button';b.className='btn2';b.textContent=mode==='preview'?'Preview PDF':mode==='print'?(normalKey(doc)==='payment_receipt'?'Print Receipt':'Print '+title(normalKey(doc))):'Download PDF';
     // Pending verified receipts can be generated and archived by the authenticated PDF endpoint.
-    b.addEventListener('click',async()=>{try{await action(sb,config,doc,mode,b);if(doc.status==='pending')await renderList(container,sb,config,applicationId,options);}catch(e){window.alert(e.message||'Document could not be opened.');}});actions.append(b);
+    b.addEventListener('click',async()=>{try{await action(sb,config,doc,mode,b);if(doc.status==='pending')await renderList(container,sb,config,applicationId,options);}catch(e){window.alert(e.message||'Document could not be opened.');}});if(mode!=='download'||modes.length===1)warmOnIntent(b,sb,config,doc);actions.append(b);
    }
    row.append(actions);container.append(row);
   }

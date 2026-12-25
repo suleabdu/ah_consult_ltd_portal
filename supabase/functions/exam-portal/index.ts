@@ -8,18 +8,20 @@
 //                add_candidates {exam_id, candidates:[{name,email,ref}]} – staff only (signed in).
 //                  Each candidate is checked on email AND student ID (migration 081). Existing
 //                  students are linked; when no record exists a student account and record are
-//                  created with that ID (no password and no email is sent).
+//                  created with that ID, which is also the first Student Portal password.
 //                register_student {exam_id,name,email,phone,category,courses[],intake_id} – staff only.
 //                  Creates (or reuses) the Student Hub account and a submitted application marked
-//                  internal_registration for admission review (migration 087). No ID yet.
-//                activate_students {} – staff who decide admissions. For approved internal
-//                  registrations, sets the issued student ID as the Student Portal password on
-//                  accounts that have never signed in, with a forced change at first sign-in.
+//                  internal_registration for admission review (migration 087). No ID yet, so the
+//                  account stays locked until admission issues one.
+//                activate_students {} – staff who decide admissions. The issued student ID is the
+//                  first Student Portal password (migration 102; a password the student chose is
+//                  kept), and the new admission letters are prepared in the background.
 // Multipart:     upload (fields: session, file) – the exam's required document.
 //
 // The session is a random secret returned by "start"; only its SHA-256 hash is
 // stored. The deadline is enforced on the server; the browser timer is a guide.
 import { admin, clientIp, json, safe, userClient, userFrom } from "../_shared/lib.ts";
+import { prepareIssuedDocuments } from "../_shared/documents.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMAIL = /^[^@\s]{1,64}@[^@\s]+\.[^@\s]{2,}$/;
@@ -42,6 +44,7 @@ const MESSAGES: Record<string, [string, number]> = {
   EXAM_NOT_OPEN: ["This exam has not opened yet. Please come back at the opening time.", 409],
   EXAM_ANOTHER_IN_PROGRESS: ["You are already sitting another exam. Submit it (or let its time end) before you start this one.", 409],
   EXAM_CLOSED: ["This exam is closed.", 409],
+  EXAM_NOT_ONLINE: ["This exam is not taken online. Your tutor will tell you where and when to sit it.", 409],
   EXAM_ALREADY_SUBMITTED: ["You have already submitted this exam.", 409],
   SESSION_ENDED: ["Your exam session has ended. Sign in again to see your status.", 409],
   TIME_UP: ["Time is up for this exam.", 409],
@@ -52,15 +55,15 @@ const MESSAGES: Record<string, [string, number]> = {
 async function sha(value: string) {
   return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)))).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
-// Scores are never shown on the public Exam Portal; students see them in the Student Portal.
+// Only published scores leave this function. The database already gives graded_score, graded_max and the scores
+// in the history for published exams only; the unpublished "score" of a submission is always removed here.
 // deno-lint-ignore no-explicit-any
 function withoutScores(data: any): any {
   if (!data || typeof data !== "object") return data;
   // deno-lint-ignore no-explicit-any
   const strip = (x: any) => {
     if (!x || typeof x !== "object") return x;
-    const y = { ...x }; delete y.score; delete y.graded_score; delete y.final_score; delete y.percent; delete y.result; delete y.sections;
-    if (Array.isArray(y.history)) y.history = y.history.map(strip);
+    const y = { ...x }; delete y.score; delete y.final_score; delete y.percent; delete y.result; delete y.sections;
     return y;
   };
   const out = strip(data);
@@ -154,7 +157,7 @@ Deno.serve(safe(async (req: Request) => {
         if (check.error) throw Error(check.error.message);
         if (check.data?.action === "create") {
           let uid: string | null = null;
-          const made = await db.auth.admin.createUser({ email, email_confirm: true, user_metadata: { full_name: name, created_from: "exam_portal", must_change_password: true } });
+          const made = await db.auth.admin.createUser({ email, email_confirm: true, user_metadata: { full_name: name, created_from: "exam_portal" } });
           if (made.error || !made.data.user) {
             const found = await db.from("profiles").select("id").ilike("email", email).maybeSingle();
             uid = found.data?.id ?? null;
@@ -162,7 +165,7 @@ Deno.serve(safe(async (req: Request) => {
           } else uid = made.data.user.id;
           const reg = await db.rpc("portal_exam_register_student", { p_actor: staff.id, p_exam: examId, p_user: uid, p_name: name, p_email: email, p_ref: ref });
           if (reg.error) { if (!made.error && made.data.user) await db.auth.admin.deleteUser(made.data.user.id); throw Error(reg.error.message); }
-          // First sign-in: the temporary password 12345678, replaced by the student at first sign-in.
+          // The student ID is the first password. The student may change it in their portal.
           if (!made.error && made.data.user) await db.rpc("student_set_temporary_password", { p_user: uid });
           out.created_student = true;
         }
@@ -196,15 +199,16 @@ Deno.serve(safe(async (req: Request) => {
     const found = await db.from("profiles").select("id").ilike("email", email).maybeSingle();
     if (found.data?.id) uid = found.data.id;
     else {
-      const c = await db.auth.admin.createUser({ email, email_confirm: true, user_metadata: { full_name: name, created_from: "internal_registration", must_change_password: true } });
+      const c = await db.auth.admin.createUser({ email, email_confirm: true, user_metadata: { full_name: name, created_from: "internal_registration" } });
       if (c.error || !c.data.user) return json({ error: "A Student Hub account could not be created for this email." }, 400);
       uid = c.data.user.id; made = true;
     }
     const reg = await db.rpc("internal_register_student", { p_actor: staff.id, p_exam: examId, p_user: uid, p_name: name, p_email: email,
       p_phone: phone || null, p_category: category || null, p_courses: courses, p_intake: intake });
     if (reg.error) { if (made && uid) await db.auth.admin.deleteUser(uid); return json({ error: reg.error.message.replace(/^.*?ERROR:\s*/, "") }, 400); }
+    // No ID yet: this locks the new account. Admission issues the ID, which then becomes the password.
     if (made && uid) await db.rpc("student_set_temporary_password", { p_user: uid });
-    return json({ ok: true, application_id: reg.data?.application_id, temporary_password: made });
+    return json({ ok: true, application_id: reg.data?.application_id, new_account: made });
   }
 
   if (action === "activate_students") {
@@ -220,11 +224,12 @@ Deno.serve(safe(async (req: Request) => {
         // The person already uses their own password: keep it.
         await db.rpc("student_activation_done", { p_user: row.user_id, p_outcome: "kept existing password" }); kept++; continue;
       }
-      // The shared temporary password 12345678; the student must replace it at first sign-in.
+      // The issued student ID is the first password. The database never replaces one the student chose.
       const upd = await db.rpc("student_set_temporary_password", { p_user: row.user_id });
-      await db.rpc("student_activation_done", { p_user: row.user_id, p_outcome: upd.error ? "failed: " + upd.error.message : "temporary password 12345678 set" });
+      await db.rpc("student_activation_done", { p_user: row.user_id, p_outcome: upd.error ? "failed: " + upd.error.message : "student ID set as first password" });
       if (!upd.error) activated++;
     }
+    prepareIssuedDocuments(db);
     return json({ activated, kept });
   }
 

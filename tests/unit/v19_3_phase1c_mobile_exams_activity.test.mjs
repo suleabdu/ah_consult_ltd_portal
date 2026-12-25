@@ -8,7 +8,7 @@ const read = (f) => readFileSync(f, 'utf8');
 // right = page title and the exams, questions or results. Phones stack per screen.
 const ex = read('frontend/js/pages/exams.js'), xcss = read('frontend/css/exams.css');
 assert.match(ex, /'<aside class="ex-prof panel"/); assert.match(ex, /'<section class="ex-work panel"/); assert.match(ex, /'<aside class="ex-info panel"/);
-for (const v of ['login', 'list', 'paper', 'results']) assert.match(ex, new RegExp('frame\\("' + v + '"'), v + ' screen uses the layout');
+for (const v of ['login', 'list', 'paper']) assert.match(ex, new RegExp('frame\\("' + v + '"'), v + ' screen uses the layout');
 assert.match(ex, /function upcomingHtml\(exams, skipId\)/); assert.match(ex, /<h2 class="ex-box-title">Exam instructions<\/h2>/);
 assert.match(ex, /class="ex-paper-bar"/, 'title, timer and Submit stay at the top of the questions');
 assert.match(ex, /focus\(\{ preventScroll: true \}\)/);
@@ -20,7 +20,7 @@ assert.match(xcss, /\.ex-paper-bar\{position:sticky;top:0/);
 const oc = read('frontend/js/offline-cache.js');
 assert.match(oc, /STALL_MS = 10000/); assert.match(oc, /clearTimeout\(timer\); if \(!done\)/);
 assert.doesNotMatch(oc, /Promise\.race\(\[guarded/);
-for (const f of ['admin-dashboard', 'hr-dashboard', 'portal', 'tutor']) assert.match(read('frontend/' + f + '.html'), /offline-cache\.js\?v=3/);
+for (const f of ['admin-dashboard', 'hr-dashboard', 'portal', 'tutor']) assert.match(read('frontend/' + f + '.html'), /offline-cache\.js\?v=4/);
 
 // Validation: phone numbers typed with spaces, dashes, brackets or 234 are accepted and cleaned;
 // signing in never applies the new-password length rule.

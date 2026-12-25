@@ -1,6 +1,6 @@
 # User manual
 
-[AH_Consult_User_Manual.pdf](AH_Consult_User_Manual.pdf) shows applicants, students, exam candidates, tutors and every staff role how to use the portal, step by step. It is A4 and describes V20.11.
+[AH_Consult_User_Manual.pdf](AH_Consult_User_Manual.pdf) shows applicants, students, exam candidates, tutors and every staff role how to use the portal, step by step. It is A4 and describes V20.12.
 
 Every person, number and payment in the pictures is invented. The pictures are taken from the real pages running on made-up records (`scripts/manual/records.mjs`), never from the live system.
 

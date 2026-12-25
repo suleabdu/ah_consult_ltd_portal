@@ -11,6 +11,7 @@ import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import AxeBuilder from '@axe-core/playwright';
+import { faintText } from './layout-check.mjs';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url)), FRONT = join(HERE, '..', '..', 'frontend'), OUT = join(HERE, 'out', 'forms'), MOCK = 'https://mock.supabase.co';
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2' };
@@ -68,6 +69,7 @@ async function open(theme, wname, { signedIn = true, app = null, questions = nul
     await page.waitForTimeout(250);
     const over = await page.evaluate((s) => { const d = s && document.querySelector(s); return Math.max(document.documentElement.scrollWidth - innerWidth, d ? d.scrollWidth - d.clientWidth : 0); }, scope);
     check(`${label} ${what}: no sideways scrolling`, over <= 1, over + 'px'); check(`${label} ${what}: no script errors`, !errors.length, errors.splice(0).join('; ').slice(0, 300));
+    if (theme === 'dark') { const bad = await page.evaluate(faintText, { min: 7, scope: scope || 'body' }); check(`${label} ${what}: every word is easy to read`, !bad.length, bad.slice(0, 8).join(' | ')); }
     if (wname !== 'tablet') {
       let axe = new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']); if (scope) axe = axe.include(scope);
       const bad = (await axe.analyze()).violations.filter((x) => /critical|serious/.test(x.impact));
