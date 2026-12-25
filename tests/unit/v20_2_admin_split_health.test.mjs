@@ -55,4 +55,6 @@ assert.match(t.M.querySelector('#healthAlerts').textContent, /Everything checked
 t = setup({ result: { data: { last_scan: new Date().toISOString(), open: [{ key: 'a', severity: 'urgent', title: '<i>x</i>', detail: 'd', first_seen: new Date().toISOString() }] } } });
 assert.equal(t.M.querySelector('.al-item b').innerHTML, '&lt;i&gt;x&lt;/i&gt;');
 assert.equal(t.M.querySelector('[data-al-seen]'), null, 'only administrators can take an alert on');
+t = setup({ result: { data: { last_scan: new Date().toISOString(), open: [], last_backup: { made_at: '2026-12-24T21:00:00Z', files: 17, tested_at: '2026-12-24T21:01:00Z' } } } });
+assert.match(t.M.querySelector('#healthBackup').textContent, /Last database backup: .+, with 17 uploaded files\. Restoring was last tested .+\.$/);
 console.log('PASS V20.2 admin split: System health page in its own file');

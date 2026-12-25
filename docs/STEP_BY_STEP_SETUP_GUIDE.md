@@ -250,7 +250,7 @@ Open your site's home page and confirm: the new design loads; there is **no** li
 - [ ] Payment methods tested in sandbox, then switched to live keys.
 - [ ] Own SMTP configured for Supabase Auth emails.
 - [ ] Intake dates, course fees and bank details reviewed.
-- [ ] Supabase **Database, Backups** reviewed (daily backups are on paid plans; consider a plan that fits your data).
+- [ ] Daily backups turned on (`scripts/schedule-backup.ps1`, see [the runbook](RUNBOOK.md)), the recovery key saved in a password manager, and a restore tested. Supabase's own daily backups need a paid plan.
 - [ ] The service-role key, database password and service-account key are stored only in your password manager.
 - [ ] If any earlier copy of this project (or its old config files) was ever shared, you rotated the credentials listed in `SECURITY.md`.
 - [ ] Every required item in [the global panel-readiness control register](GLOBAL_PANEL_READINESS.md) has dated evidence and an accountable-owner sign-off.

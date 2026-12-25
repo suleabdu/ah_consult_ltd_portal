@@ -67,7 +67,7 @@ still need the provider's sandbox details.
 
 ### V20.3 Operations: know when something fails (done, V20.6)
 Alerts are on System health and Home; GitHub emails the owner when the site is down or an urgent alert waits. Alerts by the
-system's own email need an email sender. The live project itself had no backups on 23 December 2026 (see the runbook).
+system's own email need an email sender. The live project has daily encrypted backups since V20.11 (see the runbook).
 
 1. Alerts to the super admin (email or WhatsApp) for failed payments, stuck outbox workers
    and repeated function errors.
@@ -81,7 +81,7 @@ The record-keeping rules are built and switched off until the owner approves the
 2. Retention rules applied automatically once the owner approves the schedule.
 
 ## Owner actions (code cannot do these)
-- **Turn on backups of the live database** (a paid Supabase plan makes them daily), or make them by hand.
+- Done in V20.11: daily encrypted backups on the owner's computer (see the runbook). Keep the recovery key in a password manager and copy a backup to a second place now and then.
 - Choose how long old records are kept (Settings > Record keeping).
 - Payment provider sandbox details; a verified email sender (SMTP).
 - Approve an AI provider before AI Suggest is switched on.

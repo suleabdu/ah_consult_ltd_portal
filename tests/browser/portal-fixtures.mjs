@@ -138,7 +138,7 @@ const ruleStart = () => [['exam_devices', 12, 7], ['messages', 12, 340], ['notif
 let alertRows = alertStart(), ruleRows = ruleStart();
 export const resetOperations = () => { alertRows = alertStart(); ruleRows = ruleStart(); };
 Object.assign(adminRpc, {
-  system_alerts_list: () => ({ last_scan: new Date().toISOString(), open: alertRows, resolved: [{ title: 'Payments are failing', first_seen: '2026-12-19T09:00:00Z', resolved_at: '2026-12-19T10:00:00Z' }] }),
+  system_alerts_list: () => ({ last_scan: new Date().toISOString(), last_backup: { made_at: new Date().toISOString(), files: 17, bytes: 9e6, tested_at: new Date().toISOString() }, open: alertRows, resolved: [{ title: 'Payments are failing', first_seen: '2026-12-19T09:00:00Z', resolved_at: '2026-12-19T10:00:00Z' }] }),
   system_alert_seen: (b) => { const a = alertRows.find((x) => x.key === b.p_key); if (!a || a.seen_at) return false; a.seen_at = new Date().toISOString(); a.seen_name = 'Admin User'; return true; },
   retention_overview: () => ({ rules: ruleRows, photos_waiting: 0 }),
   retention_count: (b) => (b.p_months >= 24 ? 0 : (ruleRows.find((x) => x.key === b.p_key) || {}).would_remove || 0),

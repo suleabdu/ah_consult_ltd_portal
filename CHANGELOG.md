@@ -1,3 +1,11 @@
+## V20.11 — Live backups and an up-to-date privacy notice (24 December 2026)
+
+- **Backups of the live system:** `scripts/live-backup.mjs` copies the whole database and every uploaded file to the owner's computer as one encrypted file, checks it, and can prove that it restores. `scripts/schedule-backup.ps1` runs it every day. It gives up on a stalled connection and tries again.
+- **System health** shows the last backup and when restoring was last tested. No backup for 3 days is a warning; 7 days is urgent and GitHub emails the owner.
+- **Privacy notice:** now explains online exams and camera supervision (nothing is recorded or sent), downloading your own records, and backups. It said that downloads were not available. It remains a draft for legal review.
+- Runbook, upgrade plan and version notes brought up to date.
+- Database migration 101. Page cache refreshed (`sw.js` version `ah-pages-v42`).
+
 ## V20.10 — Layout review of every page (24 December 2026)
 
 - **Tables on phones:** each record is now a card with the label on the left and its text beside it. Before, names, notes and buttons shared one row as narrow columns, down to a few letters per line, and some buttons were cut off. Fixed in every portal.

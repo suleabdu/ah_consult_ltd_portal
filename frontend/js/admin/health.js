@@ -12,10 +12,11 @@
       return '<h1>System health</h1><p class="sub">Problems the system has found, and live counts from the database.</p>' +
         '<section class="panel" id="healthAlerts" aria-live="polite" aria-labelledby="healthAlertsT"><h3 id="healthAlertsT">Needs attention</h3><p class="sub">Checking…</p></section>' +
         '<div id="healthKpi" class="cards" aria-live="polite"><div class="card"><small>Loading</small><b>…</b></div></div>' +
-        '<div class="panel"><h3>What this means</h3><p class="sub" style="margin:0">The system checks itself every five minutes for stuck payments, failing jobs, server errors, messages that are not sent and a closed application form. An alert disappears by itself when the problem is gone. The website is also checked from outside every half hour; if it does not open, GitHub emails the project owner.</p></div>';
+        '<div class="panel"><h3>What this means</h3><p class="sub" style="margin:0">The system checks itself every five minutes for stuck payments, failing jobs, server errors, messages that are not sent, a closed application form and missing backups. An alert disappears by itself when the problem is gone. The website is also checked from outside every half hour; if it does not open, GitHub emails the project owner.</p></div>';
     }
     function alerts(x) {
       var open = x.open || [], late = !x.last_scan || Date.now() - new Date(x.last_scan) > 20 * 60000, pages = ctx.pages ? ctx.pages() : [];
+      var saved = x.last_backup;
       return '<h3 id="healthAlertsT">Needs attention' + (open.length ? ' (' + open.length + ')' : '') + '</h3>' +
         (late ? '<div class="warnbox" role="alert">The automatic checks have stopped running, so this list may be out of date. Last check: ' + esc(when(x.last_scan)) + '.</div>' : '') +
         (open.length ? '<ul class="al-list">' + open.map(function (a) {
@@ -24,6 +25,7 @@
             (ctx.isAdmin && !a.seen_at ? '<button type="button" class="btn s g" data-al-seen="' + esc(a.key) + '">I am looking into it</button>' : '') + '</div></li>';
         }).join('') + '</ul>' : late ? '' : '<p class="al-ok">Everything checked is working.</p>') +
         '<p class="sub">Last checked: ' + esc(when(x.last_scan)) + '</p>' +
+        (saved ? '<p class="sub" id="healthBackup">Last database backup: <b>' + esc(when(saved.made_at)) + '</b>, with ' + esc(saved.files) + ' uploaded file' + (saved.files === 1 ? '' : 's') + (saved.tested_at ? '. Restoring was last tested ' + esc(when(saved.tested_at)) : '') + '.</p>' : '') +
         ((x.resolved || []).length ? '<details><summary>Recently fixed (' + x.resolved.length + ')</summary><ul class="act">' + x.resolved.map(function (a) { return '<li>' + esc(a.title) + ' <small>' + esc(when(a.first_seen)) + ' to ' + esc(when(a.resolved_at)) + '</small></li>'; }).join('') + '</ul></details>' : '');
     }
     function wire(M) {
