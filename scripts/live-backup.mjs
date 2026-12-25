@@ -43,8 +43,8 @@ function run(cmd, args, options = {}) {
   if (r.status !== 0) throw Error(`${cmd.split(/[\\/]/).pop()} failed: ${String(r.stderr || r.stdout).trim().split('\n').slice(-4).join(' | ').slice(0, 600)}`);
   return r.stdout;
 }
-/** The internet connection can stall in the middle of a copy: give up on it after a while and start that step again. */
-function again(name, work) { for (let i = 1; ; i++) { try { return work(); } catch (e) { if (i === 3) throw e; console.log(`${name}: ${e.message}. Trying again (${i + 1} of 3).`); } } }
+/** A new database login can take some seconds to be accepted, and the internet connection can stall in the middle of a copy: give up on it after a while and start that step again. */
+function again(name, work) { for (let i = 1; ; i++) { try { return work(); } catch (e) { if (i === 5) throw e; console.log(`${name}: ${e.message}. Trying again (${i + 1} of 5).`); Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, i * 5000); } } }
 const clean = (secret, e) => Error(secret ? String(e.message).split(secret).join('***') : e.message);
 
 /* ---------- the live project ---------- */
