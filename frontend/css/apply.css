@@ -134,3 +134,5 @@ html[data-ah-theme="dark"] body.v18 #app .top #menu button[role=menuitem]:is(:ho
 html[data-ah-theme="dark"] body.v18 #app .top #menu :is(.menu-head,.menu-head b,.menu-copy b){color:#f3f4f6!important;border-color:#2c313c!important}
 html[data-ah-theme="dark"] body.v18 #app .top #menu :is(.menu-head small,.menu-copy small){color:#c6ccd7!important}
 html[data-ah-theme="dark"] body.v18 #app .top #menu button.menu-danger .menu-copy b{color:#fca5a5!important}
+/* Until the sign-in form or the application is ready, the footer waits too: it used to show at the top, then jump down. */
+body:has(#auth[hidden]):has(#app[hidden])>.site-footer{display:none}

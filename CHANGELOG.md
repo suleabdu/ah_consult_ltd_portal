@@ -8,7 +8,7 @@
 - **Loading screens:** dashboards show the outline of the page at once. Other pages show a thin line at the top and are never covered.
 - **Documents:** official PDFs are prepared when they are issued, Print uses the copy already open, and large logos are made smaller when they are uploaded. Documents already issued do not change.
 - **Easier to read:** faint grey text was darkened (light theme, print and new PDFs) or lightened (dark theme) in every portal, the Exam Portal, the application pages and the result slip. Pages always print dark on white. Switched-off buttons can be read. The page tests now check this on every screen.
-- Database migration 102. Edge Functions `exam-portal`, `admin-bulk-import`, `student-document`, `verify-payment` and `payment-webhook` updated. Page cache refreshed (`sw.js` version `ah-pages-v43`).
+- Database migration 102. Edge Functions `exam-portal`, `admin-bulk-import`, `student-document`, `verify-payment` and `payment-webhook` updated. Page cache refreshed (`sw.js` version `ah-pages-v44`).
 
 ## V20.11 — Live backups and an up-to-date privacy notice (24 December 2026)
 
