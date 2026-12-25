@@ -201,10 +201,14 @@ async function studentHome(page, label) {
   check(`${label} home: published exams are listed with the course results`, /Latest results/i.test(t) && /Revit practical Revit Basics 33\.5 \/ 50 Pass/.test(t) && /AutoCAD Essentials 73/.test(t) && !/Drafting test/.test(t) && !/Results appear here/.test(t), t.slice(-700));
   check(`${label} home: the Results card counts them`, /Results 2 published/.test(t) && /2\/2/.test(t), t.slice(0, 600));
 }
+// Browsers differ in whether they can show a PDF (plain Chromium on GitHub cannot), so the test sets it and tries both.
 async function studentDocuments(page, label) {
+  await page.evaluate(() => { let can = true; Object.defineProperty(navigator, 'pdfViewerEnabled', { configurable: true, get: () => can }); window.pdfViewer = (v) => { can = v; }; });
   await page.waitForTimeout(1800); const early = pdfAsked.splice(0).length; check(`${label} documents: both files are fetched before a tap`, early <= 2, String(early));
   const ms = await page.evaluate(async () => { const b = document.querySelector('[data-print-document]'), t = performance.now(); b.click(); while (!document.querySelector('.official-document-preview') && performance.now() - t < 3000) await new Promise((r) => setTimeout(r, 10)); return Math.round(performance.now() - t); });
   check(`${label} documents: Print opens at once, without asking the server again`, ms < 400 && !pdfAsked.length, ms + 'ms ' + pdfAsked.length); await page.keyboard.press('Escape');
+  await page.evaluate(() => { document.querySelector('.official-document-preview')?.remove(); pdfViewer(false); }); const file = page.waitForEvent('download', { timeout: 5000 }).then((d) => d.suggestedFilename(), () => ''); await page.click('[data-print-document]'); const name = await file;
+  check(`${label} documents: a phone that cannot show a PDF gets the file instead`, /\.pdf$/i.test(name) && !(await page.$('.official-document-preview')), name); await page.evaluate(() => pdfViewer(true));
 }
 async function studentApps(page, label) {
   const rows = await page.$$eval('.intake-row', (e) => e.map((x) => x.innerText.replace(/\s+/g, ' ') + ' ' + (x.querySelector('a')?.getAttribute('href') || '')));
