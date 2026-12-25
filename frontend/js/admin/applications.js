@@ -73,7 +73,7 @@
      ok++;
     }catch(err){failures.push((a.student_id||a.pay_reference||String(a.id).slice(0,8))+': '+(err.message||'Failed'))}
    }
-   if(ok&&action==='approved')await activateStudents();
+   if(ok&&['approved','letter'].includes(action))await activateStudents(); // also prepares the admission letters' PDFs
    if(ok)selectedApps.clear();await ctx.load();ctx.render(true);
    toast(ok+' completed, '+failures.length+' unsuccessful'+(failures.length?'. Open details for reasons.':''),!!failures.length);
    if(failures.length){const m=modal('<h3>Batch action report</h3><p>'+ok+' succeeded; '+failures.length+' failed.</p><ul class="act">'+failures.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul><button class="btn g" id="closeReport">Close</button>');m.querySelector('#closeReport').onclick=()=>m.remove();}

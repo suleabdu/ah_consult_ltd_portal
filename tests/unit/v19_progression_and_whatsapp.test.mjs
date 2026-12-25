@@ -39,7 +39,7 @@ assert.match(portal,/eligibility\?\.eligible !== true/);
 assert.doesNotMatch(portal,/if \(!cur\.intake_open\) add/,'course availability must come from the authenticated eligibility RPC, not a legacy portal_data field');
 assert.match(portal,/Record bank transfer for Finance review/);
 assert.match(portal,/const canDelete = x\.status === 'pending_payment'/);
-assert.match(portal,/eligibilityUnavailable/);
+assert.match(portal,/D\.open_intakes/,'V20.13: the Applications page lists every open intake; the database decides when an application is started');
 assert.match(dashboard,/Course enrolment/);
 const enrolment=read('frontend/js/admin/enrolment.js');
 assert.match(enrolment,/data-add-fin/);

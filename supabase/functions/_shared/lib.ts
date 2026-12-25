@@ -29,7 +29,7 @@ export function corsHeaders(req: Request) {
   const local = Deno.env.get("ALLOW_LOCALHOST") !== "false" && /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\]|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)(:\d+)?$/.test(origin);
   const any = list.includes("*");
   const allow = any ? "*" : (local || list.includes(origin)) ? origin : (list[0] ?? "");
-  return { ...(allow ? { "Access-Control-Allow-Origin": allow } : {}), "Vary": "Origin", "Access-Control-Allow-Headers": "authorization, content-type, x-client-info, apikey", "Access-Control-Allow-Methods": "GET, POST, OPTIONS" };
+  return { ...(allow ? { "Access-Control-Allow-Origin": allow } : {}), "Vary": "Origin", "Access-Control-Allow-Headers": "authorization, content-type, x-client-info, apikey", "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Max-Age": "7200" }; // the browser asks permission once, not before every click
 }
 // Records that a request crashed (function name and error type only), so System health can raise an alert. Never throws or delays the reply.
 export function reportFailure(source: string, ref: string | null, kind: string): void {

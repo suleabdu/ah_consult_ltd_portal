@@ -20,7 +20,7 @@ const application = {
   intake_id: 'i1', intake_label: 'January 2027', intake_open: true, total_ngn: 165000, package_code: null, created_at: day(40),
   form_data: { surname: 'Student', firstName: 'Ada', phone: '08000000001', email: 'ada.student@example.test' },
   courses: [
-    { code: 'CAD-B', name: 'AutoCAD Essentials', category: 'Beginner', fee: 75000, tutors: [{ id: 'l1', name: 'Tunde Tutor', email: 'tunde.tutor@example.test', phone: '08000000002' }], result: { ca: 25, exam_obj: 20, exam_prac: 28, total: 73, band: 'Distinction' } },
+    { code: 'CAD-B', name: 'AutoCAD Essentials', category: 'Beginner', fee: 75000, tutors: [{ id: 'l1', name: 'Tunde Tutor', email: 'tunde.tutor@example.test', phone: '08000000002' }], result: { ca: 25, exam_obj: 20, exam_prac: 28, total: 73, band: 'Distinction', published: true } },
     { code: 'REV-B', name: 'Revit Basics', category: 'Beginner', fee: 90000, tutors: [], result: null }
   ]
 };
@@ -46,13 +46,20 @@ export const studentRpc = {
     performance: { application_id: 'app1', average: 73, rank: 2, graded: 1, class_size: 18 },
     assignments: [{ id: 'as1', title: 'Floor plan exercise', course_code: 'CAD-B', course_name: 'AutoCAD Essentials', description: 'Draw a two-bedroom plan.', due_at: day(-5), max_score: 20, closed: false, submission_mode: 'Online', question_set: [], submission: null }],
     lectures: [{ id: 'le1', title: 'Layers and blocks', description: 'Organising drawings.', held_at: day(2), course_code: 'CAD-B', course_name: 'AutoCAD Essentials', course_category: 'Beginner', material_path: null, tutor: 'Tunde Tutor' }],
-    exams: [], catalog: COURSES, additions: [], deferments: [], open_intakes: INTAKES
+    exams: [], catalog: COURSES, additions: [{ id: 'ad1', application_id: 'app1', course_code: 'SKT-B', course_name: 'SketchUp Basics', course_category: 'Beginner', fee_ngn: 55000, status: 'pending_payment', note: null, created_at: day(1) }], deferments: [], open_intakes: [{ id: 'i1', label: 'January 2027', closes_at: day(-30) }, { id: 'i2', label: 'April 2027', closes_at: day(-90) }]
   },
   student_academic_record: { courses: [] },
-  portal_phase5_data: { documents: [], timeline: [{ at: day(40), title: 'Application submitted' }, { at: day(30), title: 'Admitted' }], notifications: [{ id: 'n1', title: 'Welcome to the Student Portal', body: 'Your courses are ready.', created_at: day(29), read_at: null }] },
+  portal_phase5_data: { documents: [
+    { id: '00000000-0000-4000-8000-00000000d0c1', application_id: 'app1', title: 'Admission Letter', document_type: 'admission_letter', document_key: 'admission_letter', status: 'available', issued_at: day(30), metadata: {} },
+    { id: '00000000-0000-4000-8000-00000000d0c2', application_id: 'app1', title: 'Payment Receipt', document_type: 'payment_receipt', document_key: 'payment_receipt:p1', status: 'available', issued_at: day(31), metadata: { pdf_path: 'x/y.pdf', sha256: 'ab', payment_reference: 'AHC-1' } }], timeline: [{ at: day(40), title: 'Application submitted' }, { at: day(30), title: 'Admitted' }], notifications: [{ id: 'n1', title: 'Welcome to the Student Portal', body: 'Your courses are ready.', created_at: day(29), read_at: null }] },
   student_next_intake_eligibility: { eligible: false, reason: 'You are enrolled for the current intake.' },
-  student_portal_exams: [],
-  student_course_addition_options: [], student_course_addition_eligibility: { eligible: false, reason: 'Course additions are closed.' },
+  // V20.13: REV-B has no course record, only a published exam, as on the live system. An exam still being marked shows no score.
+  student_portal_exams: [
+    { exam_id: 'x1', title: 'Revit practical', course_code: 'REV-B', course_name: 'Revit Basics', status: 'closed', attempt_status: 'graded', results_published: true, score: 33.5, max_score: 50, passed: true, exam_mode: 'paper', candidate_ref: 'AHS-2027-001', attempts_used: 1, attempts_allowed: 1 },
+    { exam_id: 'x2', title: 'AutoCAD final', course_code: 'CAD-B', course_name: 'AutoCAD Essentials', status: 'closed', attempt_status: 'graded', results_published: true, score: 42, max_score: 60, passed: true, exam_mode: 'online', candidate_ref: 'AHS-2027-001', attempts_used: 1, attempts_allowed: 1 },
+    { exam_id: 'x3', title: 'Drafting test', course_code: 'CAD-B', course_name: 'AutoCAD Essentials', status: 'closed', attempt_status: 'submitted', results_published: false, score: null, max_score: null, passed: null, exam_mode: 'online', candidate_ref: 'AHS-2027-001', attempts_used: 1, attempts_allowed: 1 }],
+  student_course_addition_options: [{ code: 'LUM-B', name: 'Lumion Animation', category: 'Beginner', fee: 60000 }], student_course_addition_eligibility: { eligible: true, reason: 'You can add another course to this programme.' },
+  student_payment_account: { bank: 'Test Bank', account_name: 'AH Test Ltd', account_number: '0123456789' },
   published_student_results: [], my_exam_results: EXAM_RESULTS,
   academic_calendar_published: { calendar: { title: '2027 session' }, periods: [{ id: 'p1', kind: 'teaching', title: 'Teaching', starts_on: day(30).slice(0, 10), ends_on: day(-60).slice(0, 10), audience: 'public' }] },
   my_learning: {

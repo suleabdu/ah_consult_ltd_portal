@@ -1,3 +1,12 @@
+## V20.13 — Results on Home, instant documents, open intakes for current students (25 December 2026)
+
+- **Home shows published exams.** Latest results, the Results card, the progress bar and My courses counted only course records (attendance, CA and exams), so a published exam showed as "0 published". They now count both. A course with a course record is not listed twice.
+- **Documents open at once.** Letters approved before V20.12 had no stored PDF and were built on the first tap. The portal and the application page now prepare and fetch them as soon as they are listed; "Issue admission letters" prepares them too. A document is requested once per visit, the browser asks permission once instead of before every request, and nothing is fetched early when the phone saves data. Phones that cannot show a PDF inside a page get the file.
+- **Apply for any open intake.** A current student can apply while their programme runs. Only one application at a time can be unfinished. The Applications page lists every open intake with its closing date. "Start a new application" used to show the old application; it now opens a new form with that intake chosen.
+- **Add another course while the programme runs**, not only while the intake still takes applications: until the programme length after applications close. The payment window shows the office's bank details from Payment Methods; before, students registered by the office were told to ask Finance. Finance confirmation and academic approval are unchanged.
+- The Home shortcut cards no longer sit on a square block, and the payment window has softer lines in the dark theme.
+- Database migration 103. Edge Functions `student-document`, `create-application`, `exam-portal`, `verify-payment`, `payment-webhook` and `document-issue` updated. Page cache refreshed (`sw.js` version `ah-pages-v45`).
+
 ## V20.12 — One exam flow, results straight after sign-in, faster pages (25 December 2026)
 
 - **First sign-in:** a new student no longer moves back and forth between two pages. An admitted student goes straight into the Student Portal.

@@ -27,7 +27,7 @@ export function scheduleReceiptIssuance() {
 }
 /** Prepares the PDFs of documents that were just issued, after the reply is sent, so the student's first click opens a ready file.
  *  Nothing is lost if this fails: the PDF is then made when the student first opens it, as before. */
-export function prepareIssuedDocuments(db: ReturnType<typeof admin>, limit = 5): void {
+export function prepareIssuedDocuments(db: ReturnType<typeof admin>, limit = 10): void {
   const work = (async () => {
     const base = Deno.env.get('SUPABASE_URL'), key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
     if (!base || !key) return;
@@ -39,7 +39,7 @@ export function prepareIssuedDocuments(db: ReturnType<typeof admin>, limit = 5):
         body: JSON.stringify({ document_id: doc.id }), signal: AbortSignal.timeout(30000)
       });
       await r.body?.cancel();
-      if (!r.ok) { console.warn('Document not prepared in advance', doc.id, r.status); return; }
+      if (!r.ok) { console.warn('Document not prepared in advance', doc.id, r.status); continue; }
     }
   })().catch((e) => console.warn('Documents not prepared in advance:', e instanceof Error ? e.message : String(e)));
   const runtime = (globalThis as { EdgeRuntime?: { waitUntil(p: Promise<unknown>): void } }).EdgeRuntime;

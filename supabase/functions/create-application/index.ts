@@ -23,9 +23,8 @@ Deno.serve(safe(async (req) => {
   if (!effectiveIntakeId || !Array.isArray(courseCodes) || !courseCodes.length) return json({ error: "Choose an intake and at least one course." }, 400);
   if (draft && draft.intake_id !== effectiveIntakeId) return json({ error: "The intake cannot be changed after the application has started." }, 400);
 
-  // A previous approved programme must be complete before this endpoint can
-  // reserve a payment for another intake. Existing drafts remain resumable;
-  // the completion policy applies only when a new application would be made.
+  // One application at a time (migration 103): another intake may be applied for while a programme
+  // runs, but not while a different application is unfinished or undecided. Drafts remain resumable.
   if (!draft) {
     const { data: existing, error: existingError } = await db.from("applications").select("*")
       .eq("user_id", user.id).eq("intake_id", effectiveIntakeId).not("status", "in", "(expired,rejected)").maybeSingle();
@@ -36,10 +35,10 @@ Deno.serve(safe(async (req) => {
     });
     if (progressionError) {
       console.error("next-intake eligibility", progressionError.message);
-      return json({ error: "Your programme-completion eligibility could not be checked. Please try again or contact the Academic Office." }, 503);
+      return json({ error: "We could not check your other applications. Please try again." }, 503);
     }
     if (progression?.eligible !== true) {
-      return json({ error: String(progression?.reason || "Your current programme must be complete before you start another intake.") }, 403);
+      return json({ error: String(progression?.reason || "Finish your current application before you start another one.") }, 403);
     }
   }
 

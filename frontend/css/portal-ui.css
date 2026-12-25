@@ -187,7 +187,12 @@ html[data-ah-theme="dark"] .dd-actions{background:linear-gradient(180deg,rgba(23
 .st-tile{display:grid;gap:4px;text-align:left;padding:14px;border:1px solid var(--ui-line);border-radius:12px;background:#fff;cursor:pointer;font:inherit;color:#111827;transition:border-color .15s,box-shadow .15s}
 .st-tile:hover{border-color:var(--orange,#ae4c1d);box-shadow:0 4px 14px rgba(0,0,0,.06)}.st-tile small{color:#4b5563}
 .st-more{margin-top:10px}.linkish{background:none;border:0;padding:0;font:inherit;color:var(--orange-d,#ae4c1d);font-weight:700;cursor:pointer;text-decoration:underline}
-@media (max-width:560px){.st-steps li{flex-direction:column;align-items:flex-start}}
+.st-results,.intake-list{list-style:none;margin:0;padding:0}
+.st-results li,.intake-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--ui-line)}
+.st-results li:last-child,.intake-row:last-child{border-bottom:0}
+.st-results b{text-align:right}.st-results small,.intake-row small{color:#4b5563}.intake-row div{display:grid;gap:2px}.st-held{margin:10px 0 0}
+@media (max-width:560px){.st-steps li,.intake-row{flex-direction:column;align-items:flex-start}}
+html[data-ah-theme="dark"] :is(.st-results li,.intake-row){border-color:#2c313c}html[data-ah-theme="dark"] :is(.st-results small,.intake-row small){color:#c5cad3}
 html[data-ah-theme="dark"] .st-steps li{background:#1b1f27;border-color:#2c313c}html[data-ah-theme="dark"] .st-tile{background:#171a21;border-color:#2c313c;color:#e5e7eb}
 
 /* ---------- gallery manager (admin-dashboard.js galleryManager) ---------- */
@@ -364,3 +369,7 @@ html body nav#nav .nav-group-toggle,html body.v18 #nav .nav-group-toggle{font-si
 
 .course-pct{color:var(--orange,#ae4c1d)}html[data-ah-theme="dark"] .course-pct{color:#fdba74}
 html body .top input::placeholder{color:#c9ced8;opacity:1}
+
+/* The Home shortcuts are a <nav>; without this the menu's own background, border and padding show behind them. */
+html body nav.st-tiles{background:none!important;border:0!important;padding:0!important;box-shadow:none!important}
+html[data-ah-theme="dark"] .kv div{border-bottom-color:#2c313c}

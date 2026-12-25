@@ -13,22 +13,22 @@
  async function pdf(sb,config,record,currentStyle=false){
   const {data:{session}}=await sb.auth.getSession();if(!session)throw Error('Your session expired. Please sign in again.');
   // An issued PDF never changes, so its record id is enough to find the copy already open on this page.
-  const archived=!!(record.metadata?.sha256||record.metadata?.pdf_path),key=[session.user?.id,record.id,record.metadata?.sha256||''].join(':');
-  if(!currentStyle&&archived&&cache.has(key))return cache.get(key);
+  const key=session.user?.id+':'+record.id;
+  if(!currentStyle&&cache.has(key))return cache.get(key);
   const response=await fetch(config.SUPABASE_URL.replace(/\/$/,'')+'/functions/v1/student-document',{
    method:'POST',headers:{'Content-Type':'application/json',apikey:config.SUPABASE_ANON_KEY,Authorization:'Bearer '+session.access_token},
    body:JSON.stringify({document_id:record.id,document_key:normalKey(record),current_style:currentStyle})
   });
   if(!response.ok){const message=await response.json().catch(()=>({}));throw Error(message.error||'Official PDF could not be prepared. Please contact the records office.');}
   const blob=await response.blob();if(blob.type!=='application/pdf'&&!blob.type.startsWith('application/pdf;'))throw Error('Unexpected document format.');
-  if(!currentStyle&&archived&&blob.size<=MAX_CACHE_BYTES){cache.set(key,blob);while(cache.size>MAX_PDF_CACHE)cache.delete(cache.keys().next().value);}
+  if(!currentStyle&&blob.size<=MAX_CACHE_BYTES){cache.set(key,blob);while(cache.size>MAX_PDF_CACHE)cache.delete(cache.keys().next().value);}
   return blob;
  }
  const pending=new Map();
  async function getPdf(sb,config,record,currentStyle=false){
   // Deduplicate pointer-hover prefetch and immediate print clicks.
   const {data:{session}}=await sb.auth.getSession();if(!session)throw Error('Please sign in again.');
-  const key=session.user?.id+':'+record.id+':'+(record.metadata?.sha256||'')+':'+(currentStyle?'style':'original');
+  const key=session.user?.id+':'+record.id+':'+(currentStyle?'style':'original');
   if(!pending.has(key))pending.set(key,pdf(sb,config,record,currentStyle).finally(()=>pending.delete(key)));
   return pending.get(key);
  }
@@ -39,7 +39,16 @@
   button.onpointerenter=warm;
   button.onfocus=warm;
  }
+ // Phones have no pointer to hover with, so the documents on screen are fetched one after another as soon as they are listed.
+ // A letter that has no stored PDF yet is made by this first request. Nothing is fetched early when the phone saves data.
+ function prepare(sb,config,records){
+  const list=(records||[]).filter(r=>r.status!=='pending'&&r.status!=='replaced').slice(0,3);if(!list.length)return Promise.resolve();
+  if(g.navigator?.connection?.saveData)return Promise.resolve();
+  return list.reduce((before,r)=>before.then(()=>getPdf(sb,config,r)).catch(()=>{}),Promise.resolve());
+ }
  function open(blob,record,mode){
+  // Phones without a built-in PDF viewer show an empty frame: give them the file instead.
+  const saved=mode!=='download'&&g.navigator?.pdfViewerEnabled===false;if(saved)mode='download';
   const url=URL.createObjectURL(blob);
   if(mode==='preview'||mode==='print'){
    // Stay in the existing application/student portal: no pop-up blockers,
@@ -58,14 +67,15 @@
    close.addEventListener('click',cleanup);overlay.addEventListener('click',e=>{if(e.target===overlay)cleanup();});document.addEventListener('keydown',onKey);
    panel.append(heading,close,iframe);overlay.append(panel);document.body.append(overlay);close.focus();if(mode==='print'){iframe.addEventListener('load',()=>{try{iframe.contentWindow?.focus();iframe.contentWindow?.print();}catch(_){window.alert('Use the PDF viewer Print button or download the PDF to print.');}},{once:true});}
   }else{
-   const a=document.createElement('a');a.href=url;a.download='AHCT-'+normalKey(record)+'-'+record.id.slice(0,8)+'.pdf';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),3000);
+   const a=document.createElement('a');a.href=url;a.download='AHCT-'+normalKey(record)+'-'+record.id.slice(0,8)+'.pdf';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),saved?60000:3000);
   }
+  return saved?'saved':true;
  }
  // Preview, Download and Print use the same issued PDF, so Print is immediate after a preview.
  // mode 'restyle' prints a separate copy in the institution's current design (made on the server, so slower).
  async function action(sb,config,record,mode,button){
   const previous=button?.textContent;if(button){button.disabled=true;button.textContent='Preparing secure PDF…';}
-  try{open(await getPdf(sb,config,record,mode==='restyle'),record,mode==='restyle'?'print':mode);return true;}
+  try{return open(await getPdf(sb,config,record,mode==='restyle'),record,mode==='restyle'?'print':mode);}
   finally{if(button){button.disabled=false;button.textContent=previous;}}
  }
  async function fetchRecords(sb,applicationId,options={}){
@@ -118,7 +128,8 @@
    }
    row.append(actions);container.append(row);
   }
+  prepare(sb,config,docs);
   return docs;
  }
- g.AHOfficialDocuments=Object.freeze({normalKey,title,displayTitle,action,renderList,fetchRecords,warmOnIntent});
+ g.AHOfficialDocuments=Object.freeze({normalKey,title,displayTitle,action,renderList,fetchRecords,warmOnIntent,prepare});
 })(window);

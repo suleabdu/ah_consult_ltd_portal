@@ -234,8 +234,16 @@ async function extraQuestions(theme, wname) {
   await page.click('label:has(#q_laptop_1)'); await go(); await page.waitForSelector('#paySubmit'); await page.check('#confirmDetails'); await page.click('#paySubmit'); await page.waitForSelector('.payment-wait'); const last = state.calls.filter((c) => c[0] === 'save_application_answers').pop()[1]; check(`${L} page: the final answers are sent before payment`, last.p_courses.length === 2 && last.p_answers.q_laptop === 'No' && last.p_answers.q_aims01 === 'Design homes' && last.p_answers.q_source === 'Friend', JSON.stringify(last)); await ctx.close();
 }
 
+// V20.13: a current student applies for another intake: a new form opens, not the application they were admitted with.
+async function nextIntake(theme, wname) {
+  const old = APP({ id: 'a0', intake_id: 'i0', status: 'approved', admission_decision: 'approved', student_id: 'AHS-1' }), { ctx, page, state, label, look } = await open(theme, wname, { app: old }), L = `${label} next intake`;
+  await page.goto(base + '/apply?new=1&intake=i1'); await page.waitForSelector('#intake'); check(`${L}: the new form opens with that intake chosen`, (await page.inputValue('#intake')) === 'i1'); check(`${L}: the Student Portal button stays`, await page.locator('#nvPortal').evaluate((b) => !b.hidden)); await look('next intake');
+  await page.click('[data-programme-choice="Beginner"]'); await page.click('.course-option'); await page.click('#toDetails'); await page.waitForSelector('#surname'); const c = state.calls.filter((x) => x[0] === 'start_application');
+  check(`${L}: a separate application is started for it`, c.length === 1 && c[0][1].p_intake === 'i1', JSON.stringify(c)); await ctx.close();
+}
+
 // The parts do not depend on each other, so a few run side by side (each in its own private browser window).
-const jobs = widths.flatMap((w) => themes.flatMap((t) => [['full page', applyPage, t, w], ['window', applyWindow, t, w], ['apply now', applyNow, t, w], ['added questions', extraQuestions, t, w]])).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+const jobs = widths.flatMap((w) => themes.flatMap((t) => [['full page', applyPage, t, w], ['window', applyWindow, t, w], ['apply now', applyNow, t, w], ['added questions', extraQuestions, t, w], ['next intake', nextIntake, t, w]])).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
 const worker = async () => { for (let j; (j = jobs.shift());) { const [name, run, theme, wname] = j; await run(theme, wname).then(() => console.log(`  ${wname} ${theme}: ${name} checked`), (e) => check(`${wname} ${theme}: ${name} can be completed`, false, String(e.message).slice(0, 400))); } };
 await Promise.all(Array.from({ length: Number(process.env.JOBS) || 4 }, worker));
 await browser.close(); server.close();

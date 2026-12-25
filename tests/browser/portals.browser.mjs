@@ -62,6 +62,7 @@ const PORTALS = {
 // V20.3: pages only an administrator may open; none may appear for finance staff.
 const ADMIN_ONLY = ['team', 'perms', 'site', 'docTemplates', 'integrations', 'payset', 'archives', 'recruitmentDeletion', 'records', 'danger'];
 
+const pdfAsked = [];
 function mockSupabase(route, portal, s, seen) {
   const req = route.request(), url = new URL(req.url()), p = url.pathname, accept = req.headers()['accept'] || '';
   if (process.env.TRACE) console.log('    mock', req.method(), p + url.search, accept);
@@ -92,6 +93,7 @@ function mockSupabase(route, portal, s, seen) {
   }
   if (p.startsWith('/storage/v1/')) return reply({ signedURL: '/storage/v1/object/sign/x', signedUrl: MOCK + '/storage/v1/object/sign/x' });
   if (p === '/functions/v1/admin-bulk-import') return reply(bulkImport(req.postDataJSON()));
+  if (p === '/functions/v1/student-document') { pdfAsked.push(req.postDataJSON().document_id); return new Promise((r) => setTimeout(r, 700)).then(() => route.fulfill({ contentType: 'application/pdf', headers: { 'access-control-allow-origin': '*' }, body: '%PDF-1.4\n%%EOF' })); }
   if (p.startsWith('/functions/v1/')) return reply({ ok: true });
   if (p.startsWith('/realtime/')) return route.abort();
   return reply({});
@@ -193,12 +195,31 @@ async function ownData(page, label) {
 const readable = async (page, scope, name, min = 6.5) => { const bad = await page.evaluate(faintText, { min, scope }); check(`${name}: every word is easy to read`, !bad.length, bad.slice(0, 8).join(' | ')); };
 
 // V20.12: the slip and the full result are white paper with dark ink in both themes, on screen and in print.
+// V20.13: published exams count as results on Home; letters are fetched before they are asked for; open intakes and extra courses.
+async function studentHome(page, label) {
+  const t = (await page.innerText('#main')).replace(/\s+/g, ' ');
+  check(`${label} home: published exams are listed with the course results`, /Latest results/i.test(t) && /Revit practical Revit Basics 33\.5 \/ 50 Pass/.test(t) && /AutoCAD Essentials 73/.test(t) && !/Drafting test/.test(t) && !/Results appear here/.test(t), t.slice(-700));
+  check(`${label} home: the Results card counts them`, /Results 2 published/.test(t) && /2\/2/.test(t), t.slice(0, 600));
+}
+async function studentDocuments(page, label) {
+  await page.waitForTimeout(1800); const early = pdfAsked.splice(0).length; check(`${label} documents: both files are fetched before a tap`, early <= 2, String(early));
+  const ms = await page.evaluate(async () => { const b = document.querySelector('[data-print-document]'), t = performance.now(); b.click(); while (!document.querySelector('.official-document-preview') && performance.now() - t < 3000) await new Promise((r) => setTimeout(r, 10)); return Math.round(performance.now() - t); });
+  check(`${label} documents: Print opens at once, without asking the server again`, ms < 400 && !pdfAsked.length, ms + 'ms ' + pdfAsked.length); await page.keyboard.press('Escape');
+}
+async function studentApps(page, label) {
+  const rows = await page.$$eval('.intake-row', (e) => e.map((x) => x.innerText.replace(/\s+/g, ' ') + ' ' + (x.querySelector('a')?.getAttribute('href') || '')));
+  check(`${label} applications: every open intake is listed and the other one can be applied for`, rows.length === 2 && /January 2027.*You are in this intake/.test(rows[0]) && /April 2027.*Apply \/apply\?new=1&intake=i2$/.test(rows[1]), rows.join(' | '));
+  await page.click('[data-go-courses]'); await page.waitForSelector('#addCourse #addGo'); check(`${label} applications: Add another course opens the course choice`, /Lumion Animation/.test(await page.innerText('#addCourse')));
+  await page.click('[data-pay="ad1"]'); await page.waitForSelector('#paid'); const d = await page.innerText('.mdl'); check(`${label} applications: the payment window shows where to pay`, /Test Bank/.test(d) && /AH Test Ltd/.test(d) && /0123456789/.test(d) && /55,000/.test(d), d.slice(0, 400));
+  const bad = await page.evaluate(layoutProblems); check(`${label} applications: the payment window has room`, !bad.length, bad.slice(0, 5).join(' | ')); await readable(page, '.mdl', `${label} payment window`); if (want.shots) await page.screenshot({ path: join(OUT, `pay_${label.replace(/ /g, '_')}.png`) });
+  await page.click('.mdl #x'); await page.evaluate(() => window.PCgo('apps')); await page.waitForTimeout(300);
+}
 async function fullResult(page, label) {
   const L = `${label} full result`; await page.waitForSelector('[data-frs-open]'); const t = await page.innerText('#main'); check(`${L}: is ready, with each course mark`, /Your full result is ready/.test(t) && /68\.5%/.test(t) && /AutoCAD Essentials/.test(t) && /33\.5/.test(t), t.slice(0, 500));
   for (const [open, what, want_] of [['[data-frs-open]', 'statement', /AHR-2027-7F3A21/], ['[data-mxr-slip]', 'slip', /EXS-2027-0001/]]) {
     await page.click(open); await page.waitForSelector('.slip-host'); check(`${L} ${what}: shows the result as plain text`, want_.test(await page.innerText('.slip-host')) && !(await page.$('.ex-slip dd b')));
     const bad = await page.evaluate(layoutProblems); check(`${L} ${what}: text has room`, !bad.length, bad.slice(0, 5).join(' | ')); await readable(page, '.slip-host', `${L} ${what} on screen`); if (want.shots) await page.screenshot({ path: join(OUT, `${L}_${what}.png`.replace(/ /g, '_')), fullPage: false });
-    await page.emulateMedia({ media: 'print' }); await page.waitForTimeout(80); const p = await page.evaluate(() => ({ foot: !!document.querySelector('.ex-slip-foot').getClientRects().length, theme: document.documentElement.dataset.ahTheme, paper: getComputedStyle(document.querySelector('.ex-slip')).backgroundColor, rest: [...document.body.children].filter((e) => !e.matches('.slip-host') && e.getClientRects().length).length }));
+    await page.emulateMedia({ media: 'print' }); await page.waitForFunction(() => document.documentElement.dataset.ahTheme === 'light', null, { timeout: 5000 }).catch(() => {}); const p = await page.evaluate(() => ({ foot: !!document.querySelector('.ex-slip-foot').getClientRects().length, theme: document.documentElement.dataset.ahTheme, paper: getComputedStyle(document.querySelector('.ex-slip')).backgroundColor, rest: [...document.body.children].filter((e) => !e.matches('.slip-host') && e.getClientRects().length).length }));
     check(`${L} ${what}: prints alone on white, with its closing lines`, p.foot && p.theme === 'light' && p.paper === 'rgb(255, 255, 255)' && !p.rest, JSON.stringify(p)); await readable(page, '.ex-slip', `${L} ${what} in print`); if (want.shots) await page.screenshot({ path: join(OUT, `${L}_${what}_print.png`.replace(/ /g, '_')) });
     await page.emulateMedia({ media: null }); await page.waitForTimeout(80); await page.keyboard.press('Escape'); check(`${L} ${what}: closes with Escape and the theme returns`, !(await page.$('.slip-host')) && (await page.evaluate(() => document.documentElement.dataset.ahTheme)) === label.split(' ').at(-1));
   }
@@ -268,6 +289,9 @@ for (const key of want.portals) {
       if (key === 'admin' && v === 'results') await courseResults(page, label);
       if (key === 'admin' && v === 'bulkImport') await registerMany(page, label);
       if (key === 'student' && v === 'profile') await ownData(page, label);
+      if (key === 'student' && v === 'home') await studentHome(page, label);
+      if (key === 'student' && v === 'documents') await studentDocuments(page, label);
+      if (key === 'student' && v === 'apps') await studentApps(page, label);
       if (key === 'student' && v === 'results') await fullResult(page, label);
       if (key === 'tutor' && v === 'xportal') await paperMarks(page, label);
       await readable(page, 'body', `${label} ${v}`, theme === 'dark' ? 7 : 6);
