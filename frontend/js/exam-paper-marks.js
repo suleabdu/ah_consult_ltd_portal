@@ -1,6 +1,6 @@
 /* =============================================================================
    js/exam-paper-marks.js  -  marks for candidates who did not sit an exam online (V20.12).
-   Paper and practical exams are marked here and then published and shown like online ones.
+   Paper and practical exams are marked here and count towards the course result like online ones.
    AHPaperMarks.open({ sb, toast, exam, questions, candidates, attempts, max, focus, done })
      Type marks (one total, or a mark for each question), tick Absent, or upload the template.
    The database (portal_exam_offline_marks) checks every row: the same rules for typing and uploading.
@@ -33,7 +33,7 @@
     if (!list.length) return toast(online.length ? "Every candidate took this exam online. Mark their submissions instead." : "Add the candidates first.", 1);
     var kind = exam.exam_mode === "practical" ? "practical" : "paper", ref = function (c) { return esc(c.candidate_ref || ""); };
 
-    var m = dialog('<h3>Enter marks</h3><p class="sub">' + esc(exam.title) + " · out of " + num(max) + ". Students see a mark only after you publish the results.</p>" +
+    var m = dialog('<h3>Enter marks</h3><p class="sub">' + esc(exam.title) + " · out of " + num(max) + ". Marks go into Course results; students see them with their full result.</p>" +
       '<div class="pm-top"><label class="f">Taken as<select class="in" data-pm-mode><option value="paper"' + (kind === "paper" ? " selected" : "") + '>Paper exam</option><option value="practical"' + (kind === "practical" ? " selected" : "") + ">Practical exam</option></select></label>" +
       '<label class="f">Date taken (optional)<input class="in" type="date" data-pm-date max="' + new Date().toISOString().slice(0, 10) + '"></label></div>' +
       '<div class="row pm-file"><button class="btn g" type="button" data-pm-template>Download template</button><button class="btn g" type="button" data-pm-upload>Upload marks</button><input type="file" accept=".xlsx,.csv" hidden data-pm-input aria-label="Marks file"></div>' +
@@ -93,7 +93,7 @@
         var li = todo[x.row - 1]; if (!li) return;
         if (x.state === "error") { bad++; var p = li.querySelector(".cr-why"); p.textContent = x.message; p.hidden = false; } else { changed = true; li.was = JSON.stringify(value(li)); }
       });
-      if (!bad) { m.shut(); toast(plural(todo.length, "mark") + " saved. Publish the results when you are ready."); return o.done(); }
+      if (!bad) { m.shut(); toast(plural(todo.length, "mark") + " saved."); return o.done(); }
       label(); toast((todo.length - bad) + " saved, " + bad + " to fix.", 1);
       var first = m.querySelector(".cr-why:not([hidden])"); if (first) first.closest("li").scrollIntoView({ block: "center" });
     };
@@ -132,7 +132,7 @@
         ticks.forEach(function (t) { by[t.dataset.pmOk].confirmed = t.checked; t.disabled = true; }); go.disabled = true; go.textContent = "Saving…";
         var r = await sb.rpc("portal_exam_offline_marks", args(got.rows, true));
         if (r.error) { ticks.forEach(function (t) { t.disabled = false; }); go.disabled = false; go.textContent = "Try again"; return toast(r.error.message, 1); }
-        var n = r.data.counts; p.shut(); m.shut(); toast(plural(n["new"] + n.change, "mark") + " saved." + (n.error ? " " + n.error + " not saved." : "") + " Publish the results when you are ready."); o.done();
+        var n = r.data.counts; p.shut(); m.shut(); toast(plural(n["new"] + n.change, "mark") + " saved." + (n.error ? " " + n.error + " not saved." : "") ); o.done();
       };
     }
     var f = o.focus && m.querySelector('[data-pm="' + o.focus + '"]'), box = (f || rows[0]).querySelector("[data-pm-mark]"); if (f) f.scrollIntoView({ block: "center" });

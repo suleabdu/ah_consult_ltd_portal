@@ -244,7 +244,7 @@
       var find = ((e.title || "") + " " + cname(e.course_code) + " " + (e.course_code || "")).toLowerCase();
       return '<li data-find="' + esc(find) + '"><button type="button" class="xm-item' + (active ? " is-on" : "") + '" data-row-open="' + e.id + '"' + (active ? ' aria-current="true"' : "") + ">" +
         '<span class="xm-item-main"><b>' + esc(e.title) + "</b><small>" + (e.course_code ? esc(cname(e.course_code)) + " · " : "") + esc(when) + (who && (mode === "coordinator" || e.created_by !== userId) ? " · set by " + esc(who) : "") + "</small></span>" +
-        '<span class="xm-item-side">' + pill(e.status) + (k.mark ? '<span class="pill wait">' + k.mark + " to mark</span>" : "") + (e.results_published_at ? '<span class="pill ok">Results out</span>' : "") +
+        '<span class="xm-item-side">' + pill(e.status) + (k.mark ? '<span class="pill wait">' + k.mark + " to mark</span>" : "") + (e.results_published_at ? '<span class="pill ok">Marking finished</span>' : "") +
         '<small>' + k.cand + " candidate" + (k.cand === 1 ? "" : "s") + (k.sub ? " · " + k.sub + " submitted" : "") + "</small></span></button></li>";
     }
     function matches(e) {
@@ -290,7 +290,7 @@
           card("Submissions", t.sub, t.marked + " marked") +
           card("Average score", pct(t.avg), t.wn ? "across " + t.wn + " marked script" + (t.wn > 1 ? "s" : "") : "No marked scripts yet") +
           card("Pass rate", pct(t.passRate), t.passDen ? t.passed + " of " + t.passDen + " passed" : "Set a pass mark to track") +
-          card("Results published", t.pub, "of " + t.exams + " exam" + (t.exams === 1 ? "" : "s")) +
+          card("Marking finished", t.pub, "of " + t.exams + " exam" + (t.exams === 1 ? "" : "s")) +
           card("Supervision flags", t.flagged, t.auto ? t.auto + " submitted automatically" + (t.timeup ? " (" + t.timeup + " when time ran out)" : "") : "No automatic submissions", t.flagged ? "warn" : "") +
           card("Retakes", t.retakes || 0, (t.retakes ? "attempts after the first" : "No retakes taken yet")) +
         "</div>" + (stats ? "" : '<p class="sub">Detailed analytics appear after database migration 079 is applied.</p>') +
@@ -472,7 +472,7 @@
       if (e.status === "published") more.push('<button class="btn g" type="button" data-copy-link>Copy portal link</button>');
       if (e.status !== "draft" && !ATT.length && !adminOnly()) more.push('<button class="btn g" type="button" data-status="draft">Back to draft</button>');
       if (!ATT.length && !adminOnly() && (mode === "coordinator" || e.created_by === userId)) more.push('<button class="btn r" type="button" data-delete>Delete exam</button>');
-      var toMarkN = toMark, notice = adminOnly() ? '<div class="notice i xm-adminonly" role="note"><b>This exam is ' + (e.status === "closed" ? "closed" : "published") + ".</b> Only an administrator can now change its details, questions, candidates or status. If anything needs correcting, contact an administrator. You can still mark submissions and publish results.</div>" :
+      var toMarkN = toMark, notice = adminOnly() ? '<div class="notice i xm-adminonly" role="note"><b>This exam is ' + (e.status === "closed" ? "closed" : "published") + ".</b> Only an administrator can now change its details, questions, candidates or status. If anything needs correcting, contact an administrator. You can still mark submissions and finish marking.</div>" :
         locked() ? '<div class="notice w">Candidates have started this exam, so questions and the time allowed are locked. You can still update instructions and the closing time, add candidates and mark submissions.' + (isAdmin ? " As an administrator you can also use <b>Extend time</b>." : "") + "</div>" :
         e.status === "published" && offline() ? '<div class="notice s">Published. This exam is taken ' + (e.exam_mode === "paper" ? "on paper" : "as a practical") + '. When it is over, open <b>Submissions</b> and press <b>Enter marks</b>.</div>' :
         e.status === "published" ? '<div class="notice s">Published. Candidates sit it at <b>' + esc(portalUrl.replace(/^https?:\/\//, "")) + "</b> with their email address and ID" + (e.opens_at ? " from " + esc(fmt(e.opens_at)) : "") + (e.closes_at ? " until " + esc(fmt(e.closes_at)) : "") + ".</div>" : "";
@@ -530,7 +530,7 @@
         '<label class="f xm-wide">Exam title<input class="in" name="title" required maxlength="200" value="' + esc(e.title) + '"></label>' +
         '<label class="f">Course<select class="in" name="course_code">' + courseOpts + "</select></label>" +
         '<label class="f">Intake<select class="in" name="intake_id" required><option value="">Choose the intake</option>' + intakes.map(function (i) { return '<option value="' + esc(i.id) + '"' + (i.id === (e.intake_id || "") ? " selected" : "") + ">" + esc(i.label) + (i.id === curIntake ? " (current)" : "") + "</option>"; }).join("") + '</select><small class="sub">Candidates, results and new student records are linked to this intake.</small></label>' +
-        '<label class="f">How it is taken<select class="in" name="exam_mode"' + (locked() ? " disabled" : "") + ">" + [["online", "Online, on the Exam Portal"], ["paper", "On paper"], ["practical", "Practical"]].map(function (x) { return '<option value="' + x[0] + '"' + ((e.exam_mode || "online") === x[0] ? " selected" : "") + ">" + x[1] + "</option>"; }).join("") + '</select><small class="sub">Marking, publishing and results are the same for all three.</small></label>' +
+        '<label class="f">How it is taken<select class="in" name="exam_mode"' + (locked() ? " disabled" : "") + ">" + [["online", "Online, on the Exam Portal"], ["paper", "On paper"], ["practical", "Practical"]].map(function (x) { return '<option value="' + x[0] + '"' + ((e.exam_mode || "online") === x[0] ? " selected" : "") + ">" + x[1] + "</option>"; }).join("") + '</select><small class="sub">Marking and results are the same for all three.</small></label>' +
         '<label class="f" data-offline>Total marks<input class="in" name="paper_total" type="number" min="1" max="1000" step="0.5" value="' + esc(e.paper_total == null ? "" : e.paper_total) + '"' + (locked() ? " disabled" : "") + '><small class="sub">' + (Q.length ? "Your questions add up to " + totalMarks() + ", and that total is used." : "Needed when you do not add the questions here.") + "</small></label>" +
         '<label class="f">Time allowed (minutes)<input class="in" name="duration_minutes" type="number" min="1" max="600" required value="' + esc(e.duration_minutes) + '"' + (locked() ? " disabled" : "") + "></label>" +
         '<label class="f">Opens (optional)<input class="in" name="opens_at" type="datetime-local" value="' + esc(local(e.opens_at)) + '"></label>' +
@@ -542,7 +542,6 @@
         '<div class="f">Accepted file types<div class="xm-types">' + FILE_TYPES.map(function (t) { return '<label class="xm-check"><input type="checkbox" name="ft" value="' + t + '"' + (types.indexOf(t) >= 0 ? " checked" : "") + "> " + t.toUpperCase() + "</label>"; }).join("") + "</div></div>" +
         '<label class="f">Largest file (MB)<input class="in" name="max_file_mb" type="number" min="1" max="25" value="' + esc(e.max_file_mb) + '"></label></fieldset>' +
         '<fieldset class="xm-wide xm-box"><legend>Options</legend><label class="xm-check" data-online><input type="checkbox" name="shuffle_questions"' + (e.shuffle_questions ? " checked" : "") + (locked() ? " disabled" : "") + "> Show questions in a different order for each candidate</label>" +
-        '<label class="xm-check" data-online><input type="checkbox" name="show_score_on_submit"' + (e.show_score_on_submit ? " checked" : "") + "> Show the automatic score to candidates when they submit (only when no question needs manual marking)</label>" +
         '<label class="f">Pass mark (optional, out of ' + totalMarks() + ')<input class="in" name="pass_mark" type="number" min="0" step="0.5" value="' + esc(e.pass_mark == null ? "" : e.pass_mark) + '"></label></fieldset>' +
         '<label class="xm-check xm-wide"><input type="checkbox" name="public_listing"' + (e.public_listing !== false ? " checked" : "") + '> Show this exam on the public schedule at /exams (title, course and times only; no names or questions)</label>' +
         '<fieldset class="xm-wide xm-box" data-online><legend>Supervision (proctoring)</legend><label class="xm-check"><input type="checkbox" name="proctoring_enabled"' + (e.proctoring_enabled !== false ? " checked" : "") + (locked() ? " disabled" : "") + "> Supervise this exam: warn candidates who switch tabs, leave full screen, look away, talk or leave the camera view</label>" +
@@ -572,7 +571,7 @@
         if (!g("intake_id").value) return toast("Choose the intake this exam belongs to.", 1);
         var patch = { title: title, course_code: g("course_code").value || null, intake_id: g("intake_id").value, opens_at: opens, closes_at: closes, instructions: g("instructions").value.trim() || null, requirements: g("requirements").value.trim() || null,
           document_required: g("document_required").checked, document_instructions: g("document_instructions").value.trim() || null, allowed_file_types: ft.length ? ft : ["pdf"],
-          max_file_mb: Math.min(25, Math.max(1, Number(g("max_file_mb").value) || 10)), show_score_on_submit: g("show_score_on_submit").checked, pass_mark: g("pass_mark").value === "" ? null : Number(g("pass_mark").value) };
+          max_file_mb: Math.min(25, Math.max(1, Number(g("max_file_mb").value) || 10)), show_score_on_submit: false, pass_mark: g("pass_mark").value === "" ? null : Number(g("pass_mark").value) };
         if (g("public_listing")) patch.public_listing = g("public_listing").checked;
         patch.retakes_allowed = Number(g("retakes_allowed").value) || 0; patch.retake_policy = g("retake_policy").value; patch.warning_action = g("warning_action").value; patch.retake_mode = g("retake_mode").value; patch.all_required = g("all_required").checked;
         var asked = g("exam_mode").value, totalNow = Number(g("paper_total").value);
@@ -943,6 +942,7 @@
       return a.auto_submit_reason && !/time ran out/i.test(a.auto_submit_reason) ? '<span class="pill bad">Auto-submitted: supervision</span>' : a.auto_submitted ? '<span class="pill none">Time ran out</span>' : '<span class="pill none">Submitted by the candidate</span>';
     }
     function markState(a) { return a.status === "in_progress" ? "" : a.status === "graded" && !a.needs_marking ? '<span class="pill ok">Marked</span>' : '<span class="pill wait">To mark</span>'; }
+    var GOES = "Each mark goes into the Exams part of Course results by itself (out of 30). Students see it with their full result.";
     function submissions(body) {
       var byId = {}; CAND.forEach(function (c) { byId[c.id] = c; });
       var R = records(), maxW = Number(current.max_warnings == null ? 2 : current.max_warnings);
@@ -958,8 +958,8 @@
         '<div class="xm-kpi' + (toMarkAll ? " warn" : "") + '"><b>' + toMarkAll + '</b><span>To mark</span></div><div class="xm-kpi"><b>' + live.length + '</b><span>Sitting now</span></div>' +
         '<div class="xm-kpi" title="Average of marked results"><b>' + avg + (markedRecs.length ? "/" + totalMarks() : "") + '</b><span>Average</span></div>' +
         '<div class="xm-kpi" title="' + esc(totalRetakes ? totalRetakes + " retake" + (totalRetakes === 1 ? "" : "s") + " in total · result uses the " + policy : "No retakes") + '"><b>' + retaken.length + "</b><span>Retaken</span></div></div>" +
-        '<div class="panel xm-publish"><div><h3>Results for candidates</h3><p class="sub">' + (current.results_published_at ? '<span class="pill ok">Published ' + esc(fmt(current.results_published_at)) + "</span> Students see their score on the Exam Portal, and the slip and full result in their Student Portal. Marks you add later appear automatically." : "Results are not visible to candidates yet. Finish marking, then publish. A student's full result opens when all their courses are published.") + "</p></div>" +
-        (current.results_published_at ? '<button class="btn g" type="button" data-publish="0">Withdraw results</button>' : '<button class="btn" type="button" data-publish="1"' + (marked.length ? "" : " disabled title=\"Mark at least one submission first\"") + ">Publish results</button>") + "</div>" +
+        '<div class="panel xm-publish"><div><h3>Marks and results</h3><p class="sub">' + (current.results_published_at ? '<span class="pill ok">Marking finished ' + esc(fmt(current.results_published_at)) + "</span> Candidates see this exam as Marked, without a score. " + GOES : "Press Finish marking when every submission is marked. Candidates then see this exam as Marked, without a score. " + GOES) + "</p></div>" +
+        (current.results_published_at ? '<button class="btn g" type="button" data-publish="0">Reopen marking</button>' : '<button class="btn" type="button" data-publish="1"' + (marked.length ? "" : " disabled title=\"Mark at least one submission first\"") + ">Finish marking</button>") + "</div>" +
         '<div class="row xm-toolbar"><button class="btn g s" type="button" data-refresh>Refresh</button>' + (current.status !== "draft" && CAND.length && window.AHPaperMarks ? '<button class="btn' + (offline() ? "" : " g") + ' s" type="button" data-paper>Enter marks</button>' : "") + (done.length ? '<button class="btn g s" type="button" data-csv>Download results (CSV)</button>' : "") + "</div>" +
         (R.length ? '<div class="tw"><table class="rt xm-subs"><thead><tr><th>Candidate</th><th>Submitted</th><th>Document</th><th>Score</th><th>Status</th><th></th></tr></thead><tbody>' +
           R.map(function (r) {
@@ -989,13 +989,13 @@
       var pm = body.querySelector("[data-paper]"); if (pm) pm.onclick = function () { paperMarks(); };
       var pub = body.querySelector("[data-publish]"); if (pub) pub.onclick = async function () {
         var on = pub.dataset.publish === "1", waiting = withResult.length - markedRecs.length;
-        // Anyone without a mark keeps their full result on hold, so they are named before publishing.
+        // Anyone without a mark keeps their full result on hold, so they are named first.
         var missing = on ? CAND.filter(function (c) { return !R.some(function (x) { return x.cid === c.id && x.counted; }); }) : [];
         var names = missing.slice(0, 8).map(function (c) { return "• " + c.full_name; }).join("\n") + (missing.length > 8 ? "\n• and " + (missing.length - 8) + " more" : "");
-        if (missing.length && !window.confirm(missing.length + " candidate" + (missing.length === 1 ? " has" : "s have") + " no mark yet:\n\n" + names + "\n\nTheir results stay on hold. If someone did not take the exam, mark them Absent under Enter marks.\n\nPublish anyway?")) return;
-        if (!window.confirm(on ? "Publish results for “" + current.title + "”? Candidates will be able to see their score on the Exam Portal and in their Student Portal." + (waiting ? " " + waiting + " submission" + (waiting > 1 ? "s are" : " is") + " still being marked; those appear once you finish marking them." : "") : "Withdraw the published results? Candidates will see “Being marked” until you publish again.")) return;
+        if (missing.length && !window.confirm(missing.length + " candidate" + (missing.length === 1 ? " has" : "s have") + " no mark yet:\n\n" + names + "\n\nTheir course results stay on hold. If someone did not take the exam, mark them Absent under Enter marks.\n\nFinish anyway?")) return;
+        if (!window.confirm(on ? "Finish marking “" + current.title + "”? Candidates will see this exam as Marked. Their marks show with their full result, when all their courses are published." + (waiting ? " " + waiting + " submission" + (waiting > 1 ? "s are" : " is") + " still being marked; those show as Marked once you mark them." : "") : "Reopen marking? Candidates will see “Being marked” until you finish again. Marks already in Course results stay there.")) return;
         var r = await sb.rpc("portal_exam_publish_results", { p_exam: current.id, p_publish: on }); if (fail(r)) return;
-        toast(on ? "Results published." : "Results withdrawn."); open(current.id, "submissions");
+        toast(on ? "Marking finished." : "Marking reopened."); open(current.id, "submissions");
       };
       var csv = body.querySelector("[data-csv]"); if (csv) csv.onclick = function () { downloadCsv(R, byId); };
       body.querySelectorAll("[data-doc]").forEach(function (b) { b.onclick = function () { openDoc(b.dataset.doc, b.dataset.name, Number(b.dataset.size) || 0); }; });

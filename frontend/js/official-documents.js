@@ -35,7 +35,7 @@
  function warmOnIntent(button,sb,config,record){
   if(!button||!(record?.metadata?.sha256||record?.metadata?.pdf_path))return;
   // Set handlers, not repeated listeners, as the receipts view refreshes.
-  const warm=()=>{getPdf(sb,config,record).catch(()=>{});};
+  const warm=()=>{getPdf(sb,config,record,oldLetterhead(record)).catch(()=>{});};
   button.onpointerenter=warm;
   button.onfocus=warm;
  }
@@ -44,7 +44,7 @@
  function prepare(sb,config,records){
   const list=(records||[]).filter(r=>r.status!=='pending'&&r.status!=='replaced').slice(0,3);if(!list.length)return Promise.resolve();
   if(g.navigator?.connection?.saveData)return Promise.resolve();
-  return list.reduce((before,r)=>before.then(()=>getPdf(sb,config,r)).catch(()=>{}),Promise.resolve());
+  return list.reduce((before,r)=>before.then(()=>getPdf(sb,config,r,oldLetterhead(r))).catch(()=>{}),Promise.resolve());
  }
  function open(blob,record,mode){
   // Phones without a built-in PDF viewer show an empty frame: give them the file instead.
@@ -73,9 +73,11 @@
  }
  // Preview, Download and Print use the same issued PDF, so Print is immediate after a preview.
  // mode 'restyle' prints a separate copy in the institution's current design (made on the server, so slower).
+ // A PDF stored before the Student Hub letterhead (V20.14) is given in the new letterhead; its first version stays in the archive.
+ const oldLetterhead=r=>!!r?.metadata?.pdf_path&&r.metadata.letterhead!=='student_hub';
  async function action(sb,config,record,mode,button){
   const previous=button?.textContent;if(button){button.disabled=true;button.textContent='Preparing secure PDF…';}
-  try{return open(await getPdf(sb,config,record,mode==='restyle'),record,mode==='restyle'?'print':mode);}
+  try{return open(await getPdf(sb,config,record,mode==='restyle'||oldLetterhead(record)),record,mode==='restyle'?'print':mode);}
   finally{if(button){button.disabled=false;button.textContent=previous;}}
  }
  async function fetchRecords(sb,applicationId,options={}){

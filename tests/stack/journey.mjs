@@ -3,7 +3,7 @@
  * Real-step tests (V20.7). Unlike tests/browser, nothing is pretended here: the pages talk to a real local Supabase
  * (database, sign-in, file storage and server functions) started on a throw-away GitHub machine, and every step is
  * checked in the database afterwards. One person's whole path is walked: apply and pay by transfer, finance approves,
- * admissions approves, Student Portal, own-data download, sit an exam, marking, published result.
+ * admissions approves, Student Portal, own-data download, sit an exam, marking, attendance and CA, full result.
  *
  * Run (Docker, about 3 GB of free memory):  npx supabase@2.119.0 start  then  node tests/stack/journey.mjs
  * Refuses anything that is not a local Supabase.
@@ -124,7 +124,14 @@ async function journey() {
   const seen = async () => JSON.stringify((await mine.rpc('my_data_export')).data?.exams?.[0] || {}); check('6 the student cannot see the score yet', /"score":\s*null/.test(await seen()), await seen()); check('6 or mark their own exam', !!(await mine.rpc('portal_exam_grade', { p_attempt: t.id, p_scores: {}, p_feedback: '' })).error);
   const essay = must(await staff.from('portal_exam_questions').select('id').eq('exam_id', exam.id).eq('kind', 'essay').single(), 'essay'); must(await staff.rpc('portal_exam_grade', { p_attempt: t.id, p_scores: { [essay.id]: 5 }, p_feedback: 'Good.' }), 'marking'); must(await staff.rpc('portal_exam_publish_results', { p_exam: exam.id, p_publish: true }), 'results');
   t = await attempt(); check('6 the final mark is right', Number(t.final_score) === 9 && Number(t.max_score) === 10, JSON.stringify(t));
-  await part('6 the student sees the result', p, async () => { await p.goto(base + '/portal#results'); await p.reload(); await p.waitForFunction(() => /Practice Safety Test/.test(document.body.innerText)); });
+  // V20.14: marking the exam fills in the Exams mark by itself; the student sees nothing until attendance and CA are in and the course is published.
+  const full = async () => must(await mine.rpc('my_full_result'), 'full result'), record = async () => must(await db.from('exam_results').select('id,attendance,ca,exams,exams_source,published_at').eq('course_code', 'REAL-1').maybeSingle(), 'course record');
+  let r = await record(); check('6 the exam mark reached the course record', r && r.exams === 27 && r.attendance === null && r.ca === null && r.exams_source === 'exam_portal' && !r.published_at, JSON.stringify(r));
+  let whole = await full(); check('6 the full result waits for attendance and CA', whole.state === 'held' && /"score":\s*null/.test(await seen()), JSON.stringify(whole)); check('6 an incomplete result cannot be published', !must(await staff.rpc('results_publish', { p_results: [r.id] }).then((z) => (z.error ? { data: 0 } : z)), 'early publish'));
+  await part('6 the Exam Portal shows the exam as marked, without a score', e, async () => { await e.evaluate(() => sessionStorage.clear()); await e.goto(base + '/exams'); await e.fill('#exEmail', people.student.email); await e.fill('#exId', a.student_id); await e.click('#exGo'); await e.waitForSelector('.ex-score'); const s = await e.innerText('#exRoot'); check('6 no score on the Exam Portal', /Marked/.test(s) && !/9 \/ 10|90%/.test(s), s.slice(0, 400)); });
+  const saved = must(await staff.rpc('results_import', { p_rows: [{ row: 2, student_id: a.student_id, name: 'Ada Okoro', course_code: 'REAL-1', attendance: '35', ca: '24', exams: '', confirmed: true }], p_save: true }), 'attendance and CA'); r = await record(); check('6 attendance and CA are added beside the exam mark', r.attendance === 35 && r.ca === 24 && r.exams === 27, JSON.stringify([saved, r]));
+  must(await staff.rpc('results_publish', { p_results: [r.id] }), 'publishing the course'); whole = await full(); check('6 the full result opens with the total', whole.state === 'ready' && whole.courses.length === 1 && Number(whole.courses[0].total) === 86, JSON.stringify(whole));
+  await part('6 the student opens the full result', p, async () => { await p.goto(base + '/portal#results'); await p.reload(); await p.click('[data-frs-open]'); await p.waitForSelector('.ex-slip .hub-word'); const s = await p.innerText('.ex-slip'); check('6 it carries the Student Hub letterhead', /^\s*Student Hub/.test(s) && /86/.test(s) && /Practice Drafting/.test(s), s.slice(0, 300)); });
 
   // 7. The system watches itself.
   const alerts = must(await staff.rpc('system_alerts_list'), 'alerts'); check('7 no server function crashed on the way', !alerts.open.some((z) => z.key === 'function_errors'), JSON.stringify(alerts.open)); const { data: crashes } = await db.from('function_errors').select('*'); check('7 no crash was recorded', !crashes || !crashes.length, JSON.stringify(crashes));

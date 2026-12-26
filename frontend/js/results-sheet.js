@@ -8,8 +8,8 @@
   'use strict';
   var HEAD = ['Student ID', 'Student Name', 'Course Code', 'Attendance', 'CA', 'Exams'], MAX_BYTES = 5 * 1024 * 1024, MAX_ROWS = 1000;
   var HELP = ['How to use this template', '', '1. Open the Results sheet. Each row is one student on one course.', '2. Type the marks: Attendance 0 to 40, CA 0 to 30, Exams 0 to 30. Whole numbers only.',
-    '3. Do not change the headings, Student ID, Student Name or Course Code, and keep one row for each student and course.', '4. Type 0 only when the mark really is zero. Leave all three marks empty to skip a student for now.', '5. Save the file as .xlsx or .csv, then choose Upload results and check the preview.',
-    '', 'The total and grade are worked out by the system: 70 and above Distinction, 60 to 69 Credit, 50 to 59 Pass, below 50 Fail.', 'Uploaded marks are drafts. Students see them only after they are published.'];
+    '3. Do not change the headings, Student ID, Student Name or Course Code, and keep one row for each student and course.', '4. Type 0 only when the mark really is zero. Leave a mark empty if you do not have it yet: an empty cell never removes a saved mark.', '5. Save the file as .xlsx or .csv, then choose Upload results and check the preview.',
+    '', 'The total and grade are worked out by the system: 70 and above Distinction, 60 to 69 Credit, 50 to 59 Pass, below 50 Fail.', 'Marks from the Exam Portal fill the Exams column by themselves once an exam is marked.', 'Uploaded marks are drafts. A result can be published when all three marks are in. Students see their marks when all their courses are published.'];
   var NS = 'http://schemas.openxmlformats.org/', XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
   // Control characters are not allowed in a spreadsheet file.
   function x(v) { return String(v == null ? '' : v).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, '').replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
@@ -18,7 +18,7 @@
   var EXAM_HEAD = ['Student ID', 'Student Name', 'Mark', 'Feedback'];
   function examParts(rows, top) {
     var last = Math.max(rows.length + 1, 2), p = parts([]), help = ['How to use this template', '', '1. Open the Results sheet. Each row is one candidate for this exam.', '2. Type the mark, from 0 to ' + top + '. Type Absent for a student who did not take the exam.', '3. Do not change the headings, Student ID or Student Name, and keep one row for each student.',
-      '4. Type 0 only when the mark really is zero. Leave the mark empty to skip a student for now.', '5. Feedback is optional. The student sees it with the result.', '6. Save the file as .xlsx or .csv, then choose Upload marks and check the preview.', '', 'Students see the marks only after you publish the results.'];
+      '4. Type 0 only when the mark really is zero. Leave the mark empty to skip a student for now.', '5. Feedback is optional. The student sees it with the result.', '6. Save the file as .xlsx or .csv, then choose Upload marks and check the preview.', '', 'Each mark goes into the Exams part (out of 30) of the course result. Students see it with their full result, when all their courses are published.'];
     var body = rows.map(function (r, i) { var n = i + 2, m = String(r.mark == null ? '' : r.mark); return '<row r="' + n + '">' + text('A' + n, r.student_id, 0) + text('B' + n, r.name, 0) + (m === '' ? '<c r="C' + n + '" s="2"/>' : isNaN(m) ? text('C' + n, m, 2) : '<c r="C' + n + '" s="2"><v>' + Number(m) + '</v></c>') + text('D' + n, r.feedback, 0) + '</row>'; }).join('');
     p['xl/worksheets/sheet1.xml'] = XML + '<worksheet xmlns="' + NS + 'spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="1" width="20" customWidth="1"/><col min="2" max="2" width="32" customWidth="1"/><col min="3" max="3" width="14" customWidth="1"/><col min="4" max="4" width="50" customWidth="1"/></cols><sheetData><row r="1">' + EXAM_HEAD.map(function (h, i) { return text('ABCD'[i] + '1', h, 1); }).join('') + '</row>' + body +
       '</sheetData><dataValidations count="1"><dataValidation type="custom" allowBlank="1" showErrorMessage="1" errorTitle="Check this mark" error="Type a number from 0 to ' + top + ', or Absent." sqref="C2:C' + last + '"><formula1>OR(LOWER(C2)=&quot;absent&quot;,AND(ISNUMBER(C2),C2&gt;=0,C2&lt;=' + Number(top) + '))</formula1></dataValidation></dataValidations></worksheet>';
@@ -111,7 +111,7 @@
       if (!marks) { if (r.student_id || r.course_code) skipped++; return; }
       rows.push(r);
     });
-    if (!rows.length) throw new Error('No marks were found in this file. Fill in Attendance, CA and Exams first.');
+    if (!rows.length) throw new Error('No marks were found in this file. Fill in at least one mark first.');
     if (rows.length > MAX_ROWS) throw new Error('Upload up to 1,000 results at a time. This file has ' + rows.length.toLocaleString() + '.');
     return { rows: rows, skipped: skipped };
   }

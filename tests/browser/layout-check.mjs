@@ -37,7 +37,7 @@ export const layoutProblems = () => {
 /**
  * V20.12 readable text check, run inside the page. Every visible piece of text is measured against what is really
  * behind it, fading (opacity) included. Returns grey, black or light text fainter than `min` to 1. Coloured text, and
- * white text on a coloured button or label, needs 4.5 to 1 (WCAG AA). Switched-off buttons are allowed 3 to 1; pictures of pages and text over photographs are left out.
+ * white text on a coloured button or label, needs 4.5 to 1 (WCAG AA). Switched-off buttons, and the large bold orange of the letterhead name, are allowed 3 to 1 (AA for large text); pictures of pages and text over photographs are left out.
  */
 export const faintText = ({ min = 7, scope = 'body' } = {}) => {
   const found = new Map(), cache = new Map(), cv = document.createElement('canvas').getContext('2d', { willReadFrequently: true }); cv.canvas.width = cv.canvas.height = 1;
@@ -61,7 +61,7 @@ export const faintText = ({ min = 7, scope = 'body' } = {}) => {
     let backs = [[255, 255, 255, 1]]; if (document.documentElement.style.colorScheme === 'dark') backs = [[15, 17, 21, 1]];
     for (const l of layers.reverse()) backs = l.flatMap((x) => backs.map((y) => over(x, y))).slice(0, 12);
     const ink = rgba(field && !e.value ? getComputedStyle(e, '::placeholder').color : c.webkitTextFillColor || c.color), worst = Math.min(...backs.map((y) => ratio(over([ink[0], ink[1], ink[2], ink[3] * fade], y), y)));
-    const off = e.closest(':disabled,[aria-disabled=true]'), spread = (x) => Math.max(...x.slice(0, 3)) - Math.min(...x.slice(0, 3)), colour = spread(ink) > 40 || (Math.min(...ink.slice(0, 3)) > 244 && backs.some((y) => spread(y) > 40)), need = off ? 3 : colour || (field && !e.value) ? Math.min(min, 4.5) : min;
+    const off = e.closest(':disabled,[aria-disabled=true]'), spread = (x) => Math.max(...x.slice(0, 3)) - Math.min(...x.slice(0, 3)), colour = spread(ink) > 40 || (Math.min(...ink.slice(0, 3)) > 244 && backs.some((y) => spread(y) > 40)), need = off || (e.closest('.hub-word') && parseFloat(c.fontSize) >= 18.6 && c.fontWeight >= 700) ? 3 : colour || (field && !e.value) ? Math.min(min, 4.5) : min;
     if (worst < need - 0.05) { const id = e.tagName.toLowerCase() + (typeof e.className === 'string' && e.className ? '.' + e.className.trim().split(/\s+/).slice(0, 3).join('.') : '') + ' in ' + (e.parentElement?.className || e.parentElement?.id || e.parentElement?.tagName); if (!found.has(id)) found.set(id, `${id} ${worst.toFixed(1)} (${text.slice(0, 30)})`); }
   }
   return [...found.values()];

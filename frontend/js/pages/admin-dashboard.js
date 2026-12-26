@@ -216,7 +216,7 @@ V.calendar=()=>'<h1>Academic calendar</h1><p class="sub">'+((isAdmin||me.role===
  const uploadAsset=window.AHAdminAssets?window.AHAdminAssets.make({sb}).uploadAsset:async()=>{throw new Error('Photo upload did not load. Refresh the page to try again.')};
  const galleryPage=window.AHAdminGallery?window.AHAdminGallery.make({sb,C,esc,toast,uploadAsset}):null;
  V.media=()=>galleryPage?galleryPage.view():'<h1>Homepage gallery</h1><div class="warnbox">This page did not load. Refresh the page to try again.</div>';
- const websitePage=window.AHAdminWebsite?window.AHAdminWebsite.make({sb,D,me,esc,toast,uploadAsset,render:k=>render(k)}):null;
+ const websitePage=window.AHAdminWebsite?window.AHAdminWebsite.make({sb,C,fnUrl,D,me,esc,toast,uploadAsset,render:k=>render(k)}):null;
  V.site=()=>websitePage?websitePage.view():'<h1>Website settings</h1><div class="warnbox">This page did not load. Refresh the page to try again.</div>';
  /* ================= PHASE 8: INTELLIGENCE + STUDENT 360 ================= */
  const fmtDate=x=>x?new Date(x).toLocaleString():'';

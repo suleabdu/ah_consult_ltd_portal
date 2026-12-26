@@ -1,3 +1,13 @@
+## V20.14 — Student Hub letterhead and complete results (26 December 2026)
+
+- **Student Hub letterhead.** Admission letters, receipts, certificates, transcripts, exam slips and the full result carry "Student Hub" ("Student" bold charcoal, "Hub" bold orange) with the A symbol, instead of AH Consult Ltd. Receipts name AH Consult Ltd once, in the text, as the company that received the money. PDFs stored with the old letterhead are printed again the next time they are opened; the earlier files stay archived.
+- **Settings › Website settings › Document letterhead** (administrators): change the name, line under it, address, telephone, email, website and logo with a live preview and one save button. The change is saved as a new style and published only when it is complete. Documents already issued do not change.
+- **Results open only when complete.** A student sees marks when attendance, CA and exams are entered and published for every course they are enrolled in. Until then Home and Results list what is recorded and what is waiting, without marks. The same rule covers exam slips, the data download, transcripts and notifications.
+- **The Exam Portal shows no scores.** It says "Marked" or "Result ready"; "See my full result" works as before.
+- **Exam marks are filled in automatically.** When marking of an exam is finished, the student's Exams mark (out of 30) appears in the course record. With several exams in a course it is their average. A mark typed by staff is never overwritten. Attendance and CA can be saved one at a time; an incomplete result cannot be published.
+- "Publish results" in the Exam Portal is now "Finish marking". On phones, labels in Course results no longer sit on the marks and every column of the exam slip fits.
+- Database migration 104. Edge Functions `student-document`, `document-branding`, `document-verify` and `exam-portal` updated. Page cache refreshed (`sw.js` version `ah-pages-v46`).
+
 ## V20.13 — Results on Home, instant documents, open intakes for current students (25 December 2026)
 
 - **Home shows published exams.** Latest results, the Results card, the progress bar and My courses counted only course records (attendance, CA and exams), so a published exam showed as "0 published". They now count both. A course with a course record is not listed twice.

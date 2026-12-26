@@ -10,7 +10,11 @@ Deno.serve(safe(async(req)=>{
  if(!await withinRateLimit(db,`public-document-verify:${ip}`,20,60))return json({error:'Too many checks. Try again later.'},429);
  const {data,error}=await db.from('student_documents').select('status,metadata').eq('id',id).maybeSingle();
  if(error)return json({error:'Verification service is temporarily unavailable'},503);
- // Only the hash of the first archived official PDF is authoritative.
- const authentic=Boolean(data?.status==='available' && data?.metadata?.pdf_path && data?.metadata?.sha256===hash);
+ // The first archived PDF, or a registered copy of it in a newer letterhead (it carries the same document ID).
+ let authentic=Boolean(data?.status==='available' && data?.metadata?.pdf_path && data?.metadata?.sha256===hash);
+ if(!authentic && data?.status==='available' && data?.metadata?.sha256){
+  const {data:copy}=await db.from('document_style_reprints').select('sha256').eq('document_id',id).eq('sha256',hash).eq('original_sha256',data.metadata.sha256).maybeSingle();
+  authentic=Boolean(copy);
+ }
  return json({authentic,explanation: authentic?'This file matches the institution\'s archived official document and has not been revoked.':'This file does not match an active, archived official document. Contact the records office.'});
 }));

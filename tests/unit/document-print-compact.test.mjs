@@ -27,8 +27,11 @@ assert.ok(schema.includes('registrar_approval_at'));
 assert.ok(schema.includes("p_key='academic_transcript'"));
 assert.ok(schema.includes("p_key='certificate'"));
 const begin=renderer.indexOf('function makeDraw('),end=renderer.indexOf('\nDeno.serve(',begin);
-const jsSrc=stripTypeScriptTypes(renderer.slice(begin,end),{mode:'strip'});
-class Page{constructor(){this.commands=[]}drawText(text,o){this.commands.push({text,...o})}drawLine(){}drawRectangle(){}drawImage(){this.images=(this.images||0)+1}}
+// The letterhead words and the symbol stand above makeDraw.
+const top=renderer.indexOf('const CHARCOAL'),topEnd=renderer.indexOf('const INK',top);
+assert.ok(top>0&&topEnd>top,'letterhead source found');
+const jsSrc=stripTypeScriptTypes(renderer.slice(top,topEnd)+'\n'+renderer.slice(begin,end),{mode:'strip'});
+class Page{constructor(){this.commands=[]}drawText(text,o){this.commands.push({text,...o})}drawLine(){}drawRectangle(){}drawSvgPath(){this.symbol=(this.symbol||0)+1}drawImage(){this.images=(this.images||0)+1}}
 const font={widthOfTextAtSize:(s,size)=>String(s).length*size*.48};
 const ctx={rgb:()=>({}),PDFDocument:{},textSafe:v=>String(v??'-').normalize('NFKD').replace(/[^\x20-\x7E]/g,' ').replace(/\s+/g,' ').trim()||'-',ORANGE:{},ACCENT_RGB:{brand_orange:{}},INK:{},MUTED:{},LINE:{},PAPER:{}};
 vm.createContext(ctx);vm.runInContext(jsSrc+'\nthis.makeDraw=makeDraw;',ctx);
@@ -40,8 +43,9 @@ d.paragraph('AH Consult Ltd acknowledges receipt of an authorized manually verif
 for(const [k,v] of [['Receipt type','Manual bank payment - Finance approved'],['Payer / applicant','Test Student'],['Student / application ID','AHCT-2026-0123'],['Payment reference','MANUAL-AHCT-1234'],['Amount received','NGN 20,000.00'],['Expected amount','NGN 20,000.00'],['Payment date','28 October 2026'],['Verified date','28 October 2026'],['Authorized by','AH Consult Finance'],['Intake','2026 Intake'],['Purpose','Training in Applied Data Science']])d.row(k,v,true);
 d.footer('Manual Payment Receipt','document-123','Website: https://example.org');
 assert.equal(x.pages.length,1,'Manual receipt fits on a page');
-assert.ok(x.pages[0].commands.some(c=>c.text==='AH Consult Ltd'));
-const head=x.pages[0].commands.find(c=>c.text==='AH Consult Ltd');
+const head=x.pages[0].commands.find(c=>c.text==='Student'),hub=x.pages[0].commands.find(c=>c.text==='Hub');
+assert.ok(head&&hub&&hub.x>head.x&&hub.y===head.y&&x.pages[0].symbol,'The letterhead reads Student Hub, with the symbol');
+assert.ok(!x.pages[0].commands.some(c=>c.text==='AH Consult Ltd'));
 const date=x.pages[0].commands.find(c=>c.text==='Date: 28 October 2026');
 const title=x.pages[0].commands.find(c=>c.text==='MANUAL PAYMENT RECEIPT');
 assert.ok(head.y>date.y && date.y>title.y,'Header, date, then title');
@@ -61,7 +65,7 @@ for(let i=0;i<60;i++)academic.row('Course '+i,'Attendance 25 | CA 35 | Exam 40 |
 academic.footer('Academic Transcript','doc-id','Website: https://example.org');
 assert.ok(aTest.pages.length>=3,'Long records paginate');
 for(const page of aTest.pages){
-  const head=page.commands.find(c=>c.text==='AH Consult Ltd');
+  const head=page.commands.find(c=>c.text==='Student');
   assert.ok(head,'Each page gets its native masthead');
   const result=page.commands.find(c=>c.text?.startsWith('Course'));
   if(result)assert.ok(head.y>result.y,'Academic content stays below native masthead');

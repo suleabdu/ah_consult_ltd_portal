@@ -186,7 +186,7 @@ html[data-ah-app][data-ah-theme="dark"] .dd-card{background:var(--dk-surface)!im
 html[data-ah-app][data-ah-theme="dark"] .dd-card>span b{color:var(--dk-text)!important}
 html[data-ah-app][data-ah-theme="dark"] .dd-card>span small{color:var(--dk-muted)!important}
 /* document previews stay paper-white, so their text stays dark */
-html[data-ah-app][data-ah-theme="dark"] [class*="dd-"] .dd-head b{color:#111827!important}
+html[data-ah-app][data-ah-theme="dark"] [class*="dd-"] .dd-head b{color:#111827!important}html[data-ah-app][data-ah-theme="dark"] [class*="dd-"] .dd-head b.hub-word em{color:#c2410c!important}
 html[data-ah-app][data-ah-theme="dark"] [class*="dd-"] .dd-head small{color:#4b5563!important}
 html[data-ah-app][data-ah-theme="dark"] :is(.ai2-guide code,.code){background:var(--dk-raised)!important;border-color:var(--dk-line)!important;color:var(--dk-text)!important}
 html[data-ah-app][data-ah-theme="dark"] [id^="th_"]{background:var(--dk-raised)!important}

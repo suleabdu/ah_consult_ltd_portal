@@ -1,4 +1,4 @@
--- V20.12: portal entry, the ID as first password, paper and practical marks, published scores and the full result (102). Rolled back at the end.
+-- V20.12: portal entry, the ID as first password, paper and practical marks, marked exams and the full result (102, 104). Rolled back at the end.
 \set ON_ERROR_STOP on
 begin;
 create temp table r(name text, ok boolean); grant all on r to authenticated, anon, service_role;
@@ -74,25 +74,28 @@ insert into r select 'the marks are in the activity log', (select count(*) from 
 select pg_temp.be(2); set local role authenticated; insert into r select 'a tutor who does not teach the course cannot mark or remove', pg_temp.try($q$select pg_temp.off(1, '[{}]')$q$) like '42501%' and pg_temp.try($q$select public.portal_exam_offline_clear(gen_random_uuid())$q$) like '42501%'; reset role;
 set local role service_role; insert into r select 'a paper exam cannot be started online', pg_temp.try($q$select public.portal_exam_start('u6@v2012.test','V2012-006','00000000-0000-0000-0000-0000000012e1',repeat('a',64),null,null)$q$) like '%EXAM_NOT_ONLINE%'; reset role;
 
--- Publishing: the score at once, the full result only when every course is out.
+-- Finished marking shows as marked; the full result opens only when attendance, CA and exams are in and published for every course (V20.14).
 select pg_temp.be(4); set local role authenticated; insert into r select 'nothing before publishing', public.my_full_result()->>'state' = 'held' and public.my_full_result()->>'published' = '0' and not jsonb_path_exists(public.my_exam_results(), '$.sets[*].exams[*].result.score'); reset role;
 select pg_temp.be(1); set local role authenticated; select public.portal_exam_publish_results('00000000-0000-0000-0000-0000000012e1', true); reset role;
 set local role service_role; insert into s select 'login', public.portal_exam_candidate_exams('U4@v2012.test','v2012-004'); reset role;
-insert into r select 'the Exam Portal shows the published score only', (select v->>'candidate_ref' from s where k = 'login') = 'V2012-004' and (select x->>'graded_score' = '45.00' and x->>'graded_max' = '50.00' and x->>'graded_passed' = 'true' and x->>'exam_mode' = 'paper' from s, jsonb_array_elements(v->'exams') x where k = 'login' and x->>'title' = 'Revit paper')
-  and (select x->>'graded_score' is null and x->>'graded_max' is null from s, jsonb_array_elements(v->'exams') x where k = 'login' and x->>'title' = 'CAD online');
-select pg_temp.be(4); set local role authenticated; insert into s select 'held', public.my_full_result(); insert into s select 'mine', public.my_exam_results(); reset role;
-insert into r select 'one of two courses out: the full result is held and carries no marks', (select v->>'state' = 'held' and v->>'published' = '1' and v->>'total' = '2' and v::text not like '%45%' from s where k = 'held');
-insert into r select 'a total without questions has no section table', (select x->'result'->>'score' = '45.00' and x->'result'->'sections' = 'null' and x->>'exam_mode' = 'paper' from s, jsonb_array_elements(v->'sets'->0->'exams') x where k = 'mine' and x->>'title' = 'Revit paper');
-select pg_temp.be(5); set local role authenticated; insert into s select 'one', public.my_full_result(); reset role;
-insert into r select 'one enrolled course is enough, and absent is shown as absent', (select v->>'state' = 'ready' and v->>'total' = '1' and v->'courses'->0->>'grade' = 'Absent' and v->'student'->>'student_id' = 'V2012-005' from s where k = 'one');
+insert into r select 'the Exam Portal shows what is marked, never a score', (select v->>'candidate_ref' from s where k = 'login') = 'V2012-004' and (select x->>'result_ready' = 'true' and x->>'full_result_ready' = 'false' and x->>'exam_mode' = 'paper' from s, jsonb_array_elements(v->'exams') x where k = 'login' and x->>'title' = 'Revit paper')
+  and (select bool_and(x->>'graded_score' is null and x->>'graded_max' is null and x->>'graded_passed' is null and x->>'score' is null) from s, jsonb_array_elements(v->'exams') x where k = 'login');
+create function pg_temp.marks(id text, course text, a text, c text) returns jsonb language sql as $$ select public.results_import(jsonb_build_array(jsonb_build_object('row', 2, 'student_id', id, 'name', '', 'course_code', course, 'attendance', a, 'ca', c, 'exams', '')), true) $$;
+create function pg_temp.pub(id text, course text) returns int language sql as $$ select public.results_publish(array(select (x->>'result_id')::uuid from jsonb_array_elements(public.results_overview(null, course)->'rows') x where x->>'student_id' = id and x->>'result_id' is not null)) $$;
+select pg_temp.be(1); set local role authenticated; select pg_temp.marks('V2012-004','V2012A','36','24'); insert into s select 'pubA', to_jsonb(pg_temp.pub('V2012-004','V2012A')); reset role;
+select pg_temp.be(4); set local role authenticated; insert into s select 'held', public.my_full_result(); insert into s select 'mine0', public.my_exam_results(); reset role;
+insert into r select 'one of two courses out: the full result is held and carries no marks', (select v->>'state' = 'held' and v->>'published' = '1' and v->>'total' = '2' and v::text not like '%87%' and v::text !~ '"(average|attendance|ca|exams|grade)": *[0-9"]' from s where k = 'held') and (select not jsonb_path_exists(v, '$.sets[*].exams[*].result.score') from s where k = 'mine0');
+insert into r select 'the checklist says what is recorded for each course', (select x->'progress' = '{"attendance":false,"ca":false,"exams":true,"published":false}' from s, jsonb_array_elements(v->'courses') x where k = 'held' and x->>'code' = 'V2012B') and (select x->'progress' = '{"attendance":true,"ca":true,"exams":true,"published":true}' from s, jsonb_array_elements(v->'courses') x where k = 'held' and x->>'code' = 'V2012A');
+select pg_temp.be(1); set local role authenticated; select pg_temp.marks('V2012-005','V2012A','30','20'); select pg_temp.pub('V2012-005','V2012A'); reset role;
+select pg_temp.be(5); set local role authenticated; insert into s select 'one', public.my_full_result(); insert into s select 'mine5', public.my_exam_results(); reset role;
+insert into r select 'one enrolled course is enough, and an absent exam counts as zero', (select v->>'state' = 'ready' and v->>'total' = '1' and v->'courses'->0->>'total' = '50' and v->'courses'->0->>'exams' = '0' and v->'student'->>'student_id' = 'V2012-005' from s where k = 'one') and (select jsonb_path_exists(v, '$.sets[*].exams[*] ? (@.absent == true && @.state == "published")') from s where k = 'mine5');
 select pg_temp.be(6); set local role authenticated; insert into r select 'a student not yet marked is held', public.my_full_result()->>'state' = 'held'; reset role;
-select pg_temp.be(1); set local role authenticated; select public.portal_exam_publish_results('00000000-0000-0000-0000-0000000012e2', true); reset role;
-select pg_temp.be(4); set local role authenticated; insert into s select 'full', public.my_full_result(); reset role;
-insert into r select 'all out: every course, the average and the grade', (select v->>'state' = 'ready' and jsonb_array_length(v->'courses') = 2 and v->>'average' = '77.5' and v->>'grade' = 'Distinction' and v->'student'->>'name' = 'Eze Ngozi' and v->>'reference' like 'AHR-%' and v->'institution' is not null from s where k = 'full');
-insert into public.exam_results(application_id, course_code, attendance, ca, exams, exam_obj, exam_prac, grading_model, revision_no) values ('00000000-0000-0000-0000-0000000012c4','V2012A',30,20,10,0,0,'attendance_ca_exams_40_30_30',1);
-select pg_temp.be(4); set local role authenticated; insert into r select 'an unpublished course result holds it again', public.my_full_result()->>'state' = 'held'; reset role;
-update public.exam_results set published_at = now() where course_code = 'V2012A';
-select pg_temp.be(4); set local role authenticated; insert into r select 'and replaces the exam mark for that course once published', (select x->>'total' = '60' and x->>'source' = 'course' and x->>'grade' = 'Credit' from jsonb_array_elements(public.my_full_result()->'courses') x where x->>'code' = 'V2012A'); reset role;
+select pg_temp.be(1); set local role authenticated; select pg_temp.marks('V2012-004','V2012B','36','24'); select pg_temp.pub('V2012-004','V2012B'); reset role;
+select pg_temp.be(4); set local role authenticated; insert into s select 'full', public.my_full_result(); insert into s select 'mine', public.my_exam_results(); reset role;
+insert into r select 'all out: every course, the average and the grade', (select v->>'state' = 'ready' and jsonb_array_length(v->'courses') = 2 and v->>'average' = '83.5' and v->>'grade' = 'Distinction' and v->'student'->>'name' = 'Eze Ngozi' and v->>'reference' like 'AHR-%' and v->'institution'->>'letterhead_name' = 'Student Hub' from s where k = 'full');
+insert into r select 'the exam slips open with it; a total without questions has no section table', (select x->'result'->>'score' = '45.00' and x->'result'->'sections' = 'null' and x->>'exam_mode' = 'paper' from s, jsonb_array_elements(v->'sets'->0->'exams') x where k = 'mine' and x->>'title' = 'Revit paper');
+select pg_temp.be(1); set local role authenticated; select public.reopen_result_for_correction((select id from public.exam_results where course_code = 'V2012A' and application_id = '00000000-0000-0000-0000-0000000012c4'), 'Attendance was added up wrongly'); reset role;
+select pg_temp.be(4); set local role authenticated; insert into r select 'a reopened course result holds it again, slips included', public.my_full_result()->>'state' = 'held' and not jsonb_path_exists(public.my_exam_results(), '$.sets[*].exams[*].result.score'); reset role;
 select pg_temp.be(8); set local role authenticated; insert into r select 'someone without courses has none', public.my_full_result()->>'state' = 'none'; reset role;
 
 -- Removing a mark.

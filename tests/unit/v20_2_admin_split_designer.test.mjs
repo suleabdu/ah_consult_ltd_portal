@@ -60,7 +60,7 @@ file('image/png', 500); await t.click('#uploadNativeLogo'); assert.equal(t.posts
 
 // A slow logo from the previous style never appears under the next one.
 t = await setup({ logoWait: { x: 60 } }); t.pick('x'); while (!t.log.fetch.some(f => f[1].includes('profile_id=x'))) await wait(1); t.pick('y'); await tick();
-assert.equal(t.q('#nativeLogoPreview img'), null); assert.match(t.q('#nativeLogoPreview').textContent, /AH monogram/);
+assert.equal(t.q('#nativeLogoPreview img'), null); assert.match(t.q('#nativeLogoPreview').textContent, /Student Hub symbol/);
 t.pick('d'); await tick(); assert.match(t.q('#nativeLogoPreview img').src, /^blob:d-/);
 
 // Leaving the page while styles load is quiet; a signed-out session is explained.

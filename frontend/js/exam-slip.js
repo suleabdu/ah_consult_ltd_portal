@@ -9,11 +9,22 @@
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
   var when = function (x) { return x ? new Date(x).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : ""; };
   var KIND = { single: "Multiple choice", multiple: "Multiple answer", true_false: "True / False", short: "Short answer", essay: "Essay" };
+  // The letterhead name: the last word is orange and the words before it are charcoal.
+  function letterhead(inst) {
+    var w = (String(inst && inst.letterhead_name || "").trim() || "Student Hub").split(/\s+/), last = w.pop();
+    return '<h2 class="hub-word">' + (w.length ? "<span>" + esc(w.join(" ")) + "</span> " : "") + "<b>" + esc(last) + "</b></h2>";
+  }
+  // The logo an administrator published, or nothing: the slip then shows the Student Hub symbol.
+  async function withLogo(sb, inst) {
+    if (inst && inst.logo_path && !inst.logo_url) try { var r = await sb.storage.from("institution-document-logos").createSignedUrl(inst.logo_path, 43200); if (r.data && r.data.signedUrl) inst.logo_url = r.data.signedUrl; } catch (e) { /* the symbol is used */ }
+    return inst;
+  }
+  function logo(inst) { return inst.logo_url ? '<img src="' + esc(inst.logo_url) + '" alt="" class="ex-slip-logo">' : '<img src="/assets/brand/student-hub-mark.svg" alt="" width="52" height="55" class="ex-slip-logo">'; }
   function html(x, data) {
     var r = x.result || {}, inst = data.institution || {}, design = inst.stationery_style || "ah_consult_diagonal";
     return '<article class="ex-slip design-' + esc(design) + " accent-" + esc(inst.accent_color || "brand_orange") + (inst.show_watermark === false ? "" : " has-watermark") + '" aria-label="Result slip">' +
-      '<header class="ex-slip-head">' + (inst.logo_url ? '<img src="' + esc(inst.logo_url) + '" alt="" class="ex-slip-logo">' : '<span class="ex-slip-mark" aria-hidden="true">AH</span>') +
-      '<div><h2>' + esc(inst.organisation_name || "AH Consult Ltd") + "</h2>" + (inst.organisation_tagline ? '<p class="ex-slip-tag">' + esc(inst.organisation_tagline) + "</p>" : "") +
+      '<header class="ex-slip-head">' + logo(inst) +
+      '<div>' + letterhead(inst) + (inst.organisation_tagline ? '<p class="ex-slip-tag">' + esc(inst.organisation_tagline) + "</p>" : "") +
       '<p class="ex-slip-contact">' + esc([inst.postal_address, inst.phone, inst.email, inst.website].filter(function (v) { return v && String(v).trim(); }).join(" · ")) + "</p></div></header>" +
       '<h1 class="ex-slip-title">Examination Result Slip</h1>' +
       '<dl class="ex-slip-grid"><div><dt>Candidate</dt><dd>' + esc(data.name) + "</dd></div><div><dt>Candidate ID</dt><dd>" + esc(data.candidate_ref) + "</dd></div>" +
@@ -27,7 +38,7 @@
       '</tbody><tfoot><tr><th colspan="2">Total</th><th>' + esc(r.max_score) + "</th><th>" + esc(r.score) + "</th></tr></tfoot></table>" +
       '<div class="ex-slip-summary"><div><span>Percentage</span><b>' + esc(r.percent != null ? r.percent + "%" : "—") + "</b></div>" + (r.pass_mark != null ? "<div><span>Pass mark</span><b>" + esc(r.pass_mark) + "</b></div><div><span>Outcome</span><b class=\"" + (r.passed ? "is-pass" : "is-fail") + "\">" + (r.passed ? "PASS" : "BELOW PASS MARK") + "</b></div>" : "") + "</div>" +
       (r.feedback ? '<div class="ex-slip-feedback"><b>Examiner\'s comments</b><p>' + esc(r.feedback) + "</p></div>" : "") +
-      '<footer class="ex-slip-foot"><div><span>Marked by</span><b>' + esc(r.marked_by || "Examiner") + "</b></div><div><span>Published</span><b>" + esc(when(r.published_at)) + "</b></div><div><span>Printed</span><b>" + esc(when(new Date().toISOString())) + '</b></div><p>This result slip was produced by the AH Student Hub Exam Portal. Check its authenticity with the institution using the slip reference.</p></footer></article>';
+      '<footer class="ex-slip-foot"><div><span>Marked by</span><b>' + esc(r.marked_by || "Examiner") + "</b></div><div><span>Published</span><b>" + esc(when(r.published_at)) + "</b></div><div><span>Printed</span><b>" + esc(when(new Date().toISOString())) + '</b></div><p>This result slip was produced by ' + esc(inst.letterhead_name || "Student Hub") + '. Check its authenticity with the institution using the slip reference.</p></footer></article>';
   }
   function open(x, data) {
     var host = document.createElement("div"); host.className = "slip-host"; host.setAttribute("role", "dialog"); host.setAttribute("aria-modal", "true"); host.setAttribute("aria-label", "Result slip");
@@ -39,5 +50,5 @@
     host.querySelector("[data-slip-print]").onclick = function () { window.print(); };
     document.addEventListener("keydown", key); host.scrollTop = 0; host.querySelector("[data-slip-close]").focus();
   }
-  window.AHExamSlip = { html: html, open: open };
+  window.AHExamSlip = { html: html, open: open, letterhead: letterhead, logo: logo, withLogo: withLogo };
 })();

@@ -7,6 +7,21 @@ const ACCENT_RGB: Record<string, ReturnType<typeof rgb>> = {
   burgundy: rgb(0.53, 0.07, 0.22), charcoal: rgb(0.22, 0.25, 0.32), royal_blue: rgb(0.11, 0.31, 0.85),
 };
 let ORANGE = ACCENT_RGB.brand_orange;
+// The letterhead name (Student Hub unless an administrator changes it): the last word in bold orange and the words before it in bold
+// charcoal black, in every design and accent colour.
+const CHARCOAL = rgb(0.13, 0.14, 0.17), HUB_ORANGE = rgb(0.89, 0.36, 0.04);
+const letterheadName = (identity: { letterhead_name?: string }) => textSafe(identity.letterhead_name || "Student Hub").trim().slice(0, 40) || "Student Hub";
+const letterheadWords = (name: string): [string, ReturnType<typeof rgb>][] => {
+  const words = name.split(/\s+/), last = words.pop() || "";
+  return [...words.map((word): [string, ReturnType<typeof rgb>] => [word, CHARCOAL]), [last, HUB_ORANGE]];
+};
+// The A of the logo without the company name under it (assets/brand/student-hub-mark.svg), used unless a logo is uploaded in Document Designer.
+const MARK_SIZE = [207, 220], MARK: [string, ReturnType<typeof rgb>][] = [
+  ["M76 35 L121 146 L95 146 L76.5 99 L26 219 L0 219 Z M79 168 L131 168 L152 219 L127 219 L116 194 L66 194 Z", rgb(0.227, 0.224, 0.247)],
+  ["M88 1 L113 1 L207 219 L181 219 Z", rgb(0.996, 0.565, 0.298)]];
+const drawMark = (target: any, x: number, top: number, height: number, opacity = 1) => {
+  for (const [path, color] of MARK) target.drawSvgPath(path, { x, y: top, scale: height / MARK_SIZE[1], color, opacity });
+};
 const INK = rgb(0.10, 0.12, 0.16);
 // Dark enough to stay clear on an ordinary office printer.
 const MUTED = rgb(0.22, 0.25, 0.32);
@@ -32,7 +47,7 @@ type Draw = {
 };
 
 type InstitutionIdentity = {
-  organisation_name: string; organisation_tagline: string; postal_address: string;
+  letterhead_name?: string; organisation_name: string; organisation_tagline: string; postal_address: string;
   phone: string; email: string; website: string; header_alignment: "left" | "center";
   stationery_style?: "native" | "ah_consult_diagonal" | "classic_frame" | "modern_band" | "executive_sidebar" | "minimal_corner";
   accent_color?: string; show_watermark?: boolean;
@@ -59,8 +74,8 @@ function makeDraw(pdf: PDFDocument, regular: any, bold: any, identity: Instituti
       const w = logo.width * ratio, h = logo.height * ratio;
       target.drawImage(logo, { x: (width - w) / 2, y: (height - h) / 2 - 22, width: w, height: h, opacity: 0.035 });
     } else {
-      const mark = "AH", size = 132;
-      target.drawText(mark, { x: (width - bold.widthOfTextAtSize(mark, size)) / 2, y: height / 2 - 38, size, font: bold, color: INK, opacity: 0.035 });
+      const h = 160, w = h * MARK_SIZE[0] / MARK_SIZE[1];
+      drawMark(target, (width - w) / 2, height / 2 + 58, h, 0.05);
     }
   };
   const drawStationery = (target: any) => {
@@ -96,9 +111,6 @@ function makeDraw(pdf: PDFDocument, regular: any, bold: any, identity: Instituti
     // A deliberately faint watermark sits beneath document content. It carries
     // no data, so it never obscures grades, amounts, or issued-document text.
     drawWatermark(target);
-    if (identity.show_watermark === false) return;
-    const watermark = "AH CONSULT";
-    target.drawText(watermark, { x: (width - regular.widthOfTextAtSize(watermark, 18)) / 2, y: height / 2 - 77, size: 18, font: regular, color: INK, opacity: 0.028 });
   };
 
   // The masthead is vector text, a small optional logo, and a rule — never an A4 background image.
@@ -107,7 +119,6 @@ function makeDraw(pdf: PDFDocument, regular: any, bold: any, identity: Instituti
     drawStationery(target);
     const centered = identity.header_alignment === "center";
     const top = height - 42;
-    const company = textSafe(identity.organisation_name).slice(0, 105);
     const tagline = textSafe(identity.organisation_tagline || "Academic & Professional Development").slice(0, 130);
     const address = textSafe(identity.postal_address || "").replace(/^-$ /,'').slice(0, 170);
     const contact = [identity.phone,identity.email].filter((v)=>String(v||'').trim()).map(textSafe).join('  |  ').slice(0, 140);
@@ -118,8 +129,7 @@ function makeDraw(pdf: PDFDocument, regular: any, bold: any, identity: Instituti
         const w=logo.width*ratio,h=logo.height*ratio;
         target.drawImage(logo,{x:x+(logoSize-w)/2,y:y0+(logoSize-h)/2,width:w,height:h});
       } else {
-        target.drawRectangle({x,y:y0,width:logoSize,height:logoSize,color:ORANGE});
-        target.drawText("AH",{x:x+10,y:y0+12,size:16,font:bold,color:rgb(1,1,1)});
+        drawMark(target,x+(logoSize-logoSize*MARK_SIZE[0]/MARK_SIZE[1])/2,y0+logoSize,logoSize);
       }
     };
     // Wrap official addresses instead of silently cropping them. The native header
@@ -150,10 +160,19 @@ function makeDraw(pdf: PDFDocument, regular: any, bold: any, identity: Instituti
       }
       return baseline;
     };
+    const wordmark = (baseline:number,size:number,x:number,available:number,center:boolean):number => {
+      const words=letterheadWords(letterheadName(identity));
+      const widthAt=(s:number)=>words.reduce((sum,[word])=>sum+bold.widthOfTextAtSize(word,s),bold.widthOfTextAtSize(" ",s)*(words.length-1));
+      size=Math.max(9,Math.min(size,size*available/widthAt(size)));
+      const gap=bold.widthOfTextAtSize(" ",size),total=widthAt(size);
+      let xx=center?x+(available-total)/2:x;
+      for(const [word,color] of words){target.drawText(word,{x:xx,y:baseline,size,font:bold,color});xx+=bold.widthOfTextAtSize(word,size)+gap;}
+      return baseline-18;
+    };
     if(centered){
       drawLogo((width-logoSize)/2,top-42);
       let cursor=top-62;
-      cursor=drawGroup(company,cursor,15,bold,INK,margin,contentWidth,true,18);
+      cursor=wordmark(cursor,20,margin,contentWidth,true);
       cursor=drawGroup(tagline,cursor,8,regular,ORANGE,margin,contentWidth,true,12);
       cursor=drawGroup(address,cursor,8,regular,MUTED,margin,contentWidth,true,11);
       cursor=drawGroup(contact,cursor,7.5,regular,MUTED,margin,contentWidth,true,11);
@@ -164,7 +183,7 @@ function makeDraw(pdf: PDFDocument, regular: any, bold: any, identity: Instituti
     drawLogo(margin,top-42);
     const x=margin+56,available=contentWidth-56;
     let cursor=top-8;
-    cursor=drawGroup(company,cursor,16,bold,INK,x,available,false,18);
+    cursor=wordmark(cursor,21,x,available-60,false); // a long name stays clear of the corner bands
     cursor=drawGroup(tagline,cursor,8.5,regular,ORANGE,x,available,false,12);
     cursor=drawGroup(address,cursor,8,regular,MUTED,x,available,false,11);
     cursor=drawGroup(contact,cursor,7.5,regular,MUTED,x,available,false,10);
@@ -511,8 +530,8 @@ Deno.serve(safe(async (req) => {
       return json({error:'Academic review and independent registrar approval are required before first issuance.'},403);
     const required=new Set((appCourses||[]).filter((c:any)=>!c.deferred).map((c:any)=>String(c.course_code)));
     const published=new Set(results.map((r:any)=>String(r.course_code)));
-    if(key==='academic_transcript' && (!required.size||[...required].some(code=>!published.has(code))))
-      return json({error:'Final transcript requires published reviewed results for every non-deferred enrolled course.'},403);
+    if(!required.size||[...required].some(code=>!published.has(code)))
+      return json({error:'This document requires published reviewed results for every non-deferred enrolled course.'},403);
   }
   if(!preview && key==='certificate')return json({error:'Certificate issuance remains blocked pending the approved programme-completion and award policy.'},403);
   if ((!preview||realPreview) && key === "deferment_letter") { const { data: approved } = await db.from("deferments").select("reason,status").eq("application_id",app.id).eq("status","approved").limit(1); if (!approved?.length) return json({error:"No approved deferment exists."},403); }
@@ -520,8 +539,6 @@ Deno.serve(safe(async (req) => {
   if (!preview && key === "certificate" && !(doc.document_key === "certificate" && doc.status === "available")) return json({ error: "A certificate must be formally issued before download." }, 403);
 
   const pdf = await PDFDocument.create();
-  pdf.setTitle(`${isAdmissionUpdate?'Revised Admission Letter':(doc.title || key)} - AH Consult Ltd`);
-  pdf.setAuthor("AH Consult Ltd");
   pdf.setCreator("AH Student Hub");
   const regular = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
@@ -530,7 +547,8 @@ Deno.serve(safe(async (req) => {
   if(identityError||!identity)return json({error:'Institutional document identity has not been configured. Apply migration 040.'},503);
   if(!preview&&(!identity.updated_by||!String(identity.postal_address||'').trim()||!(String(identity.phone||'').trim()||String(identity.email||'').trim())))
     return json({error:'Official document issuance is temporarily unavailable until the institution publishes its official address and contact details in Document Designer.'},503);
-  pdf.setAuthor(String(identity.organisation_name||'AH Consult Ltd'));
+  pdf.setTitle(`${isAdmissionUpdate?'Revised Admission Letter':(doc.title || key)} - ${letterheadName(identity)}`);
+  pdf.setAuthor(letterheadName(identity));
   let logo: any=null;
   if(identity.logo_path){
     const raw=await logoLookup;
@@ -587,7 +605,7 @@ Deno.serve(safe(async (req) => {
   if (key === "admission_letter") {
     d.write(`Dear ${name},`, 11);
     d.y -= 7;
-    d.paragraph(stripDocumentSubject(interpolate(template?.body_text)) || "We are pleased to confirm that your application for admission to AH Consult Ltd has been approved. Please retain this letter as part of your official training records.");
+    d.paragraph(stripDocumentSubject(interpolate(template?.body_text)) || "We are pleased to confirm that your application for admission to " + letterheadName(identity) + " has been approved. Please retain this letter as part of your official training records.");
     d.write("ADMISSION DETAILS", 10, { bold: true, color: ORANGE }); d.y -= 7;
     d.row("Student name", name); d.row("Student ID", studentId); d.row("Training intake", intakeLabel); d.row("Programme / courses", program); d.row("Admission status", "Approved");
     if (isAdmissionUpdate) {
@@ -599,7 +617,7 @@ Deno.serve(safe(async (req) => {
     if(!template?.body_text)d.paragraph("Please follow the instructions provided by the training office regarding orientation, class schedules and any outstanding enrolment requirements.");
     d.y -= 14;
     d.write(textSafe(template?.signatory_name || "Admissions Office"), 11, { bold: true });
-    d.write(textSafe(template?.signatory_title || "AH Consult Ltd"), 10, { color: MUTED });
+    d.write(textSafe(template?.signatory_title || letterheadName(identity)), 10, { color: MUTED });
   } else if (key === "deferment_letter") {
     d.row("Applicant", name); d.row("Student ID", studentId); d.row("Training intake", intakeLabel);
     d.y -= 14;
@@ -611,8 +629,8 @@ Deno.serve(safe(async (req) => {
     const payment = payments[0];
     const receiptRow = (label: string, value: unknown) => d.row(label, value, true);
     d.paragraph(stripDocumentSubject(interpolate(template?.body_text)) || (manualReceipt
-      ? "AH Consult Ltd acknowledges a bank payment manually checked and approved by its authorized finance team. This is an institutional receipt, not a bank-generated receipt."
-      : "AH Consult Ltd acknowledges the successful electronic payment reported and verified through the named payment provider. The fields below reflect the verified transaction record."));
+      ? letterheadName(identity) + ", the training service of AH Consult Ltd, acknowledges a bank payment manually checked and approved by its authorized finance team. This is an institutional receipt, not a bank-generated receipt."
+      : letterheadName(identity) + ", the training service of AH Consult Ltd, acknowledges the successful electronic payment reported and verified through the named payment provider. The fields below reflect the verified transaction record."));
     d.write("PAYMENT DETAILS", 10, { bold: true, color: ORANGE }); d.y -= 7;
     receiptRow("Receipt type", manualReceipt ? "Manual bank payment - Finance approved" : "Online payment - Provider verified");
     receiptRow("Payer / applicant", name); receiptRow("Student / application ID", studentId);
@@ -621,7 +639,7 @@ Deno.serve(safe(async (req) => {
     receiptRow("Payment date", date(payment.paid_at || payment.verified_at));
     receiptRow("Verified date", date(payment.verified_at));
     if(manualReceipt){
-      receiptRow("Authorized by", "AH Consult Finance");
+      receiptRow("Authorized by", letterheadName(identity) + " Finance");
     }else{
       receiptRow("Payment provider", payment.provider || "Verified provider");
       if(payment.provider_transaction_id) receiptRow("Provider reference / transaction ID", safeProviderField(payment.provider_transaction_id));
@@ -651,7 +669,7 @@ Deno.serve(safe(async (req) => {
       : "This final transcript contains the reviewed published results for all non-deferred enrolled courses."));
   } else if (key === "certificate") {
     // Certificate body stays within the calculated native content area.
-    d.paragraph(stripDocumentSubject(interpolate(template?.body_text)) || "This is to certify that the learner named below has successfully completed the approved training programme at AH Consult Ltd.");
+    d.paragraph(stripDocumentSubject(interpolate(template?.body_text)) || "This is to certify that the learner named below has successfully completed the approved training programme at " + letterheadName(identity) + ".");
     d.y -= 14;
     d.write(name, 20, { bold: true, align: "center", leading: 27 });
     d.write(program, 11, { align: "center", leading: 17, color: MUTED });
@@ -660,7 +678,7 @@ Deno.serve(safe(async (req) => {
     d.y -= 18;
     d.paragraph("This certificate has been issued by the authorized training office as confirmation of the learner's completion record.");
     d.y -= 18;
-    d.write(textSafe(template?.signatory_name || "Authorized by AH Consult Ltd"), 10.5, { bold: true });
+    d.write(textSafe(template?.signatory_name || "Authorized by " + letterheadName(identity)), 10.5, { bold: true });
     if (template?.signatory_title) d.write(textSafe(template.signatory_title), 10, { color: MUTED });
   }
 
@@ -736,13 +754,13 @@ Deno.serve(safe(async (req) => {
     if(winnerError||!winner)return json({error:'Official document archiving failed. Please retry later.'},503);
     const archived=await winner.arrayBuffer();const hashBytes=new Uint8Array(await crypto.subtle.digest('SHA-256',archived));
     const hash=[...hashBytes].map(x=>x.toString(16).padStart(2,'0')).join('');
-    const metadata={...(doc.metadata||{}),pdf_path:storagePath,sha256:hash,archived_at:new Date().toISOString(),template_version:template?.version||null,identity_revision:identity.revision||null};
+    const metadata={...(doc.metadata||{}),pdf_path:storagePath,sha256:hash,archived_at:new Date().toISOString(),template_version:template?.version||null,identity_revision:identity.revision||null,letterhead:'student_hub'};
     const {error:registryError}=await db.from('student_documents').update({metadata,status:'available',issued_at:doc.issued_at||new Date().toISOString()}).eq('id',doc.id).eq('user_id',doc.user_id);
     if(registryError)return json({error:'Archived PDF found but registry reconciliation failed. Contact records office.'},503);
     await auditOfficial(internal&&key==='payment_receipt'?'receipt_pdf_issued':'document_pdf_issued');
     return new Response(archived,{headers:{...corsHeaders(req),'Content-Type':'application/pdf','Content-Disposition':`attachment; filename="AHCT-${escFile(key)}-${escFile(app.student_id||app.id)}.pdf"`,'Cache-Control':'private, no-store','X-Document-SHA256':hash}});
   }
-  const metadata={...(doc.metadata||{}),pdf_path:storagePath,sha256:fingerprint,archived_at:new Date().toISOString(),template_version:template?.version||null,template_snapshot:{body_text:template?.body_text||'',signatory_name:template?.signatory_name||'',signatory_title:template?.signatory_title||'',footer_text:template?.footer_text||''},identity_revision:identity.revision||null,identity_logo_path:identity.logo_path||null};
+  const metadata={...(doc.metadata||{}),pdf_path:storagePath,sha256:fingerprint,archived_at:new Date().toISOString(),template_version:template?.version||null,template_snapshot:{body_text:template?.body_text||'',signatory_name:template?.signatory_name||'',signatory_title:template?.signatory_title||'',footer_text:template?.footer_text||''},identity_revision:identity.revision||null,identity_logo_path:identity.logo_path||null,letterhead:'student_hub'};
   const {error:markError}=await db.from('student_documents').update({metadata,status:'available',issued_at:doc.issued_at||new Date().toISOString()}).eq('id',doc.id).eq('user_id',doc.user_id).in('status',['pending','available']);
   if(markError){console.error('PDF stored but metadata update failed',doc.id,markError.message);return json({error:'Official PDF saved but issuance registry update failed; contact administrator before retrying'},503)}
   await auditOfficial(internal&&key==='payment_receipt'?'receipt_pdf_issued':'document_pdf_issued');

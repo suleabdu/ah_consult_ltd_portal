@@ -139,11 +139,10 @@ select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000e1'
 select public.portal_exam_publish_results((select v from ids where k='exam'), true);
 reset role; select set_config('request.jwt.claim.sub','',true) \g /dev/null
 insert into r select 'publishing is audit logged', exists (select 1 from public.audit_log where action = 'portal_exam_results_published');
-insert into r select 'candidate sees the released result', (x->>'graded_score')::numeric = 9 and x->>'feedback' = 'Good answer.' and (x->>'result_ready')::boolean
+-- V20.14: a finished exam shows as marked. No score leaves the Exam Portal, and the slip opens with the full result.
+insert into r select 'candidate sees the exam is marked, without a score', x->>'graded_score' is null and x->>'graded_max' is null and x->>'feedback' is null and (x->>'result_ready')::boolean and not (x->>'full_result_ready')::boolean and x::text not like '%Good answer%'
   from jsonb_array_elements(public.portal_exam_candidate_exams('ada@example.test','AHS-001')->'exams') x;
-insert into r select 'result slip has score, percentage, reference and sections',
-  x->>'state' = 'published' and (x#>>'{result,score}')::numeric = 9 and (x#>>'{result,percent}')::numeric = 90
-  and x#>>'{result,slip_ref}' like 'AHX-%' and jsonb_array_length(x#>'{result,sections}') = 3
+insert into r select 'the slip stays closed until the full result is complete', x->>'state' = 'marked' and jsonb_typeof(x->'result') = 'null'
   from jsonb_array_elements(public.portal_exam_results('ada@example.test','AHS-001')->'exams') x;
 insert into r select 'result slip never includes answers or keys', public.portal_exam_results('ada@example.test','AHS-001')::text not like '%Personal Protective%'
   and public.portal_exam_results('ada@example.test','AHS-001')::text not like '%"answers"%';

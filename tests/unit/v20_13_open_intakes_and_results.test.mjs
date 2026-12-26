@@ -9,7 +9,7 @@ for (const f of ['student_course_addition_eligibility(uuid)', 'student_payment_a
 assert.match(sql, /revoke all on function public\.course_addition_block\(uuid\) from public, anon, authenticated/);
 assert.match(sql, /revoke all on function public\.ahct_next_intake_eligibility_for_user\(uuid,uuid\) from public, anon, authenticated/);
 assert.doesNotMatch(sql.split('student_payment_account')[1], /secrets_enc|secret_hints/, 'only the bank details leave the payment settings');
-assert.match(portal, /examScores/); assert.match(portal, /my_full_result/); assert.match(apply, /WANTINTAKE/);
+assert.match(portal, /my_full_result/); assert.match(apply, /WANTINTAKE/);
 
 // Documents: one request per document, however often it is asked for, and none when the phone saves data.
 const asked = [], load = (nav) => { const c = { window: { navigator: nav }, console, fetch: async (u, o) => { asked.push(JSON.parse(o.body).document_id); return { ok: true, blob: async () => ({ type: 'application/pdf', size: 10 }) }; } }; vm.runInNewContext(read('frontend/js/official-documents.js'), c); return c.window.AHOfficialDocuments; };

@@ -55,8 +55,8 @@ const MESSAGES: Record<string, [string, number]> = {
 async function sha(value: string) {
   return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)))).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
-// Only published scores leave this function. The database already gives graded_score, graded_max and the scores
-// in the history for published exams only; the unpublished "score" of a submission is always removed here.
+// No score leaves this function, published or not: marks are shown in the Student Portal, with the full result.
+// The database sends none either (migration 104); this is the second lock.
 // deno-lint-ignore no-explicit-any
 function withoutScores(data: any): any {
   if (!data || typeof data !== "object") return data;
@@ -64,6 +64,8 @@ function withoutScores(data: any): any {
   const strip = (x: any) => {
     if (!x || typeof x !== "object") return x;
     const y = { ...x }; delete y.score; delete y.final_score; delete y.percent; delete y.result; delete y.sections;
+    delete y.max_score; delete y.graded_score; delete y.graded_max; delete y.graded_passed; delete y.feedback;
+    if (Array.isArray(y.history)) y.history = y.history.map(strip);
     return y;
   };
   const out = strip(data);

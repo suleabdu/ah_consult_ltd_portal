@@ -20,22 +20,22 @@ const application = {
   intake_id: 'i1', intake_label: 'January 2027', intake_open: true, total_ngn: 165000, package_code: null, created_at: day(40),
   form_data: { surname: 'Student', firstName: 'Ada', phone: '08000000001', email: 'ada.student@example.test' },
   courses: [
-    { code: 'CAD-B', name: 'AutoCAD Essentials', category: 'Beginner', fee: 75000, tutors: [{ id: 'l1', name: 'Tunde Tutor', email: 'tunde.tutor@example.test', phone: '08000000002' }], result: { ca: 25, exam_obj: 20, exam_prac: 28, total: 73, band: 'Distinction', published: true } },
-    { code: 'REV-B', name: 'Revit Basics', category: 'Beginner', fee: 90000, tutors: [], result: null }
+    { code: 'CAD-B', name: 'AutoCAD Essentials', category: 'Beginner', fee: 75000, tutors: [{ id: 'l1', name: 'Tunde Tutor', email: 'tunde.tutor@example.test', phone: '08000000002' }], result: { attendance: 32, ca: 20, exams: 21, grading_model: 'attendance_ca_exams_40_30_30', total: 73, band: 'Distinction', published: true } },
+    { code: 'REV-B', name: 'Revit Basics', category: 'Beginner', fee: 90000, tutors: [], result: { attendance: 27, ca: 20, exams: 20, grading_model: 'attendance_ca_exams_40_30_30', total: 67, band: 'Credit', published: true } }
   ]
 };
 
-// V20.12: one online and one paper exam, both published, and the full result made from them.
-const INSTITUTION = { organisation_name: 'AH Consult Ltd', organisation_tagline: 'Training & Consultancy', postal_address: '1 Sample Street', phone: '08000000000', email: 'office@example.test', website: 'example.test', stationery_style: 'ah_consult_diagonal', accent_color: 'brand_orange' };
+// V20.14: one online and one paper exam that count towards two complete courses, and the full result made from those.
+const INSTITUTION = { letterhead_name: 'Student Hub', organisation_name: 'AH Consult Ltd', organisation_tagline: 'Training & Consultancy', postal_address: '1 Sample Street', phone: '08000000000', email: 'office@example.test', website: 'example.test', stationery_style: 'ah_consult_diagonal', accent_color: 'brand_orange' };
 const examResult = (score, max, extra) => ({ score, max_score: max, percent: Math.round(score / max * 100), pass_mark: max / 2, passed: score >= max / 2, slip_ref: 'EXS-2027-0001', marked_by: 'Tunde Tutor', published_at: day(1), feedback: 'Neat work. Check your line weights.', sections: [], ...extra });
 const EXAM_RESULTS = { institution: INSTITUTION, sets: [{ name: 'Ada Student', candidate_ref: 'AHS-2027-001', exams: [
   { title: 'AutoCAD final', course_name: 'AutoCAD Essentials', state: 'published', submitted_at: day(6), exam_mode: 'online', result: examResult(42, 60, { sections: [{ kind: 'single', questions: 10, marks: 20, score: 16 }, { kind: 'essay', questions: 2, marks: 40, score: 26 }] }) },
-  { title: 'Revit practical', course_name: 'Revit Architecture', state: 'published', submitted_at: day(5), exam_mode: 'paper', result: examResult(33.5, 50) },
+  { title: 'Revit practical', course_name: 'Revit Basics', state: 'published', submitted_at: day(5), exam_mode: 'paper', result: examResult(33.5, 50) },
   { title: 'Drafting test', course_name: 'AutoCAD Essentials', state: 'being_marked', submitted_at: day(2), exam_mode: 'online' }] }] };
-export const FULL_RESULT = { state: 'ready', total: 2, published: 2, average: 68.5, grade: 'Credit', reference: 'AHR-2027-7F3A21', published_at: day(1), institution: INSTITUTION, student: { name: 'Ada <b>Student</b>', student_id: 'AHS-2027-001', intake: 'January 2027' }, courses: [
-  { code: 'CAD-B', name: 'AutoCAD Essentials', category: 'Beginner', total: 70, grade: 'Distinction', source: 'exam', items: [{ title: 'AutoCAD final', mode: 'online', score: 42, max: 60 }] },
-  { code: 'REV-I', name: 'Revit Architecture', category: 'Intermediate', total: 67, grade: 'Credit', source: 'exam', items: [{ title: 'Revit practical', mode: 'paper', score: 33.5, max: 50 }] }] };
-export const HELD_RESULT = { state: 'held', total: 2, published: 1, courses: [{ code: 'CAD-B', name: 'AutoCAD Essentials', ready: true }, { code: 'REV-I', name: 'Revit Architecture', ready: false }] };
+export const FULL_RESULT = { state: 'ready', total: 2, published: 2, average: 70, grade: 'Distinction', reference: 'AHR-2027-7F3A21', published_at: day(1), institution: INSTITUTION, student: { name: 'Ada <b>Student</b>', student_id: 'AHS-2027-001', intake: 'January 2027' }, courses: [
+  { code: 'CAD-B', name: 'AutoCAD Essentials', category: 'Beginner', total: 73, grade: 'Distinction', source: 'course', attendance: 32, ca: 20, exams: 21, ready: true },
+  { code: 'REV-B', name: 'Revit Basics', category: 'Beginner', total: 67, grade: 'Credit', source: 'course', attendance: 27, ca: 20, exams: 20, ready: true }] };
+export const HELD_RESULT = { state: 'held', enrolled: true, total: 2, published: 1, courses: [{ code: 'CAD-B', name: 'AutoCAD Essentials', ready: true, progress: { attendance: true, ca: true, exams: true, published: true } }, { code: 'REV-B', name: 'Revit Basics', ready: false, progress: { attendance: true, ca: false, exams: true, published: false } }] };
 
 export const studentRpc = {
   student_portal_enter: true, student_password_is_id: true, my_full_result: FULL_RESULT,
@@ -53,7 +53,7 @@ export const studentRpc = {
     { id: '00000000-0000-4000-8000-00000000d0c1', application_id: 'app1', title: 'Admission Letter', document_type: 'admission_letter', document_key: 'admission_letter', status: 'available', issued_at: day(30), metadata: {} },
     { id: '00000000-0000-4000-8000-00000000d0c2', application_id: 'app1', title: 'Payment Receipt', document_type: 'payment_receipt', document_key: 'payment_receipt:p1', status: 'available', issued_at: day(31), metadata: { pdf_path: 'x/y.pdf', sha256: 'ab', payment_reference: 'AHC-1' } }], timeline: [{ at: day(40), title: 'Application submitted' }, { at: day(30), title: 'Admitted' }], notifications: [{ id: 'n1', title: 'Welcome to the Student Portal', body: 'Your courses are ready.', created_at: day(29), read_at: null }] },
   student_next_intake_eligibility: { eligible: false, reason: 'You are enrolled for the current intake.' },
-  // V20.13: REV-B has no course record, only a published exam, as on the live system. An exam still being marked shows no score.
+  // An exam still being marked shows no score.
   student_portal_exams: [
     { exam_id: 'x1', title: 'Revit practical', course_code: 'REV-B', course_name: 'Revit Basics', status: 'closed', attempt_status: 'graded', results_published: true, score: 33.5, max_score: 50, passed: true, exam_mode: 'paper', candidate_ref: 'AHS-2027-001', attempts_used: 1, attempts_allowed: 1 },
     { exam_id: 'x2', title: 'AutoCAD final', course_code: 'CAD-B', course_name: 'AutoCAD Essentials', status: 'closed', attempt_status: 'graded', results_published: true, score: 42, max_score: 60, passed: true, exam_mode: 'online', candidate_ref: 'AHS-2027-001', attempts_used: 1, attempts_allowed: 1 },
@@ -103,7 +103,7 @@ export const tutorTables = {
 export const tutorRpc = {
   portal_current_intake: 'i1', portal_exam_course_roster: [], portal_exam_offline_marks: offlineMarks,
   portal_exam_publish_results: (b) => { PAPER.results_published_at = b.p_publish ? new Date().toISOString() : null; return null; },
-  tutor_roster: [{ application_id: 'app1', student_id: 'AHS-2027-001', name: 'Ada Student', email: 'ada.student@example.test', phone: '08000000001', intake_id: 'i1', intake_label: 'January 2027', course_code: 'CAD-B', course_name: 'AutoCAD Essentials', course_category: 'Beginner', result: null }],
+  tutor_roster: [{ application_id: 'app1', student_id: 'AHS-2027-001', name: 'Ada Student', email: 'ada.student@example.test', phone: '08000000001', intake_id: 'i1', intake_label: 'January 2027', course_code: 'CAD-B', course_name: 'AutoCAD Essentials', course_category: 'Beginner', result: { attendance: null, ca: null, exams: 24, exams_source: 'exam_portal', total: null, band: null, grading_model: 'attendance_ca_exams_40_30_30', published_at: null } }],
   tutor_feedback: [], portal_exam_analytics: [],
   academic_calendar_published: studentRpc.academic_calendar_published,
   lecture_register: { lecture: { id: 'le1', title: 'Layers and blocks', held_at: day(2), course_name: 'AutoCAD Essentials', intake_label: 'January 2027', can_mark: true }, students: [{ application_id: 'app1', student_id: 'AHS-2027-001', name: 'Ada Student', status: 'present', note: null }] },
@@ -148,12 +148,12 @@ export const adminRpc = {
 
 // V20.8: course results behave like the database (099), with fewer rules.
 let courseMarks;
-export const resetResults = () => { courseMarks = [['AHS-2027-001', 'Student Ada', 'CAD-B', null], ['AHS-2027-002', 'Eze <b>Ngozi</b>', 'CAD-B', [30, 20, 20]], ['AHS-2027-003', 'Bello Musa', 'CAD-B', [38, 28, 27], true]].map(([student_id, name, course_code, m, pub], i) => ({ student_id, name, course_code, intake_label: 'January 2027', application_id: 'app' + (i + 1), result_id: m ? 'res' + (i + 1) : null, attendance: m && m[0], ca: m && m[1], exams: m && m[2], grading_model: m && 'attendance_ca_exams_40_30_30', published_at: pub ? day(2) : null })); };
+export const resetResults = () => { courseMarks = [['AHS-2027-001', 'Student Ada', 'CAD-B', null], ['AHS-2027-002', 'Eze <b>Ngozi</b>', 'CAD-B', [30, 20, 20]], ['AHS-2027-003', 'Bello Musa', 'CAD-B', [38, 28, 27], true], ['AHS-2027-004', 'Musa Ali', 'CAD-B', [null, null, 24]]].map(([student_id, name, course_code, m, pub], i) => ({ student_id, name, course_code, intake_label: 'January 2027', application_id: 'app' + (i + 1), result_id: m ? 'res' + (i + 1) : null, attendance: m && m[0], ca: m && m[1], exams: m && m[2], exams_source: m && m[0] == null ? 'exam_portal' : 'manual', grading_model: m && 'attendance_ca_exams_40_30_30', published_at: pub ? day(2) : null })); };
 resetResults();
-const band = (t) => (t >= 70 ? 'Distinction' : t >= 60 ? 'Credit' : t >= 50 ? 'Pass' : 'Fail'), sum = (r) => r.attendance + r.ca + r.exams;
+const band = (t) => (t >= 70 ? 'Distinction' : t >= 60 ? 'Credit' : t >= 50 ? 'Pass' : 'Fail'), sum = (r) => ([r.attendance, r.ca, r.exams].includes(null) ? null : r.attendance + r.ca + r.exams);
 Object.assign(adminRpc, {
-  results_overview: () => ({ can: { upload: true, publish: true, reopen: true }, rows: courseMarks.map((r) => ({ ...r, total: r.result_id ? sum(r) : null, band: r.result_id ? band(sum(r)) : null })) }),
-  results_import: (b) => { const counts = { new: 0, change: 0, same: 0, error: 0 }, rows = b.p_rows.map((x) => { const r = courseMarks.find((k) => k.student_id === x.student_id && k.course_code === x.course_code), m = [x.attendance, x.ca, x.exams].map(Number); let state, message; if (!r) { state = 'error'; message = 'No student has this Student ID.'; } else if (m[0] > 40 || x.ca === '') { state = 'error'; message = 'CA is empty. Type 0 only if the mark really is zero.'; } else state = !r.result_id ? 'new' : r.attendance === m[0] && r.ca === m[1] && r.exams === m[2] ? 'same' : 'change'; if (b.p_save && /X$/.test(x.name) && !x.confirmed) { state = 'error'; message = 'Not saved, because it was not confirmed.'; } counts[state]++; const before = r && r.result_id ? { attendance: r.attendance, ca: r.ca, exams: r.exams } : undefined; if (b.p_save && /new|change/.test(state)) Object.assign(r, { result_id: r.result_id || 'res-' + r.application_id, attendance: m[0], ca: m[1], exams: m[2], grading_model: 'attendance_ca_exams_40_30_30' }); return { row: x.row, student_id: x.student_id, course_code: x.course_code, name: r && r.name, state, message, check: /X$/.test(x.name) && state !== 'error' ? 'The file says ' + x.name + ', but this Student ID belongs to ' + r.name + '.' : undefined, before, total: m[0] + m[1] + m[2] }; }); return { saved: b.p_save, counts, rows }; },
+  results_overview: () => ({ can: { upload: true, publish: true, reopen: true }, rows: courseMarks.map((r) => ({ ...r, total: r.result_id ? sum(r) : null, band: sum(r) == null ? null : band(sum(r)) })) }),
+  results_import: (b) => { const counts = { new: 0, change: 0, same: 0, error: 0 }, rows = b.p_rows.map((x) => { const r = courseMarks.find((k) => k.student_id === x.student_id && k.course_code === x.course_code), kept = [r?.attendance, r?.ca, r?.exams], m = [x.attendance, x.ca, x.exams].map((v, i) => (v === '' ? kept[i] ?? null : Number(v))); let state, message; if (!r) { state = 'error'; message = 'No student has this Student ID.'; } else if (m[0] > 40) { state = 'error'; message = 'Attendance must be a whole number from 0 to 40.'; } else state = !r.result_id ? 'new' : r.attendance === m[0] && r.ca === m[1] && r.exams === m[2] ? 'same' : 'change'; if (b.p_save && /X$/.test(x.name) && !x.confirmed) { state = 'error'; message = 'Not saved, because it was not confirmed.'; } counts[state]++; const before = r && r.result_id ? { attendance: r.attendance, ca: r.ca, exams: r.exams } : undefined; if (b.p_save && /new|change/.test(state)) Object.assign(r, { result_id: r.result_id || 'res-' + r.application_id, attendance: m[0], ca: m[1], exams: m[2], grading_model: 'attendance_ca_exams_40_30_30' }); return { row: x.row, student_id: x.student_id, course_code: x.course_code, name: r && r.name, state, message, check: /X$/.test(x.name) && state !== 'error' ? 'The file says ' + x.name + ', but this Student ID belongs to ' + r.name + '.' : undefined, before, marks: state === 'error' ? undefined : m, missing: ['Attendance', 'CA', 'Exams'].filter((_, i) => m[i] == null).join(', ') || null, total: m.includes(null) ? null : m[0] + m[1] + m[2] }; }); return { saved: b.p_save, counts, rows }; },
   results_publish: (b) => { const l = courseMarks.filter((r) => b.p_results.includes(r.result_id) && !r.published_at); l.forEach((r) => { r.published_at = day(0); }); return l.length; },
   reopen_result_for_correction: (b) => { courseMarks.find((r) => r.result_id === b.p_result).published_at = null; return {}; }
 });
@@ -195,3 +195,16 @@ studentRpc.my_data_export = () => myData;
 export const bulkImport = (b) => b.action === 'preview' ? (b.fileName === 'repeat.csv' ? { ready: false, total: 2, valid: 0, errors: [{ row: 2, name: 'Ada <b>Bello</b>', reason: 'Same person as row 4 (Ada Bello). Same name and phone number.' }, { row: 4, name: 'Ada Bello', reason: 'Same person as row 2 (Ada Bello). Same name and phone number.' }] }
   : { ready: true, batchId: 'b1', total: 2, valid: 2, errors: [], warnings: [{ row: 3, name: 'Musa Eze', reason: 'Same phone number as Ngozi Eze (AHS-2027-002).' }], preview: b.rows.map((r, i) => ({ row: b.lines[i], source: r['Source Reference'], name: r['First Name'] + ' ' + r.Surname, courses: r['Course Codes'] })) })
   : b.action === 'commit' ? (String(b.different) === '3' ? { status: 'completed', imported: 2, failed: 0, pending: 0, errors: [] } : { status: 'review', warnings: [{ row: 3, name: 'Musa Eze', reason: 'x' }] }) : { batches: [] };
+
+// V20.14: the document letterhead behaves like the document-branding function: a copy is saved, then published.
+let letterheads;
+export const branding = { log: [] };
+export const resetBranding = () => { branding.log.length = 0; letterheads = [{ id: 'lh1', label: 'Official', status: 'published', is_default: true, revision: 3, letterhead_name: 'Student Hub', organisation_name: 'AH Consult Ltd', organisation_tagline: 'RC 0000000 · Training', postal_address: 'Office 1, Sample Plaza, Bauchi', phone: '08000000000', email: 'office@example.test', website: '', header_alignment: 'left', stationery_style: 'ah_consult_diagonal', accent_color: 'brand_orange', show_watermark: true, has_logo: false }]; };
+resetBranding();
+export function brandingReply(method, type, body) {
+  const live = () => letterheads.find((x) => x.is_default); if (method === 'GET') return { identity: { ...live(), id: true }, profiles: letterheads };
+  if (/multipart/.test(type)) { branding.log.push('logo'); letterheads.at(-1).has_logo = true; return { ok: true }; }
+  const b = JSON.parse(body); branding.log.push(b.action); const row = letterheads.find((x) => x.id === b.profile_id);
+  if (b.action === 'save') { const { action, profile_id, ...data } = b; letterheads.push({ ...row, ...data, id: 'lh' + (letterheads.length + 1), is_default: false, status: 'draft' }); return { ok: true, profile_id: letterheads.at(-1).id }; }
+  if (b.action === 'remove_logo') row.has_logo = false; if (b.action === 'publish') { live().is_default = false; row.is_default = true; } return { ok: true, profile_id: b.profile_id };
+}

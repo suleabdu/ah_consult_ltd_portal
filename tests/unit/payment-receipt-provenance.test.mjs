@@ -16,7 +16,7 @@ assert.match(page,/AHOfficialDocuments\.fetchRecords\(sb,a\.id,\{receiptsOnly:tr
 assert.doesNotMatch(page,/Official payment receipts/,'Detailed receipt register removed from applicant page');
 assert.doesNotMatch(page,/Print Manual Receipt/,'Applicant print button must have neutral label');
 assert.match(page,/provider,source,provider_transaction_id/,'Student receipt summary must read verified payment provenance');
-for(const word of ['Manual Payment Receipt','Electronic Payment Receipt','Payment provider','Provider reference / transaction ID','AH Consult Finance'])assert.ok(backend.includes(word),`Missing PDF field: ${word}`);
+for(const word of ['Manual Payment Receipt','Electronic Payment Receipt','Payment provider','Provider reference / transaction ID','" Finance"','the training service of AH Consult Ltd'])assert.ok(backend.includes(word),`Missing PDF field: ${word}`);
 assert.match(backend,/\.not\("verified_at", "is", null\)/,'Never issue an unverified receipt');
 assert.match(backend,/pdf_path/,'Archived PDF preservation must remain');
 assert.match(verify,/provider_evidence:result\.evidence/);

@@ -23,7 +23,7 @@
   <div class="panel" id="nativeIdentityPanel" data-dd-panel="look"><h3>Look &amp; branding</h3>
   <p class="sub">Choose a design and colour, check the live preview, then <b>Save draft</b> and <b>Publish</b>. The published style is used for every new PDF in all portals; archived originals never change.</p>
   <div id="docDesignGallery" aria-live="polite"></div>
-  <h4 class="dd-sub">Institution details on the letterhead</h4><div class="grid"><label>Institution name<input class="in" id="nativeName" maxlength="130" required></label><label>Tagline<input class="in" id="nativeTagline" maxlength="150"></label></div>
+  <h4 class="dd-sub">Institution details on the letterhead</h4><div class="grid"><label>Letterhead name <small>(printed at the top of every student document; the last word is orange)</small><input class="in" id="nativeLetterhead" maxlength="40" required></label><label>Registered company name <small>(for your records)</small><input class="in" id="nativeName" maxlength="130" required></label><label>Tagline<input class="in" id="nativeTagline" maxlength="150"></label></div>
   <label>Official postal address<textarea class="in" id="nativeAddress" rows="2" maxlength="300" placeholder="Enter the official address"></textarea></label>
   <div class="grid"><label>Telephone<input class="in" id="nativePhone" maxlength="80"></label><label>Contact email<input class="in" id="nativeEmail" type="email" maxlength="150"></label></div>
   <div class="grid"><label>Official website (HTTPS)<input class="in" id="nativeWebsite" type="url" maxlength="250" placeholder="https://"></label><label>Masthead alignment<select class="in" id="nativeAlign"><option value="left">Left aligned</option><option value="center">Centered</option></select></label><label class="dd-field-hidden" hidden>Document design<select class="in" id="nativeStationery"><option value="ah_consult_diagonal">AH Consult diagonal</option><option value="classic_frame">Classic frame</option><option value="modern_band">Modern band</option><option value="executive_sidebar">Executive sidebar</option><option value="minimal_corner">Minimal corner</option><option value="native">Clean (no decoration)</option></select></label></div>
@@ -162,7 +162,7 @@
     // Institutional identity profiles. All writes require an administrator JWT.
     const brandingUrl=fnUrl('document-branding'),idFeedback=M.querySelector('#nativeIdentityFeedback');
     const picker=M.querySelector('#nativeProfilePicker'),label=M.querySelector('#nativeProfileLabel');
-    const identityFields={organisation_name:M.querySelector('#nativeName'),organisation_tagline:M.querySelector('#nativeTagline'),postal_address:M.querySelector('#nativeAddress'),phone:M.querySelector('#nativePhone'),email:M.querySelector('#nativeEmail'),website:M.querySelector('#nativeWebsite'),header_alignment:M.querySelector('#nativeAlign'),stationery_style:M.querySelector('#nativeStationery'),accent_color:M.querySelector('#nativeAccent'),show_watermark:M.querySelector('#nativeWatermark')};
+    const identityFields={letterhead_name:M.querySelector('#nativeLetterhead'),organisation_name:M.querySelector('#nativeName'),organisation_tagline:M.querySelector('#nativeTagline'),postal_address:M.querySelector('#nativeAddress'),phone:M.querySelector('#nativePhone'),email:M.querySelector('#nativeEmail'),website:M.querySelector('#nativeWebsite'),header_alignment:M.querySelector('#nativeAlign'),stationery_style:M.querySelector('#nativeStationery'),accent_color:M.querySelector('#nativeAccent'),show_watermark:M.querySelector('#nativeWatermark')};
     let profiles=[],currentId=null,logoPreviewUrl=null;
     if(window.AHDocumentDesigns)window.AHDocumentDesigns.mount({root:M.querySelector('#docDesignGallery'),fields:identityFields,logo:()=>{const i=M.querySelector('#nativeLogoPreview img');return i?i.src:''}});
     const withAuth=async(options={})=>{
@@ -183,7 +183,7 @@
     const applyProfile=async(id)=>{
       currentId=id||null;const p=selectedProfile();
       if(p){for(const [key,field] of Object.entries(identityFields))field.value=key==='stationery_style'?(p[key]||'ah_consult_diagonal'):key==='accent_color'?(p[key]||'brand_orange'):key==='show_watermark'?String(p[key]!==false):(p[key]||'');label.value=p.label||'';}
-      else {const approvedDefaults={organisation_name:'AH Consult Ltd',organisation_tagline:'RC 7056527 · Training and Consultancy',postal_address:'Office No. 1, Maiyadi Plaza, Dass Park Adjacent FRSC Bauchi, Bauchi State, Nigeria',phone:'08037155105',email:'ahconsultltd02@gmail.com',website:'',header_alignment:'left',stationery_style:'ah_consult_diagonal',accent_color:'brand_orange',show_watermark:'true'};for(const [key,field] of Object.entries(identityFields))field.value=approvedDefaults[key]||'';label.value='AH Consult official stationery';}
+      else {const approvedDefaults={letterhead_name:'Student Hub',organisation_name:'AH Consult Ltd',organisation_tagline:'RC 7056527 · Training and Consultancy',postal_address:'Office No. 1, Maiyadi Plaza, Dass Park Adjacent FRSC Bauchi, Bauchi State, Nigeria',phone:'08037155105',email:'ahconsultltd02@gmail.com',website:'',header_alignment:'left',stationery_style:'ah_consult_diagonal',accent_color:'brand_orange',show_watermark:'true'};for(const [key,field] of Object.entries(identityFields))field.value=approvedDefaults[key]||'';label.value='Student Hub official stationery';}
       if(window.AHDocumentDesigns)window.AHDocumentDesigns.refresh();
       M.querySelector('#nativeIdentityRevision').textContent=p?`${p.is_default?'DEFAULT / PUBLISHED':p.status.toUpperCase()} · Revision ${p.revision}`:'Unsaved new identity';
       M.querySelector('#deleteNativeIdentity').disabled=!p||p.is_default;
@@ -200,7 +200,7 @@
         img.alt='Institutional logo for selected identity';img.src=logoPreviewUrl;
         img.style.cssText='max-width:180px;max-height:90px;object-fit:contain;display:block';area.append(img);
       }catch(err){if(currentId===p.id)area.textContent='Logo preview unavailable: '+err.message;}}
-      else area.textContent='AH monogram is used if no logo is published.';
+      else area.textContent='The Student Hub symbol is used when there is no logo.';
     };
     const refreshIdentity=async(selectId)=>{
       try{
@@ -242,5 +242,5 @@
   }
   return{view,wire};
  }
- window.AHAdminDesigner={make};
+ window.AHAdminDesigner={make,compactLogo};
 })();

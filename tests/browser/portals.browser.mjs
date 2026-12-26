@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import AxeBuilder from '@axe-core/playwright';
 import { layoutProblems, faintText } from './layout-check.mjs';
-import { users, studentRpc, tutorTables, tutorRpc, adminTables, adminRpc, hrTables, hrRpc, resetOperations, resetResults, resetMarks, HELD_RESULT, bulkImport } from './portal-fixtures.mjs';
+import { users, studentRpc, branding, brandingReply, resetBranding, tutorTables, tutorRpc, adminTables, adminRpc, hrTables, hrRpc, resetOperations, resetResults, resetMarks, HELD_RESULT, bulkImport } from './portal-fixtures.mjs';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url)), FRONT = join(HERE, '..', '..', 'frontend'), OUT = join(HERE, 'out', 'portals');
 const MOCK = 'https://mock.supabase.co';
@@ -62,7 +62,7 @@ const PORTALS = {
 // V20.3: pages only an administrator may open; none may appear for finance staff.
 const ADMIN_ONLY = ['team', 'perms', 'site', 'docTemplates', 'integrations', 'payset', 'archives', 'recruitmentDeletion', 'records', 'danger'];
 
-const pdfAsked = [];
+const pdfAsked = [], PNG = readFileSync(new URL('../../frontend/assets/brand/favicon-64.png', import.meta.url));
 function mockSupabase(route, portal, s, seen) {
   const req = route.request(), url = new URL(req.url()), p = url.pathname, accept = req.headers()['accept'] || '';
   if (process.env.TRACE) console.log('    mock', req.method(), p + url.search, accept);
@@ -94,6 +94,7 @@ function mockSupabase(route, portal, s, seen) {
   if (p.startsWith('/storage/v1/')) return reply({ signedURL: '/storage/v1/object/sign/x', signedUrl: MOCK + '/storage/v1/object/sign/x' });
   if (p === '/functions/v1/admin-bulk-import') return reply(bulkImport(req.postDataJSON()));
   if (p === '/functions/v1/student-document') { pdfAsked.push(req.postDataJSON().document_id); return new Promise((r) => setTimeout(r, 700)).then(() => route.fulfill({ contentType: 'application/pdf', headers: { 'access-control-allow-origin': '*' }, body: '%PDF-1.4\n%%EOF' })); }
+  if (p === '/functions/v1/document-branding') return url.searchParams.has('logo') ? route.fulfill({ contentType: 'image/png', headers: { 'access-control-allow-origin': '*' }, body: PNG }) : reply(brandingReply(req.method(), req.headers()['content-type'] || '', req.postData()));
   if (p.startsWith('/functions/v1/')) return reply({ ok: true });
   if (p.startsWith('/realtime/')) return route.abort();
   return reply({});
@@ -155,21 +156,35 @@ async function recordKeeping(page, label) {
 // V20.8: download the template, upload it, check, save as draft, publish, reopen.
 async function courseResults(page, label) {
   const L = `${label} course results`, text = () => page.innerText('#crRoot'); resetResults(); await page.evaluate(() => { const s = document.querySelector('#crCourse'); s.dispatchEvent(new Event('change')); }); await page.waitForSelector('#crList tbody tr'); await page.waitForTimeout(250);
-  check(`${L}: shows who has marks, as plain text`, /All \(3\)[\s\S]*No marks \(1\)[\s\S]*Draft \(1\)[\s\S]*Published \(1\)/.test(await text()) && /Eze <b>Ngozi<\/b>/.test(await text())); check(`${L}: buttons are easy to tap`, !(await smallButtons(page, '#main'))); await axeClean(page, '#main', L);
+  check(`${L}: shows who has marks, as plain text`, /All \(4\)[\s\S]*No marks \(1\)[\s\S]*Incomplete \(1\)[\s\S]*Draft \(1\)[\s\S]*Published \(1\)/.test(await text()) && /Eze <b>Ngozi<\/b>/.test(await text()) && /Exam Portal/.test(await text()) && /Needs Attendance, CA/.test(await text())); check(`${L}: buttons are easy to tap`, !(await smallButtons(page, '#main'))); check(`${L}: no label sits on its mark`, (await page.$$eval('#crList tbody td:nth-child(3)', (c) => c.every((x) => getComputedStyle(x, '::before').float === 'none')))); await axeClean(page, '#main', L);
   const [file] = await Promise.all([page.waitForEvent('download'), page.click('#crTemplate')]), path = await file.path(), name = file.suggestedFilename();
   const rows = await page.evaluate(async (b) => (await window.readXlsxFile(new File([Uint8Array.from(b)], 't.xlsx'))).map((r) => r.join('|')), [...readFileSync(path)]);
-  check(`${L}: the template lists only students who still need marks`, /^Results-.*\.xlsx$/.test(name) && rows.length === 3 && rows[0] === 'Student ID|Student Name|Course Code|Attendance|CA|Exams' && /^AHS-2027-001\|Student Ada\|CAD-B/.test(rows[1]) && /30\|20\|20$/.test(rows[2]), JSON.stringify(rows));
+  check(`${L}: the template lists only students who still need marks`, /^Results-.*\.xlsx$/.test(name) && rows.length === 4 && rows[0] === 'Student ID|Student Name|Course Code|Attendance|CA|Exams' && /^AHS-2027-001\|Student Ada\|CAD-B/.test(rows[1]) && /30\|20\|20$/.test(rows[2]) && /\|\|\|24$/.test(rows[3]), JSON.stringify(rows));
   await page.setInputFiles('#crFile', { name: 'wrong.csv', mimeType: 'text/csv', buffer: Buffer.from('Name,Mark\nAda,5') }); await page.waitForSelector('.toast.e'); check(`${L}: another spreadsheet is refused with a reason`, /not the results template/.test(await page.innerText('.toast.e')));
-  await page.setInputFiles('#crFile', { name: 'marks.csv', mimeType: 'text/csv', buffer: Buffer.from('Student ID,Student Name,Course Code,Attendance,CA,Exams\nAHS-2027-001,Ada,CAD-B,35,25,28\nAHS-2027-002,Ngozi,CAD-B,30,20,25\nNOPE,X,CAD-B,1,1,1\nAHS-2027-009,Later,CAD-B,,,') });
-  await page.waitForSelector('.cr-box'); let t = await page.innerText('.cr-box'); check(`${L}: every row is checked before saving`, /1 new[\s\S]*1 changed[\s\S]*1 to fix/.test(t) && /1 row without marks/.test(t) && /was 30 \+ 20 \+ 20/.test(t) && /No student has this Student ID/.test(t) && !(await page.evaluate(() => document.querySelector('.cr-box').scrollWidth > document.querySelector('.cr-box').clientWidth + 1)), t.slice(0, 500)); check(`${L}: preview buttons are easy to tap`, !(await smallButtons(page, '.cr-box'))); await axeClean(page, '.cr-box', L + ' preview');
+  await page.setInputFiles('#crFile', { name: 'marks.csv', mimeType: 'text/csv', buffer: Buffer.from('Student ID,Student Name,Course Code,Attendance,CA,Exams\nAHS-2027-001,Ada,CAD-B,35,25,28\nAHS-2027-002,Ngozi,CAD-B,30,20,25\nAHS-2027-004,Musa Ali,CAD-B,33,,\nNOPE,X,CAD-B,1,1,1\nAHS-2027-009,Later,CAD-B,,,') });
+  await page.waitForSelector('.cr-box'); let t = await page.innerText('.cr-box'); check(`${L}: every row is checked before saving`, /1 new[\s\S]*2 changed[\s\S]*1 to fix/.test(t) && /33 \+ - \+ 24 still needs CA/.test(t) && /1 row without marks/.test(t) && /was 30 \+ 20 \+ 20/.test(t) && /No student has this Student ID/.test(t) && !(await page.evaluate(() => document.querySelector('.cr-box').scrollWidth > document.querySelector('.cr-box').clientWidth + 1)), t.slice(0, 500)); check(`${L}: preview buttons are easy to tap`, !(await smallButtons(page, '.cr-box'))); await axeClean(page, '.cr-box', L + ' preview');
   await page.click('#crClose');
   await page.setInputFiles('#crFile', { name: 'names.csv', mimeType: 'text/csv', buffer: Buffer.from('Student ID,Student Name,Course Code,Attendance,CA,Exams\nAHS-2027-001,Ada,CAD-B,35,25,28\nAHS-2027-002,Wrong X,CAD-B,30,20,25') }); await page.waitForSelector('.cr-box [data-cr-ok]');
   const say = () => page.innerText('#crSave'), before = await say(); await axeClean(page, '.cr-box', L + ' confirm'); if (want.shots) await page.screenshot({ path: join(OUT, L.replace(/\W+/g, '_') + '_confirm.png') }); await page.click('.cr-tick'); check(`${L}: a name that does not match is saved only after a tick`, /Save 1 result /.test(before) && /Save 2 results /.test(await say()) && /belongs to Eze/.test(await page.innerText('.cr-box')), before + ' / ' + (await say()));
   await page.click('#crSave'); await page.waitForFunction(() => /Draft \(2\)/.test(document.querySelector('#crRoot').innerText)); check(`${L}: good rows are saved as drafts`, /88/.test(await text()));
-  let asked = ''; page.once('dialog', (d) => { asked = d.message(); d.dismiss(); }); await page.click('#crPublish'); await page.waitForTimeout(200); check(`${L}: publishing asks first, and Cancel changes nothing`, /Publish 2 results\?/.test(asked) && /Draft \(2\)/.test(await text()), asked);
+  let asked = ''; page.once('dialog', (d) => { asked = d.message(); d.dismiss(); }); await page.click('#crPublish'); await page.waitForTimeout(200); check(`${L}: publishing asks first, and Cancel changes nothing`, /Publish 2 results\?/.test(asked) && /all their courses are published/.test(asked) && /Draft \(2\)/.test(await text()), asked);
   page.once('dialog', (d) => d.accept()); await page.click('#crPublish'); await page.waitForFunction(() => /Published \(3\)/.test(document.querySelector('#crRoot').innerText));
   await page.click('[data-cr-open=res2]'); await page.click('#crDo'); check(`${L}: reopening needs a reason`, /at least 10/.test(await page.innerText('.mdl .cr-err'))); await axeClean(page, '.mbox', L + ' reopen'); await page.fill('#crWhy', 'Marks were added up wrongly'); await page.click('#crDo'); await page.waitForFunction(() => /Draft \(1\)/.test(document.querySelector('#crRoot').innerText)); check(`${L}: a reopened mark is a draft again`, true);
   resetResults(); await page.waitForTimeout(3600);
+}
+
+// V20.14: name, logo and address of the document letterhead, from Website settings.
+async function letterhead(page, label) {
+  const L = `${label} letterhead`, f = (n) => `#lhForm [name=${n}]`; resetBranding(); await page.reload(); await page.waitForSelector('#lhForm:not([hidden])'); const word = () => page.$eval('#lhPreview .hub-word', (e) => e.innerHTML);
+  check(`${L}: shows what is in use`, (await word()) === '<span>Student</span> <em>Hub</em>' && (await page.inputValue(f('postal_address'))) === 'Office 1, Sample Plaza, Bauchi' && /Office 1/.test(await page.innerText('#lhPreview')));
+  await page.fill(f('letterhead_name'), 'AH Student <i>Hub'); await page.fill(f('postal_address'), ''); check(`${L}: the preview follows, as plain text`, (await word()) === '<span>AH Student</span> <em>&lt;i&gt;Hub</em>', await word()); await page.click('#lhSave'); check(`${L}: an address is needed, and nothing is sent`, /Enter the address/.test(await page.innerText('#lhErr')) && !branding.log.length);
+  await page.setInputFiles('#lhLogo', { name: 'x.gif', mimeType: 'image/gif', buffer: Buffer.from('GIF89a') }); check(`${L}: only PNG or JPEG logos`, /PNG or JPEG/.test(await page.innerText('#lhErr')));
+  await page.fill(f('letterhead_name'), 'AH Student Hub'); await page.fill(f('postal_address'), '2 New Road, Bauchi'); await page.setInputFiles('#lhLogo', { name: 'l.png', mimeType: 'image/png', buffer: PNG }); await page.waitForFunction(() => /^blob:/.test(document.querySelector('#lhPreview img').src)); check(`${L}: a chosen logo shows before saving`, !branding.log.length);
+  { const bad = await page.evaluate(layoutProblems); check(`${L}: fits the screen`, !bad.length, bad.slice(0, 5).join(' | ')); } check(`${L}: buttons are easy to tap`, !(await smallButtons(page, '#letterheadPanel'))); await axeClean(page, '#letterheadPanel', L); await readable(page, '#letterheadPanel', L); if (want.shots) await page.locator('#letterheadPanel').screenshot({ path: join(OUT, L.replace(/ /g, '_') + '.png') });
+  let asked = ''; page.once('dialog', (d) => { asked = d.message(); d.dismiss(); }); await page.click('#lhSave'); await page.waitForTimeout(150); check(`${L}: asks first, and Cancel sends nothing`, /all new student documents/.test(asked) && !branding.log.length, asked);
+  page.once('dialog', (d) => d.accept()); await page.click('#lhSave'); await page.waitForFunction(() => /Letterhead saved/.test(document.body.innerText)); await page.waitForTimeout(300); check(`${L}: saved with its logo, then published`, branding.log.join() === 'save,logo,publish' && (await page.inputValue(f('letterhead_name'))) === 'AH Student Hub' && !(await page.isDisabled('#lhNoLogo')), branding.log.join());
+  await page.click('#lhNoLogo'); page.once('dialog', (d) => d.accept()); await page.click('#lhSave'); await page.waitForFunction(() => document.querySelector('#lhPreview img').src.endsWith('student-hub-mark.svg') && document.querySelector('#lhNoLogo').disabled && !document.querySelector('#lhSave').disabled); check(`${L}: the symbol can be used again`, branding.log.slice(3).join() === 'save,remove_logo,publish', branding.log.join());
+  resetBranding(); await page.waitForTimeout(3600);
 }
 
 // V20.9: repeated students are refused, and a possible duplicate needs its own tick.
@@ -195,11 +210,18 @@ async function ownData(page, label) {
 const readable = async (page, scope, name, min = 6.5) => { const bad = await page.evaluate(faintText, { min, scope }); check(`${name}: every word is easy to read`, !bad.length, bad.slice(0, 8).join(' | ')); };
 
 // V20.12: the slip and the full result are white paper with dark ink in both themes, on screen and in print.
-// V20.13: published exams count as results on Home; letters are fetched before they are asked for; open intakes and extra courses.
+// V20.14: marks show on Home only with the full result; before that there is a checklist and no mark.
 async function studentHome(page, label) {
-  const t = (await page.innerText('#main')).replace(/\s+/g, ' ');
-  check(`${label} home: published exams are listed with the course results`, /Latest results/i.test(t) && /Revit practical Revit Basics 33\.5 \/ 50 Pass/.test(t) && /AutoCAD Essentials 73/.test(t) && !/Drafting test/.test(t) && !/Results appear here/.test(t), t.slice(-700));
-  check(`${label} home: the Results card counts them`, /Results 2 published/.test(t) && /2\/2/.test(t), t.slice(0, 600));
+  const read = async () => (await page.innerText('#main')).replace(/\s+/g, ' '), full = studentRpc.my_full_result, courses = studentRpc.portal_data.applications[0].courses, marks = courses.map((c) => c.result), place = studentRpc.portal_data.performance, examsFull = studentRpc.my_exam_results; let t = await read();
+  check(`${label} home: course marks are listed once everything is published`, /Latest results/i.test(t) && /AutoCAD Essentials.*73/.test(t) && /Revit Basics.*67/.test(t) && !/33\.5/.test(t) && !/when attendance, CA/.test(t), t.slice(-700));
+  check(`${label} home: the Results card says so`, /Results Full result ready/.test(t) && /2\/2/.test(t), t.slice(0, 600));
+  studentRpc.my_full_result = HELD_RESULT; courses.forEach((c) => { c.result = null; }); studentRpc.portal_data.performance = null; studentRpc.my_exam_results = { ...examsFull, sets: examsFull.sets.map((x) => ({ ...x, exams: x.exams.map(({ result, ...e }) => (result ? { ...e, state: 'marked' } : e)) })) };
+  try {
+    await page.reload(); await page.waitForSelector('.frs-check'); await page.waitForTimeout(400); t = await read();
+    check(`${label} home: until then it shows what is recorded, without marks`, /Results 1 of 2 published/.test(t) && /Attendance: recorded CA: waiting Exam: recorded/.test(t) && !/\b73\b|\b67\b|Distinction/.test(t), t.slice(-700)); const bad = await page.evaluate(layoutProblems); check(`${label} home: the checklist has room`, !bad.length, bad.slice(0, 5).join(' | ')); await readable(page, '.frs-check', `${label} home checklist`); if (want.shots) await page.screenshot({ path: join(OUT, `home_held_${label.replace(/ /g, '_')}.png`), fullPage: true });
+    await page.evaluate(() => window.PCgo('results')); await page.waitForSelector('.frs-card.is-held'); t = await read(); check(`${label} results: held with the same checklist and no marks`, /not ready yet/.test(t) && /1 of 2 published so far/.test(t) && !(await page.$('[data-frs-open]')) && !/\b73\b|42|33\.5/.test(t) && /The mark opens with your full result/.test(t), t.slice(0, 500)); if (want.shots) await page.screenshot({ path: join(OUT, `results_held_${label.replace(/ /g, '_')}.png`), fullPage: true });
+  } finally { pdfAsked.length = 0; studentRpc.my_full_result = full; studentRpc.portal_data.performance = place; studentRpc.my_exam_results = examsFull; courses.forEach((c, i) => { c.result = marks[i]; }); }
+  await page.reload(); await page.waitForFunction(() => typeof window.PCgo === 'function' && document.querySelector('#main h1')); await page.evaluate(() => window.PCgo('home')); await page.waitForTimeout(350);
 }
 // Browsers differ in whether they can show a PDF (plain Chromium on GitHub cannot), so the test sets it and tries both.
 async function studentDocuments(page, label) {
@@ -219,9 +241,10 @@ async function studentApps(page, label) {
   await page.click('.mdl #x'); await page.evaluate(() => window.PCgo('apps')); await page.waitForTimeout(300);
 }
 async function fullResult(page, label) {
-  const L = `${label} full result`; await page.waitForSelector('[data-frs-open]'); const t = await page.innerText('#main'); check(`${L}: is ready, with each course mark`, /Your full result is ready/.test(t) && /68\.5%/.test(t) && /AutoCAD Essentials/.test(t) && /33\.5/.test(t), t.slice(0, 500));
+  const L = `${label} full result`; await page.waitForSelector('[data-frs-open]'); const t = await page.innerText('#main'); check(`${L}: is ready, with each course mark`, /Your full result is ready/.test(t) && /70%/.test(t) && /AutoCAD Essentials/.test(t) && /33\.5/.test(t), t.slice(0, 500));
   for (const [open, what, want_] of [['[data-frs-open]', 'statement', /AHR-2027-7F3A21/], ['[data-mxr-slip]', 'slip', /EXS-2027-0001/]]) {
     await page.click(open); await page.waitForSelector('.slip-host'); check(`${L} ${what}: shows the result as plain text`, want_.test(await page.innerText('.slip-host')) && !(await page.$('.ex-slip dd b')));
+    { const w = await page.evaluate(() => { const h = document.querySelector('.ex-slip .hub-word'), c = (e) => getComputedStyle(e); return [h.innerText, c(h.querySelector('span')).color, c(h.querySelector('b')).color, Math.min(c(h.querySelector('span')).fontWeight, c(h.querySelector('b')).fontWeight) >= 700].join('|'); }); check(`${L} ${what}: the letterhead reads Student Hub in charcoal and orange, bold`, w === 'Student Hub|rgb(35, 37, 43)|rgb(217, 72, 15)|true' && !/AH Consult/.test(await page.innerText('.ex-slip')), w); }
     const bad = await page.evaluate(layoutProblems); check(`${L} ${what}: text has room`, !bad.length, bad.slice(0, 5).join(' | ')); await readable(page, '.slip-host', `${L} ${what} on screen`); if (want.shots) await page.screenshot({ path: join(OUT, `${L}_${what}.png`.replace(/ /g, '_')), fullPage: false });
     await page.emulateMedia({ media: 'print' }); await page.waitForFunction(() => document.documentElement.dataset.ahTheme === 'light', null, { timeout: 5000 }).catch(() => {}); const p = await page.evaluate(() => ({ foot: !!document.querySelector('.ex-slip-foot').getClientRects().length, theme: document.documentElement.dataset.ahTheme, paper: getComputedStyle(document.querySelector('.ex-slip')).backgroundColor, rest: [...document.body.children].filter((e) => !e.matches('.slip-host') && e.getClientRects().length).length }));
     check(`${L} ${what}: prints alone on white, with its closing lines`, p.foot && p.theme === 'light' && p.paper === 'rgb(255, 255, 255)' && !p.rest, JSON.stringify(p)); await readable(page, '.ex-slip', `${L} ${what} in print`); if (want.shots) await page.screenshot({ path: join(OUT, `${L}_${what}_print.png`.replace(/ /g, '_')) });
@@ -245,7 +268,7 @@ async function paperMarks(page, label) {
   check(`${L}: a file is checked first, and another name needs a tick`, /1 to fix/.test(t) && /was 41/.test(t) && /1 row without a mark/.test(t) && before === 'Save 1 mark' && (await go()) === 'Save 2 marks', before + ' ' + t.slice(0, 300)); await page.click('.cr-box [data-pm-x]');
   await page.fill('[data-pm]:nth-child(2) [data-pm-mark]', '99'); await page.click('[data-pm-save]'); await page.waitForSelector('.pm-box .cr-why:not([hidden])'); check(`${L}: a mark over the total is refused beside the name`, /0 to 60/.test(await page.innerText('.pm-box .cr-why:not([hidden])')));
   await page.fill('[data-pm]:nth-child(2) [data-pm-mark]', '37.5'); await page.click('[data-pm-save]'); await page.waitForSelector('.pm-box', { state: 'detached' }); await page.waitForFunction(() => /37\.5/.test(document.querySelector('#examPortalRoot').innerText)); talk.length = 0;
-  await page.click('[data-publish="1"]'); await page.waitForTimeout(400); check(`${L}: publishing names anyone without a mark`, /1 candidate has no mark yet[\s\S]*Musa Ali/.test(talk[0] || ''), talk.join(' / ')); await page.waitForSelector('[data-publish="0"]'); await readable(page, '#examPortalRoot', L + ' submissions');
+  await page.click('[data-publish="1"]'); await page.waitForTimeout(400); check(`${L}: finishing names anyone without a mark`, /1 candidate has no mark yet[\s\S]*Musa Ali/.test(talk[0] || ''), talk.join(' / ')); await page.waitForSelector('[data-publish="0"]'); await readable(page, '#examPortalRoot', L + ' submissions');
   await page.click('[data-publish="0"]'); await page.waitForSelector('[data-publish="1"]'); check(`${L}: marks and wording are shown`, /Paper exam/.test(await main())); page.off('dialog', onDialog); resetMarks(); page.setDefaultTimeout(30000); await page.waitForTimeout(3600);
 }
 
@@ -291,6 +314,7 @@ for (const key of want.portals) {
       if (key === 'admin' && v === 'health') await systemAlerts(page, label);
       if (key === 'admin' && v === 'records') await recordKeeping(page, label);
       if (key === 'admin' && v === 'results') await courseResults(page, label);
+      if (key === 'admin' && v === 'site') await letterhead(page, label);
       if (key === 'admin' && v === 'bulkImport') await registerMany(page, label);
       if (key === 'student' && v === 'profile') await ownData(page, label);
       if (key === 'student' && v === 'home') await studentHome(page, label);
