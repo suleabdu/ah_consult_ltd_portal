@@ -36,7 +36,7 @@
   ['Governance · roles',[
    ['governance.role.create','Create custom roles'],['governance.role.edit','Edit custom roles'],['governance.role.delete','Delete custom roles']]],
   ['Course results',[
-   ['results.upload','Upload marks from a spreadsheet'],['results.publish','Publish results to students'],['results.reopen','Reopen published results for correction']]]
+   ['results.upload','Enter and upload marks'],['results.publish','Approve and publish results (Academic Coordinator and Exam Officer only)'],['results.reopen','Reopen published results for correction']]]
  ];
  // These control dashboard navigation only. They do not grant data or task access.
  const TABS=[

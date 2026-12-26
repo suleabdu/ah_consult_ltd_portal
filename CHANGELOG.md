@@ -1,3 +1,12 @@
+## V20.22 — Results approved and published by the coordinator or exam officer; administrators add assessments (26 December 2026)
+
+- **Results are approved, then published, by the Academic Coordinator or an Exam Officer only.** A new built-in role, Exam Officer, checks results, approves them, sends them back with a reason, publishes and reopens them. Administrators still enter, upload and reopen marks but cannot approve or publish. The database refuses anything else (migration 110).
+- If a mark changes after approval, or a published result is reopened, the approval is withdrawn and it must be approved again. Results already published stay published.
+- A result sent back shows the reason to the tutor and to staff. Students never see staff notes.
+- **Administrators can add assessments from Course results:** type Attendance, CA and Exams for one student with a note for staff, use the attendance percentage from the registers, take a register, add course notes, create an exam and set an assignment for a course's tutor.
+- The Home page lists results waiting for approval and approved results to publish, for those who may do it.
+- Page cache refreshed (`sw.js` version `ah-pages-v54`).
+
 ## V20.21 — One tidy "My courses" list on the Tutor Home (26 December 2026)
 
 - The repeated course cards are replaced by one compact list, grouped by category and placed near the top of Home: one row for each course with its students, what is waiting for the tutor, and one **Open course** button. Courses with work come first; the others read "Up to date".

@@ -43,7 +43,7 @@ const base = `http://localhost:${server.address().port}`;
 
 // ---- people and settings an academy already has ----
 const people = {};
-for (const [key, role, name] of [['finance', 'finance', 'Fola Finance'], ['admissions', 'administrator', 'Ade Admin'], ['other', null, 'Someone Else']]) {
+for (const [key, role, name] of [['finance', 'finance', 'Fola Finance'], ['admissions', 'administrator', 'Ade Admin'], ['officer', 'exam_officer', 'Eno Officer'], ['other', null, 'Someone Else']]) {
   const email = key + '@example.test', u = must(await db.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { full_name: name } }), key).user;
   people[key] = { id: u.id, email, name };
   if (role) must(await db.from('staff').upsert({ id: u.id, full_name: name, email, role, status: 'approved' }), key + ' staff');
@@ -132,7 +132,8 @@ async function journey() {
   let whole = await full(); check('6 the full result waits for attendance and CA', whole.state === 'held' && /"score":\s*null/.test(await seen()), JSON.stringify(whole)); check('6 an incomplete result cannot be published', !must(await staff.rpc('results_publish', { p_results: [r.id] }).then((z) => (z.error ? { data: 0 } : z)), 'early publish'));
   await part('6 the Exam Portal shows the exam as marked, without a score', e, async () => { await e.evaluate(() => sessionStorage.clear()); await e.goto(base + '/exams'); await e.fill('#exEmail', people.student.email); await e.fill('#exId', a.student_id); await e.click('#exGo'); await e.waitForSelector('.ex-score'); const s = await e.innerText('#exRoot'); check('6 no score on the Exam Portal', /Marked/.test(s) && !/9 \/ 10|90%/.test(s), s.slice(0, 400)); });
   const saved = must(await staff.rpc('results_import', { p_rows: [{ row: 2, student_id: a.student_id, name: 'Ada Okoro', course_code: 'REAL-1', attendance: '35', ca: '24', exams: '', confirmed: true }], p_save: true }), 'attendance and CA'); r = await record(); check('6 attendance and CA are added beside the exam mark', r.attendance === 35 && r.ca === 24 && r.exams === 27, JSON.stringify([saved, r]));
-  must(await staff.rpc('results_publish', { p_results: [r.id] }), 'publishing the course'); whole = await full(); check('6 the full result opens with the total', whole.state === 'ready' && whole.courses.length === 1 && Number(whole.courses[0].total) === 86, JSON.stringify(whole));
+  const refused = await staff.rpc('results_publish', { p_results: [r.id] }); check('6 an administrator cannot publish a result', /Only the Academic Coordinator or an Exam Officer/.test(refused.error?.message || ''), JSON.stringify(refused.data)); const officer = await as('officer');
+  check('6 a result must be approved first', must(await officer.rpc('results_publish', { p_results: [r.id] }), 'early publish by the officer') === 0); must(await officer.rpc('results_approve', { p_results: [r.id] }), 'approving the course'); must(await officer.rpc('results_publish', { p_results: [r.id] }), 'publishing the course'); whole = await full(); check('6 the full result opens with the total', whole.state === 'ready' && whole.courses.length === 1 && Number(whole.courses[0].total) === 86, JSON.stringify(whole));
   await part('6 the student opens the full result', p, async () => { await p.goto(base + '/portal#results'); await p.reload(); await p.click('[data-frs-open]'); await p.waitForSelector('.ex-slip .hub-word'); const s = await p.innerText('.ex-slip'); check('6 it carries the Student Hub letterhead', /^\s*Student Hub/.test(s) && /86/.test(s) && /Practice Drafting/.test(s), s.slice(0, 300)); });
 
   // 7. The system watches itself.

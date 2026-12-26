@@ -27,3 +27,15 @@ html[data-ah-theme="dark"] body .cr-why,html[data-ah-theme="dark"] body p.cr-err
 #crList .rt tbody td:nth-child(n+3):nth-child(-n+6)::before{content:attr(data-l)!important;display:block;float:none!important;width:auto!important;max-width:none;font-size:11px;letter-spacing:0;text-transform:none;white-space:nowrap}
 #crList .rt td:nth-child(8){grid-column:1/5;grid-row:4;padding-top:4px!important}#crList .rt tbody td:nth-child(8) .btn{width:100%;margin:3px 0}
 #crList .rt tbody td.cr-none{display:none!important}#crList .rt tbody td[colspan]{grid-column:1/5}}
+
+/* V20.22: adding assessments, approval and notes. */
+.as-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px;padding-bottom:14px;border-bottom:1px solid var(--line,#e5e7eb)}
+.as-bar .btn{min-height:44px!important}
+.as-marks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:10px 0}
+.as-marks label{display:grid;gap:6px;font-weight:700;font-size:14px;align-content:space-between}.as-marks small{font-weight:400;display:block}
+.as-marks .in,.cr-box textarea.in,.cr-box #awT{width:100%;min-width:0;min-height:46px;font-size:16px;margin:0}
+.as-total{margin:6px 0}.as-hint{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.cr-note{display:block;margin-top:4px;overflow-wrap:anywhere}
+.cr-acts{display:flex;flex-wrap:wrap;gap:6px}
+@media(max-width:760px){.as-bar b{flex:1 0 100%}.as-bar .btn{flex:1 1 140px}.cr-acts .btn{flex:1 1 120px;width:auto!important}}
+.cr-filters label.cr-tick{display:flex;align-self:end;align-items:center;margin:0}.cr-box label[for]{display:block;margin:12px 0 6px;font-weight:700}

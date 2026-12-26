@@ -19,14 +19,14 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import AxeBuilder from '@axe-core/playwright';
 import { layoutProblems, faintText } from './layout-check.mjs';
-import { users, studentRpc, branding, brandingReply, resetBranding, grading, resetGrading, tutorTables, tutorRpc, adminTables, adminRpc, hrTables, hrRpc, resetOperations, resetResults, resetMarks, resetHall, HELD_RESULT, bulkImport } from './portal-fixtures.mjs';
+import { users, studentRpc, branding, brandingReply, resetBranding, grading, resetGrading, tutorTables, tutorRpc, adminTables, adminRpc, hrTables, hrRpc, resetOperations, resetResults, lookAsOfficer, officerTables, resetMarks, resetHall, HELD_RESULT, bulkImport } from './portal-fixtures.mjs';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url)), FRONT = join(HERE, '..', '..', 'frontend'), OUT = join(HERE, 'out', 'portals');
 const MOCK = 'https://mock.supabase.co';
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.ico': 'image/x-icon', '.woff2': 'font/woff2' };
 const list = (v, all) => (v ? v.split(',').map((x) => x.trim()).filter(Boolean) : all);
 const WIDTHS = { phone: { width: 375, height: 812, isMobile: true, hasTouch: true }, tablet: { width: 820, height: 1180, hasTouch: true }, laptop: { width: 1366, height: 800 } };
-const want = { portals: list(process.env.PORTALS, ['student', 'tutor', 'admin', 'finance', 'hr']), widths: list(process.env.WIDTHS, Object.keys(WIDTHS)), themes: list(process.env.THEMES, ['light', 'dark']), shots: process.env.SHOTS !== '0' };
+const want = { portals: list(process.env.PORTALS, ['student', 'tutor', 'admin', 'finance', 'officer', 'hr']), widths: list(process.env.WIDTHS, Object.keys(WIDTHS)), themes: list(process.env.THEMES, ['light', 'dark']), shots: process.env.SHOTS !== '0' };
 if (want.shots) mkdirSync(OUT, { recursive: true });
 
 // The live site's own content policy, so a page that breaks it fails here first. Only the test address is added.
@@ -57,6 +57,7 @@ const PORTALS = {
   admin: { path: '/admin-dashboard', user: users.admin, rpc: adminRpc, tables: adminTables },
   // The same dashboard signed in as finance staff: checks the cards follow the role.
   finance: { path: '/admin-dashboard', user: users.finance, rpc: adminRpc, tables: adminTables },
+  officer: { path: '/admin-dashboard', user: users.officer, rpc: adminRpc, tables: officerTables },
   hr: { path: '/hr-dashboard', user: users.hr, rpc: hrRpc, tables: hrTables }
 };
 // V20.3: pages only an administrator may open; none may appear for finance staff.
@@ -154,9 +155,27 @@ async function recordKeeping(page, label) {
 }
 
 // V20.8: download the template, upload it, check, save as draft, publish, reopen.
+// V20.22: an administrator types marks and sets work; the coordinator or exam officer approves, sends back, publishes and reopens.
+async function approval(page, L, text) {
+  const has = (t) => page.waitForFunction((x) => document.querySelector('#crRoot').innerText.includes(x), t), again = () => page.evaluate(() => document.querySelector('#crCourse').dispatchEvent(new Event('change'))), shot = async (n) => { if (want.shots) await page.screenshot({ path: join(OUT, `${L}_${n}.png`.replace(/ /g, '_')) }); };
+  check(`${L}: an administrator is not offered approving or publishing`, !(await page.$('#crApprove,#crPublish,[data-cr-ok],[data-cr-pub],[data-cr-back]')) && /Only the Academic Coordinator or an Exam Officer can approve and publish/.test(await page.innerText('#crActions')));
+  await page.click('#crList tbody tr:has-text("Musa Ali") [data-cr-marks]'); await page.waitForSelector('[data-as="ca"]'); await page.waitForTimeout(250);
+  const room = await page.evaluate(() => { const m = document.querySelector('.cr-box'); return m.scrollWidth <= m.clientWidth + 1; }); check(`${L}: the marks form fits and is easy to tap`, room && !(await smallButtons(page, '.cr-box'))); await axeClean(page, '.cr-box', L + ' marks'); await shot('marks');
+  await page.fill('[data-as="ca"]', '31'); await page.click('#asSave'); check(`${L}: a mark over the limit is refused with a reason`, /CA must be a whole number from 0 to 30/.test(await page.innerText('.cr-box .cr-err')));
+  await page.fill('[data-as="attendance"]', '33'); await page.fill('[data-as="ca"]', '25'); check(`${L}: the total follows the marks`, /Total 82 · Distinction/.test(await page.innerText('.as-total')), await page.innerText('.as-total')); await page.fill('#asNote', 'Script <b>checked</b>'); await page.click('#asSave'); await has('To approve (3)'); check(`${L}: typed marks and the note are saved as plain text`, /Script <b>checked<\/b>/.test(await text()));
+  await page.click('#crList tbody tr:has-text("Student Ada") [data-cr-marks]'); await page.waitForSelector('.as-hint button'); await page.click('.as-hint button'); check(`${L}: the register percentage can be used as the Attendance mark`, (await page.inputValue('[data-as="attendance"]')) === '33', await page.inputValue('[data-as="attendance"]')); await page.click('#asNo');
+  await page.click('[data-as-work]'); await page.waitForSelector('#awL option', { state: 'attached' }); await axeClean(page, '.cr-box', L + ' assignment'); await shot('assignment'); await page.click('#awSave'); check(`${L}: an assignment needs a title`, /title/.test(await page.innerText('.cr-box .cr-err')));
+  await page.fill('#awT', 'Floor plan'); await page.fill('#awX', 'Draw a two-bedroom floor plan.'); const [sent] = await Promise.all([page.waitForRequest((r) => r.method() === 'POST' && /\/rest\/v1\/assignments/.test(r.url())), page.click('#awSave')]), work = [sent.postDataJSON()].flat()[0]; check(`${L}: an assignment is set for a tutor of the course`, work.title === 'Floor plan' && !!work.lecturer_id && !!work.course_code && work.submission_type === 'Online', JSON.stringify(work)); await page.waitForSelector('#awT', { state: 'detached' });
+  lookAsOfficer(true); await again(); await page.waitForSelector('#crApprove'); check(`${L}: approval buttons have room`, !(await smallButtons(page, '#crRoot')) && !(await page.evaluate(layoutProblems)).length, (await page.evaluate(layoutProblems)).slice(0, 4).join(' | ')); await axeClean(page, '#main', L + ' approval'); await shot('approval');
+  await page.click('[data-cr-back=res2]'); await page.click('#crDo'); check(`${L}: sending back needs a reason`, /at least 10/.test(await page.innerText('.mdl .cr-err'))); await axeClean(page, '.mbox', L + ' send back'); await page.fill('#crWhy', 'CA does not match the script'); await page.click('#crDo'); await has('Sent back (1)'); check(`${L}: a result sent back says what to correct`, /Correct this:\s*CA does not match the script/.test(await text()));
+  let asked = ''; page.once('dialog', (d) => { asked = d.message(); d.dismiss(); }); await page.click('#crApprove'); await page.waitForTimeout(200); check(`${L}: approving asks first, and Cancel changes nothing`, /Approve 2 results\?/.test(asked) && /To approve \(2\)/.test(await text()), asked);
+  page.once('dialog', (d) => d.accept()); await page.click('#crApprove'); await has('Approved (2)'); check(`${L}: approved results are not published yet`, /Published \(1\)/.test(await text()) && /Approved by Eno Officer/.test(await text()));
+  page.once('dialog', (d) => { asked = d.message(); d.accept(); }); await page.click('#crPublish'); await has('Published (3)'); check(`${L}: publishing asks first`, /Publish 2 results\?/.test(asked) && /all their courses are published/.test(asked), asked);
+  await page.click('#crList tbody tr:has-text("Musa Ali") [data-cr-open]'); await page.fill('#crWhy', 'Marks were added up wrongly'); await page.click('#crDo'); await has('Published (2)'); check(`${L}: a reopened result needs approval again`, /To approve \(1\)/.test(await text())); lookAsOfficer(false);
+}
 async function courseResults(page, label) {
-  const L = `${label} course results`, text = () => page.innerText('#crRoot'); resetResults(); await page.evaluate(() => { const s = document.querySelector('#crCourse'); s.dispatchEvent(new Event('change')); }); await page.waitForSelector('#crList tbody tr'); await page.waitForTimeout(250);
-  check(`${L}: shows who has marks, as plain text`, /All \(4\)[\s\S]*No marks \(1\)[\s\S]*Incomplete \(1\)[\s\S]*Draft \(1\)[\s\S]*Published \(1\)/.test(await text()) && /Eze <b>Ngozi<\/b>/.test(await text()) && /Exam Portal/.test(await text()) && /Needs Attendance, CA/.test(await text())); check(`${L}: buttons are easy to tap`, !(await smallButtons(page, '#main'))); check(`${L}: no label sits on its mark`, (await page.$$eval('#crList tbody td:nth-child(3)', (c) => c.every((x) => getComputedStyle(x, '::before').float === 'none')))); await axeClean(page, '#main', L);
+  const L = `${label} course results`, text = () => page.innerText('#crRoot'); resetResults(); lookAsOfficer(false); await page.evaluate(() => { const s = document.querySelector('#crCourse'); s.dispatchEvent(new Event('change')); }); await page.waitForSelector('#crList tbody tr'); await page.waitForTimeout(250);
+  check(`${L}: shows who has marks, as plain text`, /All \(4\)[\s\S]*No marks \(1\)[\s\S]*Incomplete \(1\)[\s\S]*To approve \(1\)[\s\S]*Published \(1\)/.test(await text()) && /Eze <b>Ngozi<\/b>/.test(await text()) && /Exam Portal/.test(await text()) && /Needs Attendance, CA/.test(await text())); check(`${L}: buttons are easy to tap`, !(await smallButtons(page, '#main'))); check(`${L}: no label sits on its mark`, (await page.$$eval('#crList tbody td:nth-child(3)', (c) => c.every((x) => getComputedStyle(x, '::before').float === 'none')))); await axeClean(page, '#main', L);
   const [file] = await Promise.all([page.waitForEvent('download'), page.click('#crTemplate')]), path = await file.path(), name = file.suggestedFilename();
   const rows = await page.evaluate(async (b) => (await window.readXlsxFile(new File([Uint8Array.from(b)], 't.xlsx'))).map((r) => r.join('|')), [...readFileSync(path)]);
   check(`${L}: the template lists only students who still need marks`, /^Results-.*\.xlsx$/.test(name) && rows.length === 4 && rows[0] === 'Student ID|Student Name|Course Code|Attendance (40)|CA (30)|Exams (30)' && /^AHS-2027-001\|Student Ada\|CAD-B/.test(rows[1]) && /30\|20\|20$/.test(rows[2]) && /\|\|\|24$/.test(rows[3]), JSON.stringify(rows));
@@ -165,11 +184,8 @@ async function courseResults(page, label) {
   await page.waitForSelector('.cr-box'); let t = await page.innerText('.cr-box'); check(`${L}: every row is checked before saving`, /1 new[\s\S]*2 changed[\s\S]*1 to fix/.test(t) && /33 \+ - \+ 24 still needs CA/.test(t) && /1 row without marks/.test(t) && /was 30 \+ 20 \+ 20/.test(t) && /No student has this Student ID/.test(t) && !(await page.evaluate(() => document.querySelector('.cr-box').scrollWidth > document.querySelector('.cr-box').clientWidth + 1)), t.slice(0, 500)); check(`${L}: preview buttons are easy to tap`, !(await smallButtons(page, '.cr-box'))); await axeClean(page, '.cr-box', L + ' preview');
   await page.click('#crClose');
   await page.setInputFiles('#crFile', { name: 'names.csv', mimeType: 'text/csv', buffer: Buffer.from('Student ID,Student Name,Course Code,Attendance,CA,Exams\nAHS-2027-001,Ada,CAD-B,35,25,28\nAHS-2027-002,Wrong X,CAD-B,30,20,25') }); await page.waitForSelector('.cr-box [data-cr-ok]');
-  const say = () => page.innerText('#crSave'), before = await say(); await axeClean(page, '.cr-box', L + ' confirm'); if (want.shots) await page.screenshot({ path: join(OUT, L.replace(/\W+/g, '_') + '_confirm.png') }); await page.click('.cr-tick'); check(`${L}: a name that does not match is saved only after a tick`, /Save 1 result /.test(before) && /Save 2 results /.test(await say()) && /belongs to Eze/.test(await page.innerText('.cr-box')), before + ' / ' + (await say()));
-  await page.click('#crSave'); await page.waitForFunction(() => /Draft \(2\)/.test(document.querySelector('#crRoot').innerText)); check(`${L}: good rows are saved as drafts`, /88/.test(await text()));
-  let asked = ''; page.once('dialog', (d) => { asked = d.message(); d.dismiss(); }); await page.click('#crPublish'); await page.waitForTimeout(200); check(`${L}: publishing asks first, and Cancel changes nothing`, /Publish 2 results\?/.test(asked) && /all their courses are published/.test(asked) && /Draft \(2\)/.test(await text()), asked);
-  page.once('dialog', (d) => d.accept()); await page.click('#crPublish'); await page.waitForFunction(() => /Published \(3\)/.test(document.querySelector('#crRoot').innerText));
-  await page.click('[data-cr-open=res2]'); await page.click('#crDo'); check(`${L}: reopening needs a reason`, /at least 10/.test(await page.innerText('.mdl .cr-err'))); await axeClean(page, '.mbox', L + ' reopen'); await page.fill('#crWhy', 'Marks were added up wrongly'); await page.click('#crDo'); await page.waitForFunction(() => /Draft \(1\)/.test(document.querySelector('#crRoot').innerText)); check(`${L}: a reopened mark is a draft again`, true);
+  const say = () => page.innerText('#crSave'), before = await say(); await axeClean(page, '.cr-box', L + ' confirm'); if (want.shots) await page.screenshot({ path: join(OUT, L.replace(/\W+/g, '_') + '_confirm.png') }); await page.click('.cr-tick'); check(`${L}: a name that does not match is saved only after a tick`, /Save 1 result$/.test(before) && /Save 2 results$/.test(await say()) && /belongs to Eze/.test(await page.innerText('.cr-box')), before + ' / ' + (await say()));
+  await page.click('#crSave'); await page.waitForFunction(() => /To approve \(2\)/.test(document.querySelector('#crRoot').innerText)); check(`${L}: good rows are saved and wait for approval`, /88/.test(await text())); await approval(page, L, text);
   resetResults(); await page.waitForTimeout(3600);
 }
 
@@ -243,14 +259,15 @@ async function studentDocuments(page, label) {
   check(`${label} documents: a phone that cannot show a PDF gets the file instead`, /\.pdf$/i.test(name) && !(await page.$('.official-document-preview')), name); await page.evaluate(() => pdfViewer(true));
 }
 // V20.15: every card and link on every Home opens the page it stands for. Any other page, a dead button or a script error fails.
-const HOME = { student: 'home', tutor: 'dash', admin: 'overview', finance: 'overview', hr: 'home' }, LINKS = '#main :is([data-go],[data-hr-go],[data-quick],[data-course-focus])';
+const HOME = { student: 'home', tutor: 'dash', admin: 'overview', finance: 'overview', officer: 'overview', hr: 'home' }, LINKS = '#main :is([data-go],[data-hr-go],[data-quick],[data-course-focus])';
 async function homeCards(page, key, label, errors) {
   const home = HOME[key], back = async () => { await page.evaluate((h) => { if (window.PCgo) window.PCgo(h); else { location.hash = h; } }, home); await page.waitForFunction((h) => location.hash === '#' + h && document.querySelector('#main h1'), home); await page.waitForTimeout(120); };
   const land = () => page.evaluate(() => ({ hash: location.hash.slice(1), h1: document.querySelector('#main h1')?.textContent.trim() || '', on: [...document.querySelectorAll('#main .xm-seg.is-on')].map((e) => e.firstChild.textContent.trim()).join(), stats: !!document.querySelector('.xm-statsmore[open]'), selects: [...document.querySelectorAll('#main select')].map((e) => e.selectedOptions[0]?.textContent || '').join('|') }));
   await back(); await page.waitForTimeout(500);
   const plain = await page.$$eval('#main .cards > .card', (l) => l.filter((c) => !c.matches('button') && !c.querySelector('button')).map((c) => c.querySelector('small')?.textContent));
-  if (key !== 'finance') check(`${label} Home: every card opens something`, !plain.length, plain.join(', '));
-  const n = await page.$$eval(LINKS, (l) => l.length), went = {}; check(`${label} Home: has cards to open`, n > 3, String(n));
+  if (!['finance', 'officer'].includes(key)) check(`${label} Home: every card opens something`, !plain.length, plain.join(', '));
+  const n = await page.$$eval(LINKS, (l) => l.length), went = {}; check(`${label} Home: has cards to open`, n > (key === 'officer' ? 1 : 3), String(n));
+  if (key === 'officer') check(`${label} Home: lists the results waiting for approval and publishing`, /2 results waiting for your approval[\s\S]*1 approved result to publish/.test(await page.innerText('main')) && !/Recorded payment value/.test(await page.innerText('main')));
   for (let i = 0; i < n; i++) {
     const b = (await page.$$(LINKS))[i]; if (!b) { check(`${label} Home: the cards stay in place`, false, `${i} of ${n}`); break; }
     const d = await b.evaluate((e) => ({ to: e.dataset.page || (e.dataset.courseFocus ? 'grades' : e.dataset.go || e.dataset.hrGo || e.dataset.quick), name: (e.querySelector('small') || e).textContent.trim().slice(0, 40), group: e.closest('.course-row')?.querySelector('.course-name').textContent || '', h: Math.round(e.getBoundingClientRect().height) }));
@@ -400,6 +417,8 @@ for (const key of want.portals) {
       if (key === 'admin' && v === 'health') await systemAlerts(page, label);
       if (key === 'admin' && v === 'records') await recordKeeping(page, label);
       if (key === 'admin' && v === 'results') await courseResults(page, label);
+      if (key === 'officer' && v === 'results') { lookAsOfficer(true); await page.evaluate(() => document.querySelector('#crCourse').dispatchEvent(new Event('change'))); await page.waitForSelector('#crApprove'); check(`${label} results: approving is offered, teaching pages are not`, !(await page.$('.as-bar')) && !!(await page.$('[data-cr-back]'))); lookAsOfficer(false); }
+      if (key === 'admin' && v === 'attendance') { await page.click('[data-reg]'); await page.waitForSelector('[data-save]'); const bad = await page.evaluate(layoutProblems); check(`${label} attendance: an administrator takes a register, and it has room`, /Ada Student/.test(await page.innerText('#attRoot')) && !bad.length, bad.slice(0, 4).join(' | ')); await page.click('[data-st] [data-v="late"]'); await page.click('[data-save]'); await page.waitForSelector('.toast'); check(`${label} attendance: the register is saved`, /Register saved for 1 student/.test(await page.innerText('.toast'))); await page.click('[data-back]'); }
       if (key === 'admin' && v === 'site') { await letterhead(page, label); await gradingRules(page, label); }
       if (key === 'admin' && v === 'bulkImport') await registerMany(page, label);
       if (key === 'student' && v === 'profile') await ownData(page, label);
@@ -452,7 +471,7 @@ for (const key of want.portals) {
     if (key === 'hr') check(`${label}: every HR page is reachable from the menu`, pages.length === 10, pages.length + " pages: " + pages.join());
     if (key === 'tutor') check(`${label}: every tutor page is reachable from the menu and cards`, pages.length === 11, pages.length + ' pages');
     if (key === 'student') check(`${label}: every student page is reachable from the menu and cards`, pages.length === 16, pages.length + ' pages');
-    if (key === 'finance') check(`${label}: no administrator-only page is offered`, !pages.some((v) => ADMIN_ONLY.includes(v)), pages.filter((v) => ADMIN_ONLY.includes(v)).join(', '));
+    if (key === 'finance' || key === 'officer') check(`${label}: no administrator-only page is offered`, !pages.some((v) => ADMIN_ONLY.includes(v)), pages.filter((v) => ADMIN_ONLY.includes(v)).join(', '));
     console.log(`  ${label}: ${pages.length} pages and ${views.length - pages.length} hubs checked`);
     await ctx.close();
   }

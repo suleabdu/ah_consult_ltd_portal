@@ -75,13 +75,13 @@
     const cname = c => { const x = courses.find(k => k.code === c); return x ? x.name : c; };
     let tab = 'take';
     function shell() {
-      root.innerHTML = '<h1>Attendance</h1><p class="sub">Take the register for a lecture, then check each student\'s attendance for the course.</p>' +
+      root.innerHTML = (o.bare ? '' : '<h1>Attendance</h1><p class="sub">Take the register for a lecture, then check each student\'s attendance for the course.</p>') +
         '<div class="alm-tabs" role="tablist"><button type="button" role="tab" data-tab="take" aria-selected="' + (tab === 'take') + '">Take a register</button><button type="button" role="tab" data-tab="sum" aria-selected="' + (tab === 'sum') + '">Course summary</button></div><div data-body></div>';
       root.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { tab = b.dataset.tab; shell(); }));
       const body = root.querySelector('[data-body]');
       if (tab === 'sum') return report({ root: body, sb: o.sb, toast, esc, courses, intakes: o.intakes });
       const lectures = (o.lectures || []).filter(l => Date.parse(l.held_at) <= today()).sort((a, b) => Date.parse(b.held_at) - Date.parse(a.held_at));
-      if (!lectures.length) { body.innerHTML = '<div class="notice i">No lectures have taken place yet. Add lectures in <b>Lectures</b>; their registers open here from the lecture date.</div>'; return; }
+      if (!lectures.length) { body.innerHTML = '<div class="notice i">' + (o.none ? esc(o.none) : 'No lectures have taken place yet. Add lectures in <b>Lectures</b>; their registers open here from the lecture date.') + '</div>'; return; }
       body.innerHTML = '<div class="alm-list">' + lectures.map(l => '<div class="alm-card"><div class="alm-head"><div><h4>' + esc(l.title) + '</h4><p class="alm-meta">' + esc(cname(l.course_code)) + ' · ' + esc(day(l.held_at)) + '</p></div><div class="alm-actions"><button type="button" class="btn s" data-reg="' + esc(l.id) + '">Take register</button></div></div></div>').join('') + '</div>';
       body.querySelectorAll('[data-reg]').forEach(b => b.addEventListener('click', () => register(b.dataset.reg)));
     }
@@ -92,7 +92,7 @@
       const lec = r.data.lecture || {}, students = r.data.students || [];
       const state = new Map(students.map(s => [s.application_id, { status: s.status || '', note: s.note || '' }]));
       const changed = new Set();
-      root.innerHTML = '<p><button type="button" class="btn s g" data-back>← All registers</button></p><h1>' + esc(lec.title) + '</h1><p class="sub">' + esc(lec.course_name || lec.course_code) + ' · ' + esc(day(lec.held_at)) + (lec.intake_label ? ' · ' + esc(lec.intake_label) : '') + '</p>' +
+      root.innerHTML = '<p><button type="button" class="btn s g" data-back>← All registers</button></p>' + (o.bare ? '<h2>' : '<h1>') + esc(lec.title) + (o.bare ? '</h2>' : '</h1>') + '<p class="sub">' + esc(lec.course_name || lec.course_code) + ' · ' + esc(day(lec.held_at)) + (lec.intake_label ? ' · ' + esc(lec.intake_label) : '') + '</p>' +
         (students.length ? '<div class="alm-actions" style="margin-bottom:10px"><button type="button" class="btn s g" data-all="present">Mark everyone not yet marked as present</button></div><div class="alm-list">' +
           students.map(s => '<div class="alm-card" data-st="' + esc(s.application_id) + '"><div class="alm-head"><div><h4>' + esc(s.name) + '</h4><p class="alm-meta">' + esc(s.student_id || 'No student ID') + '</p></div></div>' +
             '<div class="alm-seg" role="group" aria-label="Attendance for ' + esc(s.name) + '">' + MARKS.map(m => '<button type="button" data-v="' + m[0] + '" aria-pressed="' + (s.status === m[0]) + '">' + m[1] + '</button>').join('') + '</div>' +

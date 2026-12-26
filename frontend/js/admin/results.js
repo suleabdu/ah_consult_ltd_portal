@@ -1,14 +1,15 @@
-/* Admin dashboard: Course results page (V20.8). Download a ready-filled template, upload the marks, check every row
-   before anything is saved, then publish to students. Who may upload, publish or reopen comes from the "Course results"
-   permission (Role permissions) and is enforced in the database (migration 099). */
+/* Admin dashboard: Course results page (V20.8). Type marks for one student, or upload the ready-filled template and check
+   every row before it is saved. The Academic Coordinator or an Exam Officer then approves and publishes (V20.22).
+   Who may do what is enforced in the database (migrations 099 and 110). */
 (function () {
   'use strict';
-  var STATE = { none: ['none', 'No marks'], part: ['wait', 'Incomplete'], draft: ['info', 'Draft'], published: ['ok', 'Published'], review: ['bad', 'Needs checking'] };
+  var STATE = { none: ['none', 'No marks'], part: ['wait', 'Incomplete'], draft: ['wait', 'To approve'], back: ['bad', 'Sent back'], approved: ['info', 'Approved'], published: ['ok', 'Published'], review: ['bad', 'Needs checking'] };
   var OUTCOME = { check: ['wait', 'Confirm'], 'new': ['ok', 'New'], change: ['wait', 'Changed'], same: ['none', 'No change'], error: ['bad', 'Fix this'] };
   function make(ctx) {
     var G = window.AHGrading, sb = ctx.sb, D = ctx.D, esc = ctx.esc, toast = ctx.toast, F = { course: '', intake: '', state: '', q: '' };
     var plural = function (n, one) { return n.toLocaleString() + ' ' + one + (n === 1 ? '' : 's'); };
-    var stateOf = function (r) { return !r.result_id ? 'none' : r.published_at ? 'published' : r.grading_model === 'needs_review' ? 'review' : missing(r) ? 'part' : 'draft'; };
+    var stateOf = function (r) { return !r.result_id ? 'none' : r.published_at ? 'published' : r.grading_model === 'needs_review' ? 'review' : missing(r) ? 'part' : r.approved_at ? 'approved' : r.returned_at ? 'back' : 'draft'; };
+    var A = window.AHAdminAssessments ? window.AHAdminAssessments.make(ctx) : null;
     // Which marks are still needed. Only a result with all three can be published.
     var missing = function (r) { return r.grading_model !== 'attendance_ca_exams_40_30_30' ? '' : [['attendance', 'Attendance'], ['ca', 'CA'], ['exams', 'Exams']].filter(function (k) { return r[k[0]] == null; }).map(function (k) { return k[1]; }).join(', '); };
     var show = function (v) { return v == null ? '-' : v; };
@@ -18,8 +19,8 @@
     var pill = function (p) { return '<span class="pill ' + p[0] + '">' + p[1] + '</span>'; };
     var options = function (list, value, all) { return '<option value="">' + all + '</option>' + list.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[0] === value ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join(''); };
     function view() {
-      return '<h1>Course results</h1><p class="sub">Upload marks from the template, check them, then publish them. Exam Portal marks fill the Exams column by themselves. A student sees marks only when <b>all</b> their courses are complete and published.</p>' +
-        '<div class="panel cr-tools"><div class="cr-filters"><label>Course<select class="in" id="crCourse">' + options((D.courses || []).map(function (c) { return [c.code, courseName(c.code)]; }), F.course, 'All courses') + '</select></label>' +
+      return '<h1>Course results</h1><p class="sub">Enter marks for one student or upload the template. The Academic Coordinator or an Exam Officer approves and publishes them. Exam Portal marks fill the Exams column by themselves. A student sees marks only when <b>all</b> their courses are complete and published.</p>' +
+        '<div class="panel cr-tools">' + (A ? A.bar() : '') + '<div class="cr-filters"><label>Course<select class="in" id="crCourse">' + options((D.courses || []).map(function (c) { return [c.code, courseName(c.code)]; }), F.course, 'All courses') + '</select></label>' +
         '<label>Start date (intake)<select class="in" id="crIntake">' + options((D.intakes || []).map(function (i) { return [i.id, i.label]; }), F.intake, 'All intakes') + '</select></label></div><div id="crActions"></div></div><div id="crRoot" aria-live="polite"><p class="sub">Loading…</p></div>';
     }
     function wire(M) {
@@ -31,17 +32,19 @@
         data = r.data || data; draw();
       }
       function draw() {
-        var can = data.can || {}, rows = data.rows || [], n = { none: 0, part: 0, draft: 0, published: 0, review: 0 };
+        var can = data.can || {}, rows = data.rows || [], n = { none: 0, part: 0, draft: 0, back: 0, approved: 0, published: 0, review: 0 };
         rows.forEach(function (r) { n[stateOf(r)]++; });
-        acts.innerHTML = can.upload ? '<div class="row"><button type="button" class="btn g" id="crTemplate"' + (rows.some(function (r) { return !r.published_at; }) ? '' : ' disabled') + '>Download template</button><button type="button" class="btn" id="crUpload">Upload results</button><input type="file" id="crFile" accept=".xlsx,.csv" hidden></div><p class="sub cr-help">The template already lists the students who still need marks. Attendance is out of ' + G.of().attendance + ', CA out of ' + G.of().ca + ' and Exams out of ' + G.of().exams + '. Leave a mark empty if you do not have it yet.</p>' : '<p class="sub cr-help">You can look at results. Uploading is not part of your role.</p>';
+        acts.innerHTML = can.upload ? '<div class="row"><button type="button" class="btn g" id="crTemplate"' + (rows.some(function (r) { return !r.published_at; }) ? '' : ' disabled') + '>Download template</button><button type="button" class="btn" id="crUpload">Upload results</button><input type="file" id="crFile" accept=".xlsx,.csv" hidden></div><p class="sub cr-help">The template already lists the students who still need marks. Attendance is out of ' + G.of().attendance + ', CA out of ' + G.of().ca + ' and Exams out of ' + G.of().exams + '. Leave a mark empty if you do not have it yet.</p>' : '<p class="sub cr-help">You can look at results. Entering marks is not part of your role.</p>';
+        if (can.upload && !can.publish) acts.insertAdjacentHTML('beforeend', '<p class="sub cr-help">Only the Academic Coordinator or an Exam Officer can approve and publish results.</p>');
         if (acts.querySelector('.cr-help')) acts.insertAdjacentHTML('beforeend', '<p class="sub cr-help"><b>Grades:</b> ' + esc(G.key()) + '.' + (ctx.me && ctx.me.role === 'administrator' ? ' Change them in Website settings, under Grading and score limits.' : '') + '</p>');
         root.innerHTML = !rows.length ? '<div class="notice i">No admitted students here yet. Choose another course or intake.</div>' :
-          '<div class="cr-counts" role="group" aria-label="Filter by status">' + [['', 'All', rows.length], ['none', 'No marks', n.none]].concat(n.part ? [['part', 'Incomplete', n.part]] : [], [['draft', 'Draft', n.draft], ['published', 'Published', n.published]]).concat(n.review ? [['review', 'Needs checking', n.review]] : []).map(function (c) { return '<button type="button" class="btn s ' + (F.state === c[0] ? '' : 'g') + '" data-cr-state="' + c[0] + '" aria-pressed="' + (F.state === c[0]) + '">' + c[1] + ' (' + c[2] + ')</button>'; }).join('') + '</div>' +
-          '<div class="row cr-bar"><input class="in" id="crFind" type="search" placeholder="Name or student ID" aria-label="Find a student" value="' + esc(F.q) + '">' + (can.publish && n.draft ? '<button type="button" class="btn" id="crPublish"></button>' : '') + '</div><div id="crList"></div>';
+          '<div class="cr-counts" role="group" aria-label="Filter by status">' + [['', 'All', rows.length], ['none', 'No marks', n.none]].concat(n.part ? [['part', 'Incomplete', n.part]] : [], [['draft', 'To approve', n.draft]], n.back ? [['back', 'Sent back', n.back]] : [], [['approved', 'Approved', n.approved], ['published', 'Published', n.published]]).concat(n.review ? [['review', 'Needs checking', n.review]] : []).map(function (c) { return '<button type="button" class="btn s ' + (F.state === c[0] ? '' : 'g') + '" data-cr-state="' + c[0] + '" aria-pressed="' + (F.state === c[0]) + '">' + c[1] + ' (' + c[2] + ')</button>'; }).join('') + '</div>' +
+          '<div class="row cr-bar"><input class="in" id="crFind" type="search" placeholder="Name or student ID" aria-label="Find a student" value="' + esc(F.q) + '">' + (can.publish && n.draft ? '<button type="button" class="btn' + (n.approved ? ' g' : '') + '" id="crApprove"></button>' : '') + (can.publish && n.approved ? '<button type="button" class="btn" id="crPublish"></button>' : '') + '</div><div id="crList"></div>';
         list();
         root.querySelectorAll('[data-cr-state]').forEach(function (b) { b.onclick = function () { F.state = b.dataset.crState; draw(); var x = root.querySelector('[data-cr-state="' + F.state + '"]'); if (x) x.focus(); }; });
         var find = root.querySelector('#crFind'); if (find) find.oninput = function () { F.q = find.value; list(); };
-        var pub = root.querySelector('#crPublish'); if (pub) pub.onclick = function () { publish(shown().filter(function (r) { return stateOf(r) === 'draft'; }), pub); };
+        var pub = root.querySelector('#crPublish'); if (pub) pub.onclick = function () { publish(shown().filter(function (r) { return stateOf(r) === 'approved'; }), pub); };
+        var ok = root.querySelector('#crApprove'); if (ok) ok.onclick = function () { approve(shown().filter(function (r) { return stateOf(r) === 'draft'; }), ok); };
         var t = acts.querySelector('#crTemplate'); if (t) t.onclick = function () {
           var open = rows.filter(function (r) { return !r.published_at; });
           if (open.length > 1000) return toast('Choose a course or an intake first. One template holds up to 1,000 results.', 1);
@@ -52,16 +55,28 @@
       }
       function shown() { var q = F.q.trim().toLowerCase(); return (data.rows || []).filter(function (r) { return (!F.state || stateOf(r) === F.state) && (!q || (r.name + ' ' + r.student_id).toLowerCase().indexOf(q) >= 0); }); }
       function list() {
-        var box = root.querySelector('#crList'), rows = shown(), can = data.can || {}, max = 200, pub = root.querySelector('#crPublish'), drafts = rows.filter(function (r) { return stateOf(r) === 'draft'; }).length;
-        if (pub) { pub.textContent = drafts ? 'Publish ' + plural(drafts, 'draft') : 'No drafts to publish'; pub.disabled = !drafts; }
+        var box = root.querySelector('#crList'), rows = shown(), can = data.can || {}, max = 200, pub = root.querySelector('#crPublish'), ok = root.querySelector('#crApprove'), count = function (s) { return rows.filter(function (r) { return stateOf(r) === s; }).length; }, drafts = count('draft'), ready = count('approved');
+        if (ok) { ok.textContent = drafts ? 'Approve ' + plural(drafts, 'result') : 'Nothing to approve here'; ok.disabled = !drafts; }
+        if (pub) { pub.textContent = ready ? 'Publish ' + plural(ready, 'result') : 'Nothing to publish here'; pub.disabled = !ready; }
         var td = function (l, v) { return '<td data-l="' + l + '">' + v + '</td>'; };
-        box.innerHTML = '<div class="tw"><table class="rt"><thead><tr>' + ['Student', 'Course', 'Attendance', 'CA', 'Exams', 'Total', 'Status', 'Action'].map(function (h) { return '<th>' + h + '</th>'; }).join('') + '</tr></thead><tbody>' + (rows.length ? rows.slice(0, max).map(function (r) {
-          var s = stateOf(r), has = s === 'draft' || s === 'part' || s === 'published', act = s === 'draft' && can.publish ? '<button type="button" class="btn s" data-cr-pub="' + esc(r.result_id) + '" aria-label="Publish the result of ' + esc(r.name) + ' for ' + esc(r.course_code) + '">Publish</button>' : s === 'published' && can.reopen ? '<button type="button" class="btn s g" data-cr-open="' + esc(r.result_id) + '" aria-label="Reopen the result of ' + esc(r.name) + ' for ' + esc(r.course_code) + '">Reopen</button>' : '';
-          return '<tr>' + td('Student', '<span><b>' + esc(r.name) + '</b><br><small>' + esc(r.student_id) + ' · ' + esc(r.intake_label || '') + (s === 'part' ? '<br>Needs ' + esc(missing(r)) : '') + '</small></span>') + td('Course', esc(courseName(r.course_code))) + td('Attendance', has ? out(r, 'attendance') : '-') + td('CA', has ? out(r, 'ca') : '-') + td('Exams', has ? '<span>' + out(r, 'exams') + (r.exams != null && r.exams_source === 'exam_portal' ? '<br><small>Exam Portal</small>' : '') + '</span>' : '-') + td('Total', has && r.total != null ? '<span><b>' + r.total + '</b> ' + esc(r.band) + '</span>' : '-') + td('Status', pill(STATE[s])) + (act ? '<td>' + act + '</td>' : '<td class="cr-none"></td>') + '</tr>';
+        box.innerHTML = '<div class="tw"><table class="rt"><thead><tr>' + ['Student', 'Course', 'Attendance', 'CA', 'Exams', 'Total', 'Status', 'Action'].map(function (h) { return '<th>' + h + '</th>'; }).join('') + '</tr></thead><tbody>' + (rows.length ? rows.slice(0, max).map(function (r, i) {
+          var s = stateOf(r), has = s !== 'none' && s !== 'review', open = s !== 'published' && !r.locked_at, b = function (k, id, cls, text, what) { return '<button type="button" class="btn s' + cls + '" data-cr-' + k + '="' + esc(id) + '" aria-label="' + text + ': ' + what + ' of ' + esc(r.name) + ' for ' + esc(r.course_code) + '">' + text + '</button>'; };
+          var act = (can.publish && s === 'draft' ? b('ok', r.result_id, '', 'Approve', 'result') : '') + (can.publish && s === 'approved' ? b('pub', r.result_id, '', 'Publish', 'result') : '') + (can.upload && open ? b('marks', i, ' g', s === 'none' ? 'Enter marks' : 'Edit marks', 'marks') : '') + (can.publish && (s === 'draft' || s === 'approved') ? b('back', r.result_id, ' g', 'Send back', 'result') : '') + (s === 'published' && can.reopen ? b('open', r.result_id, ' g', 'Reopen', 'result') : '');
+          return '<tr>' + td('Student', '<span><b>' + esc(r.name) + '</b><br><small>' + esc(r.student_id) + ' · ' + esc(r.intake_label || '') + (s === 'part' ? '<br>Needs ' + esc(missing(r)) : '') + (r.approved_at && r.approved_by_name ? '<br>Approved by ' + esc(r.approved_by_name) : '') + '</small>' + (r.staff_note ? '<small class="cr-note' + (s === 'back' ? ' cr-why' : '') + '"><b>' + (s === 'back' ? 'Correct this:' : 'Note:') + '</b> ' + esc(r.staff_note) + '</small>' : '') + '</span>') + td('Course', esc(courseName(r.course_code))) + td('Attendance', has ? out(r, 'attendance') : '-') + td('CA', has ? out(r, 'ca') : '-') + td('Exams', has ? '<span>' + out(r, 'exams') + (r.exams != null && r.exams_source === 'exam_portal' ? '<br><small>Exam Portal</small>' : '') + '</span>' : '-') + td('Total', has && r.total != null ? '<span><b>' + r.total + '</b> ' + esc(r.band) + '</span>' : '-') + td('Status', pill(STATE[s])) + (act ? '<td><div class="cr-acts">' + act + '</div></td>' : '<td class="cr-none"></td>') + '</tr>';
         }).join('') : '<tr><td colspan="8">No student matches.</td></tr>') + '</tbody></table></div>' + (rows.length > max ? '<p class="sub">Showing the first ' + max + ' of ' + rows.length.toLocaleString() + '. Choose a course or search to see the others.</p>' : '');
         box.querySelectorAll('[data-cr-pub]').forEach(function (b) { b.onclick = function () { publish(rows.filter(function (r) { return r.result_id === b.dataset.crPub; }), b); }; });
+        box.querySelectorAll('[data-cr-ok]').forEach(function (b) { b.onclick = function () { approve(rows.filter(function (r) { return r.result_id === b.dataset.crOk; }), b); }; });
+        box.querySelectorAll('[data-cr-back]').forEach(function (b) { b.onclick = function () { sendBack(rows.find(function (r) { return r.result_id === b.dataset.crBack; })); }; });
+        box.querySelectorAll('[data-cr-marks]').forEach(function (b) { b.onclick = function () { var r = rows[Number(b.dataset.crMarks)]; if (A) A.marks(r, courseName(r.course_code), load); }; });
         box.querySelectorAll('[data-cr-open]').forEach(function (b) { b.onclick = function () { reopen(rows.find(function (r) { return r.result_id === b.dataset.crOpen; })); }; });
       }
+      async function approve(rows, btn) {
+        if (!rows.length || !confirm('Approve ' + plural(rows.length, 'result') + (rows.length === 1 ? ' for ' + rows[0].name : '') + '?\n\nYou confirm the marks are correct. Students do not see them until you publish. If a mark changes, it must be approved again.')) return;
+        btn.disabled = true; var r = await sb.rpc('results_approve', { p_results: rows.map(function (x) { return x.result_id; }) });
+        if (r.error) { btn.disabled = false; return toast(r.error.message, 1); }
+        toast(plural(Number(r.data || 0), 'result') + ' approved. Publish when you are ready.'); if (F.state === 'draft') F.state = ''; load();
+      }
+      function sendBack(row) { ask(row, 'Send this result back?', 'The tutor sees your note beside the marks. It comes back for approval when a mark is corrected.', 'What needs correcting?', 'Send back', 'results_send_back', 'Sent back for correction.'); }
       async function publish(rows, btn) {
         if (!rows.length || !confirm('Publish ' + plural(rows.length, 'result') + (rows.length === 1 ? ' for ' + rows[0].name : '') + '?\n\nA student sees the marks, and is notified, when all their courses are published. A published mark can only be changed after it is reopened.')) return;
         btn.disabled = true;
@@ -69,15 +84,16 @@
         if (r.error) { btn.disabled = false; return toast(r.error.message, 1); }
         toast(plural(Number(r.data || 0), 'result') + ' published.'); load();
       }
-      function reopen(row) {
-        var m = ctx.modal('<h3>Reopen this result?</h3><p class="sub">' + esc(row.name) + ' · ' + esc(courseName(row.course_code)) + '. The student stops seeing it, and any transcript or result statement made from it is withdrawn, until it is published again.</p><label for="crWhy">Why does it need correcting?</label><textarea class="in" id="crWhy" rows="3" maxlength="500"></textarea><p class="cr-err" role="alert"></p><div class="row"><button type="button" class="btn" id="crDo">Reopen</button><button type="button" class="btn g" id="crNo">Cancel</button></div>');
+      function reopen(row) { ask(row, 'Reopen this result?', 'The student stops seeing it, and any transcript or result statement made from it is withdrawn, until it is approved and published again.', 'Why does it need correcting?', 'Reopen', 'reopen_result_for_correction', 'Reopened. It needs approval again.'); }
+      function ask(row, title, what, label, doIt, rpc, said) {
+        var m = ctx.modal('<h3>' + title + '</h3><p class="sub">' + esc(row.name) + ' · ' + esc(courseName(row.course_code)) + '. ' + what + '</p><label for="crWhy">' + label + '</label><textarea class="in" id="crWhy" rows="3" maxlength="500"></textarea><p class="cr-err" role="alert"></p><div class="row"><button type="button" class="btn" id="crDo">' + doIt + '</button><button type="button" class="btn g" id="crNo">Cancel</button></div>');
         m.querySelector('#crNo').onclick = function () { m.remove(); }; m.querySelector('#crWhy').focus();
         m.querySelector('#crDo').onclick = async function (e) {
           var why = m.querySelector('#crWhy').value.trim(), err = m.querySelector('.cr-err'), b = e.currentTarget;
           if (why.length < 10) { err.textContent = 'Write at least 10 characters.'; return; }
-          b.disabled = true; var r = await sb.rpc('reopen_result_for_correction', { p_result: row.result_id, p_reason: why });
+          b.disabled = true; var r = await sb.rpc(rpc, { p_result: row.result_id, p_reason: why });
           if (r.error) { b.disabled = false; err.textContent = r.error.message; return; }
-          m.remove(); toast('Reopened. It is a draft again.'); load();
+          m.remove(); toast(said); load();
         };
       }
       async function check(file, btn) {
@@ -92,20 +108,21 @@
           (got.skipped ? '<p class="sub">' + plural(got.skipped, 'row') + ' without marks left out.</p>' : '') + (c.error && good ? '<div class="warnbox">Rows to fix are not saved. Correct them in the file and upload it again; rows already saved stay the same.</div>' : '') +
           (doubt.length ? '<div class="warnbox"><b>Some marks may be for the wrong student.</b> Tick a row only after checking it. Rows you leave unticked are not saved.</div>' : '') +
           '<ul class="cr-rows" tabindex="0" aria-label="Rows in the file">' + rows.slice(0, Math.max(300, c.error + doubt.length)).map(function (x) { var t = by[x.row] || {}, o = x.before; return '<li><div><b>' + esc(x.name || x.student_id || 'Row ' + x.row) + '</b><small>Row ' + x.row + ' · ' + esc(x.student_id) + ' · ' + esc(x.course_code) + '</small>' + (x.message ? '<p class="cr-why">' + esc(x.message) + '</p>' : '<p>' + marksOf(x, t) + (x.missing ? ' <span class="cr-old">still needs ' + esc(x.missing) + '</span>' : ' = <b>' + x.total + '</b>') + (x.state === 'change' && o ? ' <span class="cr-old">was ' + show(o.attendance) + ' + ' + show(o.ca) + ' + ' + show(o.exams) + '</span>' : '') + '</p>') + (x.check ? '<p class="cr-why">' + esc(x.check) + '</p><label class="cr-tick"><input type="checkbox" data-cr-ok="' + x.row + '"> <span>I checked. These marks are for ' + esc(x.name) + '.</span></label>' : '') + '</div>' + pill(OUTCOME[stateOfRow(x)]) + '</li>'; }).join('') + '</ul>' + (rows.length > Math.max(300, c.error + doubt.length) ? '<p class="sub">Showing the first ' + Math.max(300, c.error + doubt.length) + ' of ' + rows.length + ' rows.</p>' : '') +
-          '<div class="row">' + (good ? '<button type="button" class="btn" id="crSave">Save ' + plural(good, 'result') + ' as draft</button>' : '') + '<button type="button" class="btn g" id="crClose">' + (good ? 'Cancel' : 'Close') + '</button></div>');
+          '<div class="row">' + (good ? '<button type="button" class="btn" id="crSave">Save ' + plural(good, 'result') + '</button>' : '') + '<button type="button" class="btn g" id="crClose">' + (good ? 'Cancel' : 'Close') + '</button></div>');
         m.querySelector('.mbox').classList.add('cr-box'); m.querySelector('#crClose').onclick = function () { m.remove(); };
         var ticks = [].slice.call(m.querySelectorAll('[data-cr-ok]')), save = m.querySelector('#crSave');
-        var label = function () { var n = good - ticks.filter(function (t) { return !t.checked; }).length; save.textContent = n ? 'Save ' + plural(n, 'result') + ' as draft' : 'Nothing to save yet'; save.disabled = !n; };
+        var label = function () { var n = good - ticks.filter(function (t) { return !t.checked; }).length; save.textContent = n ? 'Save ' + plural(n, 'result') : 'Nothing to save yet'; save.disabled = !n; };
         if (save) { ticks.forEach(function (t) { t.onchange = label; }); label(); }
         if (save) save.onclick = async function () {
           ticks.forEach(function (t) { by[t.dataset.crOk].confirmed = t.checked; t.disabled = true; });
           save.disabled = true; save.textContent = 'Saving…'; var r = await sb.rpc('results_import', { p_rows: got.rows, p_save: true });
           if (r.error) { ticks.forEach(function (t) { t.disabled = false; }); save.disabled = false; save.textContent = 'Try again'; return toast(r.error.message, 1); }
-          m.remove(); var n = r.data.counts; toast(plural(n['new'] + n.change, 'result') + ' saved as draft.' + (n.error ? ' ' + n.error + ' not saved.' : '')); F.state = ''; load();
+          m.remove(); var n = r.data.counts; toast(plural(n['new'] + n.change, 'result') + ' saved. They now wait for approval.' + (n.error ? ' ' + n.error + ' not saved.' : '')); F.state = ''; load();
         };
       }
       M.querySelector('#crCourse').onchange = function (e) { F.course = e.target.value; load(); };
       M.querySelector('#crIntake').onchange = function (e) { F.intake = e.target.value; load(); };
+      if (A) A.wire(M, function () { return F.course; });
       load();
     }
     return { view: view, wire: wire };

@@ -12,7 +12,8 @@ export const users = {
   tutor: { id: TID, email: 'tunde.tutor@example.test', name: 'Tunde Tutor' },
   admin: { id: AID, email: 'grace.admin@example.test', name: 'Grace Admin' },
   finance: { id: FID, email: 'femi.finance@example.test', name: 'Femi Finance' },
-  hr: { id: HID, email: 'hana.hr@example.test', name: 'Hana People' }
+  hr: { id: HID, email: 'hana.hr@example.test', name: 'Hana People' },
+  officer: { id: '00000000-0000-4000-8000-0000000000e0', email: 'eno.officer@example.test', name: 'Eno Officer' }
 };
 
 const application = {
@@ -173,14 +174,20 @@ export const adminRpc = {
 
 // V20.8: course results behave like the database (099), with fewer rules.
 let courseMarks;
-export const resetResults = () => { courseMarks = [['AHS-2027-001', 'Student Ada', 'CAD-B', null], ['AHS-2027-002', 'Eze <b>Ngozi</b>', 'CAD-B', [30, 20, 20]], ['AHS-2027-003', 'Bello Musa', 'CAD-B', [38, 28, 27], true], ['AHS-2027-004', 'Musa Ali', 'CAD-B', [null, null, 24]]].map(([student_id, name, course_code, m, pub], i) => ({ student_id, name, course_code, intake_label: 'January 2027', application_id: 'app' + (i + 1), result_id: m ? 'res' + (i + 1) : null, attendance: m && m[0], ca: m && m[1], exams: m && m[2], exams_source: m && m[0] == null ? 'exam_portal' : 'manual', grading_model: m && 'attendance_ca_exams_40_30_30', published_at: pub ? day(2) : null })); };
+export const resetResults = () => { courseMarks = [['AHS-2027-001', 'Student Ada', 'CAD-B', null], ['AHS-2027-002', 'Eze <b>Ngozi</b>', 'CAD-B', [30, 20, 20]], ['AHS-2027-003', 'Bello Musa', 'CAD-B', [38, 28, 27], true], ['AHS-2027-004', 'Musa Ali', 'CAD-B', [null, null, 24]]].map(([student_id, name, course_code, m, pub], i) => ({ student_id, name, course_code, intake_label: 'January 2027', application_id: 'app' + (i + 1), result_id: m ? 'res' + (i + 1) : null, attendance: m && m[0], ca: m && m[1], exams: m && m[2], exams_source: m && m[0] == null ? 'exam_portal' : 'manual', grading_model: m && 'attendance_ca_exams_40_30_30', published_at: pub ? day(2) : null, approved_at: pub ? day(2) : null, approved_by_name: pub ? 'Eno Officer' : null, returned_at: null, staff_note: null })); };
+// Who is looking (V20.22): only the coordinator or an exam officer approves and publishes.
+let officer = false; export const lookAsOfficer = (on) => { officer = on; }; const mark = (id) => courseMarks.find((r) => r.result_id === id);
 resetResults();
 const band = (t) => (t >= 70 ? 'Distinction' : t >= 60 ? 'Credit' : t >= 50 ? 'Pass' : 'Fail'), sum = (r) => ([r.attendance, r.ca, r.exams].includes(null) ? null : r.attendance + r.ca + r.exams);
 Object.assign(adminRpc, {
-  results_overview: () => ({ can: { upload: true, publish: true, reopen: true }, rows: courseMarks.map((r) => ({ ...r, total: r.result_id ? sum(r) : null, band: sum(r) == null ? null : band(sum(r)) })) }),
+  results_overview: () => ({ can: { upload: true, publish: officer, reopen: true }, rows: courseMarks.map((r) => ({ ...r, total: r.result_id ? sum(r) : null, band: sum(r) == null ? null : band(sum(r)) })) }),
   results_import: (b) => { const counts = { new: 0, change: 0, same: 0, error: 0 }, rows = b.p_rows.map((x) => { const r = courseMarks.find((k) => k.student_id === x.student_id && k.course_code === x.course_code), kept = [r?.attendance, r?.ca, r?.exams], m = [x.attendance, x.ca, x.exams].map((v, i) => (v === '' ? kept[i] ?? null : Number(v))); let state, message; if (!r) { state = 'error'; message = 'No student has this Student ID.'; } else if (m[0] > 40) { state = 'error'; message = 'Attendance must be a whole number from 0 to 40.'; } else state = !r.result_id ? 'new' : r.attendance === m[0] && r.ca === m[1] && r.exams === m[2] ? 'same' : 'change'; if (b.p_save && /X$/.test(x.name) && !x.confirmed) { state = 'error'; message = 'Not saved, because it was not confirmed.'; } counts[state]++; const before = r && r.result_id ? { attendance: r.attendance, ca: r.ca, exams: r.exams } : undefined; if (b.p_save && /new|change/.test(state)) Object.assign(r, { result_id: r.result_id || 'res-' + r.application_id, attendance: m[0], ca: m[1], exams: m[2], grading_model: 'attendance_ca_exams_40_30_30' }); return { row: x.row, student_id: x.student_id, course_code: x.course_code, name: r && r.name, state, message, check: /X$/.test(x.name) && state !== 'error' ? 'The file says ' + x.name + ', but this Student ID belongs to ' + r.name + '.' : undefined, before, marks: state === 'error' ? undefined : m, missing: ['Attendance', 'CA', 'Exams'].filter((_, i) => m[i] == null).join(', ') || null, total: m.includes(null) ? null : m[0] + m[1] + m[2] }; }); return { saved: b.p_save, counts, rows }; },
-  results_publish: (b) => { const l = courseMarks.filter((r) => b.p_results.includes(r.result_id) && !r.published_at); l.forEach((r) => { r.published_at = day(0); }); return l.length; },
-  reopen_result_for_correction: (b) => { courseMarks.find((r) => r.result_id === b.p_result).published_at = null; return {}; }
+  results_publish: (b) => { const l = courseMarks.filter((r) => b.p_results.includes(r.result_id) && !r.published_at && r.approved_at); l.forEach((r) => { r.published_at = day(0); }); return l.length; },
+  results_approve: (b) => { const l = courseMarks.filter((r) => b.p_results.includes(r.result_id) && !r.approved_at && sum(r) != null); l.forEach((r) => { r.approved_at = day(0); r.approved_by_name = 'Eno Officer'; r.returned_at = null; }); return l.length; },
+  results_send_back: (b) => { Object.assign(mark(b.p_result), { approved_at: null, returned_at: day(0), staff_note: b.p_reason }); return null; },
+  results_waiting: { approve: 2, publish: 1 }, lecture_register: tutorRpc.lecture_register, save_lecture_attendance: 1,
+  results_save: (b) => { const r = courseMarks.find((x) => x.application_id === b.p_application); Object.assign(r, { result_id: r.result_id || 'new1', attendance: b.p_attendance, ca: b.p_ca, exams: b.p_exams, staff_note: b.p_note, grading_model: 'attendance_ca_exams_40_30_30', approved_at: null, returned_at: null, exams_source: 'manual' }); return null; },
+  reopen_result_for_correction: (b) => { Object.assign(mark(b.p_result), { published_at: null, approved_at: null }); return {}; }
 });
 
 const HR_AREAS = ['recruitment', 'hr_activities', 'governance_team', 'governance_roles', 'governance_audit', 'governance_health', 'governance_user_invite'];
@@ -233,3 +240,6 @@ export function brandingReply(method, type, body) {
   if (b.action === 'save') { const { action, profile_id, ...data } = b; letterheads.push({ ...row, ...data, id: 'lh' + (letterheads.length + 1), is_default: false, status: 'draft' }); return { ok: true, profile_id: letterheads.at(-1).id }; }
   if (b.action === 'remove_logo') row.has_logo = false; if (b.action === 'publish') { live().is_default = false; row.is_default = true; } return { ok: true, profile_id: b.profile_id };
 }
+// V20.22: the same dashboard signed in as an exam officer, with only what that role is given.
+export const officerTables = { ...adminTables, staff: [...adminTables.staff, { ...users.officer, full_name: users.officer.name, role: 'exam_officer', status: 'approved', created_at: day(5) }], role_permissions: [['results', 'write'], ['courses', 'read'], ['intakes', 'read']].map(([module, level]) => ({ role: 'exam_officer', module, level })),
+  staff_roles: [{ code: 'exam_officer', name: 'Exam Officer', description: 'Checks, approves and publishes course results.', duties: ['Check marks', 'Approve results', 'Publish results'], dashboard_modules: ['results', 'courses', 'intakes'], is_system: true }], role_dashboard_hidden_tabs: [] };

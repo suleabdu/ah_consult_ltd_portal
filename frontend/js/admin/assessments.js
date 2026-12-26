@@ -1,0 +1,74 @@
+/* Admin dashboard: adding assessments (V20.22). Used by the Course results page.
+   bar()        buttons to add a register, course notes, an exam or an assignment, for those who may
+   marks(row)   Attendance, CA and Exams for one student, with a note for staff (results_save, migration 110)
+   assignment() an assignment for a course, set for one of its tutors, who then marks it */
+(function () {
+  'use strict';
+  function make(ctx) {
+    var G = window.AHGrading, sb = ctx.sb, D = ctx.D, esc = ctx.esc, toast = ctx.toast, STD = 'attendance_ca_exams_40_30_30';
+    var staff = function () { return ['administrator', 'academic'].indexOf((ctx.me || {}).role) >= 0; };
+    var tutorsOf = function (code) { var ids = (D.lc || []).filter(function (x) { return x.course_code === code; }).map(function (x) { return x.lecturer_id; }); return (D.lects || []).filter(function (l) { return l.is_active && ids.indexOf(l.id) >= 0; }); };
+    function bar() {
+      var go = [['attendance', 'Take a register'], ['materials', 'Add course notes'], ['examPortal', 'Create an exam']].filter(function (x) { return staff() && ctx.mayOpen(x[0]); });
+      if (!go.length) return '';
+      return '<div class="as-bar" role="group" aria-label="Add an assessment"><b>Add</b>' + go.map(function (x) { return '<button type="button" class="btn s g" data-as-go="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '<button type="button" class="btn s g" data-as-work>Set an assignment</button></div>';
+    }
+    function wire(M, course) {
+      M.querySelectorAll('[data-as-go]').forEach(function (b) { b.onclick = function () { ctx.open(b.dataset.asGo); }; });
+      var w = M.querySelector('[data-as-work]'); if (w) w.onclick = function () { assignment(course()); };
+    }
+    async function marks(row, courseName, done) {
+      var std = row.grading_model === STD, g = G.of(std ? row.scheme_id : null), keys = [['attendance', 'Attendance'], ['ca', 'CA'], ['exams', 'Exams']];
+      var m = ctx.modal('<h3>Marks for ' + esc(row.name) + '</h3><p class="sub">' + esc(row.student_id) + ' · ' + esc(courseName) + '. Leave a mark empty until you have it.' + (row.approved_at ? ' <b>Changing a mark withdraws the approval.</b>' : '') + '</p><div class="as-marks">' +
+        keys.map(function (k) { var v = std && row[k[0]] != null ? row[k[0]] : ''; return '<label>' + k[1] + ' <small>out of ' + g[k[0]] + '</small><input class="in" type="number" inputmode="numeric" min="0" max="' + g[k[0]] + '" step="1" data-as="' + k[0] + '" value="' + v + '"></label>'; }).join('') + '</div><p class="as-total" role="status"></p><div data-as-hint></div>' +
+        (std && row.exams != null && row.exams_source === 'exam_portal' ? '<p class="sub">The Exams mark came from the Exam Portal.</p>' : '') +
+        '<label for="asNote">Note for staff (optional)</label><textarea class="in" id="asNote" rows="2" maxlength="500" placeholder="For example: CA script re-marked">' + esc(row.staff_note || '') + '</textarea><p class="sub">Students never see this note.</p><p class="cr-err" role="alert"></p><div class="row"><button type="button" class="btn" id="asSave">Save marks</button><button type="button" class="btn g" id="asNo">Cancel</button></div>');
+      m.querySelector('.mbox').classList.add('cr-box');
+      var at = function (k) { return m.querySelector('[data-as="' + k + '"]'); }, err = m.querySelector('.cr-err');
+      function total() { var v = keys.map(function (k) { return at(k[0]).value.trim(); }), t = v.reduce(function (n, x) { return n + Number(x || 0); }, 0), full = v.every(function (x) { return x !== ''; }); m.querySelector('.as-total').innerHTML = full ? 'Total <b>' + t + '</b> · ' + esc(G.band(t, g) || '') : 'The total shows when all three marks are in.'; }
+      keys.forEach(function (k) { at(k[0]).oninput = total; }); total(); at('attendance').focus();
+      m.querySelector('#asNo').onclick = function () { m.remove(); };
+      m.querySelector('#asSave').onclick = async function (e) {
+        var b = e.currentTarget, bad = keys.find(function (k) { var i = at(k[0]), v = i.value.trim(); return i.validity.badInput || (v !== '' && !(/^\d+$/.test(v) && Number(v) <= g[k[0]])); }), val = function (k) { var v = at(k).value.trim(); return v === '' ? null : Number(v); };
+        if (bad) { err.textContent = bad[1] + ' must be a whole number from 0 to ' + g[bad[0]] + '.'; at(bad[0]).focus(); return; }
+        if (keys.every(function (k) { return val(k[0]) == null; })) { err.textContent = 'Enter at least one mark.'; return; }
+        err.textContent = ''; b.disabled = true;
+        var r = await sb.rpc('results_save', { p_application: row.application_id, p_course: row.course_code, p_attendance: val('attendance'), p_ca: val('ca'), p_exams: val('exams'), p_note: m.querySelector('#asNote').value.trim() || null, p_rules: g.id == null ? null : g.id });
+        if (r.error) { b.disabled = false; err.textContent = r.error.message; return; }
+        m.remove(); toast('Marks saved for ' + row.name + '.'); done();
+      };
+      // The register's percentage, turned into this course's Attendance limit. Only offered; nobody's mark is filled in unasked.
+      if (!staff()) return;
+      var rep = await sb.rpc('attendance_report', { p_course: row.course_code, p_intake: null }), s = !rep.error && ((rep.data || {}).students || []).find(function (x) { return x.application_id === row.application_id; });
+      if (!m.isConnected || !s || s.percent == null) return;
+      var fit = Math.round(Number(s.percent) * g.attendance / 100), hint = m.querySelector('[data-as-hint]');
+      hint.innerHTML = '<p class="as-hint">The registers show ' + Number(s.percent) + '% attendance. <button type="button" class="btn s g">Use ' + fit + ' of ' + g.attendance + '</button></p>';
+      hint.querySelector('button').onclick = function () { at('attendance').value = fit; total(); };
+    }
+    function assignment(course) {
+      var list = (D.courses || []).filter(function (c) { return tutorsOf(c.code).length; });
+      if (!list.length) return toast('Assign a tutor to a course first, under Teaching, Tutors.', 1);
+      var opt = function (v, t, on) { return '<option value="' + esc(v) + '"' + (on ? ' selected' : '') + '>' + esc(t) + '</option>'; };
+      var m = ctx.modal('<h3>Set an assignment</h3><p class="sub">Students of the course see it in their portal. The tutor you choose marks it.</p><div class="cr-filters"><label>Course<select class="in" id="awC">' + list.map(function (c) { return opt(c.code, c.name + (c.category ? ' (' + c.category + ')' : ''), c.code === course); }).join('') + '</select></label><label>Tutor<select class="in" id="awL"></select></label>' +
+        '<label>Start date (intake)<select class="in" id="awI">' + opt('', 'All intakes') + (D.intakes || []).map(function (i) { return opt(i.id, i.label); }).join('') + '</select></label><label>Due date and time<input class="in" type="datetime-local" id="awD"></label></div>' +
+        '<label for="awT">Title</label><input class="in" id="awT" maxlength="160"><label for="awX">Instructions</label><textarea class="in" id="awX" rows="5" maxlength="6000"></textarea>' +
+        '<div class="cr-filters"><label>How students answer<select class="in" id="awS">' + opt('Online', 'Online, in the portal') + opt('Paper', 'On paper') + '</select></label><label class="cr-tick"><input type="checkbox" id="awF"> <span>A file must be attached</span></label></div><p class="cr-err" role="alert"></p><div class="row"><button type="button" class="btn" id="awSave">Set assignment</button><button type="button" class="btn g" id="awNo">Cancel</button></div>');
+      m.querySelector('.mbox').classList.add('cr-box');
+      var q = function (id) { return m.querySelector('#' + id); }, tutors = function () { q('awL').innerHTML = tutorsOf(q('awC').value).map(function (l) { return opt(l.id, l.full_name); }).join(''); };
+      tutors(); q('awC').onchange = tutors; q('awNo').onclick = function () { m.remove(); };
+      q('awS').onchange = function () { q('awF').disabled = q('awS').value === 'Paper'; if (q('awF').disabled) q('awF').checked = false; };
+      q('awSave').onclick = async function (e) {
+        var b = e.currentTarget, t = q('awT').value.trim(), x = q('awX').value.trim(), due = q('awD').value, err = m.querySelector('.cr-err');
+        if (t.length < 3) { err.textContent = 'Give the assignment a title.'; q('awT').focus(); return; }
+        if (!x) { err.textContent = 'Say what students should do.'; q('awX').focus(); return; }
+        if (due && new Date(due) <= new Date()) { err.textContent = 'The due date is in the past.'; q('awD').focus(); return; }
+        err.textContent = ''; b.disabled = true;
+        var r = await sb.from('assignments').insert({ lecturer_id: q('awL').value, course_code: q('awC').value, intake_id: q('awI').value || null, title: t, description: x, due_at: due ? new Date(due).toISOString() : null, submission_type: q('awS').value, file_required: q('awF').checked });
+        if (r.error) { b.disabled = false; err.textContent = r.error.message; return; }
+        m.remove(); toast('Assignment set. The tutor and students can see it now.');
+      };
+    }
+    return { bar: bar, wire: wire, marks: marks };
+  }
+  window.AHAdminAssessments = { make: make };
+})();

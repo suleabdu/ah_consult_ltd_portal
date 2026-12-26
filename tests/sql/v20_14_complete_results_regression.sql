@@ -10,8 +10,8 @@ create function pg_temp.be(n int) returns void language sql as $$
 create function pg_temp.res(n int, course text) returns public.exam_results language sql security definer as $$ select * from public.exam_results where application_id = pg_temp.id('c', n) and course_code = course $$;
 grant execute on all functions in schema pg_temp to authenticated, anon, service_role;
 
-insert into auth.users(id, email) select pg_temp.id('a', n), 'u' || n || '@v2014.test' from generate_series(1, 5) n;
-insert into public.staff(id, full_name, email, role, status) values (pg_temp.id('a',1),'Admin Fourteen','u1@v2014.test','administrator','approved'), (pg_temp.id('a',2),'Tutor Fourteen','u2@v2014.test','tutor','approved');
+insert into auth.users(id, email) select pg_temp.id('a', n), 'u' || n || '@v2014.test' from generate_series(1, 6) n;
+insert into public.staff(id, full_name, email, role, status) values (pg_temp.id('a',1),'Admin Fourteen','u1@v2014.test','administrator','approved'), (pg_temp.id('a',2),'Tutor Fourteen','u2@v2014.test','tutor','approved'), (pg_temp.id('a',6),'Officer Fourteen','u6@v2014.test','exam_officer','approved');
 insert into public.courses(code, name, category, fee_ngn) values ('V2014A','Revit','V2014',1000), ('V2014B','CAD','V2014',1000);
 insert into public.lecturer_courses(lecturer_id, course_code) select id, 'V2014A' from public.lecturers where user_id = pg_temp.id('a',2);
 insert into public.intakes(id, label, year, month, opens_at, closes_at, is_active) values (pg_temp.id('b',1),'V2014',2036,1,now() - interval '3 days',now() - interval '1 day',false);
@@ -34,7 +34,7 @@ insert into r select 'the change is in the activity log', exists (select 1 from 
 
 -- Only a complete result can be published.
 select pg_temp.be(1); set local role authenticated;
-insert into r select 'an incomplete result cannot be published', pg_temp.try($q$select public.publish_result((pg_temp.res(3,'V2014A')).id)$q$) like '22023 Attendance, CA and Exams%' and public.results_publish(array[(pg_temp.res(3,'V2014A')).id]) = 0; reset role;
+select pg_temp.be(6); insert into r select 'an incomplete result cannot be published', pg_temp.try($q$select public.publish_result((pg_temp.res(3,'V2014A')).id)$q$) like '22023 Attendance, CA and Exams%' and public.results_publish(array[(pg_temp.res(3,'V2014A')).id]) = 0 and public.results_approve(array[(pg_temp.res(3,'V2014A')).id]) = 0; reset role;
 insert into r select 'not even by a direct change', pg_temp.try($q$update public.exam_results set published_at = now() where id = (pg_temp.res(3,'V2014A')).id$q$) like '23514%';
 
 -- A tutor saves what is ready.
@@ -53,7 +53,7 @@ insert into r select 'a mark a tutor typed is never overwritten', (pg_temp.res(4
 select pg_temp.be(3); set local role authenticated; select public.student_portal_enter(); insert into s select 'before', jsonb_build_object('full', public.my_full_result(), 'portal', public.portal_data(), 'record', public.student_academic_record(null), 'exams', public.my_exam_results(), 'list', public.student_portal_exams()); reset role;
 insert into r select 'before publishing no page has a mark', (select v->'full'->>'state' = 'held' and v->'full'->>'total' = '1' and v->'full'->'courses'->0->'progress' = '{"attendance":true,"ca":true,"exams":true,"published":false}' and not jsonb_path_exists(v, '$.portal.**.total ? (@ == 79)') and not jsonb_path_exists(v, '$.record.**.total ? (@ == 79)')
   and not jsonb_path_exists(v, '$.exams.sets[*].exams[*].result.score') and not jsonb_path_exists(v, '$.list[*].score ? (@ != null)') from s where k = 'before');
-select pg_temp.be(1); set local role authenticated; select public.publish_result((pg_temp.res(3,'V2014A')).id); reset role;
+select pg_temp.be(6); set local role authenticated; select public.results_approve(array[(pg_temp.res(3,'V2014A')).id]); select public.publish_result((pg_temp.res(3,'V2014A')).id); reset role;
 select pg_temp.be(3); set local role authenticated; insert into s select 'after', jsonb_build_object('full', public.my_full_result(), 'portal', public.portal_data(), 'exams', public.my_exam_results(), 'list', public.student_portal_exams()); reset role;
 insert into r select 'after it, the total, the slips and the exam marks open together', (select v->'full'->>'state' = 'ready' and v->'full'->'courses'->0->>'total' = '79' and jsonb_path_exists(v, '$.portal.**.total ? (@ == 79)') and jsonb_path_exists(v, '$.exams.sets[*].exams[*].result.score') and jsonb_path_exists(v, '$.list[*].score ? (@ != null)') from s where k = 'after');
 insert into r select 'the student is told once', (select count(*) from public.student_notifications where user_id = pg_temp.id('a',3) and event_key = 'result_published') = 1;
@@ -63,7 +63,7 @@ select pg_temp.be(1); set local role authenticated; select public.portal_exam_of
 insert into r select 'a published result does not move under the student', (pg_temp.res(3,'V2014A')).exams = 24;
 select public.reopen_result_for_correction((pg_temp.res(3,'V2014A')).id, 'Paper 2 was marked again');
 insert into r select 'reopening takes the new exam mark', (pg_temp.res(3,'V2014A')).exams = 27 and (pg_temp.res(3,'V2014A')).published_at is null;
-select public.publish_result((pg_temp.res(3,'V2014A')).id); reset role;
+select pg_temp.be(6); select public.results_approve(array[(pg_temp.res(3,'V2014A')).id]); select public.publish_result((pg_temp.res(3,'V2014A')).id); reset role;
 update public.application_courses set deferred = false where application_id = pg_temp.id('c',3) and course_code = 'V2014B';
 select pg_temp.be(3); set local role authenticated; insert into r select 'one more course holds the full result again', public.my_full_result()->>'state' = 'held' and not jsonb_path_exists(public.portal_data(), '$.**.total ? (@ == 82)'); reset role;
 

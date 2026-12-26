@@ -33,7 +33,7 @@ insert into r select 'grades must fall, end at 0, be named once and pass from th
   and pg_temp.try('select public.grading_save(pg_temp.rules(40,30,30,''[{"name":"A","min":50,"pass":true},{"name":"a","min":0}]''))') like '%there twice%'
   and pg_temp.try('select public.grading_save(pg_temp.rules(40,30,30,''[{"name":"A","min":50},{"name":"F","min":0,"pass":true}]''))') like '%cannot be a pass%'
   and pg_temp.try('select public.grading_save(pg_temp.rules(40,30,30,''[{"name":"<b>","min":50,"pass":true},{"name":"F","min":0}]''))') like '%needs a name%';
-select public.publish_result((pg_temp.res('V2020A')).id);
+select pg_temp.act('a4'); select public.results_approve(array[(pg_temp.res('V2020A')).id]); select public.publish_result((pg_temp.res('V2020A')).id); select pg_temp.act('a1');
 insert into r select 'the check says what would change and saves nothing', (j->>'drafts')::int >= 1 and (j->>'marks_converted')::int >= 1 and (j->>'published_kept')::int >= 1 and j->>'saved' = 'false' and public.grading_current() = 1 from (select public.grading_save(pg_temp.rules(20,30,50)) j) x;
 create temp table saved as select public.grading_save(pg_temp.rules(20,30,50), true) j;
 insert into r select 'saving moves unpublished marks in proportion', (select j->>'saved' = 'true' from saved) and (pg_temp.res('V2020B')).attendance = 15 and (pg_temp.res('V2020B')).ca = 20 and (pg_temp.res('V2020B')).scheme_id = public.grading_current();
@@ -58,7 +58,7 @@ insert into r select 'an exam mark is turned into the Exams limit', (pg_temp.res
 select public.grading_save(pg_temp.rules(30,40,30), true);
 insert into r select 'and is worked out again when the limit changes', (pg_temp.res('V2020B')).exams = 24 and (pg_temp.res('V2020B')).ca = 27 and (pg_temp.res('V2020B')).exams_source = 'exam_portal';
 insert into r select 'a result cannot pick its own rules or grade', (select band from (select 1) o, lateral (select (pg_temp.res('V2020B')).band) q) is not null and pg_temp.try('update public.exam_results set band = ''A'', scheme_id = 1 where application_id = pg_temp.id(''d1'') and course_code = ''V2020B''') = 'ok' and (pg_temp.res('V2020B')).scheme_id = public.grading_current() and (pg_temp.res('V2020B')).band = public.grading_band(public.grading_current(), (pg_temp.res('V2020B')).total);
-select public.results_publish(array(select id from public.exam_results where application_id = pg_temp.id('d1')));
+select pg_temp.act('a4'); select public.results_approve(array(select id from public.exam_results where application_id = pg_temp.id('d1'))); select public.results_publish(array(select id from public.exam_results where application_id = pg_temp.id('d1')));
 select pg_temp.act('a3');
 insert into r select 'the full result shows the limits, grades and key in use', j->>'state' = 'ready' and j->>'grade' = public.grading_band(public.grading_current(), (j->>'average')::numeric) and j->'bands'->0->>'name' = 'A' and (j->'courses'->1->'limits'->>'ca')::int = 40 from (select public.my_full_result() j) x;
 select case when ok then 'PASS ' else 'FAIL ' end || name from r;
