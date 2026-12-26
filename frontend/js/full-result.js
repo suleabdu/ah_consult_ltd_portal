@@ -12,14 +12,14 @@
   var day = function (x) { return x ? new Date(x).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : "—"; };
   var num = function (x) { return x == null ? "—" : String(Math.round(Number(x) * 100) / 100); };
   var MODE = { online: "Online exam", paper: "Paper exam", practical: "Practical exam" };
-  var PILL = { Distinction: "ok", Credit: "info", Pass: "wait", Fail: "bad", Absent: "none" };
+  var tone = function (d, name) { return window.AHGrading.tone(name, d.bands); };
 
   // How each course mark was reached, in one line.
   function basis(c) {
     if (c.source === "course") {
-      var p = [["Attendance", c.attendance], ["CA", c.ca], ["Exams", c.exams]].filter(function (x) { return x[1] != null; });
+      var p = [["Attendance", c.attendance, "attendance"], ["CA", c.ca, "ca"], ["Exams", c.exams, "exams"]].filter(function (x) { return x[1] != null; });
       if (c.objective != null || c.practical != null) p = [["CA", c.ca], ["Objective", c.objective], ["Practical", c.practical]].filter(function (x) { return x[1] != null; });
-      return p.map(function (x) { return x[0] + " " + num(x[1]); }).join(" + ") || "Course assessment";
+      return p.map(function (x) { return x[0] + " " + num(x[1]) + (c.limits && x[2] ? "/" + c.limits[x[2]] : ""); }).join(" + ") || "Course assessment";
     }
     return (c.items || []).map(function (i) { return (MODE[i.mode] || "Exam") + ": " + (i.absent ? "absent" : num(i.score) + " / " + num(i.max)); }).join("; ");
   }
@@ -34,10 +34,10 @@
       "<div><dt>Intake</dt><dd>" + esc(s.intake || "—") + "</dd></div><div><dt>Result reference</dt><dd>" + esc(d.reference) + "</dd></div></dl>" +
       '<table class="ex-slip-table frs-table"><thead><tr><th scope="col">Course</th><th scope="col">How it was assessed</th><th scope="col">Mark (%)</th><th scope="col">Grade</th></tr></thead><tbody>' +
       (d.courses || []).map(function (c) {
-        return '<tr><td data-l="Course"><b>' + esc(c.name) + "</b><small>" + esc([c.code, c.category].filter(Boolean).join(" · ")) + '</small></td><td data-l="Assessed">' + esc(basis(c)) + '</td><td data-l="Mark"><b>' + esc(c.absent ? "0" : num(c.total)) + '</b></td><td data-l="Grade"><b class="frs-g is-' + esc(String(c.grade).toLowerCase()) + '">' + esc(c.grade) + "</b></td></tr>";
+        return '<tr><td data-l="Course"><b>' + esc(c.name) + "</b><small>" + esc([c.code, c.category].filter(Boolean).join(" · ")) + '</small></td><td data-l="Assessed">' + esc(basis(c)) + '</td><td data-l="Mark"><b>' + esc(c.absent ? "0" : num(c.total)) + '</b></td><td data-l="Grade"><b class="frs-g is-' + tone(d, c.grade) + '">' + esc(c.grade) + "</b></td></tr>";
       }).join("") + "</tbody></table>" +
-      '<div class="ex-slip-summary"><div><span>Courses</span><b>' + esc(d.total) + "</b></div><div><span>Average</span><b>" + esc(num(d.average)) + '%</b></div><div><span>Overall grade</span><b class="frs-g is-' + esc(String(d.grade).toLowerCase()) + '">' + esc(d.grade) + "</b></div></div>" +
-      '<p class="frs-key"><b>Grades:</b> Distinction 70 and above · Credit 60 to 69 · Pass 50 to 59 · Fail below 50. An absent candidate scores 0.</p>' +
+      '<div class="ex-slip-summary"><div><span>Courses</span><b>' + esc(d.total) + "</b></div><div><span>Average</span><b>" + esc(num(d.average)) + '%</b></div><div><span>Overall grade</span><b class="frs-g is-' + tone(d, d.grade) + '">' + esc(d.grade) + "</b></div></div>" +
+      '<p class="frs-key"><b>Grades:</b> ' + esc(window.AHGrading.key(d.bands)) + '. An absent candidate scores 0.</p>' +
       '<footer class="ex-slip-foot"><div><span>Published</span><b>' + esc(day(d.published_at)) + "</b></div><div><span>Printed</span><b>" + esc(day(new Date().toISOString())) + "</b></div><div><span>Status</span><b>All courses published</b></div>" +
       "<p>This is the student's own copy of their published results. The signed transcript and certificate are issued separately by the registrar. To confirm this result, contact the institution and quote the reference.</p></footer></article>";
   }
@@ -62,7 +62,7 @@
   }
   function summary(d) {
     if (d.state === "ready") {
-      return '<div class="frs-card is-ready"><div class="frs-top"><div><h3>Your full result is ready</h3><p class="sub">' + (d.total === 1 ? "Your course is published." : "All " + esc(d.total) + " of your courses are published.") + '</p></div><span class="pill ' + (PILL[d.grade] || "info") + '">' + esc(d.grade) + "</span></div>" +
+      return '<div class="frs-card is-ready"><div class="frs-top"><div><h3>Your full result is ready</h3><p class="sub">' + (d.total === 1 ? "Your course is published." : "All " + esc(d.total) + " of your courses are published.") + '</p></div><span class="pill ' + tone(d, d.grade) + '">' + esc(d.grade) + "</span></div>" +
         '<p class="frs-avg"><b>' + esc(num(d.average)) + "%</b> average</p>" +
         '<ul class="frs-list">' + d.courses.map(function (c) { return "<li><span>" + esc(c.name) + "</span><b>" + (c.absent ? "Absent" : esc(num(c.total)) + "%") + "</b></li>"; }).join("") + "</ul>" +
         '<button class="btn" type="button" data-frs-open>View and print full result</button></div>';

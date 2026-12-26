@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import AxeBuilder from '@axe-core/playwright';
 import { layoutProblems, faintText } from './layout-check.mjs';
-import { users, studentRpc, branding, brandingReply, resetBranding, tutorTables, tutorRpc, adminTables, adminRpc, hrTables, hrRpc, resetOperations, resetResults, resetMarks, resetHall, HELD_RESULT, bulkImport } from './portal-fixtures.mjs';
+import { users, studentRpc, branding, brandingReply, resetBranding, grading, resetGrading, tutorTables, tutorRpc, adminTables, adminRpc, hrTables, hrRpc, resetOperations, resetResults, resetMarks, resetHall, HELD_RESULT, bulkImport } from './portal-fixtures.mjs';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url)), FRONT = join(HERE, '..', '..', 'frontend'), OUT = join(HERE, 'out', 'portals');
 const MOCK = 'https://mock.supabase.co';
@@ -159,7 +159,7 @@ async function courseResults(page, label) {
   check(`${L}: shows who has marks, as plain text`, /All \(4\)[\s\S]*No marks \(1\)[\s\S]*Incomplete \(1\)[\s\S]*Draft \(1\)[\s\S]*Published \(1\)/.test(await text()) && /Eze <b>Ngozi<\/b>/.test(await text()) && /Exam Portal/.test(await text()) && /Needs Attendance, CA/.test(await text())); check(`${L}: buttons are easy to tap`, !(await smallButtons(page, '#main'))); check(`${L}: no label sits on its mark`, (await page.$$eval('#crList tbody td:nth-child(3)', (c) => c.every((x) => getComputedStyle(x, '::before').float === 'none')))); await axeClean(page, '#main', L);
   const [file] = await Promise.all([page.waitForEvent('download'), page.click('#crTemplate')]), path = await file.path(), name = file.suggestedFilename();
   const rows = await page.evaluate(async (b) => (await window.readXlsxFile(new File([Uint8Array.from(b)], 't.xlsx'))).map((r) => r.join('|')), [...readFileSync(path)]);
-  check(`${L}: the template lists only students who still need marks`, /^Results-.*\.xlsx$/.test(name) && rows.length === 4 && rows[0] === 'Student ID|Student Name|Course Code|Attendance|CA|Exams' && /^AHS-2027-001\|Student Ada\|CAD-B/.test(rows[1]) && /30\|20\|20$/.test(rows[2]) && /\|\|\|24$/.test(rows[3]), JSON.stringify(rows));
+  check(`${L}: the template lists only students who still need marks`, /^Results-.*\.xlsx$/.test(name) && rows.length === 4 && rows[0] === 'Student ID|Student Name|Course Code|Attendance (40)|CA (30)|Exams (30)' && /^AHS-2027-001\|Student Ada\|CAD-B/.test(rows[1]) && /30\|20\|20$/.test(rows[2]) && /\|\|\|24$/.test(rows[3]), JSON.stringify(rows));
   await page.setInputFiles('#crFile', { name: 'wrong.csv', mimeType: 'text/csv', buffer: Buffer.from('Name,Mark\nAda,5') }); await page.waitForSelector('.toast.e'); check(`${L}: another spreadsheet is refused with a reason`, /not the results template/.test(await page.innerText('.toast.e')));
   await page.setInputFiles('#crFile', { name: 'marks.csv', mimeType: 'text/csv', buffer: Buffer.from('Student ID,Student Name,Course Code,Attendance,CA,Exams\nAHS-2027-001,Ada,CAD-B,35,25,28\nAHS-2027-002,Ngozi,CAD-B,30,20,25\nAHS-2027-004,Musa Ali,CAD-B,33,,\nNOPE,X,CAD-B,1,1,1\nAHS-2027-009,Later,CAD-B,,,') });
   await page.waitForSelector('.cr-box'); let t = await page.innerText('.cr-box'); check(`${L}: every row is checked before saving`, /1 new[\s\S]*2 changed[\s\S]*1 to fix/.test(t) && /33 \+ - \+ 24 still needs CA/.test(t) && /1 row without marks/.test(t) && /was 30 \+ 20 \+ 20/.test(t) && /No student has this Student ID/.test(t) && !(await page.evaluate(() => document.querySelector('.cr-box').scrollWidth > document.querySelector('.cr-box').clientWidth + 1)), t.slice(0, 500)); check(`${L}: preview buttons are easy to tap`, !(await smallButtons(page, '.cr-box'))); await axeClean(page, '.cr-box', L + ' preview');
@@ -173,6 +173,16 @@ async function courseResults(page, label) {
   resetResults(); await page.waitForTimeout(3600);
 }
 
+// V20.20: the administrator changes the score limits and grades from Website settings.
+async function gradingRules(page, label) {
+  const L = `${label} grading rules`, li = (n, k) => `#grBands li:nth-child(${n}) [data-k=${k}]`; resetGrading(); await page.reload(); await page.waitForSelector('#grForm:not([hidden])');
+  await page.fill('[name=attendance]', '20'); await page.click('#grSave'); check(`${L}: limits must add up to 100`, /add up to 80/.test(await page.innerText('#grErr')) && !grading.log.length); await page.fill('[name=exams]', '50');
+  await page.click('#grAdd'); await page.fill(li(4, 'name'), 'Referred for another attempt'); await page.fill(li(4, 'min'), '40'); await page.uncheck(li(4, 'pass')); check(`${L}: shows how results will read`, /Pass 50 to 59 · Referred for another attempt 40 to 49 · Fail below 40/.test(await page.innerText('#grKey')), await page.innerText('#grKey'));
+  await page.locator('#gradingPanel').scrollIntoViewIfNeeded(); await axeClean(page, '#gradingPanel', L); await readable(page, '#gradingPanel', L); { const bad = await page.evaluate(layoutProblems); check(`${L}: fits the screen`, !bad.length, bad.slice(0, 5).join(' | ')); } check(`${L}: buttons are easy to tap`, !(await smallButtons(page, '#gradingPanel')));
+  if (want.shots) await page.locator('#gradingPanel').screenshot({ path: join(OUT, L.replace(/ /g, '_') + '.png') });
+  let asked = ''; page.once('dialog', (d) => { asked = d.message(); d.accept(); }); await page.click('#grSave'); await page.waitForFunction(() => /Grading rules saved/.test(document.body.innerText)); check(`${L}: says what changes before saving`, /2 unpublished results already have marks/.test(asked) && /5 published results stay as published/.test(asked) && grading.log.join() === 'false,true', asked);
+  resetGrading(); await page.waitForTimeout(3600);
+}
 // V20.14: name, logo and address of the document letterhead, from Website settings.
 async function letterhead(page, label) {
   const L = `${label} letterhead`, f = (n) => `#lhForm [name=${n}]`; resetBranding(); await page.reload(); await page.waitForSelector('#lhForm:not([hidden])'); const word = () => page.$eval('#lhPreview .hub-word', (e) => e.innerHTML);
@@ -378,7 +388,7 @@ for (const key of want.portals) {
       if (key === 'admin' && v === 'health') await systemAlerts(page, label);
       if (key === 'admin' && v === 'records') await recordKeeping(page, label);
       if (key === 'admin' && v === 'results') await courseResults(page, label);
-      if (key === 'admin' && v === 'site') await letterhead(page, label);
+      if (key === 'admin' && v === 'site') { await letterhead(page, label); await gradingRules(page, label); }
       if (key === 'admin' && v === 'bulkImport') await registerMany(page, label);
       if (key === 'student' && v === 'profile') await ownData(page, label);
       if (key === 'student' && v === 'home') await studentHome(page, label);

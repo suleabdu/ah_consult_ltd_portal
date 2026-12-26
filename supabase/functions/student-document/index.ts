@@ -517,7 +517,7 @@ Deno.serve(safe(async (req) => {
     if (!payments.length) return json({ error: "A receipt is available only after a payment has been verified for the full amount." }, 403);
   }
   if (key === "academic_transcript" || key === "result_statement") {
-    const { data, error } = preview&&!realPreview ? {data:[{course_code:'SAMPLE101',attendance:30,ca:25,exams:35,total:90,band:'A',published_at:new Date().toISOString()}],error:null} : await db.from("exam_results").select("course_code,attendance,ca,exams,total,band,published_at").eq("application_id", app.id).not("published_at", "is", null).neq("grading_model", "needs_review").order("course_code");
+    const { data, error } = preview&&!realPreview ? {data:[{course_code:'SAMPLE101',attendance:30,ca:25,exams:28,total:83,band:'Distinction',grading_schemes:{attendance_max:40,ca_max:30,exams_max:30,bands:[]},scheme_id:1,grading_model:'attendance_ca_exams_40_30_30',published_at:new Date().toISOString()}],error:null} : await db.from("exam_results").select("course_code,attendance,ca,exams,total,band,published_at,scheme_id,grading_model,grading_schemes(attendance_max,ca_max,exams_max,bands)").eq("application_id", app.id).not("published_at", "is", null).neq("grading_model", "needs_review").order("course_code");
     if (error) return json({ error: "Published results could not be checked. Please try again." }, 503);
     results = data || [];
     if (!results.length) return json({ error: "A transcript is available only after results have been published." }, 403);
@@ -658,7 +658,10 @@ Deno.serve(safe(async (req) => {
     d.y -= 14; d.write("PUBLISHED COURSE RESULTS", 10, { bold: true, color: ORANGE }); d.y -= 10;
     for (const r of results) {
       const course: any = courseByCode.get(r.course_code);
-      d.row(`${textSafe(course?.name || r.course_code)} (${textSafe(course?.category || "Course")})`, `Attendance ${r.attendance ?? "-"} | CA ${r.ca ?? "-"} | Exam ${r.exams ?? "-"} | Total ${r.total ?? "-"} | Grade ${textSafe(r.band || "-")}`);
+      // A mark with its limit, under the rules this result was published with.
+      const rules: any = r.grading_model === "attendance_ca_exams_40_30_30" ? r.grading_schemes : null;
+      const outOf = (v: unknown, k: string) => v == null ? "-" : rules ? `${v}/${rules[k]}` : String(v);
+      d.row(`${textSafe(course?.name || r.course_code)} (${textSafe(course?.category || "Course")})`, `Attendance ${outOf(r.attendance, "attendance_max")} | CA ${outOf(r.ca, "ca_max")} | Exam ${outOf(r.exams, "exams_max")} | Total ${r.total ?? "-"} | Grade ${textSafe(r.band || "-")}`);
     }
     d.y -= 10;
     const requiredCodes=new Set((appCourses||[]).filter((c:any)=>!c.deferred).map((c:any)=>String(c.course_code)));

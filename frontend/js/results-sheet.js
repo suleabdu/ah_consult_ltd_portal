@@ -7,9 +7,16 @@
 (function () {
   'use strict';
   var HEAD = ['Student ID', 'Student Name', 'Course Code', 'Attendance', 'CA', 'Exams'], MAX_BYTES = 5 * 1024 * 1024, MAX_ROWS = 1000;
-  var HELP = ['How to use this template', '', '1. Open the Results sheet. Each row is one student on one course.', '2. Type the marks: Attendance 0 to 40, CA 0 to 30, Exams 0 to 30. Whole numbers only.',
+  var limits = function () { return window.AHGrading ? window.AHGrading.of() : { attendance: 40, ca: 30, exams: 30 }; };
+  // The limits are part of the headings, so a template made under older rules is recognised when it comes back.
+  var heads = function () { var g = limits(); return HEAD.slice(0, 3).concat('Attendance (' + g.attendance + ')', 'CA (' + g.ca + ')', 'Exams (' + g.exams + ')'); };
+  function checkLimits(row) {
+    var g = limits(), wrong = [['attendance', 'Attendance'], ['ca', 'CA'], ['exams', 'Exams']].some(function (p, i) { var h = (row || []).map(function (v) { return String(v == null ? '' : v).trim(); }).filter(function (v) { return new RegExp('^' + p[1] + '( ?\\(\\d+\\))?$', 'i').test(v); })[0], m = h && h.match(/\d+/); return h && Number(m ? m[0] : [40, 30, 30][i]) !== g[p[0]]; });
+    if (wrong) throw new Error('This template was made before the score limits changed. They are now Attendance ' + g.attendance + ', CA ' + g.ca + ' and Exams ' + g.exams + '. Download the template again and enter the marks there.');
+  }
+  var HELP = function () { var g = limits(); return ['How to use this template', '', '1. Open the Results sheet. Each row is one student on one course.', '2. Type the marks: Attendance 0 to ' + g.attendance + ', CA 0 to ' + g.ca + ', Exams 0 to ' + g.exams + '. Whole numbers only.',
     '3. Do not change the headings, Student ID, Student Name or Course Code, and keep one row for each student and course.', '4. Type 0 only when the mark really is zero. Leave a mark empty if you do not have it yet: an empty cell never removes a saved mark.', '5. Save the file as .xlsx or .csv, then choose Upload results and check the preview.',
-    '', 'The total and grade are worked out by the system: 70 and above Distinction, 60 to 69 Credit, 50 to 59 Pass, below 50 Fail.', 'Marks from the Exam Portal fill the Exams column by themselves once an exam is marked.', 'Uploaded marks are drafts. A result can be published when all three marks are in. Students see their marks when all their courses are published.'];
+    '', 'The total and grade are worked out by the system: ' + (window.AHGrading ? window.AHGrading.key() : '') + '.', 'Marks from the Exam Portal fill the Exams column by themselves once an exam is marked.', 'Uploaded marks are drafts. A result can be published when all three marks are in. Students see their marks when all their courses are published.']; };
   var NS = 'http://schemas.openxmlformats.org/', XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
   // Control characters are not allowed in a spreadsheet file.
   function x(v) { return String(v == null ? '' : v).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, '').replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
@@ -18,7 +25,7 @@
   var EXAM_HEAD = ['Student ID', 'Student Name', 'Mark', 'Feedback'];
   function examParts(rows, top) {
     var last = Math.max(rows.length + 1, 2), p = parts([]), help = ['How to use this template', '', '1. Open the Results sheet. Each row is one candidate for this exam.', '2. Type the mark, from 0 to ' + top + '. Type Absent for a student who did not take the exam.', '3. Do not change the headings, Student ID or Student Name, and keep one row for each student.',
-      '4. Type 0 only when the mark really is zero. Leave the mark empty to skip a student for now.', '5. Feedback is optional. The student sees it with the result.', '6. Save the file as .xlsx or .csv, then choose Upload marks and check the preview.', '', 'Each mark goes into the Exams part (out of 30) of the course result. Students see it with their full result, when all their courses are published.'];
+      '4. Type 0 only when the mark really is zero. Leave the mark empty to skip a student for now.', '5. Feedback is optional. The student sees it with the result.', '6. Save the file as .xlsx or .csv, then choose Upload marks and check the preview.', '', 'Each mark goes into the Exams part (out of ' + limits().exams + ') of the course result. Students see it with their full result, when all their courses are published.'];
     var body = rows.map(function (r, i) { var n = i + 2, m = String(r.mark == null ? '' : r.mark); return '<row r="' + n + '">' + text('A' + n, r.student_id, 0) + text('B' + n, r.name, 0) + (m === '' ? '<c r="C' + n + '" s="2"/>' : isNaN(m) ? text('C' + n, m, 2) : '<c r="C' + n + '" s="2"><v>' + Number(m) + '</v></c>') + text('D' + n, r.feedback, 0) + '</row>'; }).join('');
     p['xl/worksheets/sheet1.xml'] = XML + '<worksheet xmlns="' + NS + 'spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="1" width="20" customWidth="1"/><col min="2" max="2" width="32" customWidth="1"/><col min="3" max="3" width="14" customWidth="1"/><col min="4" max="4" width="50" customWidth="1"/></cols><sheetData><row r="1">' + EXAM_HEAD.map(function (h, i) { return text('ABCD'[i] + '1', h, 1); }).join('') + '</row>' + body +
       '</sheetData><dataValidations count="1"><dataValidation type="custom" allowBlank="1" showErrorMessage="1" errorTitle="Check this mark" error="Type a number from 0 to ' + top + ', or Absent." sqref="C2:C' + last + '"><formula1>OR(LOWER(C2)=&quot;absent&quot;,AND(ISNUMBER(C2),C2&gt;=0,C2&lt;=' + Number(top) + '))</formula1></dataValidation></dataValidations></worksheet>';
@@ -27,6 +34,8 @@
   }
   function parts(rows) {
     var last = Math.max(rows.length + 1, 2), rule = function (col, top) { return '<dataValidation type="whole" allowBlank="1" showErrorMessage="1" errorTitle="Check this mark" error="Type a whole number from 0 to ' + top + '." sqref="' + col + '2:' + col + last + '"><formula1>0</formula1><formula2>' + top + '</formula2></dataValidation>'; };
+    // A reopened result may have a mark above today's limit; it is checked against its own limits when it is uploaded.
+    var top = function (k) { return rows.reduce(function (m, r) { return Math.max(m, Number(r[k]) || 0); }, limits()[k]); };
     var body = rows.map(function (r, i) {
       var n = i + 2, mark = function (col, v) { return v == null || v === '' ? '<c r="' + col + n + '" s="2"/>' : '<c r="' + col + n + '" s="2"><v>' + Number(v) + '</v></c>'; };
       return '<row r="' + n + '">' + text('A' + n, r.student_id, 0) + text('B' + n, r.name, 0) + text('C' + n, r.course_code, 0) + mark('D', r.attendance) + mark('E', r.ca) + mark('F', r.exams) + '</row>';
@@ -38,8 +47,8 @@
       'xl/workbook.xml': XML + '<workbook xmlns="' + NS + 'spreadsheetml/2006/main" xmlns:r="' + rel + '"><sheets><sheet name="Results" sheetId="1" r:id="rId1"/><sheet name="Instructions" sheetId="2" r:id="rId2"/></sheets></workbook>',
       'xl/_rels/workbook.xml.rels': XML + '<Relationships xmlns="' + NS + 'package/2006/relationships"><Relationship Id="rId1" Type="' + rel + '/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="' + rel + '/worksheet" Target="worksheets/sheet2.xml"/><Relationship Id="rId3" Type="' + rel + '/styles" Target="styles.xml"/></Relationships>',
       'xl/styles.xml': XML + '<styleSheet xmlns="' + NS + 'spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts><fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFAE4C1D"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFF7ED"/></patternFill></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="3"><xf/><xf fontId="1" fillId="2" applyFont="1" applyFill="1"/><xf fillId="3" applyFill="1"/></cellXfs></styleSheet>',
-      'xl/worksheets/sheet1.xml': XML + '<worksheet xmlns="' + NS + 'spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="1" width="20" customWidth="1"/><col min="2" max="2" width="32" customWidth="1"/><col min="3" max="6" width="14" customWidth="1"/></cols><sheetData><row r="1">' + HEAD.map(function (h, i) { return text('ABCDEF'[i] + '1', h, 1); }).join('') + '</row>' + body + '</sheetData><dataValidations count="3">' + rule('D', 40) + rule('E', 30) + rule('F', 30) + '</dataValidations></worksheet>',
-      'xl/worksheets/sheet2.xml': XML + '<worksheet xmlns="' + NS + 'spreadsheetml/2006/main"><cols><col min="1" max="1" width="120" customWidth="1"/></cols><sheetData>' + HELP.map(function (h, i) { return '<row r="' + (i + 1) + '">' + text('A' + (i + 1), h, 0) + '</row>'; }).join('') + '</sheetData></worksheet>'
+      'xl/worksheets/sheet1.xml': XML + '<worksheet xmlns="' + NS + 'spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="1" width="20" customWidth="1"/><col min="2" max="2" width="32" customWidth="1"/><col min="3" max="6" width="14" customWidth="1"/></cols><sheetData><row r="1">' + heads().map(function (h, i) { return text('ABCDEF'[i] + '1', h, 1); }).join('') + '</row>' + body + '</sheetData><dataValidations count="3">' + rule('D', top('attendance')) + rule('E', top('ca')) + rule('F', top('exams')) + '</dataValidations></worksheet>',
+      'xl/worksheets/sheet2.xml': XML + '<worksheet xmlns="' + NS + 'spreadsheetml/2006/main"><cols><col min="1" max="1" width="120" customWidth="1"/></cols><sheetData>' + HELP().map(function (h, i) { return '<row r="' + (i + 1) + '">' + text('A' + (i + 1), h, 0) + '</row>'; }).join('') + '</sheetData></worksheet>'
     };
   }
   // A plain, uncompressed zip: all an .xlsx needs.
@@ -104,6 +113,7 @@
     if (at >= 0) (grid[at] || []).forEach(function (h, n) { var k = { studentid: 'student_id', studentname: 'name', name: 'name', coursecode: 'course_code', attendance: 'attendance', ca: 'ca', exams: 'exams', exam: 'exams' }[key(h)]; if (k && cols[k] === undefined) cols[k] = n; });
     var missing = [['student_id', 'Student ID'], ['course_code', 'Course Code'], ['attendance', 'Attendance'], ['ca', 'CA'], ['exams', 'Exams']].filter(function (c) { return cols[c[0]] === undefined; }).map(function (c) { return c[1]; });
     if (missing.length) throw new Error('This is not the results template. Missing heading: ' + missing.join(', ') + '.');
+    checkLimits(grid[at]);
     var rows = [], skipped = 0;
     grid.slice(at + 1).forEach(function (g, n) {
       var v = function (k) { var c = g[cols[k]]; return c == null ? '' : String(c).trim(); }, r = { row: at + n + 2, student_id: v('student_id'), name: cols.name === undefined ? '' : v('name'), course_code: v('course_code'), attendance: v('attendance'), ca: v('ca'), exams: v('exams') };
@@ -119,5 +129,5 @@
     var words = function (t) { return String(t || '').toLowerCase().replace(/['’`.]/g, '').split(/[^\p{L}\p{N}]+/u).filter(Boolean); }, x = words(a), y = words(b), inside = function (p, q) { return p.every(function (w) { return q.indexOf(w) >= 0; }); };
     return !x.length || !y.length || inside(x, y) || inside(y, x);
   }
-  window.AHResultsSheet = { download: download, build: build, read: read, sameName: sameName, downloadExam: download, readExam: readExam };
+  window.AHResultsSheet = { download: download, build: build, read: read, checkLimits: checkLimits, sameName: sameName, downloadExam: download, readExam: readExam };
 })();

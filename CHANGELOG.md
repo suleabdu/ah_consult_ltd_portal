@@ -1,3 +1,11 @@
+## V20.20 — Grading and score limits set by the administrator (26 December 2026)
+
+- **Website settings › Grading and score limits** (administrators only). Set how many marks Attendance, CA and Exams carry (they must add up to 100), and the grades: name, starting mark and whether it is a pass, from 2 to 10 grades.
+- The rules are used everywhere: tutors' marking, result uploads and templates, Exam Portal marks, the student's results and printed result, transcripts and result statements.
+- **Published results never change.** Each result keeps the rules it was published under. Before saving, the page says how many unpublished results already have marks; these are changed in proportion to the new limits, and Exam Portal marks are worked out again from the exam.
+- Templates now carry the limits in their headings, so one downloaded before a change is refused instead of being read wrongly. A marking page left open during a change asks to be refreshed.
+- Every change is recorded in the activity log. Database migration 109; Edge Function `student-document`. Page cache refreshed (`sw.js` version `ah-pages-v52`).
+
 ## V20.19 — CBT stage 4: question report, marks for wrong choices, exam-day rehearsal (26 December 2026)
 
 - **Question report** (Exam › Submissions › Question report). For each question: how much of the marks candidates earned, what they chose, and whether strong candidates did better than weak ones. It points out questions whose answer key may be wrong, and can be downloaded as CSV.

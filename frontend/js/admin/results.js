@@ -6,12 +6,14 @@
   var STATE = { none: ['none', 'No marks'], part: ['wait', 'Incomplete'], draft: ['info', 'Draft'], published: ['ok', 'Published'], review: ['bad', 'Needs checking'] };
   var OUTCOME = { check: ['wait', 'Confirm'], 'new': ['ok', 'New'], change: ['wait', 'Changed'], same: ['none', 'No change'], error: ['bad', 'Fix this'] };
   function make(ctx) {
-    var sb = ctx.sb, D = ctx.D, esc = ctx.esc, toast = ctx.toast, F = { course: '', intake: '', state: '', q: '' };
+    var G = window.AHGrading, sb = ctx.sb, D = ctx.D, esc = ctx.esc, toast = ctx.toast, F = { course: '', intake: '', state: '', q: '' };
     var plural = function (n, one) { return n.toLocaleString() + ' ' + one + (n === 1 ? '' : 's'); };
     var stateOf = function (r) { return !r.result_id ? 'none' : r.published_at ? 'published' : r.grading_model === 'needs_review' ? 'review' : missing(r) ? 'part' : 'draft'; };
     // Which marks are still needed. Only a result with all three can be published.
     var missing = function (r) { return r.grading_model !== 'attendance_ca_exams_40_30_30' ? '' : [['attendance', 'Attendance'], ['ca', 'CA'], ['exams', 'Exams']].filter(function (k) { return r[k[0]] == null; }).map(function (k) { return k[1]; }).join(', '); };
     var show = function (v) { return v == null ? '-' : v; };
+    // A mark with its limit: "36 / 40", under the rules that result uses.
+    var out = function (r, k) { return r[k] == null ? '-' : r.grading_model === 'attendance_ca_exams_40_30_30' ? '<span>' + r[k] + ' <small>/ ' + G.of(r.scheme_id)[k] + '</small></span>' : show(r[k]); };
     var courseName = function (code) { var c = (D.courses || []).find(function (k) { return k.code === code; }); return c ? c.name + (c.category ? ' (' + c.category + ')' : '') : code; };
     var pill = function (p) { return '<span class="pill ' + p[0] + '">' + p[1] + '</span>'; };
     var options = function (list, value, all) { return '<option value="">' + all + '</option>' + list.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[0] === value ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join(''); };
@@ -23,7 +25,7 @@
     function wire(M) {
       var root = M.querySelector('#crRoot'), acts = M.querySelector('#crActions'), data = { rows: [], can: {} }, call = 0;
       async function load() {
-        var mine = ++call, r = await sb.rpc('results_overview', { p_intake: F.intake || null, p_course: F.course || null });
+        var mine = ++call, r = (await Promise.all([sb.rpc('results_overview', { p_intake: F.intake || null, p_course: F.course || null }), G.load(sb)]))[0];
         if (mine !== call || !root.isConnected) return;
         if (r.error) { acts.innerHTML = ''; root.innerHTML = '<div class="warnbox">' + esc(r.error.message) + '</div>'; return; }
         data = r.data || data; draw();
@@ -31,7 +33,8 @@
       function draw() {
         var can = data.can || {}, rows = data.rows || [], n = { none: 0, part: 0, draft: 0, published: 0, review: 0 };
         rows.forEach(function (r) { n[stateOf(r)]++; });
-        acts.innerHTML = can.upload ? '<div class="row"><button type="button" class="btn g" id="crTemplate"' + (rows.some(function (r) { return !r.published_at; }) ? '' : ' disabled') + '>Download template</button><button type="button" class="btn" id="crUpload">Upload results</button><input type="file" id="crFile" accept=".xlsx,.csv" hidden></div><p class="sub cr-help">The template already lists the students who still need marks. Attendance is out of 40, CA out of 30 and Exams out of 30. Leave a mark empty if you do not have it yet.</p>' : '<p class="sub cr-help">You can look at results. Uploading is not part of your role.</p>';
+        acts.innerHTML = can.upload ? '<div class="row"><button type="button" class="btn g" id="crTemplate"' + (rows.some(function (r) { return !r.published_at; }) ? '' : ' disabled') + '>Download template</button><button type="button" class="btn" id="crUpload">Upload results</button><input type="file" id="crFile" accept=".xlsx,.csv" hidden></div><p class="sub cr-help">The template already lists the students who still need marks. Attendance is out of ' + G.of().attendance + ', CA out of ' + G.of().ca + ' and Exams out of ' + G.of().exams + '. Leave a mark empty if you do not have it yet.</p>' : '<p class="sub cr-help">You can look at results. Uploading is not part of your role.</p>';
+        if (acts.querySelector('.cr-help')) acts.insertAdjacentHTML('beforeend', '<p class="sub cr-help"><b>Grades:</b> ' + esc(G.key()) + '.' + (ctx.me && ctx.me.role === 'administrator' ? ' Change them in Website settings, under Grading and score limits.' : '') + '</p>');
         root.innerHTML = !rows.length ? '<div class="notice i">No admitted students here yet. Choose another course or intake.</div>' :
           '<div class="cr-counts" role="group" aria-label="Filter by status">' + [['', 'All', rows.length], ['none', 'No marks', n.none]].concat(n.part ? [['part', 'Incomplete', n.part]] : [], [['draft', 'Draft', n.draft], ['published', 'Published', n.published]]).concat(n.review ? [['review', 'Needs checking', n.review]] : []).map(function (c) { return '<button type="button" class="btn s ' + (F.state === c[0] ? '' : 'g') + '" data-cr-state="' + c[0] + '" aria-pressed="' + (F.state === c[0]) + '">' + c[1] + ' (' + c[2] + ')</button>'; }).join('') + '</div>' +
           '<div class="row cr-bar"><input class="in" id="crFind" type="search" placeholder="Name or student ID" aria-label="Find a student" value="' + esc(F.q) + '">' + (can.publish && n.draft ? '<button type="button" class="btn" id="crPublish"></button>' : '') + '</div><div id="crList"></div>';
@@ -54,7 +57,7 @@
         var td = function (l, v) { return '<td data-l="' + l + '">' + v + '</td>'; };
         box.innerHTML = '<div class="tw"><table class="rt"><thead><tr>' + ['Student', 'Course', 'Attendance', 'CA', 'Exams', 'Total', 'Status', 'Action'].map(function (h) { return '<th>' + h + '</th>'; }).join('') + '</tr></thead><tbody>' + (rows.length ? rows.slice(0, max).map(function (r) {
           var s = stateOf(r), has = s === 'draft' || s === 'part' || s === 'published', act = s === 'draft' && can.publish ? '<button type="button" class="btn s" data-cr-pub="' + esc(r.result_id) + '" aria-label="Publish the result of ' + esc(r.name) + ' for ' + esc(r.course_code) + '">Publish</button>' : s === 'published' && can.reopen ? '<button type="button" class="btn s g" data-cr-open="' + esc(r.result_id) + '" aria-label="Reopen the result of ' + esc(r.name) + ' for ' + esc(r.course_code) + '">Reopen</button>' : '';
-          return '<tr>' + td('Student', '<span><b>' + esc(r.name) + '</b><br><small>' + esc(r.student_id) + ' · ' + esc(r.intake_label || '') + (s === 'part' ? '<br>Needs ' + esc(missing(r)) : '') + '</small></span>') + td('Course', esc(courseName(r.course_code))) + td('Attendance', has ? show(r.attendance) : '-') + td('CA', has ? show(r.ca) : '-') + td('Exams', has ? '<span>' + show(r.exams) + (r.exams != null && r.exams_source === 'exam_portal' ? '<br><small>Exam Portal</small>' : '') + '</span>' : '-') + td('Total', has && r.total != null ? '<span><b>' + r.total + '</b> ' + esc(r.band) + '</span>' : '-') + td('Status', pill(STATE[s])) + (act ? '<td>' + act + '</td>' : '<td class="cr-none"></td>') + '</tr>';
+          return '<tr>' + td('Student', '<span><b>' + esc(r.name) + '</b><br><small>' + esc(r.student_id) + ' · ' + esc(r.intake_label || '') + (s === 'part' ? '<br>Needs ' + esc(missing(r)) : '') + '</small></span>') + td('Course', esc(courseName(r.course_code))) + td('Attendance', has ? out(r, 'attendance') : '-') + td('CA', has ? out(r, 'ca') : '-') + td('Exams', has ? '<span>' + out(r, 'exams') + (r.exams != null && r.exams_source === 'exam_portal' ? '<br><small>Exam Portal</small>' : '') + '</span>' : '-') + td('Total', has && r.total != null ? '<span><b>' + r.total + '</b> ' + esc(r.band) + '</span>' : '-') + td('Status', pill(STATE[s])) + (act ? '<td>' + act + '</td>' : '<td class="cr-none"></td>') + '</tr>';
         }).join('') : '<tr><td colspan="8">No student matches.</td></tr>') + '</tbody></table></div>' + (rows.length > max ? '<p class="sub">Showing the first ' + max + ' of ' + rows.length.toLocaleString() + '. Choose a course or search to see the others.</p>' : '');
         box.querySelectorAll('[data-cr-pub]').forEach(function (b) { b.onclick = function () { publish(rows.filter(function (r) { return r.result_id === b.dataset.crPub; }), b); }; });
         box.querySelectorAll('[data-cr-open]').forEach(function (b) { b.onclick = function () { reopen(rows.find(function (r) { return r.result_id === b.dataset.crOpen; })); }; });

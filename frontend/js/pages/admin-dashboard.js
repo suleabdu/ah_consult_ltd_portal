@@ -43,6 +43,7 @@ async function start(){
   // and join them in memory so the whole admin screen still renders while migration 020 repairs it.
   // Every request that does not depend on another starts at once (one wait instead of six in a row):
   // this load runs after each action, so it decides how quickly the dashboard responds.
+  if(window.AHGrading)window.AHGrading.load(sb);
   const restP=Promise.all([g(t('role_permissions'),'permissions'),g(sb.from('payment_providers').select('id,kind,label,mode,enabled,is_default,config,secret_hints,updated_at'),'payment methods'),(isAdmin||me.role==='operations')?g(t('site_settings'),'site settings'):Promise.resolve([]),isAdmin?g(sb.from('access_codes').select('id,label,hint,allowed_roles,max_uses,uses,expires_at,active,created_at').order('created_at',{ascending:false}),'access codes'):Promise.resolve([]),g(sb.from('course_additions').select('*, courses(name,category)').order('created_at',{ascending:false}).limit(60),'course additions'),can('lect')?g(sb.rpc('admin_lecturer_stats'),'lecturer stats'):Promise.resolve([]),can('lect')?g(sb.rpc('admin_tutor_accounts'),'registered tutor accounts'):Promise.resolve([]),can('adm')?g(sb.from('deferments').select('*, intakes(label)').order('created_at',{ascending:false}).limit(100),'deferments'):Promise.resolve([]),g(t('staff_roles'),'role catalog')]);
   const idP=sb.rpc('admin_staff_identity_ids');
   const adminP=isAdmin?Promise.all([g(t('staff'),'staff'),g(sb.from('audit_log').select('*').order('id',{ascending:false}).limit(60),'audit log'),sb.rpc('admin_action_center'),sb.rpc('system_alerts_list')]):null;
@@ -273,7 +274,7 @@ V.calendar=()=>'<h1>Academic calendar</h1><p class="sub">'+((isAdmin||me.role===
  const careersDeletionPage=window.AHAdminCareersDeletion?window.AHAdminCareersDeletion.make({sb,isAdmin,esc,toast,askNote,fmtDate:x=>fmtDate(x)}):null;
  /* ======== Record keeping: js/admin/record-keeping.js ======== */
  const recordsPage=window.AHAdminRecordKeeping?window.AHAdminRecordKeeping.make({sb,isAdmin,esc,toast,api}):null;
- const resultsPage=window.AHAdminResults?window.AHAdminResults.make({sb,D,esc,toast,modal}):null;
+ const resultsPage=window.AHAdminResults?window.AHAdminResults.make({sb,D,me,esc,toast,modal}):null;
  V.results=()=>resultsPage?resultsPage.view():'<h1>Course results</h1><div class="warnbox">This page did not load. Refresh the page to try again.</div>';
  V.records=()=>recordsPage?recordsPage.view():'<h1>Record keeping</h1><div class="warnbox">This page did not load. Refresh the page to try again.</div>';
  V.recruitmentDeletion=()=>careersDeletionPage?careersDeletionPage.view():'<h1>Careers data deletion requests</h1><div class="warnbox">This page did not load. Refresh the page to try again.</div>';

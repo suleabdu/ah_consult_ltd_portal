@@ -32,12 +32,18 @@ const EXAM_RESULTS = { institution: INSTITUTION, sets: [{ name: 'Ada Student', c
   { title: 'AutoCAD final', course_name: 'AutoCAD Essentials', state: 'published', submitted_at: day(6), exam_mode: 'online', result: examResult(42, 60, { sections: [{ kind: 'single', questions: 10, marks: 20, score: 16 }, { kind: 'essay', questions: 2, marks: 40, score: 26 }] }) },
   { title: 'Revit practical', course_name: 'Revit Basics', state: 'published', submitted_at: day(5), exam_mode: 'paper', result: examResult(33.5, 50) },
   { title: 'Drafting test', course_name: 'AutoCAD Essentials', state: 'being_marked', submitted_at: day(2), exam_mode: 'online' }] }] };
+// V20.20: rules set by the administrator, with an older set that published results still use.
+const STANDARD_RULES = { id: 1, attendance: 40, ca: 30, exams: 30, bands: [{ name: 'Distinction', min: 70, pass: true }, { name: 'Credit', min: 60, pass: true }, { name: 'Pass', min: 50, pass: true }, { name: 'Fail', min: 0, pass: false }] };
+export const grading = { now: null, log: [] };
+export const resetGrading = () => { grading.log.length = 0; grading.now = { ...STANDARD_RULES, older: {} }; }; resetGrading();
+export const gradingRpc = { grading_rules: () => grading.now, grading_save: ({ p_rules, p_save }) => { grading.log.push(p_save); if (p_save) grading.now = { ...p_rules, id: 2, older: { 1: STANDARD_RULES } }; return { changed: true, limits_changed: true, drafts: 3, marks_converted: 2, published_kept: 5, saved: p_save, rules: grading.now }; } };
 export const FULL_RESULT = { state: 'ready', total: 2, published: 2, average: 70, grade: 'Distinction', reference: 'AHR-2027-7F3A21', published_at: day(1), institution: INSTITUTION, student: { name: 'Ada <b>Student</b>', student_id: 'AHS-2027-001', intake: 'January 2027' }, courses: [
   { code: 'CAD-B', name: 'AutoCAD Essentials', category: 'Beginner', total: 73, grade: 'Distinction', source: 'course', attendance: 32, ca: 20, exams: 21, ready: true },
   { code: 'REV-B', name: 'Revit Basics', category: 'Beginner', total: 67, grade: 'Credit', source: 'course', attendance: 27, ca: 20, exams: 20, ready: true }] };
 export const HELD_RESULT = { state: 'held', enrolled: true, total: 2, published: 1, courses: [{ code: 'CAD-B', name: 'AutoCAD Essentials', ready: true, progress: { attendance: true, ca: true, exams: true, published: true } }, { code: 'REV-B', name: 'Revit Basics', ready: false, progress: { attendance: true, ca: false, exams: true, published: false } }] };
 
 export const studentRpc = {
+  ...gradingRpc,
   student_portal_enter: true, student_password_is_id: true, my_full_result: FULL_RESULT,
   student_portal_access: true,
   portal_data: {
@@ -116,6 +122,7 @@ export const tutorTables = {
 };
 
 export const tutorRpc = {
+  ...gradingRpc,
   portal_current_intake: 'i1', ...hallRpc, portal_exam_course_roster: [], portal_exam_offline_marks: offlineMarks,
   portal_exam_publish_results: (b) => { PAPER.results_published_at = b.p_publish ? new Date().toISOString() : null; return null; },
   tutor_roster: [{ application_id: 'app1', student_id: 'AHS-2027-001', name: 'Ada Student', email: 'ada.student@example.test', phone: '08000000001', intake_id: 'i1', intake_label: 'January 2027', course_code: 'CAD-B', course_name: 'AutoCAD Essentials', course_category: 'Beginner', result: { attendance: null, ca: null, exams: 24, exams_source: 'exam_portal', total: null, band: null, grading_model: 'attendance_ca_exams_40_30_30', published_at: null } }],
@@ -156,6 +163,7 @@ const appForm = {
   reset: () => { formVersions = [published()]; }
 };
 export const adminRpc = {
+  ...gradingRpc,
   ...appForm,
   portal_exam_analytics: examFigures, admin_action_center: { applications_review: 0, payments_review: 0, deferments_review: 1, students: 1 },
   attendance_report: tutorRpc.attendance_report,

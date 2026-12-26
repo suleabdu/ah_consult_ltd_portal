@@ -264,3 +264,10 @@ html[data-ah-theme="dark"] .xm-preview tr.xm-bad td{background:#3a1d1d!important
 html[data-ah-theme="dark"] .ai2-guide{background:#2a1f17;border-color:#4a3424}html[data-ah-theme="dark"] .ai2-guide summary{color:#fdba74}
 /* V20.16: pictures in exam questions, and answers that arrived late */
 .xm-pic{margin:8px 0}.xm-pic img{display:block;max-width:min(100%,460px);max-height:300px;height:auto;border:1px solid var(--ah-line,#e4e4e7);border-radius:8px;background:#fff}.xm-late{margin-bottom:12px}.xm-late details{margin-top:8px}.xm-late summary{cursor:pointer;font-weight:700}
+/* V20.20: Website settings > Grading and score limits */
+.gr form[hidden]{display:none}.gr fieldset{border:0;margin:0 0 18px;padding:0;min-width:0}.gr legend{font-weight:800;padding:0;margin-bottom:6px}.gr .btn{min-height:44px!important}.gr label{font-size:12px;font-weight:700;min-width:0}
+.gr-parts{display:grid;grid-template-columns:repeat(3,minmax(0,150px));gap:12px}.gr-sum{margin:8px 0 0;font-weight:700;color:#166534}.gr-sum.is-bad{color:#b91c1c}
+.gr-list{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:10px;max-width:640px}.gr-list li{display:grid;grid-template-columns:minmax(0,1fr) 92px auto auto;gap:10px;align-items:end}.gr-pass{display:flex;align-items:center;gap:6px;min-height:44px}.gr-pass input{width:20px;height:20px;margin:0}
+.gr-key{margin:0 0 10px}.gr-key p{margin:4px 0 0}
+@media(max-width:560px){.gr-list li{grid-template-columns:minmax(0,1fr) 92px;border-bottom:1px solid #e5e7eb;padding-bottom:10px}}
+html[data-ah-theme="dark"] .gr-sum{color:#86efac}html[data-ah-theme="dark"] .gr-sum.is-bad{color:#fca5a5}html[data-ah-theme="dark"] .gr-list li{border-color:#374151}

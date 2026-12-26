@@ -1,7 +1,7 @@
 # Production master plan
 
 **Assessed:** 13 December 2026, source V19.2 (commit `1b6430a`). **Updated:** after Phase 1.
-**Later work (V20.0 to V20.19, December 2026):** request references, failure alerts, the outside watch, live backups with a tested
+**Later work (V20.0 to V20.20, December 2026):** request references, failure alerts, the outside watch, live backups with a tested
 restore, own-data download, the privacy notice update and the illustrated manual are done. Their "To do" lines below are kept as
 the original plan; current state and owner actions are in [the V20 plan](UPGRADE_PLAN_V20.md).
 

@@ -1012,7 +1012,7 @@
       return a.auto_submit_reason && !/time ran out/i.test(a.auto_submit_reason) ? '<span class="pill bad">Auto-submitted: supervision</span>' : a.auto_submitted ? '<span class="pill none">Time ran out</span>' : '<span class="pill none">Submitted by the candidate</span>';
     }
     function markState(a) { return a.status === "in_progress" ? "" : a.status === "graded" && !a.needs_marking ? '<span class="pill ok">Marked</span>' : '<span class="pill wait">To mark</span>'; }
-    var GOES = "Each mark goes into the Exams part of Course results by itself (out of 30). Students see it with their full result.";
+    var GOES = "Each mark goes into the Exams part of Course results by itself (out of " + (window.AHGrading ? window.AHGrading.of().exams : 30) + "). Students see it with their full result.";
     function submissions(body) {
       var byId = {}; CAND.forEach(function (c) { byId[c.id] = c; });
       var R = records(), maxW = Number(current.max_warnings == null ? 2 : current.max_warnings);

@@ -10,7 +10,7 @@ const w = new JSDOM('<main></main>', { runScripts: 'outside-only' }).window; Obj
 w.eval(read('frontend/js/results-sheet.js')); const S = w.AHResultsSheet;
 const blob = S.build([{ student_id: '0012', name: 'O\'Neil & <Ada>\u0001', course_code: 'CAD-B', attendance: 0, ca: null, exams: '' }, { student_id: '=1+1', name: 'Bello', course_code: 'X', attendance: 40, ca: 30, exams: 30 }]);
 const bytes = Buffer.from(await blob.arrayBuffer()), grid = await readXlsxFile(bytes), files = unzipSync(new Uint8Array(bytes));
-assert.deepEqual(grid[0], ['Student ID', 'Student Name', 'Course Code', 'Attendance', 'CA', 'Exams']);
+assert.deepEqual(grid[0], ['Student ID', 'Student Name', 'Course Code', 'Attendance (40)', 'CA (30)', 'Exams (30)']);
 assert.deepEqual(grid[1], ['0012', 'O\'Neil & <Ada>', 'CAD-B', 0, null, null], 'IDs stay text, a real zero stays zero and an empty mark stays empty');
 assert.deepEqual(grid[2], ['=1+1', 'Bello', 'X', 40, 30, 30], 'nothing typed by a person becomes a formula');
 assert.doesNotMatch(strFromU8(files['xl/worksheets/sheet1.xml']), /<f>/); assert.match(strFromU8(files['xl/worksheets/sheet1.xml']), /sqref="D2:D3"><formula1>0<\/formula1><formula2>40</);

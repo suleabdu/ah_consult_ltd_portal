@@ -58,7 +58,7 @@ html[data-ah-theme="dark"] .frs-parts .is-wait{color:#d1d5db}html[data-ah-theme=
 .frs-card .btn{justify-self:start}
 html[data-ah-theme="dark"] .frs-avg b{color:#f3f4f6}
 .frs-table td small{display:block;color:#374151;margin-top:2px}
-html body .ex-slip .frs-g:is(.is-distinction,.is-credit),html body .ex-slip-summary .is-pass{color:#166534!important}html body .ex-slip .frs-g.is-pass{color:#92400e!important}html body .ex-slip .frs-g:is(.is-fail,.is-absent),html body .ex-slip-summary .is-fail{color:#b91c1c!important}
+html body .ex-slip .frs-g:is(.is-ok,.is-info),html body .ex-slip-summary .is-pass{color:#166534!important}html body .ex-slip .frs-g.is-wait{color:#92400e!important}html body .ex-slip .frs-g:is(.is-bad,.is-none),html body .ex-slip-summary .is-fail{color:#b91c1c!important}
 .frs-key{font-size:11.5px;color:#374151;margin:0 0 16px}
 @media (max-width:520px){.frs-card .btn{justify-self:stretch}}
 @media screen and (max-width:640px){

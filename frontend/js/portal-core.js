@@ -18,8 +18,9 @@
   var dt = function (x) { return x ? new Date(x).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : ""; };
   function toast(m, e) { var t = document.createElement("div"); t.className = "toast" + (e ? " e" : ""); t.textContent = m; document.body.appendChild(t); setTimeout(function () { t.remove(); }, e ? 7000 : 3500); }
   function modal(html) { var m = document.createElement("div"); m.className = "mdl"; m.innerHTML = '<div class="mbox">' + html + "</div>"; m.addEventListener("click", function (e) { if (e.target === m) m.remove(); }); document.body.appendChild(m); return m; }
-  var BANDS = function (t) { return t >= 70 ? "Distinction" : t >= 60 ? "Credit" : t >= 50 ? "Pass" : "Fail"; };
-  var bandPill = function (b) { return '<span class="pill ' + (b === "Distinction" ? "ok" : b === "Credit" ? "info" : b === "Pass" ? "wait" : "bad") + '">' + esc(b) + "</span>"; };
+  // Grades and their colours come from the administrator's grading rules (js/grading.js).
+  var BANDS = function (t, rules) { return window.AHGrading.band(t, rules); };
+  var bandPill = function (b) { return '<span class="pill ' + window.AHGrading.tone(b) + '">' + esc(b) + "</span>"; };
 
   // Sign-in gate. role "tutor" additionally needs an approved tutor staff record.
   async function boot(o) {
