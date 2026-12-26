@@ -232,6 +232,32 @@ async function studentDocuments(page, label) {
   await page.evaluate(() => { document.querySelector('.official-document-preview')?.remove(); pdfViewer(false); }); const file = page.waitForEvent('download', { timeout: 5000 }).then((d) => d.suggestedFilename(), () => ''); await page.click('[data-print-document]'); const name = await file;
   check(`${label} documents: a phone that cannot show a PDF gets the file instead`, /\.pdf$/i.test(name) && !(await page.$('.official-document-preview')), name); await page.evaluate(() => pdfViewer(true));
 }
+// V20.15: every card and link on every Home opens the page it stands for. Any other page, a dead button or a script error fails.
+const HOME = { student: 'home', tutor: 'dash', admin: 'overview', finance: 'overview', hr: 'home' }, LINKS = '#main :is([data-go],[data-hr-go],[data-quick],[data-course-focus])';
+async function homeCards(page, key, label, errors) {
+  const home = HOME[key], back = async () => { await page.evaluate((h) => { if (window.PCgo) window.PCgo(h); else { location.hash = h; } }, home); await page.waitForFunction((h) => location.hash === '#' + h && document.querySelector('#main h1'), home); await page.waitForTimeout(120); };
+  const land = () => page.evaluate(() => ({ hash: location.hash.slice(1), h1: document.querySelector('#main h1')?.textContent.trim() || '', on: [...document.querySelectorAll('#main .xm-seg.is-on')].map((e) => e.firstChild.textContent.trim()).join(), stats: !!document.querySelector('.xm-statsmore[open]'), selects: [...document.querySelectorAll('#main select')].map((e) => e.selectedOptions[0]?.textContent || '').join('|') }));
+  await back(); await page.waitForTimeout(500);
+  const plain = await page.$$eval('#main .cards > .card', (l) => l.filter((c) => !c.matches('button') && !c.querySelector('button')).map((c) => c.querySelector('small')?.textContent));
+  if (key !== 'finance') check(`${label} Home: every card opens something`, !plain.length, plain.join(', '));
+  const n = await page.$$eval(LINKS, (l) => l.length), went = {}; check(`${label} Home: has cards to open`, n > 3, String(n));
+  for (let i = 0; i < n; i++) {
+    const b = (await page.$$(LINKS))[i]; if (!b) { check(`${label} Home: the cards stay in place`, false, `${i} of ${n}`); break; }
+    const d = await b.evaluate((e) => ({ to: e.dataset.page || (e.dataset.courseFocus ? 'grades' : e.dataset.go || e.dataset.hrGo || e.dataset.quick), section: /section/.test(e.dataset.to || ''), name: (e.querySelector('small') || e).textContent.trim().slice(0, 40), group: e.closest('.course-card')?.querySelector('small').textContent || '', h: Math.round(e.getBoundingClientRect().height) }));
+    const before = errors.length; await b.click(); await page.waitForTimeout(160);
+    if (d.section) { check(`${label} Home, ${d.name}: moves to its section`, await page.evaluate(() => document.activeElement?.closest('#myCourses') !== null), ''); continue; }
+    if (d.to === 'xportal' || d.to === 'examPortal') await page.waitForSelector('.xm-kpis,.xm-bar', { timeout: 4000 }).catch(() => {});
+    const at = await land(); went[(d.group ? d.group + ' > ' : '') + d.name] ??= at;
+    check(`${label} Home, ${d.group} ${d.name}: opens ${d.to}`, at.hash === d.to && errors.length === before, at.hash + ' ' + errors.slice(before).join(' | ')); await back();
+  }
+  const seen = (name, what, ok) => check(`${label} Home, ${name}: ${what}`, went[name] && ok(went[name]), JSON.stringify(went[name]));
+  if (key === 'tutor') {
+    seen('Revit Basics > Open course', 'shows the students of that course', (x) => x.h1.startsWith('Students') && /Revit Basics/.test(x.selects)); seen('Revit Basics > Lectures (0)', 'shows the lectures of that course', (x) => /Revit Basics/.test(x.selects));
+    seen('Drafts', 'lists the drafts', (x) => x.on === 'Draft'); seen('To mark', 'lists exams with work to mark', (x) => x.on === 'To mark'); seen('Average score', 'opens the statistics', (x) => x.stats && x.on === 'All'); seen('Supervision flags', 'lists exams with warnings', (x) => x.on === 'With warnings'); seen('Active now', 'lists the open exams', (x) => x.on === 'Open now');
+  }
+  if (key === 'admin') { seen('Admission approved', 'filters the applications', (x) => /Admitted/.test(x.selects)); seen('Applications', 'lists every application', (x) => /All statuses/.test(x.selects)); seen('Awaiting marking', 'lists exams with work to mark', (x) => x.on === 'To mark'); }
+  if (key === 'hr') { seen('To review', 'lists the new applications', (x) => x.on === 'New'); seen('Shortlisted', 'lists the shortlisted', (x) => x.on === 'Shortlisted'); seen('Open vacancies', 'lists the open vacancies', (x) => x.on === 'Open'); }
+}
 async function studentApps(page, label) {
   const rows = await page.$$eval('.intake-row', (e) => e.map((x) => x.innerText.replace(/\s+/g, ' ') + ' ' + (x.querySelector('a')?.getAttribute('href') || '')));
   check(`${label} applications: every open intake is listed and the other one can be applied for`, rows.length === 2 && /January 2027.*You are in this intake/.test(rows[0]) && /April 2027.*Apply \/apply\?new=1&intake=i2$/.test(rows[1]), rows.join(' | '));
@@ -360,6 +386,7 @@ for (const key of want.portals) {
       await page.fill('#navFind', 'zzzz'); await page.waitForTimeout(150);
       check(`${label}: Find a page says when nothing matches`, await page.evaluate(() => !document.getElementById('navFindNone').hidden));
     }
+    if (theme === want.themes[0]) await homeCards(page, key, label, errors);
     const pages = views.filter((v) => !v.startsWith('area-'));
     if (key === 'admin') check(`${label}: every admin page is reachable from the menu and cards`, pages.length === 31, pages.length + ' pages');
     if (key === 'hr') check(`${label}: every HR page is reachable from the menu`, pages.length === 10, pages.length + " pages: " + pages.join());

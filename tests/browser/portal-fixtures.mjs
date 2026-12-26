@@ -89,28 +89,33 @@ const offlineMarks = (b) => {
   return { saved: !!b.p_save, total: 60, counts, rows };
 };
 
+// Exam figures for the Home cards, made from the two exams above: one drafted, one closed with work still to mark.
+const examFigures = () => ({ exams: [PAPER, NEW_EXAM].map((e, i) => ({ ...e, course_name: 'AutoCAD Essentials', category: 'Beginner', mine: true, results_published: !!e.results_published_at,
+  phase: e.status !== 'published' ? e.status : e.closes_at && Date.parse(e.closes_at) <= Date.now() ? 'closed' : e.opens_at && Date.parse(e.opens_at) > Date.now() ? 'scheduled' : 'active',
+  candidates: i ? 0 : 3, enrolled_candidates: i ? 0 : 3, submitted: i ? 0 : 2, to_mark: i ? 0 : 1, marked: i ? 0 : 1, avg_pct: i ? null : 68, pass_den: i ? 0 : 1, passed: i ? 0 : 1, flagged: i ? 0 : 1, auto_submitted: 0 })) });
 export const tutorTables = {
   portal_exams: [PAPER, NEW_EXAM], portal_exam_questions: [], portal_exam_candidates: CANDS, portal_exam_attempts: MARKS,
   staff: [{ id: TID, full_name: 'Tunde Tutor', email: 'tunde.tutor@example.test', phone: '08000000002', role: 'tutor', status: 'approved' }],
   staff_roles: [{ code: 'tutor', duties: ['Teach your courses', 'Take attendance', 'Mark assessments'], dashboard_highlight: 'Your teaching this week' }],
   lecturers: [{ id: 'l1', full_name: 'Tunde Tutor', email: 'tunde.tutor@example.test', user_id: TID, is_active: true }],
-  lecturer_courses: [{ lecturer_id: 'l1', course_code: 'CAD-B' }],
+  lecturer_courses: [{ lecturer_id: 'l1', course_code: 'CAD-B' }, { lecturer_id: 'l1', course_code: 'REV-B' }],
   courses: COURSES, intakes: INTAKES,
   lectures: [{ id: 'le1', lecturer_id: 'l1', course_code: 'CAD-B', intake_id: 'i1', title: 'Layers and blocks', description: 'Organising drawings.', held_at: day(2) }, { id: 'le2', lecturer_id: 'l1', course_code: 'CAD-B', intake_id: 'i1', title: 'Plotting', held_at: day(-5) }],
-  assignments: [], exams: [], course_materials: []
+  assignments: [{ id: 'as1', lecturer_id: 'l1', course_code: 'REV-B', intake_id: 'i1', title: 'Wall schedule', submission_type: 'Online', due_at: day(-5), closed: false, questions: [] }], exams: [], course_materials: []
 };
 
 export const tutorRpc = {
   portal_current_intake: 'i1', portal_exam_course_roster: [], portal_exam_offline_marks: offlineMarks,
   portal_exam_publish_results: (b) => { PAPER.results_published_at = b.p_publish ? new Date().toISOString() : null; return null; },
   tutor_roster: [{ application_id: 'app1', student_id: 'AHS-2027-001', name: 'Ada Student', email: 'ada.student@example.test', phone: '08000000001', intake_id: 'i1', intake_label: 'January 2027', course_code: 'CAD-B', course_name: 'AutoCAD Essentials', course_category: 'Beginner', result: { attendance: null, ca: null, exams: 24, exams_source: 'exam_portal', total: null, band: null, grading_model: 'attendance_ca_exams_40_30_30', published_at: null } }],
-  tutor_feedback: [], portal_exam_analytics: [],
+  tutor_feedback: [], portal_exam_analytics: examFigures,
   academic_calendar_published: studentRpc.academic_calendar_published,
   lecture_register: { lecture: { id: 'le1', title: 'Layers and blocks', held_at: day(2), course_name: 'AutoCAD Essentials', intake_label: 'January 2027', can_mark: true }, students: [{ application_id: 'app1', student_id: 'AHS-2027-001', name: 'Ada Student', status: 'present', note: null }] },
   attendance_report: { lectures: 6, students: [{ application_id: 'app1', student_id: 'AHS-2027-001', name: 'Ada Student', intake_label: 'January 2027', present: 4, late: 1, absent: 1, excused: 0, percent: 83 }] }
 };
 
 export const adminTables = {
+  portal_exams: [PAPER, NEW_EXAM], portal_exam_questions: [], portal_exam_candidates: CANDS, portal_exam_attempts: MARKS,
   staff: [{ id: AID, full_name: 'Grace Admin', email: 'grace.admin@example.test', role: 'administrator', status: 'approved', created_at: day(400) },
     { id: TID, full_name: 'Tunde Tutor', email: 'tunde.tutor@example.test', role: 'tutor', status: 'approved', created_at: day(200) },
     { id: FID, full_name: 'Femi Finance', email: 'femi.finance@example.test', role: 'finance', status: 'approved', created_at: day(100) }],
@@ -141,6 +146,7 @@ const appForm = {
 };
 export const adminRpc = {
   ...appForm,
+  portal_exam_analytics: examFigures, admin_action_center: { applications_review: 0, payments_review: 0, deferments_review: 1, students: 1 },
   attendance_report: tutorRpc.attendance_report,
   academic_calendar_published: studentRpc.academic_calendar_published,
   staff_two_factor_status: [{ staff_id: AID, full_name: 'Grace Admin', email: 'grace.admin@example.test', role: 'administrator', has_authenticator: true, authenticator_added: day(10) }]

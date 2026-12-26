@@ -34,6 +34,21 @@
 .task-tile{display:block;width:100%;text-align:left;cursor:pointer;font:inherit;color:inherit}
 .task-tile:hover{border-color:#ea580c}
 .task-open{display:block;margin-top:6px;font-size:12.5px;font-weight:700;color:#b45309}
+/* V20.15: figures on Home open the page they were counted from. */
+.cards .task-tile{display:flex;flex-direction:column;align-items:flex-start}
+.cards .task-tile .task-open{margin-top:auto;padding-top:8px}
+.card-link{display:inline;padding:4px 0;border:0;background:none;font:inherit;font-weight:700;color:#9a3412;text-align:left;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.bar.bar-link{width:100%;min-height:44px;margin:0;padding:4px 6px;border:0;border-radius:8px;background:none;color:inherit;font:inherit;font-size:13px;text-align:left;cursor:pointer}
+.bar.bar-link:hover{background:rgba(234,88,12,.08)}
+.card-link:focus-visible,.bar.bar-link:focus-visible,.course-links button:focus-visible{outline:3px solid #ea580c;outline-offset:2px}
+.home-more{margin-top:12px}
+.course-card{display:flex;flex-direction:column;align-items:flex-start}
+.course-card>.btn{margin-top:12px;min-height:44px}
+.course-links{display:flex;flex-wrap:wrap;gap:0 14px;margin-top:6px}
+.course-links button{min-height:44px;padding:0;border:0;background:none;font:600 13px/1.3 inherit;font-family:inherit;color:#9a3412;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.course-filter{align-items:center;margin:4px 0 12px}.course-filter select{max-width:320px}.course-filter .sub{margin:0}
+.hr-show{margin:12px 0}
+html[data-ah-theme="dark"] .card-link,html[data-ah-theme="dark"] .course-links button{color:#fdba74}
 
 /* ---- Readable text and comfortable targets ---- */
 #main,main#main{font-size:15px}
@@ -229,3 +244,5 @@ html[data-ah-theme="dark"] .xm-search input{background-color:#0f1218}
 @keyframes xmShimmer{0%{background-position:100% 0}100%{background-position:0 0}}
 @media (prefers-reduced-motion:reduce){.xm-skel i{animation:none}}
 html[data-ah-theme="dark"] .xm-skel i{background:#1c2130}
+/* Course names in a table cell keep room on tablets (Tutors). */
+@media (min-width:721px) and (max-width:1023px){.rt th,.rt td{padding-left:9px!important;padding-right:9px!important}.rt td[data-l="Courses"] .chips{display:inline-block;min-width:148px}}

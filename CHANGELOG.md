@@ -1,3 +1,11 @@
+## V20.15 — Every Home card opens its page (26 December 2026)
+
+- **"Open course" works** (Tutor › Home › My courses by category). The button raised a hidden error since the first release. It now opens Students & Grades for that course, and each course card also links to its assignments, lectures and exams.
+- **Every figure on Home opens the page it was counted from**, already filtered, in the tutor, administrator, finance, HR and student dashboards. For example "To mark" lists only the exams with work to mark, and "Admission approved" lists only admitted students. The status and course bars on the administrator Home open too. A page a person has no permission for stays a plain card.
+- **Exam Portal filters** are now Draft, Open now, Scheduled, Closed and To mark, with Marking to finish and With warnings when there are any. An exam past its closing time reads "Closed", not "Published".
+- **New filters:** by course on the tutor's Lectures and Assignments pages, by state on HR's Vacancies and Job applications, and "To review" and "Payment confirmed" on Applications.
+- No database or Edge Function change. Page cache refreshed (`sw.js` version `ah-pages-v47`).
+
 ## V20.14 — Student Hub letterhead and complete results (26 December 2026)
 
 - **Student Hub letterhead.** Admission letters, receipts, certificates, transcripts, exam slips and the full result carry "Student Hub" ("Student" bold charcoal, "Hub" bold orange) with the A symbol, instead of AH Consult Ltd. Receipts name AH Consult Ltd once, in the text, as the company that received the money. PDFs stored with the old letterhead are printed again the next time they are opened; the earlier files stay archived.

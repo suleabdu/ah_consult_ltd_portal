@@ -53,7 +53,7 @@ for (const id of nav2.filter((x) => x !== 'calendar')) assert.ok(purposes.includ
 // Task-first Home.
 assert.match(admin, /<h2 id="tasksTitle">Your tasks today<\/h2>/);
 assert.match(admin, /deferral request'\+\(n6>1\?'s':''\)\+' to review/);
-assert.match(admin, /class="card task-tile" data-go=/);
+assert.match(admin, /class="card task-tile \$\{o\.cls/);
 
 // One exam tool for tutors; earlier exams kept as history.
 assert.match(tutor, /\['xportal', 'Exams', ''\]/);

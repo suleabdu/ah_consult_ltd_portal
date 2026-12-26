@@ -14,7 +14,9 @@
   "use strict";
   var KINDS = { single: "Multiple choice (one answer)", multiple: "Multiple choice (several answers)", true_false: "True / False", short: "Short answer", essay: "Essay / long answer" };
   var FILE_TYPES = ["pdf", "docx", "doc", "xlsx", "pptx", "jpg", "png", "zip", "dwg", "txt"];
-  var STATUS = { draft: ["Draft", "none"], published: ["Published", "ok"], closed: ["Closed", "wait"] };
+  var STATUS = { draft: ["Draft", "none"], published: ["Published", "ok"], closed: ["Closed", "wait"], active: ["Open now", "ok"], scheduled: ["Scheduled", "info"] };
+  // The list filters: where an exam is in its life, then the ones that need something from staff.
+  var FILTERS = ["draft", "active", "scheduled", "closed", "mark", "finish", "flagged"];
 
   // Turns spreadsheet rows into question rows, with a plain-language problem for each invalid row.
   // Columns match frontend/templates/AHCT_Exam_Questions_Template.xlsx (scripts/build-exam-question-template.mjs).
@@ -92,7 +94,7 @@
     // start of the Exam Portal.
     var PLACE_KEY = "ahXmPlace:" + memoKey;
     var place = memo.place || (function () { try { return JSON.parse(sessionStorage.getItem(PLACE_KEY) || "null") || {}; } catch (e) { return {}; } })();
-    filt.q = ""; filt.status = ""; if (place.filt) { filt.course = place.filt.course || ""; filt.cat = place.filt.cat || ""; filt.q = place.filt.q || ""; filt.status = place.filt.status || ""; }
+    filt.q = ""; filt.status = ""; if (place.filt) { filt.course = place.filt.course || ""; filt.cat = place.filt.cat || ""; filt.q = place.filt.q || ""; filt.status = FILTERS.indexOf(place.filt.status) > -1 ? place.filt.status : ""; }
     function remember() {
       if (bg) return;   // the background copy never changes where the person is
       place = { exam: screen === "exam" && current ? current.id : null, tab: tab, view: screen === "control" ? "control" : "list", filt: filt, stats: !!(place && place.stats), addOpen: !!(place && place.addOpen) };
@@ -244,11 +246,21 @@
       var find = ((e.title || "") + " " + cname(e.course_code) + " " + (e.course_code || "")).toLowerCase();
       return '<li data-find="' + esc(find) + '"><button type="button" class="xm-item' + (active ? " is-on" : "") + '" data-row-open="' + e.id + '"' + (active ? ' aria-current="true"' : "") + ">" +
         '<span class="xm-item-main"><b>' + esc(e.title) + "</b><small>" + (e.course_code ? esc(cname(e.course_code)) + " · " : "") + esc(when) + (who && (mode === "coordinator" || e.created_by !== userId) ? " · set by " + esc(who) : "") + "</small></span>" +
-        '<span class="xm-item-side">' + pill(e.status) + (k.mark ? '<span class="pill wait">' + k.mark + " to mark</span>" : "") + (e.results_published_at ? '<span class="pill ok">Marking finished</span>' : "") +
+        '<span class="xm-item-side">' + pill(phaseOf(e)) + (k.mark ? '<span class="pill wait">' + k.mark + " to mark</span>" : "") + (e.results_published_at ? '<span class="pill ok">Marking finished</span>' : "") +
         '<small>' + k.cand + " candidate" + (k.cand === 1 ? "" : "s") + (k.sub ? " · " + k.sub + " submitted" : "") + "</small></span></button></li>";
     }
+    // Draft, open now, scheduled or closed: the same rule as portal_exam_analytics, so the figures on Home and this list agree.
+    function phaseOf(e) {
+      if (e.status !== "published") return e.status;
+      var now = Date.now(); if (e.closes_at && Date.parse(e.closes_at) <= now) return "closed";
+      return e.opens_at && Date.parse(e.opens_at) > now ? "scheduled" : "active";
+    }
+    function hasStatus(e, s) {
+      var x = (counts[e.id] && counts[e.id].x) || {};
+      return !s || (s === "mark" ? x.to_mark > 0 : s === "finish" ? x.marked > 0 && !e.results_published_at : s === "flagged" ? x.flagged > 0 : phaseOf(e) === s);
+    }
     function matches(e) {
-      return (!filt.course || e.course_code === filt.course) && (!filt.cat || catOf(e.course_code) === filt.cat) && (!filt.status || e.status === filt.status) &&
+      return (!filt.course || e.course_code === filt.course) && (!filt.cat || catOf(e.course_code) === filt.cat) && hasStatus(e, filt.status) &&
         (!filt.q || ((e.title || "") + " " + cname(e.course_code) + " " + (e.course_code || "")).toLowerCase().indexOf(filt.q.toLowerCase()) >= 0);
     }
     // Search typed into a list filters the lines already on screen, so the cursor stays put.
@@ -263,18 +275,21 @@
     }
     function renderList() {
       clearTimeout(ctlTimer);
+      var focusStats = place.focus === "stats"; // asked for from a Home card, once
       screen = "list"; pending = null;
       current = null; remember();
       var codes = {}, cats = {};
       exams.forEach(function (e) { if (e.course_code) { codes[e.course_code] = 1; var c = catOf(e.course_code); if (c) cats[c] = 1; } });
       var byFilters = exams.filter(function (e) { return (!filt.course || e.course_code === filt.course) && (!filt.cat || catOf(e.course_code) === filt.cat); });
-      var shown = byFilters.filter(function (e) { return !filt.status || e.status === filt.status; });
+      var shown = byFilters.filter(function (e) { return hasStatus(e, filt.status); });
+      var many = function (s) { return byFilters.filter(function (e) { return hasStatus(e, s); }).length; };
       var t = summarise(byFilters);
       var opt = function (v, label, sel) { return '<option value="' + esc(v) + '"' + (v === sel ? " selected" : "") + ">" + esc(label) + "</option>"; };
       var statusBtn = function (v, label, n) { return '<button type="button" class="xm-seg' + (filt.status === v ? " is-on" : "") + '" aria-pressed="' + (filt.status === v) + '" data-fstatus="' + v + '">' + label + ' <span class="xm-n">' + n + "</span></button>"; };
       var toolbar = exams.length ? '<div class="xm-findbar" role="search" aria-label="Find an exam">' +
         '<label class="xm-search"><span class="sr-only">Search exams</span><input class="in" type="search" data-fq placeholder="Search by exam title or course" autocomplete="off" value="' + esc(filt.q) + '"></label>' +
-        '<div class="xm-segs" role="group" aria-label="Status">' + statusBtn("", "All", byFilters.length) + statusBtn("draft", "Draft", t.draft) + statusBtn("published", "Published", t.published) + statusBtn("closed", "Closed", t.closed || 0) + "</div>" +
+        '<div class="xm-segs" role="group" aria-label="Status">' + statusBtn("", "All", byFilters.length) + [["draft", "Draft"], ["active", "Open now"], ["scheduled", "Scheduled"], ["closed", "Closed"], ["mark", "To mark"], ["finish", "Marking to finish"], ["flagged", "With warnings"]].map(function (s, i) {
+          var n = many(s[0]); return i < 5 || n || filt.status === s[0] ? statusBtn(s[0], s[1], n) : ""; }).join("") + "</div>" +
         ((Object.keys(cats).length > 1 || Object.keys(codes).length > 1) ? '<div class="xm-selects">' + (Object.keys(cats).length > 1 ? '<label class="f"><span class="sr-only">Category</span><select class="in" data-fcat>' + opt("", "All categories", filt.cat) + Object.keys(cats).sort().map(function (c) { return opt(c, c, filt.cat); }).join("") + "</select></label>" : "") +
           '<label class="f"><span class="sr-only">Course</span><select class="in" data-fcourse>' + opt("", "All courses", filt.course) + Object.keys(codes).sort().map(function (c) { return opt(c, cname(c), filt.course); }).join("") + "</select></label></div>" : "") + "</div>" : "";
       // Detailed figures stay available, folded away so the exams come first.
@@ -320,6 +335,9 @@
       var list = root.querySelector("[data-xmlist]"), q = root.querySelector("[data-fq]");
       if (list) { bindSearch(q, list, root.querySelector("[data-nomatch]")); if (filt.q && q) q.oninput(); }
       wireLines(root);
+      // Asked for from Home: bring the statistics, or the chosen filter, into view once.
+      if (focusStats) { if (sm) requestAnimationFrame(function () { sm.scrollIntoView({ block: "start" }); sm.querySelector("summary").focus({ preventScroll: true }); }); }
+      else if (filt.status) { var on = root.querySelector(".xm-seg.is-on"); if (on && on.parentNode.scrollWidth > on.parentNode.clientWidth) on.parentNode.scrollLeft = on.offsetLeft - on.parentNode.offsetLeft - 12; }
       warm(shown.map(function (e) { return e.id; }));
     }
     // Administrators always land on Details (settings, time and retakes); others go to marking first.
@@ -1147,5 +1165,14 @@
     if (MEMO[key] && MEMO[key].exams) return;
     try { mount(Object.assign({}, o, { root: document.createElement("div"), background: true, toast: function () {} })); } catch (e) {}
   }
-  window.AHExamManager = { mount: mount, prefetch: prefetch, checkQuestionRows: checkRows, KINDS: KINDS };
+  // Called just before a dashboard opens the Exam Portal, so a card lands on what it counted:
+  // { status, course, cat } filters the list, { stats: true } opens the statistics, { exam: id } opens that exam.
+  function aim(o, to) {
+    var key = (o.userId || "") + "|" + (o.mode || "tutor") + "|" + (o.isAdmin ? 1 : 0); to = to || {};
+    var p = { exam: to.exam || null, tab: "details", view: "list", filt: { course: to.course || "", cat: to.cat || "", q: "", status: to.status || "" }, stats: !!to.stats };
+    if (to.stats) p.focus = "stats";
+    MEMO[key] = Object.assign(MEMO[key] || {}, { place: p });
+    try { sessionStorage.setItem("ahXmPlace:" + key, JSON.stringify(p)); } catch (e) {}
+  }
+  window.AHExamManager = { mount: mount, aim: aim, prefetch: prefetch, checkQuestionRows: checkRows, KINDS: KINDS };
 })();
