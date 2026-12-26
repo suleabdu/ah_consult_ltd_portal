@@ -373,3 +373,4 @@ html[data-ah-theme="dark"] .ex-page .ex-info .ex-nav a.is-seen,html[data-ah-them
 html[data-ah-theme="dark"] .ex-page .ex-info .ex-nav a.is-done,html[data-ah-theme="dark"] .ex-key .is-done{background:#14532d;border-color:#4ade80;color:#dcfce7}
 html[data-ah-theme="dark"] .ex-page .ex-main .ex-mark.is-on{background:#3b2a0a!important;border-color:#f59e0b!important;color:#fde68a!important}
 html[data-ah-theme="dark"] :is(.ex-key,.ex-pic figcaption,.ex-check-sum dt,.ex-size){color:#d1d5db}html[data-ah-theme="dark"] .ex-check-sum div{border-color:#2c313c}html[data-ah-theme="dark"] .ex-keys kbd{background:#1f232b;color:#e6e8ec}
+.ex-code{margin:12px 0}.ex-code[hidden]{display:none}.ex-code .in{max-width:200px;font:700 1.3rem/1.2 ui-monospace,Consolas,monospace;letter-spacing:.12em}

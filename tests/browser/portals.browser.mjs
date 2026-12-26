@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import AxeBuilder from '@axe-core/playwright';
 import { layoutProblems, faintText } from './layout-check.mjs';
-import { users, studentRpc, branding, brandingReply, resetBranding, tutorTables, tutorRpc, adminTables, adminRpc, hrTables, hrRpc, resetOperations, resetResults, resetMarks, HELD_RESULT, bulkImport } from './portal-fixtures.mjs';
+import { users, studentRpc, branding, brandingReply, resetBranding, tutorTables, tutorRpc, adminTables, adminRpc, hrTables, hrRpc, resetOperations, resetResults, resetMarks, resetHall, HELD_RESULT, bulkImport } from './portal-fixtures.mjs';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url)), FRONT = join(HERE, '..', '..', 'frontend'), OUT = join(HERE, 'out', 'portals');
 const MOCK = 'https://mock.supabase.co';
@@ -278,6 +278,21 @@ async function fullResult(page, label) {
   }
 }
 
+// V20.17: the exam hall: start code, attendance with a seat, the second-computer alert and the printed list.
+async function examHall(page, label) {
+  const L = `${label} exam hall`, text = () => page.innerText('#examPortalRoot'); resetHall(); page.setDefaultTimeout(8000); if (await page.isVisible('[data-back]')) await page.click('[data-back]');
+  await page.click('[data-row-open$=e3]'); await page.click('[data-tab=hall]'); await page.waitForSelector('.xh-list'); const row = (n) => `[data-c=h${n}]`;
+  check(`${L}: shows who is writing, offline, waiting and finished`, /3 of 4 present/.test(await text()) && /Writing/.test(await page.innerText(row(1))) && /last seen 6 min ago/.test(await page.innerText(row(2))) && /Eze <b>Ngozi<\/b>/.test(await page.innerText(row(2))) && /Not started/.test(await page.innerText(row(3))) && /Finished/.test(await page.innerText(row(4))), (await text()).slice(0, 600));
+  await page.click('[data-code="1"]'); await page.waitForSelector('.xh-digits'); check(`${L}: the start code is large and readable`, (await page.innerText('.xh-digits')) === '731 046');
+  await page.click(row(3) + ' [data-att=present]'); await page.waitForSelector(row(3) + ' [data-att=present][aria-pressed=true]'); await page.fill(row(3) + ' [data-seat]', 'B12'); await page.press(row(3) + ' [data-seat]', 'Tab'); await page.waitForTimeout(250);
+  check(`${L}: check-in keeps the seat`, /4 of 4 present/.test(await text()) && (await page.inputValue(row(3) + ' [data-seat]')) === 'B12');
+  await axeClean(page, '#examPortalRoot', L); await readable(page, '#examPortalRoot', L); check(`${L}: buttons are easy to tap`, !/phone/.test(label) || !(await smallButtons(page, '#examPortalRoot'))); { const bad = await page.evaluate(layoutProblems); check(`${L}: fits the screen`, !bad.length, bad.slice(0, 5).join(' | ')); }
+  if (want.shots) await page.screenshot({ path: join(OUT, L.replace(/ /g, '_') + '.png'), fullPage: true });
+  await page.click('[data-device]'); await page.waitForSelector('[data-device]', { state: 'detached' }); await page.click('[data-f=writing]'); check(`${L}: the filter lists only those writing`, (await page.$$('.xh-list [data-c]')).length === 2); await page.click('[data-f=""]');
+  await page.evaluate(() => { window.print = () => {}; }); await page.click('[data-print]'); await page.emulateMedia({ media: 'print' }); const p = await page.evaluate(() => ({ rows: document.querySelectorAll('.xh-print tbody tr').length, rest: [...document.body.children].filter((e) => !e.matches('.xh-print') && e.getClientRects().length).length, ink: getComputedStyle(document.querySelector('.xh-print td')).color }));
+  check(`${L}: the attendance list prints alone in black`, p.rows === 4 && !p.rest && p.ink === 'rgb(0, 0, 0)', JSON.stringify(p)); await page.emulateMedia({ media: null }); await page.evaluate(() => window.dispatchEvent(new Event('afterprint'))); check(`${L}: and is put away after printing`, !(await page.$('.xh-print')));
+  if (await page.isVisible('[data-back]')) await page.click('[data-back]'); resetHall(); page.setDefaultTimeout(30000);
+}
 // V20.12: marks for a paper exam: type, mark absent, upload a file, then publish with a warning about anyone left out.
 async function paperMarks(page, label) {
   const L = `${label} paper marks`, main = () => page.innerText('#examPortalRoot'); resetMarks(); const talk = []; const onDialog = (d) => { talk.push(d.message()); d.accept(); }; page.on('dialog', onDialog);
@@ -347,7 +362,7 @@ for (const key of want.portals) {
       if (key === 'student' && v === 'documents') await studentDocuments(page, label);
       if (key === 'student' && v === 'apps') await studentApps(page, label);
       if (key === 'student' && v === 'results') await fullResult(page, label);
-      if (key === 'tutor' && v === 'xportal') await paperMarks(page, label);
+      if (key === 'tutor' && v === 'xportal') { await paperMarks(page, label); await examHall(page, label); }
       await readable(page, 'body', `${label} ${v}`, theme === 'dark' ? 7 : 6);
       check(`${label} ${v}: no empty calendar strip`, !(await page.evaluate(() => /No period is running/.test((document.querySelector('.cal-bar:not([hidden])') || {}).innerText || ''))));
       check(`${label} ${v}: no script errors`, errors.length === 0, errors.slice(0, 3).join('; '));

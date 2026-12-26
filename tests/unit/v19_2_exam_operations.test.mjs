@@ -92,7 +92,7 @@ assert.match(ex, /Continue to equipment check/, 'supervised exams brief first, t
 assert.match(ex, /Flagged as a warning/); assert.match(ex, /Warnings can reduce your marks/); assert.match(ex, /<h4>Allowed<\/h4>/);
 assert.match(ex, /Submitting it yourself is your final attempt/, 'a clear warning before a candidate submits');
 assert.doesNotMatch(ex, /if \(!confirm\(\(missing/);
-assert.ok(ex.indexOf('function supervise(x)') > ex.indexOf('function confirmStart(x)'));
+assert.ok(ex.indexOf('function supervise(x, code)') > ex.indexOf('function confirmStart(x)'));
 assert.match(ex, /r\.counted === false\) return/);
 const px = read('frontend/js/exam-proctor.js');
 assert.doesNotMatch(px, /report\("talking"\)|report\("noise"\)|report\("fullscreen_exit"\)/, 'noise, talking and full screen are not warnings');

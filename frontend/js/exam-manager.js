@@ -482,9 +482,10 @@
     function offline() { return !!current && !!current.exam_mode && current.exam_mode !== "online"; }
     function paperMarks(focus) { window.AHPaperMarks.open({ sb: sb, toast: toast, exam: current, questions: Q, candidates: CAND, attempts: ATT, max: Number(totalMarks()), focus: focus, done: function () { open(current.id, "submissions"); } }); }
     function renderExam() {
-      screen = "exam"; remember();
+      screen = "exam"; remember(); if (hallNow) { hallNow.stop(); hallNow = null; }
       var e = current, toMark = ATT.filter(function (a) { return a.status === "submitted" || (a.status !== "in_progress" && a.needs_marking); }).length;
       var tabs = [["details", "Details"], ["questions", "Questions (" + Q.length + ")"], ["candidates", "Candidates (" + CAND.length + ")"], ["submissions", "Submissions (" + ATT.filter(function (a) { return a.status !== "in_progress"; }).length + ")" + (toMark ? " · " + toMark + " to mark" : "")]];
+      if (e.status === "published" && !offline() && window.AHExamHall) tabs.push(["hall", "Exam hall"]); else if (tab === "hall") tab = "submissions";
       if (adminOnly()) { tabs = tabs.filter(function (t) { return t[0] !== "details" && t[0] !== "candidates"; }); if (tab === "details" || tab === "candidates") tab = "submissions"; }
       var more = [];
       if (e.status === "published") more.push('<button class="btn g" type="button" data-copy-link>Copy portal link</button>');
@@ -516,7 +517,7 @@
       var del = root.querySelector("[data-delete]"); if (del) del.onclick = removeExam;
       var ext = root.querySelector("[data-extend]"); if (ext) ext.onclick = function () { extendDialog(null, null); };
       var body = root.querySelector(".xm-body");
-      ({ details: details, questions: questions, candidates: candidates, submissions: submissions })[tab](body);
+      ({ details: details, questions: questions, candidates: candidates, submissions: submissions, hall: hall })[tab](body);
     }
     // After switching tabs further down the page, start the new tab just under the (sticky) tabs.
     function showTabTop() {
@@ -535,6 +536,9 @@
       var r = await sb.from("portal_exams").delete().eq("id", current.id); if (fail(r)) return; toast("Exam deleted."); var gone = current.id; delete EXCACHE[gone]; exams = exams.filter(function (x) { return x.id !== gone; }); loadList();
     }
 
+    // ---------------- exam hall (js/exam-hall.js) ----------------
+    var hallNow = null;
+    function hall(body) { if (hallNow) hallNow.stop(); hallNow = window.AHExamHall.mount({ root: body, sb: sb, toast: toast, esc: esc, exam: current, fmt: fmt }); }
     // ---------------- details ----------------
     function details(body) {
       var e = current, types = e.allowed_file_types || [];

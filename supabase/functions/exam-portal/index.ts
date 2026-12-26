@@ -3,6 +3,7 @@
 // acts for them through service-role-only database functions (migration 075).
 //
 // JSON actions:  login {email,id} · start {email,id,exam_id} · save {session,answers}
+//                ready {email,id,exam_id,code,device} – is the start code right (migration 106) ·
 //                submit {session,answers,auto,seq} · pictures {session} · proctor {session,kind,detail}
 //                results {email,id} – public result check and result slip (migration 077)
 //                add_candidates {exam_id, candidates:[{name,email,ref}]} – staff only (signed in).
@@ -46,6 +47,9 @@ const MESSAGES: Record<string, [string, number]> = {
   EXAM_CLOSED: ["This exam is closed.", 409],
   EXAM_NOT_ONLINE: ["This exam is not taken online. Your tutor will tell you where and when to sit it.", 409],
   EXAM_ALREADY_SUBMITTED: ["You have already submitted this exam.", 409],
+  CHECKIN_REQUIRED: ["Ask the invigilator to check you in first. Then press Start again.", 409],
+  CODE_REQUIRED: ["Enter the start code. The invigilator reads it out in the exam hall.", 409],
+  CODE_WRONG: ["That start code is not right. Check it with the invigilator and try again.", 409],
   SESSION_ENDED: ["Your exam session has ended. Sign in again to see your status.", 409],
   TIME_UP: ["Time is up for this exam.", 409],
   DOCUMENT_REQUIRED: ["Upload the required document before you submit.", 400],
@@ -257,7 +261,7 @@ Deno.serve(safe(async (req: Request) => {
     // Results are shown only inside the Student Portal, after the student signs in.
     return json({ error: "Results are available in the Student Portal. Sign in to the Student Portal to view and print your result.", portal: true }, 403);
   }
-  if (action === "login" || action === "start") {
+  if (action === "login" || action === "ready" || action === "start") {
     const email = String(body.email || "").trim().toLowerCase(), ref = String(body.id || "").trim();
     if (!EMAIL.test(email) || email.length > 254 || ref.length < 2 || ref.length > 64) return json({ error: "Enter the email address and ID your tutor registered." }, 400);
     const limits = await Promise.all([
@@ -274,8 +278,14 @@ Deno.serve(safe(async (req: Request) => {
     }
     const examId = String(body.exam_id || "");
     if (!UUID.test(examId)) return json({ error: "Choose an exam." }, 400);
+    // The start code, and which computer this is: a random number kept by the browser, stored only as a hash.
+    const code = String(body.code || "").slice(0, 12) || null, device = /^[A-Za-z0-9-]{16,64}$/.test(String(body.device || "")) ? await sha("exam-device:" + body.device) : null;
+    if (action === "ready") {
+      const ok = await db.rpc("portal_exam_hall_ready", { p_email: email, p_ref: ref, p_exam: examId, p_code: code, p_device: device });
+      return ok.error ? dbError(ok.error) : json({ ok: true });
+    }
     const token = randomToken();
-    const r = await db.rpc("portal_exam_start", { p_email: email, p_ref: ref, p_exam: examId, p_session_hash: await sha(token), p_ip_hash: ipHash, p_user_agent: (req.headers.get("user-agent") || "").slice(0, 300) });
+    const r = await db.rpc("portal_exam_start", { p_email: email, p_ref: ref, p_exam: examId, p_session_hash: await sha(token), p_ip_hash: ipHash, p_user_agent: (req.headers.get("user-agent") || "").slice(0, 300), p_code: code, p_device: device });
     if (r.error) return dbError(r.error);
     return json({ ...await withPictures(db, r.data), session: token });
   }

@@ -72,6 +72,13 @@ export const studentRpc = {
 const PAPER = { id: '00000000-0000-4000-8000-0000000000e1', title: 'AutoCAD paper exam', status: 'published', course_code: 'CAD-B', intake_id: 'i1', created_by: TID, created_by_name: 'Tunde Tutor', duration_minutes: 90, exam_mode: 'paper', paper_total: 60, pass_mark: 30, retakes_allowed: 0, retake_policy: 'highest', max_file_mb: 10, allowed_file_types: ['pdf'], opens_at: day(3), closes_at: null, results_published_at: null, created_at: day(9) };
 const NEW_EXAM = { ...PAPER, id: '00000000-0000-4000-8000-0000000000e2', title: 'New practical exam', status: 'draft', exam_mode: 'online', paper_total: null, opens_at: null };
 const cand = (n, name) => ({ id: '00000000-0000-4000-8000-0000000000f' + n, exam_id: PAPER.id, full_name: name, email: `c${n}@example.test`, candidate_ref: 'AHS-2027-00' + n, enrolment: 'enrolled', extra_attempts: 0 });
+const HALL_EXAM = { ...NEW_EXAM, id: '00000000-0000-4000-8000-0000000000e3', title: 'Hall exam', status: 'published', opens_at: null, closes_at: null };
+let hallState; export const resetHall = () => { hallState = { code_required: false, code: null, checkin_required: false, att: {}, device: true }; }; resetHall();
+const hall = () => { const at = (m) => new Date(Date.now() + m * 6e4).toISOString(), row = (n, name, o) => ({ id: 'h' + n, name, ref: 'AHS-2027-00' + n, email: 'c@example.test', attendance: hallState.att['h' + n]?.status || null, seat: hallState.att['h' + n]?.seat || null, attempt: null, state: hallState.att['h' + n]?.status === 'absent' ? 'absent' : 'waiting', warnings: null, ...o });
+  const on = { attempt: 'x1', state: 'writing', started_at: at(-20), deadline_at: at(40), last_seen_at: at(0), answered: 12, questions: 30, warnings: 0 };
+  return { server_now: at(0), status: 'published', opens_at: null, closes_at: null, ...hallState, rows: [row(1, 'Ada Student', on), row(2, 'Eze <b>Ngozi</b>', { ...on, attempt: 'x2', state: 'offline', last_seen_at: at(-6), warnings: 2, device_alert: hallState.device, device_changed_at: at(-8) }), row(3, 'Musa Ali'), row(4, 'Zainab Abubakar-Oluwaseun', { ...on, attempt: 'x4', state: 'finished', submitted_at: at(-2), answered: 30 })] }; };
+const hallRpc = { portal_exam_hall: hall, portal_exam_hall_set: (b) => { hallState.code_required = b.p_code_required; hallState.checkin_required = b.p_checkin_required; if (b.p_new_code) hallState.code = '204518'; else if (b.p_code_required) hallState.code = hallState.code || '731046'; return {}; },
+  portal_exam_attend: (b) => { for (const c of b.p_candidates) hallState.att[c] = b.p_status ? { status: b.p_status, seat: b.p_seat ?? hallState.att[c]?.seat } : undefined; return b.p_candidates.length; }, portal_exam_device_ok: () => { hallState.device = false; return null; } };
 const CANDS = [cand(1, 'Ada Student'), cand(2, 'Eze <b>Ngozi</b>'), cand(3, 'Musa Ali')];
 const attempt = (c, mark, absent) => ({ id: 'at' + c.candidate_ref, exam_id: PAPER.id, candidate_id: c.id, attempt_no: 1, status: 'graded', needs_marking: false, mode: 'paper', absent: !!absent, manual_total: absent ? null : mark, final_score: absent ? 0 : mark, max_score: 60, started_at: day(3), submitted_at: day(3), proctor_warnings: 0, proctor_events: [], manual_scores: {}, answers: {} });
 const MARKS = [];
@@ -94,7 +101,7 @@ const examFigures = () => ({ exams: [PAPER, NEW_EXAM].map((e, i) => ({ ...e, cou
   phase: e.status !== 'published' ? e.status : e.closes_at && Date.parse(e.closes_at) <= Date.now() ? 'closed' : e.opens_at && Date.parse(e.opens_at) > Date.now() ? 'scheduled' : 'active',
   candidates: i ? 0 : 3, enrolled_candidates: i ? 0 : 3, submitted: i ? 0 : 2, to_mark: i ? 0 : 1, marked: i ? 0 : 1, avg_pct: i ? null : 68, pass_den: i ? 0 : 1, passed: i ? 0 : 1, flagged: i ? 0 : 1, auto_submitted: 0 })) });
 export const tutorTables = {
-  portal_exams: [PAPER, NEW_EXAM], portal_exam_questions: [], portal_exam_candidates: CANDS, portal_exam_attempts: MARKS,
+  portal_exams: [PAPER, NEW_EXAM, HALL_EXAM], portal_exam_questions: [], portal_exam_candidates: CANDS, portal_exam_attempts: MARKS,
   staff: [{ id: TID, full_name: 'Tunde Tutor', email: 'tunde.tutor@example.test', phone: '08000000002', role: 'tutor', status: 'approved' }],
   staff_roles: [{ code: 'tutor', duties: ['Teach your courses', 'Take attendance', 'Mark assessments'], dashboard_highlight: 'Your teaching this week' }],
   lecturers: [{ id: 'l1', full_name: 'Tunde Tutor', email: 'tunde.tutor@example.test', user_id: TID, is_active: true }],
@@ -105,7 +112,7 @@ export const tutorTables = {
 };
 
 export const tutorRpc = {
-  portal_current_intake: 'i1', portal_exam_course_roster: [], portal_exam_offline_marks: offlineMarks,
+  portal_current_intake: 'i1', ...hallRpc, portal_exam_course_roster: [], portal_exam_offline_marks: offlineMarks,
   portal_exam_publish_results: (b) => { PAPER.results_published_at = b.p_publish ? new Date().toISOString() : null; return null; },
   tutor_roster: [{ application_id: 'app1', student_id: 'AHS-2027-001', name: 'Ada Student', email: 'ada.student@example.test', phone: '08000000001', intake_id: 'i1', intake_label: 'January 2027', course_code: 'CAD-B', course_name: 'AutoCAD Essentials', course_category: 'Beginner', result: { attendance: null, ca: null, exams: 24, exams_source: 'exam_portal', total: null, band: null, grading_model: 'attendance_ca_exams_40_30_30', published_at: null } }],
   tutor_feedback: [], portal_exam_analytics: examFigures,
@@ -115,7 +122,7 @@ export const tutorRpc = {
 };
 
 export const adminTables = {
-  portal_exams: [PAPER, NEW_EXAM], portal_exam_questions: [], portal_exam_candidates: CANDS, portal_exam_attempts: MARKS,
+  portal_exams: [PAPER, NEW_EXAM, HALL_EXAM], portal_exam_questions: [], portal_exam_candidates: CANDS, portal_exam_attempts: MARKS,
   staff: [{ id: AID, full_name: 'Grace Admin', email: 'grace.admin@example.test', role: 'administrator', status: 'approved', created_at: day(400) },
     { id: TID, full_name: 'Tunde Tutor', email: 'tunde.tutor@example.test', role: 'tutor', status: 'approved', created_at: day(200) },
     { id: FID, full_name: 'Femi Finance', email: 'femi.finance@example.test', role: 'finance', status: 'approved', created_at: day(100) }],

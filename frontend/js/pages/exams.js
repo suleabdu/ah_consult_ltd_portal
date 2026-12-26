@@ -355,6 +355,8 @@
       '<h4 class="ex-brief-h">How it works</h4><ul class="ex-rules">' + rules.join("") + "</ul>" + conduct(x) +
       (x.instructions ? '<div class="ex-req"><b>From your tutor</b><p>' + esc(x.instructions) + "</p></div>" : "") +
       (x.requirements ? '<div class="ex-req"><b>You will need</b><p>' + esc(x.requirements) + "</p></div>" : "") +
+      (x.checkin_required && !x.checked_in && !resuming ? '<p class="notice i">The invigilator must check you in before you can start. Show your ID card.</p>' : "") +
+      '<div class="ex-code"' + (x.code_required && !resuming ? "" : " hidden") + '><label class="f" for="exCode">Start code</label><input class="in" id="exCode" inputmode="numeric" autocomplete="off" maxlength="7" placeholder="6 digits"><p class="sub">The invigilator reads it out in the exam hall.</p></div><p class="ex-field-error" id="exCodeErr" role="alert" hidden></p>' +
       (resuming ? "" : '<label class="ex-check"><input type="checkbox" id="exAgree"> I have read and understood these instructions.</label>') +
       '<div class="row"><button class="btn" id="exBegin" type="button"' + (resuming ? "" : " disabled") + ">" + (resuming ? "Resume exam" : supervisedExam ? "Continue to equipment check" : "Start exam") + '</button><button class="btn g" id="exCancel" type="button">Cancel</button></div></div>';
     document.body.appendChild(m);
@@ -363,11 +365,21 @@
     document.addEventListener("keydown", esc_);
     if (agree) agree.onchange = function () { go.disabled = !agree.checked; };
     m.querySelector("#exCancel").onclick = close;
-    go.onclick = function () {
-      if (supervisedExam) { close(); return supervise(x); }
-      go.disabled = true; go.textContent = "Opening…";
-      start(x.id).then(close, function (e) { close(); if (e.handled) return; toast(e.message, true); refreshList(); });
+    var code = m.querySelector("#exCode"), err = m.querySelector("#exCodeErr"), text = go.textContent;
+    // The code and check-in are asked before anything else opens; a wrong code keeps this window open.
+    var refuse = function (e) {
+      if (!/^(CODE_REQUIRED|CODE_WRONG|CHECKIN_REQUIRED)$/.test(e.code || "")) return false;
+      go.disabled = false; go.textContent = text; err.textContent = e.message; err.hidden = false;
+      if (e.code !== "CHECKIN_REQUIRED") { m.querySelector(".ex-code").hidden = false; code.focus(); code.select(); } return true;
     };
+    var begin = function () { return start(x.id, code.value); };
+    go.onclick = function () {
+      go.disabled = true; go.textContent = "Opening…"; err.hidden = true;
+      if (supervisedExam) return (x.code_required || x.checkin_required ? call({ action: "ready", email: creds.email, id: creds.id, exam_id: x.id, code: code.value, device: device() }) : Promise.resolve())
+        .then(function () { var c = code.value; close(); supervise(x, c); }, function (e) { if (!refuse(e)) { close(); toast(e.message, true); } });
+      begin().then(close, function (e) { if (refuse(e)) return; close(); if (e.handled) return; toast(e.message, true); refreshList(); });
+    };
+    code.onkeydown = function (e) { if (e.key === "Enter" && !go.disabled) go.click(); };
     (agree || go).focus();
   }
   // What the exam allows and what it flags, in plain words for the briefing.
@@ -389,16 +401,18 @@
       "<p>Each warning is shown on your screen and recorded with the time." + (limit ? " " + limit : "") + "</p>" +
       '<p class="ex-flag-marks"><b>Warnings can reduce your marks.</b> Your tutor reviews every flag and may clear it, give a formal warning, <b>deduct marks</b> or <b>cancel the attempt</b> (score of zero).</p></div></div>';
   }
-  function supervise(x) {
+  function supervise(x, code) {
     window.AHExamProctor.check(document.body, x).then(function (r) {
       supervised = r; root.innerHTML = '<div class="gate">Opening your exam…</div>';
-      return start(x.id).then(function () { call({ action: "proctor", session: paper.session, kind: "device_check", detail: r.report }).catch(function () {}); });
+      return start(x.id, code).then(function () { call({ action: "proctor", session: paper.session, kind: "device_check", detail: r.report }).catch(function () {}); });
     }).catch(function (e) { if (supervised && supervised.stream) supervised.stream.getTracks().forEach(function (t) { t.stop(); }); supervised = null; if (e && e.handled) return; if (e && e.message && e.message !== "cancelled") { toast(e.message, true); refreshList(); } });
   }
 
   // ---------------- sitting the exam ----------------
-  function start(examId) {
-    return call({ action: "start", email: creds.email, id: creds.id, exam_id: examId }).catch(function (e) {
+  // This browser's own number: continuing on the same computer needs no start code, and a second computer is noticed.
+  function device() { try { var d = localStorage.getItem("ahct_exam_device"); if (!d) { d = eventId(); localStorage.setItem("ahct_exam_device", d); } return d; } catch (e) { return null; } }
+  function start(examId, code) {
+    return call({ action: "start", email: creds.email, id: creds.id, exam_id: examId, code: code, device: device() }).catch(function (e) {
       if (/already submitted/i.test(e.message || "")) { e.handled = true; loadBoth().then(function (d) { showList(d, "This exam has already been submitted. Its status is below."); }).catch(function (e2) { showLogin(e2.message); }); }
       throw e;
     }).then(function (p) {
@@ -509,7 +523,7 @@
       dirty = true;
       // Time ended while the connection was down: send what is on this page instead of dropping it.
       if (e.code === "TIME_UP" || (e.code === "SESSION_ENDED" && paper && Date.parse(paper.deadline_at) <= now())) { submit(true); return; }
-      if (e.code === "SESSION_ENDED") { finishLocally(e.message); return; }
+      if (e.code === "SESSION_ENDED") { finishLocally("This exam is no longer open on this computer. It was submitted, or opened on another computer. If that was not you, tell the invigilator now."); return; }
       setSaved(navigator.onLine === false ? "No connection. Your answers are kept here and will be sent when it is back." : "Not saved yet. Trying again.", "bad");
     }).then(function () { saving = false; });
   }
@@ -637,7 +651,7 @@
       showList(data); var x = (data.exams || []).filter(function (e) { return e.id === pending.exam && e.attempt_status === "in_progress"; })[0];
       if (!x) { store(PAPER, null); return; }
       if (x.proctoring_enabled && x.require_camera !== false) { toast("Your exam is still running. Turn your camera back on to continue.", true); confirmStart(x); }
-      else start(x.id).catch(function (e) { store(PAPER, null); if (!e.handled) refreshList(); });
+      else start(x.id).catch(function (e) { if (/^CODE/.test(e.code || "")) return confirmStart(x); store(PAPER, null); if (!e.handled) refreshList(); });
     }).catch(function (e) { showLogin(e.message); });
   }
   else if (creds) { root.innerHTML = '<div class="gate">Loading your exams…</div>'; loadBoth().then(function (d) { listOrStatus(d); }).catch(function (e) { showLogin(e.message); }); }

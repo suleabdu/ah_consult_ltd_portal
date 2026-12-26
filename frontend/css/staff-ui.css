@@ -246,3 +246,12 @@ html[data-ah-theme="dark"] .xm-search input{background-color:#0f1218}
 html[data-ah-theme="dark"] .xm-skel i{background:#1c2130}
 /* Course names in a table cell keep room on tablets (Tutors). */
 @media (min-width:721px) and (max-width:1023px){.rt th,.rt td{padding-left:9px!important;padding-right:9px!important}.rt td[data-l="Courses"] .chips{display:inline-block;min-width:148px}}
+/* V20.17: the exam hall */
+.xh-top{display:grid;grid-template-columns:1fr 1fr;gap:14px 28px}.xh-top h3{margin:0 0 6px}.xh-digits{margin:0;font:800 clamp(2rem,6vw,3rem)/1.1 ui-monospace,Consolas,monospace;letter-spacing:.08em;color:#ae4c1d}
+.xh-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0 10px}.xh-bar .xm-segs{flex:1 1 420px}.xh-bar .xm-seg.is-warn{border-color:#b45309;color:#92400e;font-weight:800}
+.xh-acts{align-items:center;margin-bottom:10px}.xh-acts .is-bad{color:#b91c1c;font-weight:700}.xh-att{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.xh-att .in{width:84px;min-height:38px;padding:6px 8px;margin:0}.xh-att [hidden]{display:none}
+.xh-alert{display:grid;gap:6px;justify-items:start;padding:8px 10px;border:1px solid #f59e0b;border-radius:8px;background:#fffbeb;color:#78350f;margin-bottom:6px;text-align:left}.xh-none{text-align:center;padding:22px!important;color:#4b5563}
+@media (max-width:720px){.xh-top{grid-template-columns:1fr}.rt.xh-list td[data-l="Attendance"] .xh-att{justify-content:flex-end}}
+html[data-ah-theme="dark"] .xh-digits{color:#fdba74}html[data-ah-theme="dark"] .xh-alert{background:#33280f;color:#fde68a}html[data-ah-theme="dark"] .xh-bar .xm-seg.is-warn{color:#fcd34d}html[data-ah-theme="dark"] .xh-acts .is-bad{color:#fca5a5}html[data-ah-theme="dark"] .xh-none{color:#d1d5db}
+.xh-print{display:none}
+@media print{body.xh-printing>*:not(.xh-print){display:none!important}body.xh-printing{background:#fff!important}.xh-print{display:block;color:#000;font:12pt/1.4 Arial,sans-serif}.xh-print h1{font-size:18pt;margin:0 0 6pt;color:#000!important}.xh-print table{width:100%;border-collapse:collapse;margin:10pt 0 16pt}.xh-print :is(th,td){border:1px solid #000;padding:5pt;text-align:left;color:#000!important;background:#fff!important}.xh-print tr{break-inside:avoid}.xh-print td:last-child{width:26%}}

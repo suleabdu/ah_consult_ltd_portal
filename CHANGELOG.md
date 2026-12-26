@@ -1,3 +1,12 @@
+## V20.17 — CBT stage 2: the exam hall (26 December 2026)
+
+- **Exam hall tab** on every published online exam, for the tutor of the course, coordinators and administrators. It lists who has not started, is writing, is offline or has finished, with answers so far, time left and warnings, and refreshes every 15 seconds.
+- **Start code** (off until you turn it on). A six-digit code the invigilator reads out; nobody can start without it. A new code can be made at any time. Refreshing on the same computer does not ask again.
+- **Attendance** with a seat number, a printed list with room to sign, and an option that only candidates marked Present can start. Attendance here does not change marks.
+- **Second computer alert.** If an exam is opened on another computer, the first one stops, the hall list shows an alert, and the invigilator confirms it was checked.
+- Changes in the hall are written to the audit log.
+- Database migration 106. Edge Function `exam-portal` updated. Page cache refreshed (`sw.js` version `ah-pages-v49`).
+
 ## V20.16 — CBT stage 1: the exam screen (26 December 2026)
 
 - **One question at a time**, with Previous, Next and Mark for review, a question map with a colour key, a "Check your answers" page before submitting, keyboard keys (N, P, R and the option letters) and a text size control. Staff can still choose "All questions on one page" for an exam.

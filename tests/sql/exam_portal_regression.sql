@@ -62,8 +62,8 @@ reset role; select set_config('request.jwt.claim.sub','',true) \g /dev/null
 insert into r values ('anon cannot read exams', not has_table_privilege('anon','public.portal_exams','select'));
 insert into r values ('anon cannot read questions', not has_table_privilege('anon','public.portal_exam_questions','select'));
 insert into r values ('candidate functions are service-role only',
-  not has_function_privilege('anon','public.portal_exam_start(text,text,uuid,text,text,text)','execute')
-  and not has_function_privilege('authenticated','public.portal_exam_start(text,text,uuid,text,text,text)','execute')
+  not has_function_privilege('anon','public.portal_exam_start(text,text,uuid,text,text,text,text,text)','execute')
+  and not has_function_privilege('authenticated','public.portal_exam_start(text,text,uuid,text,text,text,text,text)','execute')
   and not has_function_privilege('authenticated','public.portal_exam_submit(text,jsonb,boolean,bigint)','execute'));
 
 -- ---------- candidate sits the exam (as the Edge Function would) ----------
