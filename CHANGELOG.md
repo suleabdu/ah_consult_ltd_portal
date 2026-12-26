@@ -1,3 +1,10 @@
+## V20.19 — CBT stage 4: question report, marks for wrong choices, exam-day rehearsal (26 December 2026)
+
+- **Question report** (Exam › Submissions › Question report). For each question: how much of the marks candidates earned, what they chose, and whether strong candidates did better than weak ones. It points out questions whose answer key may be wrong, and can be downloaded as CSV.
+- **Marks for a wrong choice** (Exam › Details). Off unless you turn it on: take off a quarter, a third, half or all of a question's marks. An unanswered question loses nothing and no exam goes below 0. Candidates are told before they start, and the rule is locked once someone has started.
+- **Exam-day rehearsal**: `tests/load/exam-rehearsal.sh` lets hundreds of invented candidates start, save and submit together on a throw-away database, never the live one.
+- Database migration 108. Page cache refreshed (`sw.js` version `ah-pages-v51`).
+
 ## V20.18 — CBT stage 3: question bank and random questions (26 December 2026)
 
 - **Question bank** for each course, with topic, difficulty (easy, medium, hard) and pictures. Open it from Exam Portal › Question bank to find, add, import, edit or delete questions. Course tutors see their own courses; coordinators and administrators see all.

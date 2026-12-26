@@ -571,6 +571,7 @@
         '<label class="xm-check" data-online><input type="checkbox" name="shuffle_options"' + (e.shuffle_options ? " checked" : "") + (locked() ? " disabled" : "") + "> Show answer options in a different order for each candidate (options such as “All of the above” stay where they are)</label>" +
         '<label class="f" data-online>Exam screen<select class="in" name="layout"><option value="single"' + (e.layout !== "all" ? " selected" : "") + '>One question at a time, with Previous, Next and Mark for review</option><option value="all"' + (e.layout === "all" ? " selected" : "") + ">All questions on one page</option></select></label>" +
         '<label class="f" data-online>If a connection drops at the end, accept answers for<select class="in" name="late_minutes">' + [0, 5, 10, 15, 30, 60].map(function (n) { return '<option value="' + n + '"' + (Number(e.late_minutes == null ? 10 : e.late_minutes) === n ? " selected" : "") + ">" + (n ? n + " minutes after time" : "Never: only what was saved in time") + "</option>"; }).join("") + '</select><small class="sub">The page locks when time runs out. Answers that arrive late are marked so you can see them.</small></label>' +
+        '<label class="f" data-online>Marks for a wrong choice<select class="in" name="wrong_mark"' + (locked() ? " disabled" : "") + ">" + [[0, "Nothing is taken off"], [0.25, "Take off a quarter of the question's marks"], [0.333, "Take off a third of the question's marks"], [0.5, "Take off half of the question's marks"], [1, "Take off the question's full marks"]].map(function (n) { return '<option value="' + n[0] + '"' + (Number(e.wrong_mark || 0) === n[0] ? " selected" : "") + ">" + n[1] + "</option>"; }).join("") + '</select><small class="sub">For multiple choice and true or false. An unanswered question loses nothing, the exam never goes below 0, and candidates are told before they start.</small></label>' +
         '<label class="f">Pass mark (optional, out of ' + totalMarks() + ')<input class="in" name="pass_mark" type="number" min="0" step="0.5" value="' + esc(e.pass_mark == null ? "" : e.pass_mark) + '"></label></fieldset>' +
         '<label class="xm-check xm-wide"><input type="checkbox" name="public_listing"' + (e.public_listing !== false ? " checked" : "") + '> Show this exam on the public schedule at /exams (title, course and times only; no names or questions)</label>' +
         '<fieldset class="xm-wide xm-box" data-online><legend>Supervision (proctoring)</legend><label class="xm-check"><input type="checkbox" name="proctoring_enabled"' + (e.proctoring_enabled !== false ? " checked" : "") + (locked() ? " disabled" : "") + "> Supervise this exam: warn candidates who switch tabs, leave full screen, look away, talk or leave the camera view</label>" +
@@ -606,7 +607,8 @@
         var asked = g("exam_mode").value, totalNow = Number(g("paper_total").value);
         if (!locked() && asked !== "online" && !Q.length && !(totalNow >= 1 && totalNow <= 1000)) return toast("Enter the total marks for this exam.", 1);
         if (asked !== "online") { patch.document_required = false; if (!locked()) patch.draw = null; }
-        if (!locked()) { patch.exam_mode = asked; patch.paper_total = asked !== "online" && totalNow ? totalNow : null; patch.duration_minutes = Math.min(600, Math.max(1, Number(g("duration_minutes").value) || 60)); patch.shuffle_questions = g("shuffle_questions").checked; patch.shuffle_options = g("shuffle_options").checked;
+        if (!locked() && asked === "online" && Number(g("wrong_mark").value) && patch.all_required) return toast("Candidates must be able to leave a question empty when wrong answers lose marks. Untick “every question is required”, or take nothing off.", 1);
+        if (!locked()) { patch.exam_mode = asked; patch.wrong_mark = asked === "online" ? Number(g("wrong_mark").value) : 0; patch.paper_total = asked !== "online" && totalNow ? totalNow : null; patch.duration_minutes = Math.min(600, Math.max(1, Number(g("duration_minutes").value) || 60)); patch.shuffle_questions = g("shuffle_questions").checked; patch.shuffle_options = g("shuffle_options").checked;
           patch.proctoring_enabled = g("proctoring_enabled").checked; patch.require_camera = g("require_camera").checked; patch.max_warnings = Number(g("max_warnings").value); }
         var r = await sb.from("portal_exams").update(patch).eq("id", current.id).select().single(); if (fail(r)) return;
         current = r.data; toast("Exam details saved."); renderExam();
@@ -1028,7 +1030,7 @@
         '<div class="xm-kpi" title="' + esc(totalRetakes ? totalRetakes + " retake" + (totalRetakes === 1 ? "" : "s") + " in total · result uses the " + policy : "No retakes") + '"><b>' + retaken.length + "</b><span>Retaken</span></div></div>" +
         '<div class="panel xm-publish"><div><h3>Marks and results</h3><p class="sub">' + (current.results_published_at ? '<span class="pill ok">Marking finished ' + esc(fmt(current.results_published_at)) + "</span> Candidates see this exam as Marked, without a score. " + GOES : "Press Finish marking when every submission is marked. Candidates then see this exam as Marked, without a score. " + GOES) + "</p></div>" +
         (current.results_published_at ? '<button class="btn g" type="button" data-publish="0">Reopen marking</button>' : '<button class="btn" type="button" data-publish="1"' + (marked.length ? "" : " disabled title=\"Mark at least one submission first\"") + ">Finish marking</button>") + "</div>" +
-        '<div class="row xm-toolbar"><button class="btn g s" type="button" data-refresh>Refresh</button>' + (current.status !== "draft" && CAND.length && window.AHPaperMarks ? '<button class="btn' + (offline() ? "" : " g") + ' s" type="button" data-paper>Enter marks</button>' : "") + (done.length ? '<button class="btn g s" type="button" data-csv>Download results (CSV)</button>' : "") + "</div>" +
+        '<div class="row xm-toolbar"><button class="btn g s" type="button" data-refresh>Refresh</button>' + (current.status !== "draft" && CAND.length && window.AHPaperMarks ? '<button class="btn' + (offline() ? "" : " g") + ' s" type="button" data-paper>Enter marks</button>' : "") + (done.length ? '<button class="btn g s" type="button" data-csv>Download results (CSV)</button>' : "") + (Q.length && window.AHExamReport && done.some(function (a) { return (a.mode || "online") === "online"; }) ? '<button class="btn g s" type="button" data-report>Question report</button>' : "") + "</div>" +
         (R.length ? '<div class="tw"><table class="rt xm-subs"><thead><tr><th>Candidate</th><th>Submitted</th><th>Document</th><th>Score</th><th>Status</th><th></th></tr></thead><tbody>' +
           R.map(function (r) {
             var c = byId[r.cid] || {}, a = r.shown, flagged = r.list.some(function (x) { return x.proctor_warnings > maxW; });
@@ -1065,6 +1067,7 @@
         var r = await sb.rpc("portal_exam_publish_results", { p_exam: current.id, p_publish: on }); if (fail(r)) return;
         toast(on ? "Marking finished." : "Marking reopened."); open(current.id, "submissions");
       };
+      var rep = body.querySelector("[data-report]"); if (rep) rep.onclick = function () { window.AHExamReport.open({ questions: Q, attempts: withResult.map(function (r) { return r.counted; }), kinds: KINDS, esc: esc, csv: saveCsv }); };
       var csv = body.querySelector("[data-csv]"); if (csv) csv.onclick = function () { downloadCsv(R, byId); };
       body.querySelectorAll("[data-doc]").forEach(function (b) { b.onclick = function () { openDoc(b.dataset.doc, b.dataset.name, Number(b.dataset.size) || 0); }; });
       body.querySelectorAll("[data-docdl]").forEach(function (b) { b.onclick = async function () { var url = await signed(b.dataset.docdl, b.dataset.name); if (url) { var l = document.createElement("a"); l.href = url; l.rel = "noopener"; document.body.appendChild(l); l.click(); l.remove(); } }; });
@@ -1182,7 +1185,7 @@
         }).join("") +
         '<label class="f">Feedback for the candidate (optional)<textarea class="in" rows="3" maxlength="5000" data-feedback>' + esc(a.feedback || "") + '</textarea></label><p class="sub">Leave a mark empty to keep the automatic mark. Marks you enter override it.</p><div class="row"><button class="btn" type="submit">Save marks</button><span class="sub" data-total></span></div></form>';
       var form = holder.querySelector("form"), total = form.querySelector("[data-total]");
-      var calc = function () { var t = 0, missing = 0; qs.forEach(function (q) { var v = form.querySelector('[data-score="' + q.id + '"]').value, auto = a.auto_scores ? a.auto_scores[q.id] : undefined; if (v !== "") t += Number(v); else if (auto !== undefined) t += Number(auto); else missing++; }); total.textContent = "Total: " + num(t) + " / " + totalMarks() + (missing ? " · " + missing + " still to mark" : ""); };
+      var calc = function () { var t = 0, missing = 0; qs.forEach(function (q) { var v = form.querySelector('[data-score="' + q.id + '"]').value, auto = a.auto_scores ? a.auto_scores[q.id] : undefined; if (v !== "") t += Number(v); else if (auto !== undefined) t += Number(auto); else missing++; }); t = Math.max(0, t); total.textContent = "Total: " + num(t) + " / " + totalMarks() + (missing ? " · " + missing + " still to mark" : ""); };
       form.addEventListener("input", calc); calc();
       form.querySelector("[data-closemark]").onclick = function () { holder.innerHTML = ""; };
       wireReview(form, a); loadPics(form);
@@ -1197,18 +1200,20 @@
     }
     // CSV: one row per candidate (the same submission record as on screen), with the number of
     // retakes, the attempt that counts and a short history of every attempt.
+    // Text a spreadsheet would run as a formula is exported as plain text; numbers and phone numbers stay as they are.
+    function csvCell(v) { v = String(v == null ? "" : v); if (/^[=+\-@\t\r]/.test(v) && !/^[+-]?[\d\s().-]+$/.test(v)) v = "'" + v; return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+    function saveCsv(name, rows) {
+      var blob = new Blob(["\uFEFF" + rows.map(function (r) { return r.map(csvCell).join(","); }).join("\r\n")], { type: "text/csv;charset=utf-8" }), url = URL.createObjectURL(blob), link = document.createElement("a");
+      link.href = url; link.download = current.title.replace(/[^\w-]+/g, "_").slice(0, 60) + "_" + name + ".csv"; document.body.appendChild(link); link.click(); link.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    }
     function downloadCsv(R, byId) {
-      // Text a spreadsheet would run as a formula is exported as plain text; numbers and phone numbers stay as they are.
-      var cell = function (v) { v = String(v == null ? "" : v); if (/^[=+\-@\t\r]/.test(v) && !/^[+-]?[\d\s().-]+$/.test(v)) v = "'" + v; return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
       var how = function (a) { return a.absent ? "absent" : a.mode && a.mode !== "online" ? a.mode + " exam" : a.status === "in_progress" ? "sitting" : a.auto_submit_reason && !/time ran out/i.test(a.auto_submit_reason) ? "auto-submitted (supervision)" : a.auto_submitted ? "time ran out" : "submitted by candidate"; };
-      var lines = [["Name", "Email", "ID", "Attempts", "Retaken (times)", "Counted attempt", "Submitted", "How submitted", "Score", "Out of", "Status", "Feedback", "Attempt history"].join(",")].concat(R.filter(function (r) { return r.counted; }).map(function (r) {
+      saveCsv("results", [["Name", "Email", "ID", "Attempts", "Retaken (times)", "Counted attempt", "Submitted", "How submitted", "Score", "Out of", "Status", "Feedback", "Attempt history"]].concat(R.filter(function (r) { return r.counted; }).map(function (r) {
         var c = byId[r.cid] || {}, a = r.counted;
         return [c.full_name, c.email, c.candidate_ref, r.list.length, r.retakes, a.attempt_no || 1, a.submitted_at ? new Date(a.submitted_at).toISOString() : "", how(a), num(a.final_score), num(a.max_score),
           a.status === "graded" && !a.needs_marking ? "Marked" : "To mark", a.feedback || "",
-          r.list.map(function (x) { return "Attempt " + (x.attempt_no || 1) + ": " + (x.status === "in_progress" ? "sitting" : num(x.final_score) + "/" + num(x.max_score) + ", " + how(x)) + (x === a ? " (counts)" : ""); }).join("; ")].map(cell).join(",");
-      }));
-      var blob = new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" }), url = URL.createObjectURL(blob), link = document.createElement("a");
-      link.href = url; link.download = current.title.replace(/[^\w-]+/g, "_").slice(0, 60) + "_results.csv"; document.body.appendChild(link); link.click(); link.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+          r.list.map(function (x) { return "Attempt " + (x.attempt_no || 1) + ": " + (x.status === "in_progress" ? "sitting" : num(x.final_score) + "/" + num(x.max_score) + ", " + how(x)) + (x === a ? " (counts)" : ""); }).join("; ")];
+      })));
     }
 
     if (bg) loadList(true).then(function () { if (exams.length) warm(exams.slice(0, 6).map(function (e) { return e.id; })); });

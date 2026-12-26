@@ -340,6 +340,7 @@
     rules.push(li("Your answers <b>save automatically</b> as you work."));
     if (x.layout !== "all") rules.push(li("You see <b>one question at a time</b>. You can go back, and mark a question to review later."));
     if (Number(x.late_minutes)) rules.push(li("If your connection drops, <b>keep the page open</b>. Your answers are sent when it is back."));
+    if (Number(x.wrong_mark)) rules.push(li("<b>A wrong choice loses marks:</b> " + ({ 0.25: "a quarter", 0.333: "a third", 0.5: "half", 1: "all" }[Number(x.wrong_mark)] || "part") + " of what the question is worth. If you are not sure, you can leave it empty; that loses nothing."));
     rules.push(li("When the time runs out, your exam is <b>submitted automatically</b>."));
     rules.push(li("Questions marked <b class=\"ex-req-mark\">Required *</b> must be answered before you can submit."));
     if (x.document_required) rules.push(li("<b>Upload your document</b> before you submit" + (x.document_instructions ? ": " + esc(x.document_instructions) : ".") + " Accepted: " + esc((x.allowed_file_types || []).join(", ").toUpperCase()) + "."));

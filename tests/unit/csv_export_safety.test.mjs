@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 
 const root = new URL('../../frontend/js/', import.meta.url), read = f => readFileSync(new URL(f, root), 'utf8').replace(/\r\n/g, '\n');
-const src = read('exam-manager.js'), a = src.indexOf('    function downloadCsv(R, byId) {'), b = src.indexOf('\n    }\n', a) + 7;
+const src = read('exam-manager.js'), a = src.indexOf('    function csvCell(v) {'), b = src.indexOf('\n    }\n', src.indexOf('    function downloadCsv(R, byId) {')) + 7;
 assert.ok(a > 0 && b > a, 'exam results export found');
 function run(candidate, attempt = {}) {
   let text = '', file = ''; const link = { click() { file = link.download; }, remove() {} };
