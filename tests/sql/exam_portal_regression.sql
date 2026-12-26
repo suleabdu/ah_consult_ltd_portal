@@ -64,7 +64,7 @@ insert into r values ('anon cannot read questions', not has_table_privilege('ano
 insert into r values ('candidate functions are service-role only',
   not has_function_privilege('anon','public.portal_exam_start(text,text,uuid,text,text,text)','execute')
   and not has_function_privilege('authenticated','public.portal_exam_start(text,text,uuid,text,text,text)','execute')
-  and not has_function_privilege('authenticated','public.portal_exam_submit(text,jsonb,boolean)','execute'));
+  and not has_function_privilege('authenticated','public.portal_exam_submit(text,jsonb,boolean,bigint)','execute'));
 
 -- ---------- candidate sits the exam (as the Edge Function would) ----------
 insert into r select 'wrong ID is rejected', public.portal_exam_candidate_exams('ada@example.test','WRONG') is null;

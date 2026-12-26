@@ -225,7 +225,7 @@ console.log('v19.2 exam operations: all checks passed');
   const ex = read('frontend/js/pages/exams.js'), css = read('frontend/css/exams.css');
   assert.ok(!/data-mode=/.test(ex), 'no separate "Sit an exam" / "Check results" tabs');
   assert.match(ex, /Sign in to your exam/); assert.match(ex, /function loadBoth\(\)/, 'sign-in loads exams and results together');
-  assert.match(ex, /function frame\(view, profHtml, infoHtml, mainHtml\)/); assert.match(ex, /data-logout>Log out<\/button>/);
+  assert.match(ex, /function frame\(view, profHtml, infoHtml, mainHtml\)/); assert.match(ex, /data-logout>[^\n]*"Leave practice" : "Log out"\) \+ "<\/button>"/);
   assert.match(ex, /group\("Available now"/); assert.match(ex, /group\("Upcoming"/); assert.match(ex, /Finish your current exam first/);
   assert.match(ex, /Retake available\./);
   assert.match(css, /\.ex-frame\{display:grid;grid-template-columns:minmax\(260px,320px\) minmax\(0,1fr\);grid-template-areas:"prof work" "info work"/, 'candidate and instructions on the left, large work box on the right');

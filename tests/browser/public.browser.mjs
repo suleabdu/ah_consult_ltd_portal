@@ -146,8 +146,48 @@ async function examScores(wname, theme) {
   else { await page.click('.ex-card [data-full-result]'); await page.waitForURL(/\/portal#results/); check(`${label}: the full result opens without signing in again`, tried.join() === 'AHS-2027-001', tried.join()); }
   await ctx.close();
 }
+// Sits a whole exam: one question at a time, mixed options, a picture, marked for review, the check page, a dropped connection, and a second exam in the same tab.
+async function sitExam(wname, theme) {
+  const label = `${wname} sit an exam ${theme}`, { ctx, page, errors } = await open(wname, { theme }), sent = [], cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }; const state = {}; let down = false, end = 3600e3;
+  const at = (ms) => new Date(Date.now() + ms).toISOString(), png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  const exam = (id) => ({ id, title: 'Drawing ' + id, status: 'published', duration_minutes: 60, question_count: 5, total_marks: 9, attempts_allowed: 1, attempts_used: 0, history: [], layout: 'single', late_minutes: 10 });
+  const paper = (id) => ({ attempt_id: 'at-' + id, session: 'x', server_now: at(0), deadline_at: at(end), attempt_no: 1, attempts_allowed: 1, answers: {}, state: {}, exam: { ...exam(id), instructions: 'Answer every question.' }, questions: [
+    { id: 'q1', kind: 'single', prompt: 'Which room is largest?', options: ['Kitchen', 'Lounge', 'Store'], option_order: [2, 0, 1], marks: 2, required: true, image_url: png, image_alt: 'A floor plan' }, { id: 'q2', kind: 'multiple', prompt: 'Which are layers?', options: ['Walls', 'Doors', 'A very long option that has to wrap on a phone because it says much more than the others do'], marks: 2 },
+    { id: 'q3', kind: 'true_false', prompt: 'A section is a cut.', options: ['True', 'False'], marks: 1 }, { id: 'q4', kind: 'short', prompt: 'Name a view.', options: [], marks: 1 }, { id: 'q5', kind: 'essay', prompt: 'Explain scale.', options: [], marks: 3 }] });
+  await ctx.route(MOCK + '/functions/v1/exam-portal', (r) => {
+    if (r.request().method() === 'OPTIONS') return r.fulfill({ headers: cors, body: '' }); const b = r.request().postDataJSON() || {}; if (down) return r.abort(); sent.push(b); if (b.action === 'start') state[b.exam_id] = 'in_progress'; if (b.action === 'submit') state[sent.filter((x) => x.action === 'start').pop().exam_id] = 'submitted';
+    r.fulfill({ contentType: 'application/json', headers: cors, body: JSON.stringify(b.action === 'login' ? { name: 'Ada Student', candidate_ref: 'A1', server_now: at(0), exams: ['one', 'two'].map((id) => ({ ...exam(id), ...(state[id] ? { attempt_status: state[id], attempts_used: 1, submitted_at: at(0), deadline_at: at(end) } : {}) })) } : b.action === 'start' ? paper(b.exam_id) : b.action === 'save' ? { server_now: at(0), deadline_at: at(end) } : b.action === 'submit' ? { submitted_at: at(0), auto_submitted: b.auto, late_kept: b.auto } : { open: [], upcoming: [] }) });
+  });
+  const here = () => page.innerText('.ex-q:not([hidden]) .ex-q-no'), next = () => page.click('[data-next]');
+  await page.goto(base + '/exams', { waitUntil: 'load' });
+  // Practice first: nothing is sent.
+  await page.click('[data-practice]'); await page.waitForSelector('.ex-step'); await page.locator('.ex-q:not([hidden]) .ex-opt').nth(1).click(); await next(); await next();
+  check(`${label}: the practice picture shows`, await page.evaluate(() => document.querySelector('.ex-q:not([hidden]) .ex-pic img')?.naturalWidth > 0));
+  await next(); await next(); await next(); await page.click('#exSubmit'); await page.waitForTimeout(200); check(`${label}: practice asks for the required answer only when it is missing`, !!(await page.$('#exSubAgree'))); await page.check('#exSubAgree'); await page.click('#exSubGo'); await page.waitForSelector('.ex-done');
+  check(`${label}: practice ends with a score and sends nothing`, /1 of 4/.test(await page.innerText('.ex-done')) && !sent.some((b) => /start|save|submit/.test(b.action))); await page.click('[data-back]');
+  await page.fill('#exEmail', 'a@example.test'); await page.fill('#exId', 'A1'); await page.click('#exGo'); await page.click('.ex-card [data-start=one]'); await page.check('#exAgree'); await page.click('#exBegin'); await page.waitForSelector('.ex-step');
+  check(`${label}: one question is on screen`, (await page.locator('.ex-q:visible').count()) === 1 && /Question 1/i.test(await here()));
+  check(`${label}: options follow the candidate's own order`, (await page.locator('.ex-q:not([hidden]) .ex-opt span').allInnerTexts()).join() === 'Store,Kitchen,Lounge');
+  await look(page, errors, label, wname, 'exam_sit_' + theme); { const bad = await page.evaluate(faintText, { min: theme === 'dark' ? 7 : 4.5 }); check(`${label}: every word is easy to read`, !bad.length, bad.slice(0, 8).join(' | ')); }
+  await page.click('.ex-pic-open'); check(`${label}: the picture opens larger`, await page.isVisible('.ex-zoom img')); await page.keyboard.press('Escape'); check(`${label}: and closes`, !(await page.$('.ex-zoom')));
+  await page.keyboard.press('b'); check(`${label}: the B key chooses the second option shown`, (await page.locator('.ex-q:not([hidden]) input:checked').getAttribute('value')) === '0'); await page.keyboard.press('r'); await page.keyboard.press('n');
+  check(`${label}: N goes to the next question`, /Question 2/i.test(await here())); await page.keyboard.press('n'); await page.keyboard.press('n'); await page.fill('.ex-q:not([hidden]) .ex-answer', 'plan'); await page.locator('.ex-q:not([hidden]) .ex-answer').press('n');
+  check(`${label}: letters typed in an answer stay in the answer`, /Question 4/i.test(await here()) && (await page.inputValue('.ex-q:not([hidden]) .ex-answer')) === 'plann');
+  await next(); await next(); const sum = (await page.innerText('.ex-check-page')).replace(/\s+/g, ' '); check(`${label}: the check page counts the answers`, /Answered 2 Not answered 3 Marked for review 1/i.test(sum), sum);
+  { const bad = await page.evaluate(layoutProblems); check(`${label}: the check page has room`, !bad.length, bad.slice(0, 6).join(' | ')); } if (shots) await page.screenshot({ path: join(OUT, `exam_check_${theme}_${wname}.png`), fullPage: true });
+  await page.waitForTimeout(3000); const last = sent.filter((b) => b.action === 'save').pop(); check(`${label}: answers and marks for review are saved`, last?.answers.q1 === 0 && last.state.review.join() === 'q1' && last.state.seen.length === 5, JSON.stringify(last));
+  await page.click('[data-goto="1"]'); check(`${label}: a question opens from the check page`, /Question 2/i.test(await here()));
+  page.on('dialog', (d) => d.accept()); await page.reload(); await page.waitForSelector('.ex-step');
+  check(`${label}: a refresh keeps the answers and the place`, /Question 2/i.test(await here()) && (await page.locator('.ex-nav .is-done').count()) === 2 && (await page.locator('.ex-nav .is-marked').count()) === 1);
+  await page.click('#exSubmitTop'); await page.check('#exSubAgree'); await page.click('#exSubGo'); await page.waitForSelector('.ex-done'); end = 4000; await page.click('#exBack');
+  // The second exam in the same tab: the connection drops, time runs out, then it comes back.
+  await page.click('.ex-card [data-start=two]'); await page.check('#exAgree'); await page.click('#exBegin'); await page.waitForSelector('.ex-step'); down = true; await page.locator('.ex-q:not([hidden]) .ex-opt').first().click();
+  await page.waitForSelector('.ex-wait', { timeout: 15000 }); check(`${label}: when time ends without a connection, it says the answers are safe and stays open`, /Keep this page open/.test(await page.innerText('.ex-wait')) && (await page.locator('.ex-q:not([hidden]) input').first().isDisabled()));
+  down = false; await page.waitForSelector('.ex-done', { timeout: 15000 }); const s2 = sent.filter((b) => b.action === 'submit').pop(); check(`${label}: and the last answers are sent when it is back`, s2.auto === true && s2.answers.q1 === 2 && s2.seq > 0 && /arrived late/.test(await page.innerText('.ex-done')), JSON.stringify(s2));
+  check(`${label}: no script errors while sitting`, !errors.length, errors.join(' | ')); await ctx.close();
+}
 async function darkExams(wname) { const { ctx, page, errors } = await open(wname, { theme: 'dark' }); await page.goto(base + '/exams', { waitUntil: 'load' }); await page.waitForTimeout(1100); check(`${wname} /exams dark: the dark theme is on`, (await page.evaluate(() => document.documentElement.dataset.ahTheme)) === 'dark'); await look(page, errors, `${wname} /exams dark`, wname, 'exams_dark'); { const bad = await page.evaluate(faintText, { min: 7 }); check(`${wname} /exams dark: every word is easy to read`, !bad.length, bad.slice(0, 8).join(' | ')); } await ctx.close(); }
-if (pages.includes('/exams')) for (const w of widths) jobs.push([`${w} exams dark`, () => darkExams(w)], [`${w} exam scores`, () => examScores(w, 'light')], [`${w} exam scores dark`, () => examScores(w, 'dark')]);
+if (pages.includes('/exams')) for (const w of widths) jobs.push([`${w} exams dark`, () => darkExams(w)], [`${w} exam scores`, () => examScores(w, 'light')], [`${w} exam scores dark`, () => examScores(w, 'dark')], ...([[`${w} sit an exam`, () => sitExam(w, 'light')], [`${w} sit an exam dark`, () => sitExam(w, 'dark')]]));
 if (pages.includes('/')) { sharing(); for (const w of widths) for (const on of [false, true]) jobs.push([`${w} photo areas`, () => photoAreas(w, on)]); }
 await Promise.all(Array.from({ length: Number(process.env.JOBS) || 4 }, async () => { while (jobs.length) { const [name, run] = jobs.shift(); await run().catch((e) => check(`${name}: can be checked`, false, e.message.split('\n')[0])); } }));
 await browser.close(); server.close();

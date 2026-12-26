@@ -262,3 +262,5 @@ html[data-ah-theme="dark"] .xm-preview tr.xm-bad td{background:#3a1d1d!important
 .ai2-guide ol{margin:10px 0 6px;padding-left:20px;display:grid;gap:8px;line-height:1.55;font-size:13.5px}
 .ai2-guide code{background:#fff;border:1px solid #fde1c8;border-radius:5px;padding:0 5px;font-size:12px;word-break:break-all}
 html[data-ah-theme="dark"] .ai2-guide{background:#2a1f17;border-color:#4a3424}html[data-ah-theme="dark"] .ai2-guide summary{color:#fdba74}
+/* V20.16: pictures in exam questions, and answers that arrived late */
+.xm-pic{margin:8px 0}.xm-pic img{display:block;max-width:min(100%,460px);max-height:300px;height:auto;border:1px solid var(--ah-line,#e4e4e7);border-radius:8px;background:#fff}.xm-late{margin-bottom:12px}.xm-late details{margin-top:8px}.xm-late summary{cursor:pointer;font-weight:700}

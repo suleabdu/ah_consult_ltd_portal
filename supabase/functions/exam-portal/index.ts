@@ -3,7 +3,7 @@
 // acts for them through service-role-only database functions (migration 075).
 //
 // JSON actions:  login {email,id} · start {email,id,exam_id} · save {session,answers}
-//                submit {session,answers,auto} · proctor {session,kind,detail}
+//                submit {session,answers,auto,seq} · pictures {session} · proctor {session,kind,detail}
 //                results {email,id} – public result check and result slip (migration 077)
 //                add_candidates {exam_id, candidates:[{name,email,ref}]} – staff only (signed in).
 //                  Each candidate is checked on email AND student ID (migration 081). Existing
@@ -71,6 +71,17 @@ function withoutScores(data: any): any {
   const out = strip(data);
   if (Array.isArray(data.exams)) out.exams = data.exams.map(strip);
   return out;
+}
+function seqOf(v: unknown): number | null { return typeof v === "number" && Number.isSafeInteger(v) && v > 0 ? v : null; }
+// Pictures are private: the paper carries a link that works for 12 hours, and never the place where the picture is kept.
+// deno-lint-ignore no-explicit-any
+async function withPictures(db: any, paper: any): Promise<any> {
+  // deno-lint-ignore no-explicit-any
+  const qs: any[] = Array.isArray(paper?.questions) ? paper.questions : [], paths = [...new Set(qs.map((q) => q.image_path).filter(Boolean))];
+  const links = paths.length ? await db.storage.from("exam-question-images").createSignedUrls(paths, 43200) : { data: [] };
+  // deno-lint-ignore no-explicit-any
+  const by = new Map((links.data || []).map((l: any) => [l.path, l.signedUrl]));
+  return { ...paper, questions: qs.map(({ image_path, ...q }) => image_path ? { ...q, image_url: by.get(image_path) || "" } : q) };
 }
 function randomToken() { const b = new Uint8Array(32); crypto.getRandomValues(b); return Array.from(b).map((x) => x.toString(16).padStart(2, "0")).join(""); }
 async function bounded(req: Request, max: number): Promise<Uint8Array> {
@@ -266,19 +277,28 @@ Deno.serve(safe(async (req: Request) => {
     const token = randomToken();
     const r = await db.rpc("portal_exam_start", { p_email: email, p_ref: ref, p_exam: examId, p_session_hash: await sha(token), p_ip_hash: ipHash, p_user_agent: (req.headers.get("user-agent") || "").slice(0, 300) });
     if (r.error) return dbError(r.error);
-    return json({ ...r.data, session: token });
+    return json({ ...await withPictures(db, r.data), session: token });
   }
 
   const session = String(body.session || "");
   if (!/^[0-9a-f]{64}$/.test(session)) return json({ error: "Your exam session has ended. Sign in again.", code: "SESSION_ENDED" }, 409);
   const hash = await sha(session);
   if (action === "save") {
-    const limit = await db.rpc("check_rate_limit", { p_key: "exam-save:" + hash.slice(0, 32), p_max: 240, p_window_seconds: 3600 });
+    const limit = await db.rpc("check_rate_limit", { p_key: "exam-save:" + hash.slice(0, 32), p_max: 600, p_window_seconds: 3600 });
     if (!limit.error && limit.data !== true) return json({ error: "Saving too often. Your answers will be saved shortly." }, 429);
-    const rawSeq = body.seq as number;
-    const seq = Number.isSafeInteger(rawSeq) && rawSeq > 0 ? rawSeq : null;
-    const r = await db.rpc("portal_exam_save", { p_session_hash: hash, p_answers: body.answers ?? {}, p_seq: seq });
+    const seq = seqOf(body.seq);
+    const r = await db.rpc("portal_exam_save", { p_session_hash: hash, p_answers: body.answers ?? {}, p_seq: seq, p_state: body.state && typeof body.state === "object" ? body.state : null });
     return r.error ? dbError(r.error) : json(r.data);
+  }
+  if (action === "pictures") {
+    const limit = await db.rpc("check_rate_limit", { p_key: "exam-pictures:" + hash.slice(0, 32), p_max: 60, p_window_seconds: 3600 });
+    if (!limit.error && limit.data !== true) return json({ error: "Please wait a moment and try again." }, 429);
+    const at = await db.from("portal_exam_attempts").select("id").eq("session_hash", hash).eq("status", "in_progress").maybeSingle();
+    if (at.error || !at.data) return dbError({ message: "SESSION_ENDED" });
+    const paper = await db.rpc("portal_exam_paper", { p_attempt: at.data.id });
+    if (paper.error) return dbError(paper.error);
+    // deno-lint-ignore no-explicit-any
+    return json({ pictures: Object.fromEntries((await withPictures(db, paper.data)).questions.filter((q: any) => q.image_url).map((q: any) => [q.id, q.image_url])) });
   }
   if (action === "proctor") {
     const kind = String(body.kind || "");
@@ -291,7 +311,12 @@ Deno.serve(safe(async (req: Request) => {
     return r.error ? dbError(r.error) : json(r.data);
   }
   if (action === "submit") {
-    const r = await db.rpc("portal_exam_submit", { p_session_hash: hash, p_answers: body.answers ?? null, p_auto: body.auto === true });
+    const r = await db.rpc("portal_exam_submit", { p_session_hash: hash, p_answers: body.answers ?? null, p_auto: body.auto === true, p_seq: seqOf(body.seq) });
+    // The clock already ended this attempt while the candidate's connection was down: their last answers may still count.
+    if (r.error && body.auto === true && body.answers && seqOf(body.seq) && String(r.error.message).includes("SESSION_ENDED")) {
+      const late = await db.rpc("portal_exam_late", { p_session_hash: hash, p_answers: body.answers, p_seq: seqOf(body.seq) });
+      if (!late.error) return json(late.data);
+    }
     return r.error ? dbError(r.error) : json(withoutScores(r.data));
   }
   return json({ error: "Unknown action." }, 400);

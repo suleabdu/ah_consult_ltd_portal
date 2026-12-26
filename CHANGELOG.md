@@ -1,3 +1,13 @@
+## V20.16 — CBT stage 1: the exam screen (26 December 2026)
+
+- **One question at a time**, with Previous, Next and Mark for review, a question map with a colour key, a "Check your answers" page before submitting, keyboard keys (N, P, R and the option letters) and a text size control. Staff can still choose "All questions on one page" for an exam.
+- **Answer options in a different order for each candidate** (new exams; existing exams keep their setting). Options such as "All of the above" stay in place, and staff can fix the order of any question. Marking is unchanged.
+- **Pictures in questions** (PNG, JPG or WebP, up to 3 MB) with a description, shown to candidates, in Questions and when marking. Pictures are private.
+- **Practice exam** on the Exam Portal: the same screen with five made-up questions. Nothing is saved.
+- **Safer finish.** If the connection drops, the page keeps the answers, locks when time ends and sends them when the connection is back. Answers that arrive within 10 minutes of the end (0 to 60, set per exam) are kept, and the marker sees which ones arrived late and what was saved before.
+- **Fixed:** after submitting one exam, a second exam started in the same tab was not saved or submitted by the page.
+- Database migration 105. Edge Function `exam-portal` updated. Page cache refreshed (`sw.js` version `ah-pages-v48`).
+
 ## V20.15 — Every Home card opens its page (26 December 2026)
 
 - **"Open course" works** (Tutor › Home › My courses by category). The button raised a hidden error since the first release. It now opens Students & Grades for that course, and each course card also links to its assignments, lectures and exams.

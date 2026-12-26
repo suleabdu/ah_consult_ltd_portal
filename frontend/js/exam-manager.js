@@ -560,6 +560,9 @@
         '<div class="f">Accepted file types<div class="xm-types">' + FILE_TYPES.map(function (t) { return '<label class="xm-check"><input type="checkbox" name="ft" value="' + t + '"' + (types.indexOf(t) >= 0 ? " checked" : "") + "> " + t.toUpperCase() + "</label>"; }).join("") + "</div></div>" +
         '<label class="f">Largest file (MB)<input class="in" name="max_file_mb" type="number" min="1" max="25" value="' + esc(e.max_file_mb) + '"></label></fieldset>' +
         '<fieldset class="xm-wide xm-box"><legend>Options</legend><label class="xm-check" data-online><input type="checkbox" name="shuffle_questions"' + (e.shuffle_questions ? " checked" : "") + (locked() ? " disabled" : "") + "> Show questions in a different order for each candidate</label>" +
+        '<label class="xm-check" data-online><input type="checkbox" name="shuffle_options"' + (e.shuffle_options ? " checked" : "") + (locked() ? " disabled" : "") + "> Show answer options in a different order for each candidate (options such as “All of the above” stay where they are)</label>" +
+        '<label class="f" data-online>Exam screen<select class="in" name="layout"><option value="single"' + (e.layout !== "all" ? " selected" : "") + '>One question at a time, with Previous, Next and Mark for review</option><option value="all"' + (e.layout === "all" ? " selected" : "") + ">All questions on one page</option></select></label>" +
+        '<label class="f" data-online>If a connection drops at the end, accept answers for<select class="in" name="late_minutes">' + [0, 5, 10, 15, 30, 60].map(function (n) { return '<option value="' + n + '"' + (Number(e.late_minutes == null ? 10 : e.late_minutes) === n ? " selected" : "") + ">" + (n ? n + " minutes after time" : "Never: only what was saved in time") + "</option>"; }).join("") + '</select><small class="sub">The page locks when time runs out. Answers that arrive late are marked so you can see them.</small></label>' +
         '<label class="f">Pass mark (optional, out of ' + totalMarks() + ')<input class="in" name="pass_mark" type="number" min="0" step="0.5" value="' + esc(e.pass_mark == null ? "" : e.pass_mark) + '"></label></fieldset>' +
         '<label class="xm-check xm-wide"><input type="checkbox" name="public_listing"' + (e.public_listing !== false ? " checked" : "") + '> Show this exam on the public schedule at /exams (title, course and times only; no names or questions)</label>' +
         '<fieldset class="xm-wide xm-box" data-online><legend>Supervision (proctoring)</legend><label class="xm-check"><input type="checkbox" name="proctoring_enabled"' + (e.proctoring_enabled !== false ? " checked" : "") + (locked() ? " disabled" : "") + "> Supervise this exam: warn candidates who switch tabs, leave full screen, look away, talk or leave the camera view</label>" +
@@ -591,11 +594,11 @@
           document_required: g("document_required").checked, document_instructions: g("document_instructions").value.trim() || null, allowed_file_types: ft.length ? ft : ["pdf"],
           max_file_mb: Math.min(25, Math.max(1, Number(g("max_file_mb").value) || 10)), show_score_on_submit: false, pass_mark: g("pass_mark").value === "" ? null : Number(g("pass_mark").value) };
         if (g("public_listing")) patch.public_listing = g("public_listing").checked;
-        patch.retakes_allowed = Number(g("retakes_allowed").value) || 0; patch.retake_policy = g("retake_policy").value; patch.warning_action = g("warning_action").value; patch.retake_mode = g("retake_mode").value; patch.all_required = g("all_required").checked;
+        patch.retakes_allowed = Number(g("retakes_allowed").value) || 0; patch.retake_policy = g("retake_policy").value; patch.warning_action = g("warning_action").value; patch.retake_mode = g("retake_mode").value; patch.all_required = g("all_required").checked; patch.layout = g("layout").value; patch.late_minutes = Number(g("late_minutes").value);
         var asked = g("exam_mode").value, totalNow = Number(g("paper_total").value);
         if (!locked() && asked !== "online" && !Q.length && !(totalNow >= 1 && totalNow <= 1000)) return toast("Enter the total marks for this exam.", 1);
         if (asked !== "online") patch.document_required = false;
-        if (!locked()) { patch.exam_mode = asked; patch.paper_total = asked !== "online" && totalNow ? totalNow : null; patch.duration_minutes = Math.min(600, Math.max(1, Number(g("duration_minutes").value) || 60)); patch.shuffle_questions = g("shuffle_questions").checked;
+        if (!locked()) { patch.exam_mode = asked; patch.paper_total = asked !== "online" && totalNow ? totalNow : null; patch.duration_minutes = Math.min(600, Math.max(1, Number(g("duration_minutes").value) || 60)); patch.shuffle_questions = g("shuffle_questions").checked; patch.shuffle_options = g("shuffle_options").checked;
           patch.proctoring_enabled = g("proctoring_enabled").checked; patch.require_camera = g("require_camera").checked; patch.max_warnings = Number(g("max_warnings").value); }
         var r = await sb.from("portal_exams").update(patch).eq("id", current.id).select().single(); if (fail(r)) return;
         current = r.data; toast("Exam details saved."); renderExam();
@@ -603,6 +606,14 @@
     }
 
     // ---------------- questions ----------------
+    // Pictures are private. They are drawn empty and filled with short-lived links once the page is on screen.
+    var PICS = "exam-question-images", PICURL = {};
+    function picHtml(q) { return q.image_path ? '<figure class="xm-pic"><img data-pic="' + esc(q.image_path) + '" alt="' + esc(q.image_alt || "") + '"' + (PICURL[q.image_path] ? ' src="' + esc(PICURL[q.image_path]) + '"' : "") + "></figure>" : ""; }
+    async function loadPics(box) {
+      var els = [].slice.call(box.querySelectorAll("[data-pic]")), need = els.map(function (x) { return x.dataset.pic; }).filter(function (p, i, a) { return !PICURL[p] && a.indexOf(p) === i; });
+      if (need.length) { var r = await sb.storage.from(PICS).createSignedUrls(need, 3600); (r.data || []).forEach(function (x) { if (x.signedUrl) { PICURL[x.path] = x.signedUrl; setTimeout(function () { delete PICURL[x.path]; }, 3000000); } }); }
+      els.forEach(function (x) { if (PICURL[x.dataset.pic]) x.src = PICURL[x.dataset.pic]; else x.closest("figure").textContent = "The picture could not be loaded."; });
+    }
     function qForm(q) {
       q = q || { kind: "single", prompt: "", options: [], correct: null, marks: 1 };
       var opts = (q.options || []).join("\n"), corr = q.kind === "short" ? (q.correct || []).join("\n") : (q.correct || []).map(function (i) { return i + 1; }).join(", ");
@@ -615,13 +626,19 @@
         '<label class="f xm-wide" data-show="correct">Correct option number(s)<input class="in" name="correct" placeholder="e.g. 2 (or 1, 3 for several answers)" value="' + esc(q.kind === "short" ? "" : corr) + '"></label>' +
         '<label class="f xm-wide" data-show="short">Accepted answers (one per line, optional; leave empty to mark by hand)<textarea class="in" name="accepted" rows="2">' + esc(q.kind === "short" ? corr : "") + "</textarea></label>" +
         '<p class="sub xm-wide" data-show="essay">Essay answers are marked by the tutor or coordinator in Submissions.</p>' +
+        '<label class="xm-check xm-wide" data-show="order"><input type="checkbox" name="keep_order"' + (q.keep_order ? " checked" : "") + "> Always keep the options in this order</label>" +
+        '<fieldset class="xm-wide xm-box xm-picbox"><legend>Picture (optional)</legend>' + (q.image_path ? '<div data-picnow>' + picHtml(q) + '<button class="btn g s" type="button" data-picoff>Remove picture</button></div>' : "") +
+        '<label class="f">' + (q.image_path ? "Replace with another picture" : "Choose a picture") + '<input class="in" type="file" name="image" accept="image/png,image/jpeg,image/webp"><small class="sub">PNG, JPG or WebP, up to 3 MB. Candidates can make it larger.</small></label>' +
+        '<label class="f">Describe the picture<input class="in" name="image_alt" maxlength="300" value="' + esc(q.image_alt || "") + '" placeholder="e.g. Ground floor plan with two bedrooms"><small class="sub">Read aloud to candidates who cannot see it. Do not give away the answer.</small></label></fieldset>' +
         '</div><div class="row"><button class="btn s" type="submit">' + (q.id ? "Save question" : "Add question") + '</button><button class="btn g s" type="button" data-cancel>Cancel</button></div></form>';
     }
     function wireQForm(form, done) {
       var kind = form.elements.kind;
-      var sync = function () { var k = kind.value; form.querySelectorAll("[data-show]").forEach(function (el) { var s = el.dataset.show; el.hidden = !((s === "choice" && (k === "single" || k === "multiple")) || (s === "correct" && k !== "short" && k !== "essay") || (s === "short" && k === "short") || (s === "essay" && k === "essay")); }); var c = form.elements.correct; if (c) c.placeholder = k === "true_false" ? "1 for True, 2 for False" : k === "multiple" ? "e.g. 1, 3" : "e.g. 2"; };
+      var sync = function () { var k = kind.value; form.querySelectorAll("[data-show]").forEach(function (el) { var s = el.dataset.show; el.hidden = !((s === "choice" && (k === "single" || k === "multiple")) || (s === "correct" && k !== "short" && k !== "essay") || (s === "short" && k === "short") || (s === "essay" && k === "essay") || (s === "order" && (k === "single" || k === "multiple"))); }); var c = form.elements.correct; if (c) c.placeholder = k === "true_false" ? "1 for True, 2 for False" : k === "multiple" ? "e.g. 1, 3" : "e.g. 2"; };
       kind.onchange = sync; sync();
       form.querySelector("[data-cancel]").onclick = function () { done(false); };
+      var off = form.querySelector("[data-picoff]"), dropPic = false; if (off) off.onclick = function () { dropPic = true; form.querySelector("[data-picnow]").remove(); };
+      loadPics(form);
       form.onsubmit = async function (ev) {
         ev.preventDefault();
         var k = kind.value, prompt = form.elements.prompt.value.trim(), marks = Number(form.elements.marks.value);
@@ -639,9 +656,20 @@
           var acc = form.elements.accepted.value.split(/\n/).map(function (s) { return s.trim(); }).filter(Boolean); correct = acc.length ? acc : null;
         }
         var row = { kind: k, prompt: prompt, options: options, correct: correct, marks: marks, required: !!(form.elements.required && form.elements.required.checked && !form.elements.required.disabled) }, id = form.dataset.qform, r;
+        row.keep_order = form.elements.keep_order.checked; row.image_alt = form.elements.image_alt.value.trim() || null;
+        var pic = form.elements.image.files[0], was = (Q.filter(function (q) { return q.id === id; })[0] || {}).image_path || null, now_ = dropPic ? null : was;
+        if (pic) {
+          var ext = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" }[pic.type];
+          if (!ext) return toast("Choose a PNG, JPG or WebP picture.", 1); if (pic.size > 3145728) return toast("The picture must be smaller than 3 MB.", 1);
+          now_ = current.id + "/" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8) + "." + ext;
+          var up = await sb.storage.from(PICS).upload(now_, pic, { contentType: pic.type }); if (fail(up, "The picture could not be uploaded.")) return;
+        }
+        if (now_ && !row.image_alt) return toast("Describe the picture in a few words.", 1);
+        row.image_path = now_; if (!now_) row.image_alt = null;
         if (id) r = await sb.from("portal_exam_questions").update(row).eq("id", id);
         else { row.exam_id = current.id; row.position = Q.length ? Math.max.apply(null, Q.map(function (q) { return q.position || 0; })) + 1 : 1; r = await sb.from("portal_exam_questions").insert(row); }
-        if (fail(r)) return; toast(id ? "Question saved." : "Question added."); done(true);
+        if (fail(r)) return; if (was && was !== now_) sb.storage.from(PICS).remove([was]).catch(function () { /* an unused picture is harmless */ });
+        toast(id ? "Question saved." : "Question added."); done(true);
       };
     }
     function questions(body) {
@@ -651,10 +679,11 @@
         (lock ? "" : '<details class="panel xm-template"><summary><b>Bulk upload questions</b> · download the template</summary><p class="sub">Fill in one question per row, then use <b>Import from spreadsheet</b>. You will see a preview that checks every row before anything is saved.</p><div class="row"><a class="btn g s" href="templates/AHCT_Exam_Questions_Template.xlsx" download>Download Excel template (.xlsx)</a><a class="btn g s" href="templates/AHCT_Exam_Questions_Template.csv" download>Download CSV template</a></div><table class="xm-cols"><tbody><tr><th>Question</th><td>The question text.</td></tr><tr><th>Type</th><td><code>single</code>, <code>multiple</code>, <code>true_false</code>, <code>short</code> or <code>essay</code>.</td></tr><tr><th>Options</th><td>For single and multiple: 2–12 options separated by <code>|</code>, e.g. <code>Elevation|Floor plan|Section</code>.</td></tr><tr><th>Correct</th><td>single: option number (<code>2</code>) · multiple: <code>1|3</code> · true_false: <code>True</code> or <code>False</code> · short: accepted answers separated by <code>|</code> (leave empty to mark by hand) · essay: leave empty.</td></tr><tr><th>Marks</th><td>Marks for the question, e.g. <code>2</code> or <code>2.5</code>.</td></tr></tbody></table></details>') +
         '<div data-qnew></div><div class="xm-qlist">' + (Q.length ? Q.map(function (q, i) {
           var ans = q.kind === "short" ? (q.correct ? "Accepts: " + q.correct.join(" / ") : "Marked by hand") : q.kind === "essay" ? "Marked by hand" : (q.correct || []).map(function (c) { return (c + 1) + ". " + (q.options[c] || ""); }).join(" · ");
-          return '<article class="item xm-q" data-q="' + q.id + '"><div class="hd"><div><small class="pill info">' + esc(KINDS[q.kind]) + '</small> <small class="pill none">' + num(q.marks) + ' marks</small>' + (q.required || current.all_required ? ' <small class="pill warn">Required</small>' : ' <small class="pill none">Optional</small>') + '<p class="xm-qtext"><b>' + (i + 1) + ".</b> " + esc(q.prompt) + "</p>" +
+          return '<article class="item xm-q" data-q="' + q.id + '"><div class="hd"><div><small class="pill info">' + esc(KINDS[q.kind]) + '</small> <small class="pill none">' + num(q.marks) + ' marks</small>' + (q.required || current.all_required ? ' <small class="pill warn">Required</small>' : ' <small class="pill none">Optional</small>') + '<p class="xm-qtext"><b>' + (i + 1) + ".</b> " + esc(q.prompt) + "</p>" + picHtml(q) +
             (q.options && q.options.length && q.kind !== "true_false" ? '<ol class="xm-opts">' + q.options.map(function (op, k) { return "<li" + ((q.correct || []).indexOf(k) >= 0 ? ' class="is-right"' : "") + ">" + esc(op) + "</li>"; }).join("") + "</ol>" : "") +
             '<p class="sub">Answer: ' + esc(ans) + "</p></div>" + (lock ? "" : '<div class="row"><button class="btn g s" type="button" data-editq>Edit</button><button class="btn g s" type="button" data-up' + (i ? "" : " disabled") + ' aria-label="Move up">↑</button><button class="btn g s" type="button" data-down' + (i < Q.length - 1 ? "" : " disabled") + ' aria-label="Move down">↓</button><button class="btn r s" type="button" data-delq>Delete</button></div>') + "</div></article>";
         }).join("") : '<div class="notice i">No questions yet. Add questions one by one or import a spreadsheet.</div>') + "</div>";
+      loadPics(body);
       if (lock) return;
       var holder = body.querySelector("[data-qnew]"), reload = function (changed) { if (changed) open(current.id, "questions"); else holder.innerHTML = ""; };
       body.querySelector("[data-addq]").onclick = function () { holder.innerHTML = qForm(); wireQForm(holder.querySelector("form"), reload); holder.querySelector("textarea").focus(); };
@@ -662,7 +691,7 @@
       body.querySelectorAll("[data-q]").forEach(function (card) {
         var q = Q.filter(function (x) { return x.id === card.dataset.q; })[0];
         card.querySelector("[data-editq]").onclick = function () { card.innerHTML = qForm(q); wireQForm(card.querySelector("form"), function (changed) { if (changed) open(current.id, "questions"); else renderExam(); }); };
-        card.querySelector("[data-delq]").onclick = async function () { if (!window.confirm("Delete this question?")) return; var r = await sb.from("portal_exam_questions").delete().eq("id", q.id); if (!fail(r)) open(current.id, "questions"); };
+        card.querySelector("[data-delq]").onclick = async function () { if (!window.confirm("Delete this question?")) return; var r = await sb.from("portal_exam_questions").delete().eq("id", q.id); if (fail(r)) return; if (q.image_path) sb.storage.from(PICS).remove([q.image_path]).catch(function () { /* an unused picture is harmless */ }); open(current.id, "questions"); };
         card.querySelector("[data-up]").onclick = function () { move(q, -1); }; card.querySelector("[data-down]").onclick = function () { move(q, 1); };
       });
     }
@@ -1089,6 +1118,14 @@
           (isAdmin || current.status === "draft" ? '<label class="xm-check xm-wide" data-rt' + (a.integrity_decision === "void" ? "" : " hidden") + '><input type="checkbox" name="retake"> Allow the candidate a retake (while the exam is open)</label>' : '<p class="sub xm-wide" data-rt' + (a.integrity_decision === "void" ? "" : " hidden") + '>To allow a retake after voiding, contact an administrator.</p>') + '</div>' +
           '<div class="row"><button class="btn g" type="button" data-savedecision>Save decision</button></div></div>' : "") + "</section>";
     }
+    // Answers that arrived after time because the connection dropped (migration 105): which ones, and what they were before.
+    function lateMap(a) { var l = a.late_sync, m = {}; if (l) Q.forEach(function (q) { var x = (l.before || {})[q.id], y = (a.answers || {})[q.id]; if (JSON.stringify(x) !== JSON.stringify(y)) m[q.id] = true; }); return m; }
+    function lateHtml(a) {
+      var l = a.late_sync; if (!l) return "";
+      var m = lateMap(a), rows = Q.filter(function (q) { return m[q.id]; }), s = Number(l.seconds) || 0;
+      return '<section class="notice w xm-late"><b>' + l.changed + " answer" + (l.changed === 1 ? "" : "s") + " arrived " + (s < 90 ? s + " seconds" : Math.round(s / 60) + " minutes") + ' after time.</b> The connection dropped, and the exam page sent them when it came back. They are included in the marks. If you do not accept one, enter your own mark for it.<details><summary>What was saved before time ran out</summary>' +
+        rows.map(function (q) { return "<p><b>" + esc(q.prompt.slice(0, 120)) + "</b></p>" + answerText(q, (l.before || {})[q.id]); }).join("") + "</details></section>";
+    }
     function docHtml(a) {
       if (!a.document_path) return current.document_required ? '<div class="notice w">No document was uploaded.</div>' : "";
       var ext = (String(a.document_name || a.document_path).match(/\.([a-z0-9]+)$/i) || [])[1] || "", kb = a.document_size ? Math.round(a.document_size / 1024) : 0;
@@ -1114,11 +1151,12 @@
     function marker(holder, a, byId) {
       var c = byId[a.candidate_id] || {}, order = Array.isArray(a.question_order) && a.question_order.length ? a.question_order : Q.map(function (q) { return q.id; });
       var qs = order.map(function (id) { return Q.filter(function (q) { return q.id === id; })[0]; }).filter(Boolean);
+      var late = lateMap(a);
       holder.innerHTML = '<form class="panel xm-marker" data-markform><div class="xm-head"><div><h3>Marking: ' + esc(c.full_name || "") + '</h3><p class="sub">' + esc(c.email || "") + " · ID " + esc(c.candidate_ref || "") + " · submitted " + esc(fmt(a.submitted_at)) + (a.auto_submit_reason ? " (" + esc(a.auto_submit_reason) + ")" : a.auto_submitted ? " (time ran out)" : "") + '</p></div><button class="btn g s" type="button" data-closemark>Close</button></div>' +
-        integrityHtml(a) + docHtml(a) +
+        lateHtml(a) + integrityHtml(a) + docHtml(a) +
         qs.map(function (q, i) {
           var auto = a.auto_scores ? a.auto_scores[q.id] : undefined, manual = a.manual_scores ? a.manual_scores[q.id] : undefined, key = q.kind === "short" ? (q.correct ? q.correct.join(" / ") : "") : q.kind === "essay" ? "" : (q.correct || []).map(function (k) { return q.options[k]; }).join(" · ");
-          return '<section class="item xm-mq"><p class="xm-qtext"><b>' + (i + 1) + ".</b> " + esc(q.prompt) + ' <small class="pill none">' + num(q.marks) + " marks</small></p><div class=\"xm-mgrid\"><div><small>Candidate's answer</small>" + answerText(q, a.answers ? a.answers[q.id] : undefined) + "</div>" +
+          return '<section class="item xm-mq"><p class="xm-qtext"><b>' + (i + 1) + ".</b> " + esc(q.prompt) + ' <small class="pill none">' + num(q.marks) + " marks</small>" + (late[q.id] ? ' <small class="pill warn">Arrived late</small>' : "") + "</p>" + picHtml(q) + "<div class=\"xm-mgrid\"><div><small>Candidate's answer</small>" + answerText(q, a.answers ? a.answers[q.id] : undefined) + "</div>" +
             (key ? "<div><small>Expected</small>" + esc(key) + "</div>" : "") + '<div><small>Mark' + (auto !== undefined ? " (automatic: " + num(auto) + ")" : " (needs marking)") + '</small><input class="in" type="number" min="0" max="' + esc(q.marks) + '" step="0.5" data-score="' + q.id + '" value="' + esc(manual !== undefined ? manual : "") + '" placeholder="' + esc(auto !== undefined ? num(auto) : "Enter mark") + '"></div></div></section>';
         }).join("") +
         '<label class="f">Feedback for the candidate (optional)<textarea class="in" rows="3" maxlength="5000" data-feedback>' + esc(a.feedback || "") + '</textarea></label><p class="sub">Leave a mark empty to keep the automatic mark. Marks you enter override it.</p><div class="row"><button class="btn" type="submit">Save marks</button><span class="sub" data-total></span></div></form>';
@@ -1126,7 +1164,7 @@
       var calc = function () { var t = 0, missing = 0; qs.forEach(function (q) { var v = form.querySelector('[data-score="' + q.id + '"]').value, auto = a.auto_scores ? a.auto_scores[q.id] : undefined; if (v !== "") t += Number(v); else if (auto !== undefined) t += Number(auto); else missing++; }); total.textContent = "Total: " + num(t) + " / " + totalMarks() + (missing ? " · " + missing + " still to mark" : ""); };
       form.addEventListener("input", calc); calc();
       form.querySelector("[data-closemark]").onclick = function () { holder.innerHTML = ""; };
-      wireReview(form, a);
+      wireReview(form, a); loadPics(form);
       form.onsubmit = async function (ev) {
         ev.preventDefault(); var scores = {}, bad = false;
         qs.forEach(function (q) { var v = form.querySelector('[data-score="' + q.id + '"]').value; if (v === "") return; var n = Number(v); if (!(n >= 0 && n <= Number(q.marks))) bad = true; scores[q.id] = n; });
