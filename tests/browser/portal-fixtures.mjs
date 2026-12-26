@@ -72,6 +72,10 @@ export const studentRpc = {
 const PAPER = { id: '00000000-0000-4000-8000-0000000000e1', title: 'AutoCAD paper exam', status: 'published', course_code: 'CAD-B', intake_id: 'i1', created_by: TID, created_by_name: 'Tunde Tutor', duration_minutes: 90, exam_mode: 'paper', paper_total: 60, pass_mark: 30, retakes_allowed: 0, retake_policy: 'highest', max_file_mb: 10, allowed_file_types: ['pdf'], opens_at: day(3), closes_at: null, results_published_at: null, created_at: day(9) };
 const NEW_EXAM = { ...PAPER, id: '00000000-0000-4000-8000-0000000000e2', title: 'New practical exam', status: 'draft', exam_mode: 'online', paper_total: null, opens_at: null };
 const cand = (n, name) => ({ id: '00000000-0000-4000-8000-0000000000f' + n, exam_id: PAPER.id, full_name: name, email: `c${n}@example.test`, candidate_ref: 'AHS-2027-00' + n, enrolment: 'enrolled', extra_attempts: 0 });
+const BANK_EXAM = { ...NEW_EXAM, id: '00000000-0000-4000-8000-0000000000e4', title: 'Random set exam', draw: [{ topic: 'Walls', difficulty: null, count: 2 }] };
+const question = (n, o) => ({ id: 'q' + n, kind: 'single', prompt: 'Question number ' + n + ' about a drawing', options: ['Plan', 'Section'], correct: [0], marks: 2, position: n, topic: null, difficulty: null, keep_order: false, image_path: null, ...o });
+const EXAM_QUESTIONS = [1, 2, 3].map((n) => question(n, { exam_id: BANK_EXAM.id, topic: 'Walls', difficulty: 'easy' })).concat(question(4, { exam_id: BANK_EXAM.id, prompt: 'Everyone <b>answers</b> this' }), question(5, { exam_id: BANK_EXAM.id, topic: 'Doors and windows', difficulty: 'hard', marks: 5 }));
+const BANK = [question(1, { id: 'b1', topic: 'Walls', difficulty: 'easy' }), question(7, { id: 'b7', topic: 'Walls', difficulty: 'hard', prompt: 'Which wall carries the load of the floor above it, when the drawing shows both walls with the same thickness and hatch?' }), question(8, { id: 'b8', kind: 'essay', options: [], correct: null, prompt: 'Explain <i>scale</i>', marks: 10 })];
 const HALL_EXAM = { ...NEW_EXAM, id: '00000000-0000-4000-8000-0000000000e3', title: 'Hall exam', status: 'published', opens_at: null, closes_at: null };
 let hallState; export const resetHall = () => { hallState = { code_required: false, code: null, checkin_required: false, att: {}, device: true }; }; resetHall();
 const hall = () => { const at = (m) => new Date(Date.now() + m * 6e4).toISOString(), row = (n, name, o) => ({ id: 'h' + n, name, ref: 'AHS-2027-00' + n, email: 'c@example.test', attendance: hallState.att['h' + n]?.status || null, seat: hallState.att['h' + n]?.seat || null, attempt: null, state: hallState.att['h' + n]?.status === 'absent' ? 'absent' : 'waiting', warnings: null, ...o });
@@ -101,7 +105,7 @@ const examFigures = () => ({ exams: [PAPER, NEW_EXAM].map((e, i) => ({ ...e, cou
   phase: e.status !== 'published' ? e.status : e.closes_at && Date.parse(e.closes_at) <= Date.now() ? 'closed' : e.opens_at && Date.parse(e.opens_at) > Date.now() ? 'scheduled' : 'active',
   candidates: i ? 0 : 3, enrolled_candidates: i ? 0 : 3, submitted: i ? 0 : 2, to_mark: i ? 0 : 1, marked: i ? 0 : 1, avg_pct: i ? null : 68, pass_den: i ? 0 : 1, passed: i ? 0 : 1, flagged: i ? 0 : 1, auto_submitted: 0 })) });
 export const tutorTables = {
-  portal_exams: [PAPER, NEW_EXAM, HALL_EXAM], portal_exam_questions: [], portal_exam_candidates: CANDS, portal_exam_attempts: MARKS,
+  portal_exams: [PAPER, NEW_EXAM, HALL_EXAM, BANK_EXAM], portal_exam_questions: EXAM_QUESTIONS, portal_question_bank: BANK, portal_exam_candidates: CANDS, portal_exam_attempts: MARKS,
   staff: [{ id: TID, full_name: 'Tunde Tutor', email: 'tunde.tutor@example.test', phone: '08000000002', role: 'tutor', status: 'approved' }],
   staff_roles: [{ code: 'tutor', duties: ['Teach your courses', 'Take attendance', 'Mark assessments'], dashboard_highlight: 'Your teaching this week' }],
   lecturers: [{ id: 'l1', full_name: 'Tunde Tutor', email: 'tunde.tutor@example.test', user_id: TID, is_active: true }],
@@ -122,7 +126,7 @@ export const tutorRpc = {
 };
 
 export const adminTables = {
-  portal_exams: [PAPER, NEW_EXAM, HALL_EXAM], portal_exam_questions: [], portal_exam_candidates: CANDS, portal_exam_attempts: MARKS,
+  portal_exams: [PAPER, NEW_EXAM, HALL_EXAM, BANK_EXAM], portal_exam_questions: EXAM_QUESTIONS, portal_question_bank: BANK, portal_exam_candidates: CANDS, portal_exam_attempts: MARKS,
   staff: [{ id: AID, full_name: 'Grace Admin', email: 'grace.admin@example.test', role: 'administrator', status: 'approved', created_at: day(400) },
     { id: TID, full_name: 'Tunde Tutor', email: 'tunde.tutor@example.test', role: 'tutor', status: 'approved', created_at: day(200) },
     { id: FID, full_name: 'Femi Finance', email: 'femi.finance@example.test', role: 'finance', status: 'approved', created_at: day(100) }],

@@ -13,13 +13,13 @@ import { fileURLToPath } from "node:url";
 import { strToU8, zipSync } from "fflate";
 
 const OUT = join(dirname(fileURLToPath(import.meta.url)), "..", "frontend", "templates");
-export const HEADERS = ["Question", "Type", "Options", "Correct", "Marks", "Required"];
+export const HEADERS = ["Question", "Type", "Options", "Correct", "Marks", "Required", "Topic", "Difficulty"];
 const ROWS = [
-  ["Which drawing shows a building's internal layout as seen from above?", "single", "Elevation|Floor plan|Section|Site plan", "2", "2", "yes"],
-  ["Select all items of personal protective equipment required on an active construction site.", "multiple", "Safety helmet|Safety boots|Sandals|High-visibility vest", "1|2|4", "3", "yes"],
-  ["Reinforced concrete combines concrete with steel bars to resist tension.", "true_false", "", "True", "1", "no"],
-  ["What does the abbreviation PPE stand for?", "short", "", "Personal Protective Equipment|Personal Protection Equipment", "2", "no"],
-  ["Explain three factors you would consider when choosing a colour scheme for a small office interior.", "essay", "", "", "10", "yes"],
+  ["Which drawing shows a building's internal layout as seen from above?", "single", "Elevation|Floor plan|Section|Site plan", "2", "2", "yes", "Drawings", "easy"],
+  ["Select all items of personal protective equipment required on an active construction site.", "multiple", "Safety helmet|Safety boots|Sandals|High-visibility vest", "1|2|4", "3", "yes", "Site safety", "medium"],
+  ["Reinforced concrete combines concrete with steel bars to resist tension.", "true_false", "", "True", "1", "no", "Materials", "easy"],
+  ["What does the abbreviation PPE stand for?", "short", "", "Personal Protective Equipment|Personal Protection Equipment", "2", "no", "Site safety", "easy"],
+  ["Explain three factors you would consider when choosing a colour scheme for a small office interior.", "essay", "", "", "10", "yes", "Interiors", "hard"],
 ];
 const INSTRUCTIONS = [
   ["AH Student Hub - bulk exam question template"],
@@ -37,6 +37,8 @@ const INSTRUCTIONS = [
   ["Correct", "single: the option number, e.g. 2. multiple: option numbers separated by |, e.g. 1|2|4. true_false: True or False. short: accepted answers separated by | (not case-sensitive); leave empty to mark by hand. essay: leave empty."],
   ["Marks", "Required. Marks for the question, e.g. 2 or 2.5."],
   ["Required", "Optional. yes = the candidate must answer this question before submitting; no or empty = optional."],
+  ["Topic", "Optional. Any topic name, e.g. Site safety. Used by the question bank and random questions."],
+  ["Difficulty", "Optional. easy, medium or hard."],
   [""],
   ["Marking"],
   ["single, multiple, true_false and short answers with accepted answers are marked automatically when the candidate submits."],

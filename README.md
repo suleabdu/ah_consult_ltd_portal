@@ -1,6 +1,6 @@
 # AH Consult Ltd — Professional Services and Student Hub
 
-**Current source version:** V20.17
+**Current source version:** V20.18
 **Review posture:** source-review candidate; not production-certified or presented as an authorized public demonstration.
 
 AH Consult Ltd combines a professional-services website with a distinct Student Hub for training, applications, learner access and staff workflows. The repository contains the static frontend, Supabase database migrations and Edge Functions, operational guidance, and automated quality checks that support those journeys.
@@ -10,7 +10,7 @@ AH Consult Ltd combines a professional-services website with a distinct Student 
 - A corporate public website for architecture, construction, interior design and consultancy.
 - A separate public Student Hub for course discovery, training applications, student access and staff access.
 - A governed Supabase platform for admissions, payments, academic records, student documents and role-based administration.
-- Twenty-four Supabase Edge Functions and one hundred and six ordered database migrations.
+- Twenty-four Supabase Edge Functions and one hundred and seven ordered database migrations.
 - Unit, browser, SQL, security-posture and load-test starter coverage, with CI checks for secrets, static quality, Deno functions, SQL migrations and vendored assets.
 
 ## Repository guide

@@ -1,3 +1,12 @@
+## V20.18 — CBT stage 3: question bank and random questions (26 December 2026)
+
+- **Question bank** for each course, with topic, difficulty (easy, medium, hard) and pictures. Open it from Exam Portal › Question bank to find, add, import, edit or delete questions. Course tutors see their own courses; coordinators and administrators see all.
+- **Save to question bank** copies an exam's questions into the bank; the same question is kept once. **Add from question bank** copies chosen questions into an exam. An exam keeps its own copy, so changing the bank never changes an exam.
+- **Random questions** (Exam › Questions). For example "draw 10 easy questions on Walls and 5 hard ones". Each candidate gets a different set with the same number of questions and the same marks. An exam cannot be published when there are too few questions or the marks in a line differ. The set is locked once candidates start; a refresh keeps the same questions.
+- Marks, totals, required answers and results count only the questions a candidate was given.
+- The question template has two new optional columns, Topic and Difficulty.
+- Database migration 107. Page cache refreshed (`sw.js` version `ah-pages-v50`).
+
 ## V20.17 — CBT stage 2: the exam hall (26 December 2026)
 
 - **Exam hall tab** on every published online exam, for the tutor of the course, coordinators and administrators. It lists who has not started, is writing, is offline or has finished, with answers so far, time left and warnings, and refreshes every 15 seconds.

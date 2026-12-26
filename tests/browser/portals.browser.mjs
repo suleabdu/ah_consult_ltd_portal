@@ -87,7 +87,7 @@ function mockSupabase(route, portal, s, seen) {
       const vals = m[1] === 'eq' ? [m[2]] : m[2].replace(/^\(|\)$/g, '').split(',').map((x) => x.replace(/^"|"$/g, ''));
       rows = rows.filter((r) => !(col in r) || vals.includes(String(r[col])));
     }
-    if (req.method() !== 'GET') return reply(rows.slice(0, 1));
+    if (req.method() !== 'GET') return reply(accept.includes('vnd.pgrst.object') ? { ...rows[0], ...req.postDataJSON() } : rows.slice(0, 1));
     if (accept.includes('vnd.pgrst.object')) return rows.length ? reply(rows[0]) : reply({ code: 'PGRST116', message: 'No rows' }, 406);
     return reply(rows);
   }
@@ -278,6 +278,24 @@ async function fullResult(page, label) {
   }
 }
 
+// V20.18: the question bank and random question sets.
+async function questionBank(page, label) {
+  const L = `${label} question bank`, wrote = [], onReq = (r) => { if (!['GET', 'OPTIONS'].includes(r.method()) && /rest\/v1\/portal_/.test(r.url())) wrote.push([r.method(), r.url().split('/v1/')[1], r.postDataJSON()]); }; page.on('request', onReq); page.setDefaultTimeout(8000);
+  const room = async (what) => { const bad = await page.evaluate(layoutProblems); check(`${L}: ${what} fits the screen`, !bad.length, bad.slice(0, 5).join(' | ')); };
+  await page.click('[data-row-open$=e4]'); await page.click('[data-tab=questions]'); await page.waitForSelector('.qd-line');
+  await page.click('.xm-more > summary'); { const b = await page.locator('.xm-more-menu').boundingBox(); check(`${L}: the More menu opens inside the screen`, b.x >= 0 && b.x + b.width <= page.viewportSize().width, JSON.stringify(b)); } await page.click('.xm-more > summary');
+  check(`${L}: says what each candidate gets`, /4 questions and 11 marks \(2 the same for everyone\)/.test(await page.innerText('.qd-sum')) && /From 3/.test(await page.innerText('.qd-fit')) && /11 marks for each candidate, from 5 questions/.test(await page.innerText('.xm-toolbar')), await page.innerText('.qd-sum'));
+  await page.fill('.qd-line [data-r=count]', '4'); await page.press('.qd-line [data-r=count]', 'Tab'); check(`${L}: too few questions cannot be saved`, /Only 3 fit/.test(await page.innerText('.qd-fit')) && (await page.isDisabled('.qd [data-save]')));
+  await page.fill('.qd-line [data-r=count]', '1'); await page.press('.qd-line [data-r=count]', 'Tab'); await page.click('.qd [data-more]'); await page.selectOption('[data-line="1"] [data-r=difficulty]', 'hard'); await axeClean(page, '.qd', L + ' random questions'); await readable(page, '.qd', L + ' random questions'); await room('random questions'); if (want.shots) await page.screenshot({ path: join(OUT, L.replace(/ /g, '_') + '_random.png'), fullPage: true });
+  await page.click('.qd [data-save]'); await page.waitForTimeout(300); check(`${L}: the random set is saved`, JSON.stringify(wrote.at(-1)?.[2]) === '{"draw":[{"topic":"Walls","difficulty":null,"count":1},{"topic":null,"difficulty":"hard","count":1}]}', JSON.stringify(wrote.at(-1)));
+  await page.click('[data-frombank]'); await page.waitForSelector('.qb-q'); check(`${L}: questions already in the exam cannot be added twice`, (await page.isDisabled('[data-b=b1] [data-pick]')) && /Explain <i>scale<\/i>/.test(await page.innerText('.qb-list')));
+  await page.selectOption('.qb-bar [data-topic]', 'Walls'); check(`${L}: a topic narrows the list`, (await page.$$('.qb-q')).length === 2); await page.click('[data-allshown]'); await axeClean(page, '.qb-box', L); await readable(page, '.qb-box', L); await room('the list'); if (want.shots) await page.screenshot({ path: join(OUT, L.replace(/ /g, '_') + '.png') });
+  await page.click('.qb-tools [data-add]'); await page.waitForSelector('.qb-box', { state: 'detached' }); const row = wrote.at(-1)?.[2]; check(`${L}: the chosen question is copied into the exam`, row?.length === 1 && row[0].bank_id === 'b7' && row[0].position === 6 && row[0].difficulty === 'hard', JSON.stringify(row));
+  await page.waitForSelector('[data-tobank]'); await page.click('[data-tobank]'); await page.waitForTimeout(400); check(`${L}: an exam's questions go to the bank once each`, /portal_question_bank/.test(wrote.at(-1)?.[1]) && wrote.at(-1)[2].length === 5 && !('exam_id' in wrote.at(-1)[2][0]));
+  if (await page.isVisible('[data-back]')) await page.click('[data-back]');
+  if (await page.isVisible('[data-bank]')) { await page.click('[data-bank]'); await page.waitForSelector('.qb-q'); await page.click('[data-b=b7] [data-edit]'); await page.waitForSelector('.qb-q form'); check(`${L}: a bank question opens for editing`, (await page.inputValue('.qb-q form [name=topic]')) === 'Walls' && !(await page.$('.qb-q form [name=required]'))); await axeClean(page, '.qb-box', L + ' form'); await room('the form'); if (want.shots) await page.screenshot({ path: join(OUT, L.replace(/ /g, '_') + '_form.png') }); await page.click('.qb-q form [data-cancel]'); await page.keyboard.press('Escape'); check(`${L}: closes with Escape`, !(await page.$('.qb-box'))); }
+  page.off('request', onReq); page.setDefaultTimeout(30000);
+}
 // V20.17: the exam hall: start code, attendance with a seat, the second-computer alert and the printed list.
 async function examHall(page, label) {
   const L = `${label} exam hall`, text = () => page.innerText('#examPortalRoot'); resetHall(); page.setDefaultTimeout(8000); if (await page.isVisible('[data-back]')) await page.click('[data-back]');
@@ -362,7 +380,7 @@ for (const key of want.portals) {
       if (key === 'student' && v === 'documents') await studentDocuments(page, label);
       if (key === 'student' && v === 'apps') await studentApps(page, label);
       if (key === 'student' && v === 'results') await fullResult(page, label);
-      if (key === 'tutor' && v === 'xportal') { await paperMarks(page, label); await examHall(page, label); }
+      if (key === 'tutor' && v === 'xportal') { await paperMarks(page, label); await examHall(page, label); await questionBank(page, label); }
       await readable(page, 'body', `${label} ${v}`, theme === 'dark' ? 7 : 6);
       check(`${label} ${v}: no empty calendar strip`, !(await page.evaluate(() => /No period is running/.test((document.querySelector('.cal-bar:not([hidden])') || {}).innerText || ''))));
       check(`${label} ${v}: no script errors`, errors.length === 0, errors.slice(0, 3).join('; '));

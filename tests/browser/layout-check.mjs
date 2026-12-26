@@ -16,7 +16,7 @@ export const layoutProblems = () => {
   for (const e of document.body.querySelectorAll('*')) {
     if (/^(SCRIPT|STYLE|OPTION|BR|NOSCRIPT)$/.test(e.tagName) || e.closest('svg,.dd-page,[aria-hidden=true]')) continue;
     const c = getComputedStyle(e), b = e.getBoundingClientRect();
-    if (c.visibility === 'hidden' || c.display === 'none' || c.opacity === '0' || b.width < 2 || b.height < 2) continue;
+    if (c.visibility === 'hidden' || c.display === 'none' || c.opacity === '0' || b.width < 2 || b.height < 2 || !e.checkVisibility()) continue; // a closed menu is measured when it is opened
     if (c.position !== 'fixed' && (b.right > vw + 2 || b.left < -2) && !inScroller(e)) add('cut off', e, `${Math.round(b.left)} to ${Math.round(b.right)} on a ${vw} screen`);
     if (/^(BUTTON|TD|LABEL)$/.test(e.tagName) && c.overflowX === 'visible' && c.display !== 'inline' && e.scrollWidth > e.clientWidth + 3) add('cut off', e, e.innerText);
     if (vw < 700 && /auto|scroll/.test(c.overflowX) && e.scrollWidth > e.clientWidth + 2 && e.querySelector(':scope > table')) add('sideways', e, `${e.scrollWidth} in ${e.clientWidth}`);
