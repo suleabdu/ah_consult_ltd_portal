@@ -253,20 +253,32 @@ async function homeCards(page, key, label, errors) {
   const n = await page.$$eval(LINKS, (l) => l.length), went = {}; check(`${label} Home: has cards to open`, n > 3, String(n));
   for (let i = 0; i < n; i++) {
     const b = (await page.$$(LINKS))[i]; if (!b) { check(`${label} Home: the cards stay in place`, false, `${i} of ${n}`); break; }
-    const d = await b.evaluate((e) => ({ to: e.dataset.page || (e.dataset.courseFocus ? 'grades' : e.dataset.go || e.dataset.hrGo || e.dataset.quick), section: /section/.test(e.dataset.to || ''), name: (e.querySelector('small') || e).textContent.trim().slice(0, 40), group: e.closest('.course-card')?.querySelector('small').textContent || '', h: Math.round(e.getBoundingClientRect().height) }));
+    const d = await b.evaluate((e) => ({ to: e.dataset.page || (e.dataset.courseFocus ? 'grades' : e.dataset.go || e.dataset.hrGo || e.dataset.quick), name: (e.querySelector('small') || e).textContent.trim().slice(0, 40), group: e.closest('.course-row')?.querySelector('.course-name').textContent || '', h: Math.round(e.getBoundingClientRect().height) }));
     const before = errors.length; await b.click(); await page.waitForTimeout(160);
-    if (d.section) { check(`${label} Home, ${d.name}: moves to its section`, await page.evaluate(() => document.activeElement?.closest('#myCourses') !== null), ''); continue; }
     if (d.to === 'xportal' || d.to === 'examPortal') await page.waitForSelector('.xm-kpis,.xm-bar', { timeout: 4000 }).catch(() => {});
     const at = await land(); went[(d.group ? d.group + ' > ' : '') + d.name] ??= at;
     check(`${label} Home, ${d.group} ${d.name}: opens ${d.to}`, at.hash === d.to && errors.length === before, at.hash + ' ' + errors.slice(before).join(' | ')); await back();
   }
   const seen = (name, what, ok) => check(`${label} Home, ${name}: ${what}`, went[name] && ok(went[name]), JSON.stringify(went[name]));
   if (key === 'tutor') {
-    seen('Revit Basics > Open course', 'shows the students of that course', (x) => x.h1.startsWith('Students') && /Revit Basics/.test(x.selects)); seen('Revit Basics > Lectures (0)', 'shows the lectures of that course', (x) => /Revit Basics/.test(x.selects));
+    seen('Revit Basics > Open course', 'shows the students of that course', (x) => x.h1.startsWith('Students') && /Revit Basics/.test(x.selects));
+    await courseList(page, label, back);
     seen('Drafts', 'lists the drafts', (x) => x.on === 'Draft'); seen('To mark', 'lists exams with work to mark', (x) => x.on === 'To mark'); seen('Average score', 'opens the statistics', (x) => x.stats && x.on === 'All'); seen('Supervision flags', 'lists exams with warnings', (x) => x.on === 'With warnings'); seen('Active now', 'lists the open exams', (x) => x.on === 'Open now');
   }
   if (key === 'admin') { seen('Admission approved', 'filters the applications', (x) => /Admitted/.test(x.selects)); seen('Applications', 'lists every application', (x) => /All statuses/.test(x.selects)); seen('Awaiting marking', 'lists exams with work to mark', (x) => x.on === 'To mark'); }
   if (key === 'hr') { seen('To review', 'lists the new applications', (x) => x.on === 'New'); seen('Shortlisted', 'lists the shortlisted', (x) => x.on === 'Shortlisted'); seen('Open vacancies', 'lists the open vacancies', (x) => x.on === 'Open'); }
+}
+// V20.21: one row per course with a single button; the counts are on the page it opens, and each one leads to that course.
+async function courseList(page, label, back) {
+  const L = `${label} My courses`, rows = await page.$$eval('.course-row', (l) => l.map((r) => ({ name: r.querySelector('.course-name').textContent, todo: [...r.querySelectorAll('.pill')].map((p) => p.textContent).join('; '), buttons: r.querySelectorAll('button').length })));
+  check(`${L}: one row and one button for each course, saying what is waiting`, rows.length > 1 && rows.every((r) => r.buttons === 1 && r.todo), JSON.stringify(rows));
+  const heads = await page.$$eval('#myCourses .course-list', (l) => l.map((u) => [...u.querySelectorAll('.course-row')].map((r) => +/Up to date/.test(r.textContent)).join('')));
+  check(`${L}: courses with work come first`, heads.every((h) => !/10/.test(h)), heads.join('|')); const pages = { assign: /Revit Basics/, lectures: /Revit Basics/, xportal: null };
+  for (const [v, want_] of Object.entries(pages)) {
+    await page.click('.course-row:has-text("Revit Basics") button'); await page.waitForSelector('.course-open'); if (v === 'assign') { const bad = await page.evaluate(layoutProblems); check(`${L}: the opened course has room`, !bad.length, bad.slice(0, 5).join(' | ')); await readable(page, '.course-open', `${L}, opened course`); if (want.shots) await page.screenshot({ path: join(OUT, `course_${label.replace(/ /g, '_')}.png`) }); }
+    await page.click(`.course-open [data-page="${v}"]`); await page.waitForTimeout(250); const at = await page.evaluate(() => ({ hash: location.hash.slice(1), selects: [...document.querySelectorAll('#main select')].map((e) => e.selectedOptions[0]?.textContent || '').join('|') }));
+    check(`${L}: the opened course leads to its ${v} page`, at.hash === v && (!want_ || want_.test(at.selects)), JSON.stringify(at)); await back();
+  }
 }
 async function studentApps(page, label) {
   const rows = await page.$$eval('.intake-row', (e) => e.map((x) => x.innerText.replace(/\s+/g, ' ') + ' ' + (x.querySelector('a')?.getAttribute('href') || '')));

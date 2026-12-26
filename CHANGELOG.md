@@ -1,3 +1,10 @@
+## V20.21 — One tidy "My courses" list on the Tutor Home (26 December 2026)
+
+- The repeated course cards are replaced by one compact list, grouped by category and placed near the top of Home: one row for each course with its students, what is waiting for the tutor, and one **Open course** button. Courses with work come first; the others read "Up to date".
+- What is waiting: submissions to grade, scripts to mark, exams to finish and students with marks missing. Publishing results is not listed, because the academic office does that.
+- An opened course shows its Assignments, Lectures and Exams with their counts, each leading to that course. The separate "Courses" card is removed, as the list already shows it.
+- No database change. Page cache refreshed (`sw.js` version `ah-pages-v53`).
+
 ## V20.20 — Grading and score limits set by the administrator (26 December 2026)
 
 - **Website settings › Grading and score limits** (administrators only). Set how many marks Attendance, CA and Exams carry (they must add up to 100), and the grades: name, starting mark and whether it is a pass, from 2 to 10 grades.

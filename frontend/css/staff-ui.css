@@ -40,15 +40,20 @@
 .card-link{display:inline;padding:4px 0;border:0;background:none;font:inherit;font-weight:700;color:#9a3412;text-align:left;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .bar.bar-link{width:100%;min-height:44px;margin:0;padding:4px 6px;border:0;border-radius:8px;background:none;color:inherit;font:inherit;font-size:13px;text-align:left;cursor:pointer}
 .bar.bar-link:hover{background:rgba(234,88,12,.08)}
-.card-link:focus-visible,.bar.bar-link:focus-visible,.course-links button:focus-visible{outline:3px solid #ea580c;outline-offset:2px}
+.card-link:focus-visible,.bar.bar-link:focus-visible{outline:3px solid #ea580c;outline-offset:2px}
 .home-more{margin-top:12px}
-.course-card{display:flex;flex-direction:column;align-items:flex-start}
-.course-card>.btn{margin-top:12px;min-height:44px}
-.course-links{display:flex;flex-wrap:wrap;gap:0 14px;margin-top:6px}
-.course-links button{min-height:44px;padding:0;border:0;background:none;font:600 13px/1.3 inherit;font-family:inherit;color:#9a3412;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+/* V20.21: one row per course on the Tutor Home. */
+.course-list{list-style:none;margin:0;padding:0}
+.course-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) auto;gap:6px 16px;align-items:center;padding:10px 0;border-top:1px solid rgba(148,163,184,.35)}
+.course-row:first-child{border-top:0}
+.course-name,.course-id small{display:block;overflow-wrap:anywhere}
+.course-todo{display:flex;flex-wrap:wrap;gap:6px}
+.course-row>.btn{min-height:44px}
+@media(max-width:640px){.course-row{grid-template-columns:minmax(0,1fr) auto}.course-todo{grid-column:1/-1;grid-row:2}}
+.course-open .row{margin:0}
 .course-filter{align-items:center;margin:4px 0 12px}.course-filter select{max-width:320px}.course-filter .sub{margin:0}
 .hr-show{margin:12px 0}
-html[data-ah-theme="dark"] .card-link,html[data-ah-theme="dark"] .course-links button{color:#fdba74}
+html[data-ah-theme="dark"] .card-link{color:#fdba74}
 
 /* ---- Readable text and comfortable targets ---- */
 #main,main#main{font-size:15px}
