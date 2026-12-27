@@ -56,7 +56,7 @@ Deno.serve(safe(async (req) => {
     if (JSON.stringify(input).length > 250000) return fail('Import is too large');
     if (input.columns?.length !== FIELDS.length || FIELDS.some((f,i)=>input.columns[i]!==f))
       return fail('Columns do not match the AHCT template. Download a fresh template and keep the headings unchanged.');
-    const { data: intakes, error: intakeErr } = await db.from('intakes').select('id,label');
+    const { data: intakes, error: intakeErr } = await db.from('intakes').select('id,label').is('archived_at', null);
     const { data: courses, error: courseErr } = await db.from('courses').select('code,fee_ngn,workflow_status,is_active');
     if (intakeErr || courseErr) return fail('Could not verify the current intake and course catalogue',503);
     const byIntake = new Map<string, any[]>();

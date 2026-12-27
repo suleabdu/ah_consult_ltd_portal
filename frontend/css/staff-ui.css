@@ -277,3 +277,18 @@ html[data-ah-theme="dark"] .xm-opts .is-right{color:#86efac}
 html[data-ah-theme="dark"] .qr-q{border-color:#374151}html[data-ah-theme="dark"] .qr-nums dt{color:#d1d5db}html[data-ah-theme="dark"] .qr-ch i{background-color:#374151;background-image:linear-gradient(#9ca3af,#9ca3af)}html[data-ah-theme="dark"] .qr-ch .is-right i{background-image:linear-gradient(#22c55e,#22c55e)}
 /* A mark with its limit, or a student ID, stays on one line (V20.25). */
 .nw{white-space:nowrap!important}
+
+/* Start dates (intakes) and recorded payments (V20.26). Phone first. */
+.in-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}.in-head b{font-size:1.02rem;overflow-wrap:anywhere}.in-head small{margin-left:auto}
+.in-dates{display:flex;flex-wrap:wrap;gap:4px 22px;margin:8px 0 0;color:#4b5563}.in-dates b{color:#111827;white-space:nowrap}
+.in-card .row{margin-top:12px}
+@media(max-width:700px){.in-card+.in-card{border-top:1px solid var(--ui-line,#e5e7eb)!important;border-radius:0!important;padding-top:16px!important}html[data-ah-theme="dark"] .in-card+.in-card{border-top-color:#3f3f46!important}}
+.in-old{margin-top:18px}.in-old>summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+.mbox .grid label,.mbox>label{display:block;font-weight:700;font-size:13px;margin-top:10px}.mbox>label .in{width:100%;margin-top:4px;box-sizing:border-box}
+section[aria-labelledby=payAllT]{margin-top:24px}.pr-bar,#payAll .tools{margin-top:12px}
+.pr-bar .btn:disabled{cursor:not-allowed}
+html[data-ah-theme="dark"] body .pr-bar .btn:is(.s,.r,.g):disabled{background:#1c1c1f!important;color:#b8b8c0!important;border:1px dashed #52525b!important;opacity:1!important}
+.pr-sum{margin:0 0 12px}.pr-sum .card b{font-size:1.15rem}.pr-sum .xm-note{display:block}
+.pr-bar{align-items:center;gap:8px 12px;margin:0 0 10px}.pr-bar .chk{display:flex;align-items:center;gap:8px;min-height:44px;font-weight:600}
+.pr-bar input,.pr-tbl input[type=checkbox]{width:20px;height:20px;margin:0}
+html[data-ah-theme="dark"] .in-dates{color:#d6d3d1}html[data-ah-theme="dark"] .in-dates b{color:#f5f5f4}

@@ -2,7 +2,7 @@
  const { esc, day, dt, toast, modal, band, bandPill } = PC, G = window.AHGrading, root = document.getElementById('root');
  // Every question that needs no earlier answer is asked at once. A question is only sent when something waits for it, so each is started here.
  const ask = q => Promise.resolve(q).then(r => r, error => ({ data: null, error }));
- const questions = (sb, user) => ({ l: ask(sb.from('lecturers').select('*').eq('user_id', user.id).maybeSingle()), cs: ask(sb.from('courses').select('code,name,category')), it: ask(sb.from('intakes').select('id,label').order('opens_at', { ascending: false })), ro: ask(sb.rpc('tutor_roster')), f: ask(sb.rpc('tutor_feedback')), xs: ask(sb.rpc('portal_exam_analytics')), gr: window.AHGrading.load(sb) });
+ const questions = (sb, user) => ({ l: ask(sb.from('lecturers').select('*').eq('user_id', user.id).maybeSingle()), cs: ask(sb.from('courses').select('code,name,category')), it: ask(sb.from('intakes').select('id,label,archived_at').order('opens_at', { ascending: false })), ro: ask(sb.rpc('tutor_roster')), f: ask(sb.rpc('tutor_feedback')), xs: ask(sb.rpc('portal_exam_analytics')), gr: window.AHGrading.load(sb) });
  let ctx; try { ctx = await PC.boot({ role: 'tutor', loginUrl: 'staff-login', begin: (sb, user) => ({ ...questions(sb, user), role: ask(sb.from('staff_roles').select('duties,dashboard_highlight').eq('code', 'tutor').maybeSingle()) }) }); } catch (e) { root.innerHTML = '<div class="gate">' + esc(e.message) + '</div>'; return; }
  if (!ctx) return; const { sb, user, staff } = ctx; let L = null, courses = [], taught = [], intakes = [], roster = [], lectures = [], assigns = [], exams = [], fb = [], subs = {}, xstats = [], ui, F = { c: '', i: '' };
  let tutorRole = null, begun = ctx.begun;
@@ -21,7 +21,7 @@
  const toGrade = () => Object.values(subs).reduce((n, l) => n + l.filter(s => s.graded_at == null).length, 0);
  const tbl = (h, rows) => `<div class="tw"><table class="rt"><thead><tr>${h.map(x => `<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.length ? rows.join('') : `<tr><td colspan="${h.length}" style="text-align:center;color:#9ca3af;padding:24px">Nothing here yet.</td></tr>`}</tbody></table></div>`;
  const trow = (h, c, a = '') => `<tr ${a}>` + c.map((x, i) => `<td data-l="${h[i]}">${x}</td>`).join('') + '</tr>';
- const copts = () => taught.map(c => `<option value="${esc(c)}">${esc(cname(c))}</option>`).join(''), iopts = (all = true) => (all ? '<option value="">All intakes</option>' : '') + intakes.map(i => `<option value="${i.id}">${esc(i.label)}</option>`).join('');
+ const copts = () => taught.map(c => `<option value="${esc(c)}">${esc(cname(c))}</option>`).join(''), iopts = (all = true) => (all ? '<option value="">All intakes</option>' : '') + intakes.filter(i => !i.archived_at).map(i => `<option value="${i.id}">${esc(i.label)}</option>`).join('');
  const noCourses = () => taught.length ? '' : '<div class="notice w">No courses are assigned to you yet. Ask an Administrator or the Academic Coordinator to assign your courses (Admin Dashboard, Lecturers).</div>';
  // What a course is waiting for from the tutor. Publishing is left out: the coordinator or exam officer does that.
  const courseInfo = c => { const x = courses.find(k => k.code === c) || {}, rr = roster.filter(r => r.course_code === c), aa = assigns.filter(a => a.course_code === c), ee = xstats.filter(e => e.course_code === c), sum = (l, f) => l.reduce((n, v) => n + f(v), 0);

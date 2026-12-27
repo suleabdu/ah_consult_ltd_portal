@@ -1,3 +1,13 @@
+## V20.26 — Edit, archive and delete start dates; test payments no longer count as money (27 December 2026)
+
+- **Start dates (intakes).** Edit the name and dates in one window; student IDs already issued do not change. **Archive** takes a used intake out of every list and the application form, keeps its records, and can be undone. **Delete** is for administrators only, and only for an intake that nothing uses, with a reason and the typed name. The database enforces all of this; direct deletes are closed.
+- **Test payments.** Finance › Payments lists every recorded payment as Real, Test or Not confirmed. An administrator or finance staff can mark payments as test, or real again, with a reason. Payments through a method in test mode are marked by the system.
+- **One correct total.** Home and Reports count only confirmed, real payments, from the same database function; Home used to add up application fees.
+- **Receipts of test payments** are stamped "TEST - NOT A PAYMENT" as they are opened or downloaded, and the public verifier says they are not proof of payment. The archived PDF is unchanged.
+- **Clear test payments** (administrators): only payments already marked as test, with a reason and the typed word CLEAR. Real payments cannot be cleared.
+- Every step is in the activity log. Manual, page cache (`ah-pages-v58`) and checks updated.
+- Database: migration 111. Edge Functions changed: `student-document`, `document-verify`, `admin-delete`, `admin-bulk-import`.
+
 ## V20.25 — The illustrated manual matches today's portal (27 December 2026)
 
 - **User manual refreshed** (`docs/manual/AH_Consult_User_Manual.pdf`, A4, 78 pages, every role). New guides: practice exam, checking answers, question bank, different questions for each candidate, exam hall, question report, approving and publishing results, Exam Officer, adding marks and assessments, grades and score limits. Every screen was taken again from the current portal with invented records.

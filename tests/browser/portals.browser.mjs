@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import AxeBuilder from '@axe-core/playwright';
 import { layoutProblems, faintText } from './layout-check.mjs';
-import { users, studentRpc, branding, brandingReply, resetBranding, grading, resetGrading, tutorTables, tutorRpc, adminTables, adminRpc, hrTables, hrRpc, resetOperations, resetResults, lookAsOfficer, officerTables, resetMarks, resetHall, HELD_RESULT, bulkImport } from './portal-fixtures.mjs';
+import { users, studentRpc, branding, brandingReply, resetBranding, grading, resetGrading, tutorTables, tutorRpc, adminTables, adminRpc, hrTables, hrRpc, resetOperations, resetMoney, resetResults, lookAsOfficer, officerTables, resetMarks, resetHall, HELD_RESULT, bulkImport } from './portal-fixtures.mjs';
 
 import { FRONT } from './site.mjs';
 const HERE = fileURLToPath(new URL('.', import.meta.url)), OUT = join(HERE, 'out', 'portals');
@@ -153,6 +153,30 @@ async function recordKeeping(page, label) {
   let asked = ''; page.once('dialog', (d) => { asked = d.message(); d.dismiss(); }); await page.fill(card + ' input', '12'); await page.click(card + ' [data-on]'); await page.waitForTimeout(300); check(`${L}: asks first, and Cancel changes nothing`, /1 record will be cleared tonight. This cannot be undone/.test(asked) && /Off/.test(await text()), asked);
   page.once('dialog', (d) => d.accept()); await page.click(card + ' [data-on]'); await page.waitForSelector(card + ' [data-rk-off]'); check(`${L}: can be switched on`, /On/.test(await text())); await page.click(card + ' [data-rk-off]'); await page.waitForFunction((c) => !document.querySelector(c + ' [data-rk-off]'), card); check(`${L}: and off again`, /Off/.test(await text()));
   resetOperations(); await page.waitForTimeout(3600);
+}
+
+// V20.26: an intake is edited, archived or (when nothing uses it) deleted; test money leaves the totals and can be cleared.
+async function startDates(page, label) {
+  const L = `${label} start dates`, room = async (n) => { const bad = await page.evaluate(layoutProblems); check(`${L}: ${n} has room`, !bad.length, bad.slice(0, 5).join(' | ')); }, sent = [], hear = (r) => { if (/rpc\/admin_\w+_intake$/.test(r.url())) sent.push([r.url().split('/').pop(), r.postDataJSON()]); };
+  page.on('request', hear); await page.waitForSelector('[data-ia=delete]:not([hidden])', { state: 'attached' });
+  check(`${L}: only an unused intake can be deleted`, (await page.$$eval('[data-ia=delete]:not([hidden])', (b) => b.map((x) => x.closest('[data-i]').dataset.i).join())) === 'i2');
+  check(`${L}: archived ones wait under their own heading`, /^Archived \(1\)$/.test((await page.innerText('.in-old summary')).trim())); await page.click('.in-old summary'); await room('the archive'); check(`${L}: buttons are easy to tap`, !/phone/.test(label) || !(await smallButtons(page, '#main'))); await axeClean(page, '#main', L);
+  await page.click('[data-i=i1] [data-ia=edit]'); await page.waitForSelector('#ieName'); await room('the edit window'); await axeClean(page, '.mdl', L + ' edit'); await readable(page, '.mdl', L + ' edit', 6);
+  if (want.shots) await page.screenshot({ path: join(OUT, `${L}_edit.png`.replace(/ /g, '_')) });
+  await page.fill('#ieName', 'January 2027 weekend'); await page.click('#ieGo'); await page.waitForSelector('#ieName', { state: 'detached' }); check(`${L}: the new name is sent`, sent.some(([n, b]) => n === 'admin_update_intake' && b.p_label === 'January 2027 weekend'));
+  await page.waitForSelector('[data-ia=delete]:not([hidden])'); await page.click('[data-i=i2] [data-ia=delete]'); await page.waitForSelector('#idGo'); await room('the delete window'); await page.fill('#idWhy', 'Created by mistake'); await page.fill('#idName', 'May 2027'); await page.click('#idGo'); await page.waitForSelector('#idGo', { state: 'detached' });
+  check(`${L}: deleting sends the typed name and the reason`, sent.some(([n, b]) => n === 'admin_delete_intake' && b.p_confirm === 'May 2027' && b.p_reason === 'Created by mistake')); page.off('request', hear); await page.waitForTimeout(3600);
+}
+async function testMoney(page, label) {
+  const L = `${label} payments`, box = '#payAll', text = () => page.innerText(box), has = (t) => page.waitForFunction((x) => (document.querySelector('#payAll') || {}).innerText?.includes(x), t), room = async (n) => { const bad = await page.evaluate(layoutProblems); check(`${L}: ${n} has room`, !bad.length, bad.slice(0, 5).join(' | ')); };
+  resetMoney(); await page.waitForSelector(box + ' .pr-sum'); check(`${L}: real, test and unconfirmed money are apart`, /220,000/.test(await text()) && /75,000/.test(await text()) && /120,000/.test(await text()));
+  await room('the list'); check(`${L}: buttons are easy to tap`, !/phone/.test(label) || !(await smallButtons(page, box))); await axeClean(page, box, L);
+  await page.click('[data-pr=pm1]'); check(`${L}: a real payment cannot be cleared`, (await page.isDisabled('[data-pr-do=clear]')) && !(await page.isDisabled('[data-pr-do=test]')));
+  await page.click('[data-pr-do=test]'); await page.waitForSelector('#prWhy'); await room('the test window'); await axeClean(page, '.mdl', L + ' mark'); await readable(page, '.mdl', L + ' mark', 6); if (want.shots) await page.screenshot({ path: join(OUT, `${L}_mark.png`.replace(/ /g, '_')) });
+  await page.click('#prGo'); check(`${L}: a reason is needed`, /reason of at least 5/.test(await page.innerText('.mdl .err'))); await page.fill('#prWhy', 'Trying the page'); await page.click('#prGo'); await page.waitForSelector('#prWhy', { state: 'detached' }); await has('Test (2)');
+  check(`${L}: marked payments leave the real total`, /Real money\s+\S*\s*55,000/i.test(await text()), (await text()).slice(0, 90)); if (want.shots) await page.screenshot({ path: join(OUT, `${L}_marked.png`.replace(/ /g, '_')), fullPage: true });
+  await page.click('[data-pr-show=test]'); await page.click('[data-pr-all]'); await page.click('[data-pr-do=clear]'); await page.waitForSelector('#prWord'); await room('the clear window'); await page.fill('#prWhy', 'Clearing our trial payments'); await page.click('#prGo'); check(`${L}: clearing needs the typed word`, /Type CLEAR/.test(await page.innerText('.mdl .err')));
+  await page.fill('#prWord', 'clear'); await page.click('#prGo'); await page.waitForSelector('#prWord', { state: 'detached' }); await has('Test (0)'); check(`${L}: cleared payments are gone`, /Test payments\s+\S*\s*0\s/i.test(await text())); resetMoney(); await page.click('[data-pr-show=all]'); await page.waitForTimeout(3600);
 }
 
 // V20.8: download the template, upload it, check, save as draft, publish, reopen.
@@ -417,6 +441,8 @@ for (const key of want.portals) {
       if (key === 'admin' && v === 'appQuestions') await questionEditor(page, label, portal);
       if (key === 'admin' && v === 'health') await systemAlerts(page, label);
       if (key === 'admin' && v === 'records') await recordKeeping(page, label);
+      if (key === 'admin' && v === 'intakes') await startDates(page, label);
+      if (key === 'admin' && v === 'payments') await testMoney(page, label);
       if (key === 'admin' && v === 'results') await courseResults(page, label);
       if (key === 'officer' && v === 'results') { lookAsOfficer(true); await page.evaluate(() => document.querySelector('#crCourse').dispatchEvent(new Event('change'))); await page.waitForSelector('#crApprove'); check(`${label} results: approving is offered, teaching pages are not`, !(await page.$('.as-bar')) && !!(await page.$('[data-cr-back]'))); lookAsOfficer(false); }
       if (key === 'admin' && v === 'attendance') { await page.click('[data-reg]'); await page.waitForSelector('[data-save]'); const bad = await page.evaluate(layoutProblems); check(`${label} attendance: an administrator takes a register, and it has room`, /Ada Student/.test(await page.innerText('#attRoot')) && !bad.length, bad.slice(0, 4).join(' | ')); await page.click('[data-st] [data-v="late"]'); await page.click('[data-save]'); await page.waitForSelector('.toast'); check(`${label} attendance: the register is saved`, /Register saved for 1 student/.test(await page.innerText('.toast'))); await page.click('[data-back]'); }

@@ -16,5 +16,11 @@ Deno.serve(safe(async(req)=>{
   const {data:copy}=await db.from('document_style_reprints').select('sha256').eq('document_id',id).eq('sha256',hash).eq('original_sha256',data.metadata.sha256).maybeSingle();
   authentic=Boolean(copy);
  }
+ // Money that was only a test is not proof of payment, even though the stored PDF is genuine.
+ if(authentic && data?.metadata?.payment_id){
+  const {data:pay,error:payError}=await db.from('payments').select('is_test').eq('id',data.metadata.payment_id).maybeSingle();
+  if(payError)return json({error:'Verification service is temporarily unavailable'},503);
+  if(pay?.is_test)return json({authentic:false,explanation:'This receipt belongs to a test payment. It is not proof of payment.'});
+ }
  return json({authentic,explanation: authentic?'This file matches the institution\'s archived official document and has not been revoked.':'This file does not match an active, archived official document. Contact the records office.'});
 }));

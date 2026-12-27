@@ -329,7 +329,7 @@
       var nb = root.querySelector("[data-new]"); if (nb) nb.onclick = newExam;
       var bs = root.querySelector("[data-bulk-setup]"); if (bs) bs.onclick = function () {
         if (!window.AHExamBulk) return toast("Bulk exam setup did not load. Refresh the page.", 1);
-        window.AHExamBulk.open({ sb: sb, toast: toast, esc: esc, courses: courses, intakes: intakes, curIntake: curIntake, readRows: readSheet, onDone: loadList });
+        window.AHExamBulk.open({ sb: sb, toast: toast, esc: esc, courses: courses, intakes: intakes.filter(function (i) { return !i.archived_at; }), curIntake: curIntake, readRows: readSheet, onDone: loadList });
       };
       var fc = root.querySelector("[data-fcourse]"), fk = root.querySelector("[data-fcat]"), sm = root.querySelector(".xm-statsmore");
       if (fc) fc.onchange = function () { filt.course = fc.value; renderList(); };
@@ -384,7 +384,7 @@
     // Intakes for the exam form. The current intake is the default for new exams (migration 081).
     async function ensureIntakes() {
       if (intakes.length) return;
-      var ir = await sb.from("intakes").select("id,label,year,month,is_active").order("year", { ascending: false }).order("month", { ascending: false });
+      var ir = await sb.from("intakes").select("id,label,year,month,is_active,archived_at").order("year", { ascending: false }).order("month", { ascending: false });
       intakes = ir.error ? [] : (ir.data || []);
       var ci = await sb.rpc("portal_current_intake"); curIntake = ci.error ? (intakes[0] && intakes[0].id) || null : ci.data;
     }
@@ -555,7 +555,7 @@
       body.innerHTML = adminBar + '<form class="panel xm-form" data-details novalidate><div class="xm-grid">' +
         '<label class="f xm-wide">Exam title<input class="in" name="title" required maxlength="200" value="' + esc(e.title) + '"></label>' +
         '<label class="f">Course<select class="in" name="course_code">' + courseOpts + "</select></label>" +
-        '<label class="f">Intake<select class="in" name="intake_id" required><option value="">Choose the intake</option>' + intakes.map(function (i) { return '<option value="' + esc(i.id) + '"' + (i.id === (e.intake_id || "") ? " selected" : "") + ">" + esc(i.label) + (i.id === curIntake ? " (current)" : "") + "</option>"; }).join("") + '</select><small class="sub">Candidates, results and new student records are linked to this intake.</small></label>' +
+        '<label class="f">Intake<select class="in" name="intake_id" required><option value="">Choose the intake</option>' + intakes.filter(function (i) { return !i.archived_at || i.id === e.intake_id; }).map(function (i) { return '<option value="' + esc(i.id) + '"' + (i.id === (e.intake_id || "") ? " selected" : "") + ">" + esc(i.label) + (i.id === curIntake ? " (current)" : "") + "</option>"; }).join("") + '</select><small class="sub">Candidates, results and new student records are linked to this intake.</small></label>' +
         '<label class="f">How it is taken<select class="in" name="exam_mode"' + (locked() ? " disabled" : "") + ">" + [["online", "Online, on the Exam Portal"], ["paper", "On paper"], ["practical", "Practical"]].map(function (x) { return '<option value="' + x[0] + '"' + ((e.exam_mode || "online") === x[0] ? " selected" : "") + ">" + x[1] + "</option>"; }).join("") + '</select><small class="sub">Marking and results are the same for all three.</small></label>' +
         '<label class="f" data-offline>Total marks<input class="in" name="paper_total" type="number" min="1" max="1000" step="0.5" value="' + esc(e.paper_total == null ? "" : e.paper_total) + '"' + (locked() ? " disabled" : "") + '><small class="sub">' + (Q.length ? "Your questions add up to " + totalMarks() + ", and that total is used." : "Needed when you do not add the questions here.") + "</small></label>" +
         '<label class="f">Time allowed (minutes)<input class="in" name="duration_minutes" type="number" min="1" max="600" required value="' + esc(e.duration_minutes) + '"' + (locked() ? " disabled" : "") + "></label>" +

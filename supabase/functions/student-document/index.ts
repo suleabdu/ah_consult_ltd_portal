@@ -1,4 +1,4 @@
-import { PDFDocument, StandardFonts, rgb } from "npm:pdf-lib@1.17.1";
+import { PDFDocument, StandardFonts, degrees, rgb } from "npm:pdf-lib@1.17.1";
 import { admin, corsHeaders, json, safe, userFrom } from "../_shared/lib.ts";
 
 // Accent colour chosen by the super administrator in Document Designer (migration 077).
@@ -355,7 +355,24 @@ async function logoBytes(db:ReturnType<typeof admin>,path:string):Promise<ArrayB
   return lastLogo.bytes;
 }
 
-Deno.serve(safe(async (req) => {
+// A receipt for test money (migration 111) is stamped as it is handed over. The archived PDF is never changed, so the
+// stamp disappears if finance marks the payment as real again.
+async function stampTest(response: Response): Promise<Response> {
+  if (response.status !== 200 || !(response.headers.get("Content-Type") || "").startsWith("application/pdf")) return response;
+  const pdf = await PDFDocument.load(await response.arrayBuffer()), bold = await pdf.embedFont(StandardFonts.HelveticaBold), red = rgb(0.72, 0.11, 0.11);
+  for (const page of pdf.getPages()) {
+    const { width, height } = page.getSize(), text = "TEST - NOT A PAYMENT", size = 44, w = bold.widthOfTextAtSize(text, size), a = Math.PI / 6;
+    page.drawText(text, { x: width / 2 - (w / 2) * Math.cos(a), y: height / 2 - (w / 2) * Math.sin(a), size, font: bold, color: red, opacity: 0.32, rotate: degrees(30) });
+    page.drawRectangle({ x: 0, y: height - 20, width, height: 20, color: red });
+    page.drawText(text, { x: (width - bold.widthOfTextAtSize(text, 11)) / 2, y: height - 14, size: 11, font: bold, color: rgb(1, 1, 1) });
+  }
+  const headers = new Headers(response.headers); headers.delete("X-Document-SHA256"); headers.set("X-Test-Payment", "1");
+  return new Response(await pdf.save() as unknown as BodyInit, { headers });
+}
+
+Deno.serve(safe(async (req) => { const receipt = { test: false }, response = await prepare(req, receipt); return receipt.test ? await stampTest(response) : response; }));
+
+async function prepare(req: Request, receipt: { test: boolean }): Promise<Response> {
   if (req.method !== "POST") return json({ error: "POST required" }, 405);
   const serviceKey=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")||"";
   const token=(req.headers.get("authorization")||"").replace(/^Bearer\s+/i,"");
@@ -405,6 +422,12 @@ Deno.serve(safe(async (req) => {
 
   const allowed = new Set(["admission_letter", "payment_receipt", "academic_transcript", "result_statement", "deferment_letter", "certificate"]);
   if (!allowed.has(key)) return json({ error: "This document type cannot be downloaded here." }, 400);
+
+  if (key === "payment_receipt" && !preview && doc.metadata?.payment_id) {
+    const { data: money, error: moneyError } = await db.from("payments").select("is_test").eq("id", doc.metadata.payment_id).maybeSingle();
+    if (moneyError) return json({ error: "The payment could not be checked. Please try again." }, 503);
+    receipt.test = money?.is_test === true;
+  }
 
   // Previously issued bytes are the legal record, even when application data is
   // later detached under the institution's retention/erasure policy.
@@ -769,4 +792,4 @@ Deno.serve(safe(async (req) => {
   await auditOfficial(internal&&key==='payment_receipt'?'receipt_pdf_issued':'document_pdf_issued');
   const filename = `AHCT-${escFile(key)}-${escFile(app.student_id || String(app.id).slice(0, 8))}.pdf`;
   return new Response(bytes as unknown as BodyInit, { status: 200, headers: { ...corsHeaders(req), "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="${filename}"`, "Cache-Control": "private, no-store, max-age=0", "X-Content-Type-Options": "nosniff", "X-Document-SHA256": fingerprint } });
-}));
+}

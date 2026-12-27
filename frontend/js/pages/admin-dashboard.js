@@ -18,7 +18,7 @@ async function start(){
  if(assurance.error||(assurance.data?.nextLevel==='aal2'&&assurance.data?.currentLevel!=='aal2'))return location.replace('/staff-login');
  // What every role asks for goes out together with the approval check, not after it. The database decides what each
  // answer may hold, and nothing is shown unless the check passes. The first load() uses these answers; later loads ask again.
- const ASK={applications:()=>sb.from('applications').select('*, intakes(label), application_courses(course_code,fee_ngn)').order('created_at',{ascending:false}).range(0,999),intakes:()=>sb.from('intakes').select('*').order('opens_at',{ascending:false}),payment_providers:()=>sb.from('payment_providers').select('id,kind,label,mode,enabled,is_default,config,secret_hints,updated_at'),course_additions:()=>sb.from('course_additions').select('*, courses(name,category)').order('created_at',{ascending:false}).limit(60),identity:()=>sb.rpc('admin_staff_identity_ids'),grading:()=>window.AHGrading?window.AHGrading.load(sb):null};
+ const ASK={applications:()=>sb.from('applications').select('*, intakes(label), application_courses(course_code,fee_ngn)').order('created_at',{ascending:false}).range(0,999),intakes:()=>sb.from('intakes').select('*').order('opens_at',{ascending:false}),payment_providers:()=>sb.from('payment_providers').select('id,kind,label,mode,enabled,is_default,config,secret_hints,updated_at'),course_additions:()=>sb.from('course_additions').select('*, courses(name,category)').order('created_at',{ascending:false}).limit(60),identity:()=>sb.rpc('admin_staff_identity_ids'),payment_totals:()=>sb.rpc('payment_totals'),grading:()=>window.AHGrading?window.AHGrading.load(sb):null};
  ['courses','lecturers','lecturer_courses','lectures','assignments','student_feedback','role_permissions','staff_roles'].forEach(n=>ASK[n]=()=>sb.from(n).select('*'));
  const begun={},ask=n=>{const p=begun[n]||Promise.resolve(ASK[n]()).then(r=>r,error=>({data:null,error}));delete begun[n];return p};Object.keys(ASK).forEach(n=>{begun[n]=ask(n)});
  const {data:me}=await sb.from('staff').select('*').eq('id',session.user.id).maybeSingle();
@@ -50,7 +50,7 @@ async function start(){
   // this load runs after each action, so it decides how quickly the dashboard responds.
   ask('grading');
   const restP=Promise.all([g(ask('role_permissions'),'permissions'),g(ask('payment_providers'),'payment methods'),(isAdmin||me.role==='operations')?g(t('site_settings'),'site settings'):Promise.resolve([]),isAdmin?g(sb.from('access_codes').select('id,label,hint,allowed_roles,max_uses,uses,expires_at,active,created_at').order('created_at',{ascending:false}),'access codes'):Promise.resolve([]),g(ask('course_additions'),'course additions'),can('lect')?g(sb.rpc('admin_lecturer_stats'),'lecturer stats'):Promise.resolve([]),can('lect')?g(sb.rpc('admin_tutor_accounts'),'registered tutor accounts'):Promise.resolve([]),can('adm')?g(sb.from('deferments').select('*, intakes(label)').order('created_at',{ascending:false}).limit(100),'deferments'):Promise.resolve([]),g(ask('staff_roles'),'role catalog')]);
-  const idP=ask('identity');
+  const idP=ask('identity'),payP=ask('payment_totals');
   const adminP=isAdmin?Promise.all([g(t('staff'),'staff'),g(sb.from('audit_log').select('*').order('id',{ascending:false}).limit(60),'audit log'),sb.rpc('admin_action_center'),sb.rpc('system_alerts_list')]):null;
   const waitP=['academic','exam_officer'].includes(me.role)?sb.rpc('results_waiting'):null;
   const hiddenP=isAdmin?null:sb.from('role_dashboard_hidden_tabs').select('tab').eq('role',me.role);
@@ -67,7 +67,8 @@ async function start(){
   if(staffIdentityError) errs.push('staff identity filter: '+staffIdentityError.message);
   const staffIdentitySet=new Set(staffIdentityRows||[]);
   const apps=a.filter(x=>!staffIdentitySet.has(x.user_id)).map(x=>({...x,profiles:profMap[x.user_id]||null}));
-  Object.assign(D,{apps,courses:c,intakes:i,lects:l,lc,lectures:lec,assigns:as,fb});
+  // Archived intakes stay out of every list and choice; Start dates still shows them, and old lectures still find their name.
+  Object.assign(D,{apps,courses:c,intakes:i.filter(x=>!x.archived_at),allIntakes:i,lects:l,lc,lectures:lec,assigns:as,fb});
   if(isAdmin){const [st,au,ac,al]=await adminP;Object.assign(D,{staff:st,audit:au});
    D.alerts=al&&!al.error&&al.data&&al.data.open||[];D.action=ac.error?null:ac.data; if(ac.error)errs.push('action center: '+ac.error.message)}
   const [rp,pv,ss,ac,ca,ls,ta,df,roles]=await restP;
@@ -77,6 +78,7 @@ async function start(){
   Object.assign(D,{perms:rp,roles,prov:pv,site:Object.fromEntries(ss.map(r=>[r.key,r.value])),codes:ac,adds:additions,lectStats:ls,tutorAccounts:ta,deferments:defermentRows});
   {const w=waitP&&await waitP;D.waiting=w&&!w.error&&w.data||{}}
   D.hiddenTabs=[];D.tabSettingsReady=isAdmin;
+  const pt=await payP;D.payTotals=pt&&!pt.error&&pt.data?.real?pt.data:null;
   if(!isAdmin){try{const result=await hiddenP;if(result.error)throw result.error;D.hiddenTabs=(result.data||[]).map(row=>row.tab);D.tabSettingsReady=true}catch(_){errs.push('Dashboard tab settings could not be loaded. Contact your administrator.')}}
   roles.forEach(r=>{ROLES[r.code]=r.name});$('#me').innerHTML=esc(me.full_name)+' <span class="role">'+esc(ROLES[me.role]||me.role)+'</span>';D.errs=errs}
  const name=a=>a.form_data?.surname?`${a.form_data.firstName} ${a.form_data.surname}`:(a.profiles?.full_name||'-');
@@ -94,11 +96,11 @@ async function start(){
  const mayOpen=v=>navf().some(x=>x[0]===v),toAttr=(v,to)=>`data-go="${v}"${to?` data-to="${esc(JSON.stringify(to))}"`:''}`;
  const homeCard=(v,label,n,o={})=>{const body=`<small>${label}</small><b${o.small?' style="font-size:1.15rem"':''}>${n}</b>${o.note?`<span class="xm-note">${o.note}</span>`:''}`;return mayOpen(v)?`<button type="button" class="card task-tile ${o.cls||''}" ${toAttr(v,o.to)}>${body}<span class="task-open" aria-hidden="true">Open ›</span></button>`:`<div class="card ${o.cls||''}">${body}</div>`};
  const goTo=b=>{const v=b.dataset.go,to=b.dataset.to?JSON.parse(b.dataset.to):null;if(to&&v==='apps')applicationsPage?.filterBy(to.st||'',to.course||'');if(to&&v==='examPortal')AHLater('exams').then(()=>window.AHExamManager.aim({userId:me.id,mode:'coordinator',isAdmin:me.role==='administrator'},to)).catch(()=>{});go(v)};
- V.overview=()=>{const A=live(),paid=A.filter(a=>a.status!=='pending_payment'),by={};A.forEach(a=>{const s=stat(a)[1];by[s]=(by[s]||0)+1});const cc={};A.filter(a=>a.status!=='pending_payment').forEach(a=>a.application_courses.forEach(x=>{cc[x.course_code]=(cc[x.course_code]||0)+1}));
+ V.overview=()=>{const A=live(),by={};A.forEach(a=>{const s=stat(a)[1];by[s]=(by[s]||0)+1});const cc={};A.filter(a=>a.status!=='pending_payment').forEach(a=>a.application_courses.forEach(x=>{cc[x.course_code]=(cc[x.course_code]||0)+1}));
   const bars=(o,to)=>{const e=Object.entries(o).sort((a,b)=>b[1]-a[1]),m=Math.max(1,...e.map(x=>x[1]));return e.length?e.map(([k,v])=>{const row=`<span>${esc(k)}</span><i><s style="width:${v/m*100}%"></s></i><b>${v}</b>`;return mayOpen('apps')?`<button type="button" class="bar bar-link" ${toAttr('apps',to(k))}>${row}</button>`:`<div class="bar">${row}</div>`}).join(''):'<p class="sub">No data yet.</p>'};
   return`<h1>Home</h1><div class="who"><span class="role">${esc(ROLES[me.role])}</span><span>${esc(ROLE_INFO[me.role]||'')}</span></div>${window.AHRoleDuties?.highlight(D.roles.find(r=>r.code===me.role),esc)||''}${me.role==='operations'&&lvl('website_settings')==='write'&&!navf().some(item=>item[0]==='site')?'<div class="warnbox">Website Settings is assigned to your role but is not available on your dashboard. Ask your administrator to review its dashboard visibility in Roles &amp; Permissions.</div>':''}${attention()}${mayOpen('apps')||mayOpen('payments')?`<div class="cards">
   ${homeCard('apps','Applications',A.length,{cls:'o',to:{}})}${homeCard('payments','Payments needing review',verify().length)}
-  ${homeCard('apps','Admission approved',A.filter(a=>a.admission_decision==='approved').length,{to:{st:'Admitted'}})}${homeCard('payments','Recorded payment value',naira(paid.reduce((s,a)=>s+a.total_ngn,0)),{small:1})}</div>
+  ${homeCard('apps','Admission approved',A.filter(a=>a.admission_decision==='approved').length,{to:{st:'Admitted'}})}${homeCard('payments','Real payments received',D.payTotals?naira(D.payTotals.real.ngn):'-',{small:1,note:D.payTotals?.test.count?D.payTotals.test.count+' test payment'+(D.payTotals.test.count===1?'':'s')+' not counted':''})}</div>
   <div class="two"><div class="panel"><h3>${L.people} by status</h3>${bars(by,k=>({st:k}))}</div><div class="panel"><h3>Enrolments by ${L.course.toLowerCase()}</h3>${bars(cc,k=>({course:k,st:'Payment confirmed'}))}</div></div>`:''}
   ${isAdmin||me.role==='academic'?'<section class="panel" id="ovExams" aria-live="polite"><h3>Exam Portal</h3><p class="sub" style="margin:0">Loading exam analytics…</p></section>':''}
   ${isAdmin?`<div class="panel al-home"><div class="al-home-head"><h3>Recent activity</h3><button type="button" class="btn g s" data-go="audit">Open activity log</button></div>${window.AHActivityLog?window.AHActivityLog.cards(D.audit,6):''}</div>`:''}`};
@@ -109,11 +111,11 @@ async function start(){
  const defermentsPage=window.AHAdminDeferments?window.AHAdminDeferments.make({sb,D,esc,can,askNote:(...a)=>askNote(...a),toast,load:()=>load(),render:k=>render(k)}):null;
  V.deferments=()=>defermentsPage?defermentsPage.view():'<h1>Deferral requests</h1><div class="warnbox">This page did not load. Refresh the page to try again.</div>';
  /* ======== Payments: js/admin/payments.js (the application drawer has its own payment decision, in applications.js) ======== */
- const paymentsPage=window.AHAdminPaymentReview?window.AHAdminPaymentReview.make({sb,C,D,me,isAdmin,can,verify,esc,name,pill,naira,tbl,trow,toast,askNote:(...a)=>askNote(...a),api:(...a)=>api(...a),load:()=>load(),render:k=>render(k)}):null;
+ const paymentsPage=window.AHAdminPaymentReview?window.AHAdminPaymentReview.make({sb,C,D,me,isAdmin,can,verify,esc,name,pill,naira,tbl,trow,toast,modal,askNote:(...a)=>askNote(...a),api:(...a)=>api(...a),load:()=>load(),render:k=>render(k)}):null;
  V.payments=()=>paymentsPage?paymentsPage.view():'<h1>Payments</h1><div class="warnbox">This page did not load. Refresh the page to try again.</div>';
  V.bulkImport=()=>window.AHCTBulkRegistration?.page(D.courses,D.intakes)||'<p class="sub">Bulk importer is unavailable. Refresh the page.</p>';
  /* ======== Start dates (intakes): js/admin/intakes.js ======== */
- const intakesPage=window.AHAdminIntakes?window.AHAdminIntakes.make({sb,D,L,esc,day,live,intakeState,dateIso:(d,end)=>dateIso(d,end),toast,can,load:()=>load(),render:k=>render(k)}):null;
+ const intakesPage=window.AHAdminIntakes?window.AHAdminIntakes.make({sb,D,L,esc,day,live,intakeState,dateIso:(d,end)=>dateIso(d,end),toast,can,modal,isAdmin,load:()=>load(),render:k=>render(k)}):null;
  V.intakes=()=>intakesPage?intakesPage.view():'<h1>Start dates (intakes)</h1><div class="warnbox">This page did not load. Refresh the page to try again.</div>';
  /* ======== Application questions: js/admin/application-questions.js ======== */
  const questionsPage=window.AHAdminQuestions?window.AHAdminQuestions.make({sb,D,esc,toast,modal}):null;
@@ -365,8 +367,8 @@ V.calendar=()=>'<h1>Academic calendar</h1><p class="sub">'+((isAdmin||me.role===
   if(view==='archives'&&archivesPage)archivesPage.wire(M);
   if(view==='danger'&&deletionPage)deletionPage.wire(M);
   if(view==='documents'&&documentsPage)documentsPage.wire(M);
-  if(view==='attendance'){const r=M.querySelector('#attRoot');if(window.AHLearning)window.AHLearning[isAdmin||me.role==='academic'?'tutorAttendance':'report']({root:r,bare:true,sb,toast,esc,day,lectures:D.lectures||[],none:'No lectures have taken place yet. Plan one under Teaching, Tutors; its register opens here from the lecture date.',courses:(D.courses||[]).map(c=>({code:c.code,name:c.name,category:c.category})),intakes:D.intakes||[]});else r.textContent='Attendance could not load. Refresh the page.'}
-if(view==='materials'){const r=M.querySelector('#matRoot');if(window.AHLearning)window.AHLearning.tutorMaterials({root:r,sb,toast,esc,bare:true,userId:me.id,canRemoveAll:true,courses:(D.courses||[]).map(c=>({code:c.code,name:c.name,category:c.category})),intakes:D.intakes||[]});else r.textContent='Course materials could not load. Refresh the page.'}
+  if(view==='attendance'){const r=M.querySelector('#attRoot');if(window.AHLearning)window.AHLearning[isAdmin||me.role==='academic'?'tutorAttendance':'report']({root:r,bare:true,sb,toast,esc,day,lectures:D.lectures||[],none:'No lectures have taken place yet. Plan one under Teaching, Tutors; its register opens here from the lecture date.',courses:(D.courses||[]).map(c=>({code:c.code,name:c.name,category:c.category})),intakes:D.allIntakes||[]});else r.textContent='Attendance could not load. Refresh the page.'}
+if(view==='materials'){const r=M.querySelector('#matRoot');if(window.AHLearning)window.AHLearning.tutorMaterials({root:r,sb,toast,esc,bare:true,userId:me.id,canRemoveAll:true,courses:(D.courses||[]).map(c=>({code:c.code,name:c.name,category:c.category})),intakes:D.allIntakes||[]});else r.textContent='Course materials could not load. Refresh the page.'}
 if(view==='calendar'){if(window.AHCalendar)window.AHCalendar.view({root:M.querySelector('#calRoot'),sb,toast,role:me.role,canEdit:isAdmin||me.role==='academic'});else M.querySelector('#calRoot').innerHTML='<div class="notice e">The calendar module did not load. Refresh the page.</div>'}
   if(view==='examPortal'){const r=M.querySelector('#examPortalRoot');AHLater('exams').then(()=>{if(r.isConnected)window.AHExamManager.mount({root:r,sb,toast,esc,mode:'coordinator',canCreate:true,isAdmin:me.role==='administrator',userId:me.id,courses:(D.courses||[]).map(c=>({code:c.code,name:c.name,category:c.category}))})}).catch(()=>{r.textContent='The Exam Portal could not load. Check your connection and refresh the page.'});}
   if(view==='integrations'&&isAdmin){if(window.AHAiAssistantSettings)window.AHAiAssistantSettings.mount({root:M.querySelector('#aiAssistRoot'),sb,toast});if(window.AHAdminIntegrations)window.AHAdminIntegrations.mount({root:M.querySelector('#integrationsRoot'),sb,toast,esc});else M.querySelector('#integrationsRoot').textContent='Integration settings are unavailable. Refresh and try again.';let whatsappLoaded=false;const section=M.querySelector('#whatsappSettings');section.addEventListener('toggle',()=>{if(section.open&&!whatsappLoaded){whatsappLoaded=true;renderWhatsAppPanel()}});}
@@ -423,7 +425,7 @@ if(view==='calendar'){if(window.AHCalendar)window.AHCalendar.view({root:M.queryS
   // own live data and pick up the new records the next time they are opened.
   const QUIET_VIEWS=new Set(['overview','apps','payments','deferments','enrolment','courses','intakes','lecturers','team','documents','archives']);
   if(window.AHRefresh)window.AHRefresh.watch({name:'admin',every:120000,minGap:30000,root:()=>$('#main'),run:async()=>{
-   const fp=()=>window.AHRefresh.fingerprint([D.apps,D.courses,D.intakes,D.lects,D.lc,D.lectures,D.assigns,D.fb,D.staff,D.deferments,D.adds,D.codes,D.prov,D.site,D.lectStats,D.errs]);
+   const fp=()=>window.AHRefresh.fingerprint([D.apps,D.courses,D.allIntakes,D.payTotals,D.lects,D.lc,D.lectures,D.assigns,D.fb,D.staff,D.deferments,D.adds,D.codes,D.prov,D.site,D.lectStats,D.errs]);
    const before=fp();await load();if(fp()===before||!QUIET_VIEWS.has(view)||!window.AHRefresh.idle($('#main')))return;
    window.AHRefresh.preserve($('#main'),()=>render(true))}});if(window.AHCalendar)window.AHCalendar.banner({sb,role:me.role,before:document.querySelector('.shell'),href:'#calendar',onOpen:()=>{view='calendar';render()}});// Synchronization is a separate operational task; dashboard loading never runs the worker.
  sb.channel('adm').on('postgres_changes',{event:'*',schema:'public',table:'applications'},async()=>{await load();if(!document.querySelector('.mdl')&&!(document.activeElement||{}).matches?.('input,textarea,select'))render(true)}).subscribe();

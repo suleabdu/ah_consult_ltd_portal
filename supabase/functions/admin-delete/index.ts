@@ -14,15 +14,28 @@ Deno.serve(safe(async (req) => {
     // Photos of applications cleared by a record-keeping rule (migration 098): storage first, then the queue entry.
     const { data: waiting, error } = await db.from("file_cleanup_queue").select("id,bucket,path").order("id").limit(200);
     if (error) return json({ error: "The list of files could not be read. Please try again." }, 500);
+    // Receipts of cleared test payments (migration 111). A PDF that a document still points to is never removed.
+    const pdfs = (waiting ?? []).filter((x: { bucket: string }) => x.bucket === "issued-documents");
+    let receipts = 0;
+    if (pdfs.length) {
+      const paths = pdfs.map((x: { path: string }) => x.path);
+      const [a, b] = await Promise.all([db.from("student_documents").select("metadata").in("metadata->>pdf_path", paths), db.from("document_style_reprints").select("pdf_path").in("pdf_path", paths)]);
+      if (a.error || b.error) return json({ error: "The files could not be checked. Nothing was removed." }, 500);
+      const keep = new Set([...(a.data ?? []).map((x: { metadata: { pdf_path?: string } }) => x.metadata?.pdf_path), ...(b.data ?? []).map((x: { pdf_path: string }) => x.pdf_path)]);
+      const gone = paths.filter((p: string) => !keep.has(p));
+      if (gone.length) { const { error: pdfError } = await db.storage.from("issued-documents").remove(gone); if (pdfError) return json({ error: "The receipts could not be removed. Please try again." }, 502); }
+      await db.from("file_cleanup_queue").delete().in("id", pdfs.map((x: { id: number }) => x.id));
+      receipts = gone.length;
+    }
     const list = (waiting ?? []).filter((x: { bucket: string }) => x.bucket === "passports");
-    if (!list.length) return json({ ok: true, removed: 0 });
+    if (!list.length) return json({ ok: true, removed: 0, receipts });
     // Never remove a photo that an application still uses.
     const { data: used, error: usedError } = await db.from("applications").select("passport_path").in("passport_path", list.map((x: { path: string }) => x.path));
     if (usedError) return json({ error: "The files could not be checked. Nothing was removed." }, 500);
     const keep = new Set((used ?? []).map((x: { passport_path: string }) => x.passport_path)), gone = list.filter((x: { path: string }) => !keep.has(x.path));
     if (gone.length) { const { error: fileError } = await db.storage.from("passports").remove(gone.map((x: { path: string }) => x.path)); if (fileError) return json({ error: "The photos could not be removed. Please try again." }, 502); }
     await db.from("file_cleanup_queue").delete().in("id", list.map((x: { id: number }) => x.id));
-    return json({ ok: true, removed: gone.length });
+    return json({ ok: true, removed: gone.length, receipts });
   }
 
   if (kind === "application") {

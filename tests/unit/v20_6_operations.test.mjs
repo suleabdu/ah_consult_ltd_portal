@@ -15,7 +15,7 @@ assert.doesNotMatch(lib, /reportFailure\([^;]*e\.message/);
 for (const f of ['payment-webhook', 'upperlink-webhook']) assert.match(read(`supabase/functions/${f}/index.ts`), /reportFailure\("/, f);
 
 // Only photos no application uses are removed, storage first and the queue after.
-const del = read('supabase/functions/admin-delete/index.ts'), files = del.slice(del.indexOf('kind === "files"'), del.indexOf('if (kind === "application") {'));
+const del = read('supabase/functions/admin-delete/index.ts'), files = del.slice(del.indexOf('x.bucket === "passports"'), del.indexOf('if (kind === "application") {'));
 assert.ok(files.indexOf('.in("passport_path"') < files.indexOf('.remove(') && files.indexOf('.remove(') < files.indexOf('.delete()'), 'check, remove, then clear the queue');
 assert.ok(del.indexOf('kind === "files"') > del.indexOf('administrator'), 'administrators only');
 

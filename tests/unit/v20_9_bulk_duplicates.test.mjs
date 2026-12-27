@@ -16,7 +16,7 @@ function from(name) {
     rows = rows.map((r) => ({ ...r, ...(name === 'manual_import_rows' ? { manual_import_batches: T.manual_import_batches.find((b) => b.id === r.batch_id) } : {}) }));
     return { data: single ? rows[0] || null : rows, error: null };
   };
-  const q = { select: () => q, insert: (x) => { op = 'insert'; payload = x; return q; }, update: (x) => { op = 'update'; payload = x; return q; }, delete: () => { op = 'delete'; return q; }, eq: (k, v) => { tests.push((r) => r[k] === v); return q; }, in: (k, v) => { tests.push((r) => v.includes(r[k])); return q; },
+  const q = { select: () => q, insert: (x) => { op = 'insert'; payload = x; return q; }, update: (x) => { op = 'update'; payload = x; return q; }, delete: () => { op = 'delete'; return q; }, eq: (k, v) => { tests.push((r) => r[k] === v); return q; }, is: (k, v) => { tests.push((r) => (r[k] ?? null) === v); return q; }, in: (k, v) => { tests.push((r) => v.includes(r[k])); return q; },
     not: () => q, gte: () => q, lt: () => q, limit: () => q, order: (k) => { order = k; return q; }, single: () => { single = true; return q; }, maybeSingle: () => { single = true; return q; }, then: (a, b) => Promise.resolve(run()).then(a, b) };
   return q;
 }

@@ -143,7 +143,8 @@ export const adminTables = {
     { code: 'BIM2', name: 'BIM Coordination', category: 'Intermediate', fee_ngn: 120000, workflow_status: 'approved', created_by: TID }],
   intakes: [...INTAKES,
     { id: 'i2', label: 'May 2027', year: 2027, month: 5, is_active: true, opens_at: day(-60), closes_at: day(-120) },
-    { id: 'i0', label: 'September 2026', year: 2026, month: 9, is_active: false, opens_at: day(150), closes_at: day(90) }],
+    { id: 'i0', label: 'September 2026', year: 2026, month: 9, is_active: false, opens_at: day(150), closes_at: day(90) },
+    { id: 'iA', label: 'January 2026 weekend and evening classes', year: 2026, month: 1, is_active: false, archived_at: day(20), opens_at: day(400), closes_at: day(360) }],
   applications: [{ id: 'app1', user_id: '00000000-0000-4000-8000-0000000000a1', student_id: 'AHS-2027-001', status: 'paid', admission_decision: 'approved', intake_id: 'i1', total_ngn: 165000, created_at: day(40),
     form_data: { surname: 'Student', firstName: 'Ada', phone: '08000000001', email: 'ada.student@example.test' }, application_courses: [{ course_code: 'CAD-B', fee_ngn: 75000 }], extra_answers: [{ id: 'q_source', label: 'How did you hear about us?', type: 'one', value: 'Facebook' }] }],
   lecturers: tutorTables.lecturers, lecturer_courses: tutorTables.lecturer_courses, lectures: tutorTables.lectures,
@@ -163,7 +164,21 @@ const appForm = {
   application_form_discard_draft: () => { formVersions = formVersions.filter((v) => v.status !== 'draft'); return true; },
   reset: () => { formVersions = [published()]; }
 };
+// Recorded payments (V20.26): real money, a test payment, and an old one that was never confirmed.
+const moneyRows = () => [
+  { id: 'pm1', reference: 'MANUAL-AHC-27-4107', paid_ngn: 165000, paid_at: day(12), kind: 'real', source: 'admin_manual', test_note: null, application_id: 'app1', student_id: 'AHS-2027-001', course: '', payer: 'Ada Student' },
+  { id: 'pm2', reference: 'GW-AHC-27-4135-UL-88120045517', paid_ngn: 75000, paid_at: day(15), kind: 'test', source: 'provider', test_note: 'Paid through a method in test mode', application_id: 'app1', student_id: 'AHS-2027-005', course: '', payer: 'Ngozi Eze' },
+  { id: 'pm3', reference: 'ADD-0001', paid_ngn: 55000, paid_at: day(9), kind: 'real', source: 'admin_manual', test_note: null, application_id: 'app1', student_id: 'AHS-2027-001', course: 'SKT-B', payer: 'Ada Student' },
+  { id: 'pm4', reference: 'MANUAL-AHC-26-1001', paid_ngn: 120000, paid_at: day(70), kind: 'unconfirmed', source: 'provider', test_note: null, application_id: null, student_id: null, course: '', payer: null }];
+let MONEY = moneyRows();
+export const resetMoney = () => { MONEY = moneyRows(); };
+const kindSum = (k) => ({ count: MONEY.filter((p) => p.kind === k).length, ngn: MONEY.filter((p) => p.kind === k).reduce((s, p) => s + p.paid_ngn, 0) });
 export const adminRpc = {
+  admin_mark_payments_test: (b) => { MONEY.filter((p) => b.p_ids.includes(p.id)).forEach((p) => { p.kind = b.p_test ? 'test' : 'real'; p.test_note = b.p_test ? b.p_reason : null; }); return b.p_ids.length; },
+  admin_clear_test_payments: (b) => { MONEY = MONEY.filter((p) => !b.p_ids.includes(p.id)); return b.p_ids.length; },
+  admin_update_intake: (b) => ({ id: b.p_id }), admin_archive_intake: (b) => ({ id: b.p_id }), admin_delete_intake: () => null,
+  payment_register: () => MONEY, payment_totals: () => ({ real: kindSum('real'), test: kindSum('test'), unconfirmed: kindSum('unconfirmed') }),
+  admin_intake_use: () => [{ id: 'i1', used: { applications: 1, lectures: 3 } }, { id: 'i2', used: {} }, { id: 'i0', used: { applications: 4 } }, { id: 'iA', used: { applications: 9 } }],
   ...gradingRpc,
   ...appForm,
   portal_exam_analytics: examFigures, admin_action_center: { applications_review: 0, payments_review: 0, deferments_review: 1, students: 1 },

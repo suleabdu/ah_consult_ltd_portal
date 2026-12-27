@@ -101,7 +101,7 @@
       var shown = !o.canEdit && LAST[lastKey];
       if (shown) root.innerHTML = LAST[lastKey]; else if (!root.querySelector(".cal-panel")) root.innerHTML = '<p class="sub">Loading the academic calendar…</p>';
       var tasks = [load(sb)];
-      if (o.canEdit) tasks.push(sb.from("academic_calendars").select("*").order("starts_on", { ascending: false }), sb.from("intakes").select("id,label").order("year", { ascending: false }).limit(60));
+      if (o.canEdit) tasks.push(sb.from("academic_calendars").select("*").order("starts_on", { ascending: false }), sb.from("intakes").select("id,label,archived_at").order("year", { ascending: false }).limit(60));
       Promise.all(tasks).then(function (r) {
         var pub = r[0];
         if (o.canEdit) { cals = (r[1].data || []); intakes = (r[2] && r[2].data) || []; }
@@ -178,7 +178,7 @@
         '<label class="f">Type<select class="in" name="kind">' + Object.keys(KINDS).map(function (k) { return '<option value="' + k + '"' + (p && p.kind === k ? " selected" : "") + ">" + esc(KINDS[k][0]) + "</option>"; }).join("") + "</select></label>" +
         '<label class="f">Title<input class="in" name="title" required maxlength="160" placeholder="First semester teaching" value="' + esc(p ? p.title : "") + '"></label>' +
         '<div class="row"><label class="f">Starts<input class="in" type="datetime-local" name="starts_at" required value="' + esc(p ? local(p.starts_at) : "") + '"></label><label class="f">Ends<input class="in" type="datetime-local" name="ends_at" required value="' + esc(p ? local(p.ends_at) : "") + '"></label></div>' +
-        '<label class="f">Intake (optional)<select class="in" name="intake_id"><option value="">All intakes</option>' + intakes.map(function (i) { return '<option value="' + esc(i.id) + '"' + (p && p.intake_id === i.id ? " selected" : "") + ">" + esc(i.label) + "</option>"; }).join("") + "</select></label>" +
+        '<label class="f">Intake (optional)<select class="in" name="intake_id"><option value="">All intakes</option>' + intakes.filter(function (i) { return !i.archived_at || (p && p.intake_id === i.id); }).map(function (i) { return '<option value="' + esc(i.id) + '"' + (p && p.intake_id === i.id ? " selected" : "") + ">" + esc(i.label) + "</option>"; }).join("") + "</select></label>" +
         '<label class="xm-check"><input type="checkbox" name="is_public"' + (!p || p.is_public ? " checked" : "") + "> Show on the public Student Hub and the student portal</label>" +
         '<label class="f">Notes<textarea class="in" name="notes" maxlength="2000" rows="2">' + esc(p ? p.notes || "" : "") + '</textarea></label>' +
         '<div class="row"><button class="btn" type="submit">Save</button><button class="btn g" type="button" data-x>Cancel</button></div></form>';

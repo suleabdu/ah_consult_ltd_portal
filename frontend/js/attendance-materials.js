@@ -41,7 +41,7 @@
     root.innerHTML = '<div class="alm-filters"><select class="in" data-r-course aria-label="Course">' +
       courses.map(c => '<option value="' + esc(c.code) + '">' + esc(cname(c.code)) + '</option>').join('') + '</select>' +
       '<select class="in" data-r-intake aria-label="Intake"><option value="">All intakes</option>' +
-      intakes.map(i => '<option value="' + esc(i.id) + '">' + esc(i.label) + '</option>').join('') + '</select>' +
+      intakes.filter(i => !i.archived_at).map(i => '<option value="' + esc(i.id) + '">' + esc(i.label) + '</option>').join('') + '</select>' +
       '<button type="button" class="btn s g" data-r-export disabled>Export to Excel (CSV)</button></div><div data-r-out aria-live="polite"><p class="sub">Loading…</p></div>';
     const out = root.querySelector('[data-r-out]'), ex = root.querySelector('[data-r-export]'); let last = null;
     async function run() {
@@ -129,7 +129,7 @@
     const ilabel = i => (intakes.find(x => x.id === i) || {}).label || 'All intakes';
     async function render() {
       root.innerHTML = (o.bare ? '' : '<h1>Course materials</h1><p class="sub">Share notes, slides and files with your students. Only students admitted to the course (and intake, if you choose one) can open them.</p>') +
-        (courses.length ? '<div class="panel"><h3>Add a material</h3><div class="alm-form"><input class="in" data-m-title maxlength="160" placeholder="Title, e.g. Week 2 slides"><div class="alm-two"><select class="in" data-m-course aria-label="Course">' + courses.map(c => '<option value="' + esc(c.code) + '">' + esc(cname(c.code)) + '</option>').join('') + '</select><select class="in" data-m-intake aria-label="Intake"><option value="">All intakes</option>' + intakes.map(i => '<option value="' + esc(i.id) + '">' + esc(i.label) + '</option>').join('') + '</select></div>' +
+        (courses.length ? '<div class="panel"><h3>Add a material</h3><div class="alm-form"><input class="in" data-m-title maxlength="160" placeholder="Title, e.g. Week 2 slides"><div class="alm-two"><select class="in" data-m-course aria-label="Course">' + courses.map(c => '<option value="' + esc(c.code) + '">' + esc(cname(c.code)) + '</option>').join('') + '</select><select class="in" data-m-intake aria-label="Intake"><option value="">All intakes</option>' + intakes.filter(i => !i.archived_at).map(i => '<option value="' + esc(i.id) + '">' + esc(i.label) + '</option>').join('') + '</select></div>' +
           '<textarea class="in" data-m-desc rows="2" maxlength="1000" placeholder="What it covers (optional)"></textarea><label class="f" for="almFile">File (up to 10 MB: PDF, Word, PowerPoint, Excel, images, CAD, ZIP)</label><input type="file" id="almFile" class="in" data-m-file><div class="row"><button type="button" class="btn" data-m-add>Publish material</button></div></div></div>'
           : '<div class="notice i">You are not assigned to a course yet, so you cannot publish materials.</div>') +
         '<div data-m-list aria-live="polite"><p class="sub">Loading materials…</p></div>';

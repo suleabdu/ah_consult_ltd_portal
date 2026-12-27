@@ -24,6 +24,7 @@
   if(!currentStyle&&blob.size<=MAX_CACHE_BYTES){cache.set(key,blob);while(cache.size>MAX_PDF_CACHE)cache.delete(cache.keys().next().value);}
   return blob;
  }
+ const forget=()=>cache.clear(); // a receipt changes when its payment is marked as test
  const pending=new Map();
  async function getPdf(sb,config,record,currentStyle=false){
   // Deduplicate pointer-hover prefetch and immediate print clicks.
@@ -133,5 +134,5 @@
   prepare(sb,config,docs);
   return docs;
  }
- g.AHOfficialDocuments=Object.freeze({normalKey,title,displayTitle,action,renderList,fetchRecords,warmOnIntent,prepare});
+ g.AHOfficialDocuments=Object.freeze({normalKey,title,displayTitle,action,renderList,fetchRecords,warmOnIntent,prepare,forget});
 })(window);
