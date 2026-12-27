@@ -29,12 +29,15 @@
     var sb = window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY), r = await sb.auth.getSession(), session = r.data.session;
     if (!session) { location.replace(o.loginUrl); return null; }
     if (window.AHLoader) window.AHLoader.stage(1, "Loading your records…");
-    var staff = null;
+    var staff = null, begun = null;
     if (o.role === "tutor") {
       var assurance = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
       if (assurance.error || (assurance.data.nextLevel === "aal2" && assurance.data.currentLevel !== "aal2")) {
         location.replace(o.loginUrl); return null;
       }
+      // The page's own questions go out with this check instead of after it. The database decides what each one
+      // may return, and nothing is shown unless the check below passes.
+      if (o.begin) begun = o.begin(sb, session.user);
       var s = await sb.from("staff").select("*").eq("id", session.user.id).maybeSingle(); staff = s.data;
       if (!staff || staff.status !== "approved" || staff.role !== "tutor") {
         try { await sb.auth.signOut({ scope: "local" }); } catch (e) { console.warn("Could not sign out an unapproved tutor session:", e); }
@@ -56,7 +59,7 @@
     };
     var idle; var bump = function () { clearTimeout(idle); idle = setTimeout(function () { out(true); }, 30 * 60 * 1000); };
     ["click", "keydown", "touchstart", "mousemove"].forEach(function (e) { addEventListener(e, bump, { passive: true }); }); bump();
-    return { sb: sb, user: session.user, staff: staff, signOut: out };
+    return { sb: sb, user: session.user, staff: staff, begun: begun, signOut: out };
   }
 
   // Page frame + navigation. render(id) returns HTML; wire(id, main) attaches events.

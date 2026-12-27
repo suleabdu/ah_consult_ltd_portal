@@ -17,7 +17,7 @@ assert.match(adm, /await idP;/); assert.match(adm, /await adminP;/); assert.matc
 // V20.3.4 and V20.3.5: these pages moved to js/admin/ and keep the same quick-reload cache.
 for (const [f, k] of [['health', 'health'], ['reports', 'intelligence']]) assert.ok(read('frontend/js/admin/' + f + '.js').includes("ctx.swr('" + k + "'"), 'admin ' + f + ': swr'); assert.match(adm, /swr:\(\.\.\.a\)=>swr\(\.\.\.a\)/);
 // Tutor and HR: no second wait after the main batch.
-assert.match(tutor, /const xsP = sb\.rpc\('portal_exam_analytics'\)/); assert.match(hr, /const result=await delP;/);
+assert.match(tutor, /const questions = [^\n]*xs: ask\(sb\.rpc\('portal_exam_analytics'\)\)/); assert.match(hr, /const result=await delP;/);
 assert.match(hr, /hrLast\.activity/);
 assert.match(al, /var LAST = null;/);
 

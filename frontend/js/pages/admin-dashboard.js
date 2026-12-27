@@ -16,6 +16,11 @@ async function start(){
  window.AHLoader?.stage(1,'Loading your records…');
  const assurance=await sb.auth.mfa.getAuthenticatorAssuranceLevel();
  if(assurance.error||(assurance.data?.nextLevel==='aal2'&&assurance.data?.currentLevel!=='aal2'))return location.replace('/staff-login');
+ // What every role asks for goes out together with the approval check, not after it. The database decides what each
+ // answer may hold, and nothing is shown unless the check passes. The first load() uses these answers; later loads ask again.
+ const ASK={applications:()=>sb.from('applications').select('*, intakes(label), application_courses(course_code,fee_ngn)').order('created_at',{ascending:false}).range(0,999),intakes:()=>sb.from('intakes').select('*').order('opens_at',{ascending:false}),payment_providers:()=>sb.from('payment_providers').select('id,kind,label,mode,enabled,is_default,config,secret_hints,updated_at'),course_additions:()=>sb.from('course_additions').select('*, courses(name,category)').order('created_at',{ascending:false}).limit(60),identity:()=>sb.rpc('admin_staff_identity_ids'),grading:()=>window.AHGrading?window.AHGrading.load(sb):null};
+ ['courses','lecturers','lecturer_courses','lectures','assignments','student_feedback','role_permissions','staff_roles'].forEach(n=>ASK[n]=()=>sb.from(n).select('*'));
+ const begun={},ask=n=>{const p=begun[n]||Promise.resolve(ASK[n]()).then(r=>r,error=>({data:null,error}));delete begun[n];return p};Object.keys(ASK).forEach(n=>{begun[n]=ask(n)});
  const {data:me}=await sb.from('staff').select('*').eq('id',session.user.id).maybeSingle();
  if(!me||me.status!=='approved'){await sb.auth.signOut();return location.replace('/staff-login')}
  if(me.role==='tutor')return location.replace('/tutor');
@@ -43,13 +48,13 @@ async function start(){
   // and join them in memory so the whole admin screen still renders while migration 020 repairs it.
   // Every request that does not depend on another starts at once (one wait instead of six in a row):
   // this load runs after each action, so it decides how quickly the dashboard responds.
-  if(window.AHGrading)window.AHGrading.load(sb);
-  const restP=Promise.all([g(t('role_permissions'),'permissions'),g(sb.from('payment_providers').select('id,kind,label,mode,enabled,is_default,config,secret_hints,updated_at'),'payment methods'),(isAdmin||me.role==='operations')?g(t('site_settings'),'site settings'):Promise.resolve([]),isAdmin?g(sb.from('access_codes').select('id,label,hint,allowed_roles,max_uses,uses,expires_at,active,created_at').order('created_at',{ascending:false}),'access codes'):Promise.resolve([]),g(sb.from('course_additions').select('*, courses(name,category)').order('created_at',{ascending:false}).limit(60),'course additions'),can('lect')?g(sb.rpc('admin_lecturer_stats'),'lecturer stats'):Promise.resolve([]),can('lect')?g(sb.rpc('admin_tutor_accounts'),'registered tutor accounts'):Promise.resolve([]),can('adm')?g(sb.from('deferments').select('*, intakes(label)').order('created_at',{ascending:false}).limit(100),'deferments'):Promise.resolve([]),g(t('staff_roles'),'role catalog')]);
-  const idP=sb.rpc('admin_staff_identity_ids');
+  ask('grading');
+  const restP=Promise.all([g(ask('role_permissions'),'permissions'),g(ask('payment_providers'),'payment methods'),(isAdmin||me.role==='operations')?g(t('site_settings'),'site settings'):Promise.resolve([]),isAdmin?g(sb.from('access_codes').select('id,label,hint,allowed_roles,max_uses,uses,expires_at,active,created_at').order('created_at',{ascending:false}),'access codes'):Promise.resolve([]),g(ask('course_additions'),'course additions'),can('lect')?g(sb.rpc('admin_lecturer_stats'),'lecturer stats'):Promise.resolve([]),can('lect')?g(sb.rpc('admin_tutor_accounts'),'registered tutor accounts'):Promise.resolve([]),can('adm')?g(sb.from('deferments').select('*, intakes(label)').order('created_at',{ascending:false}).limit(100),'deferments'):Promise.resolve([]),g(ask('staff_roles'),'role catalog')]);
+  const idP=ask('identity');
   const adminP=isAdmin?Promise.all([g(t('staff'),'staff'),g(sb.from('audit_log').select('*').order('id',{ascending:false}).limit(60),'audit log'),sb.rpc('admin_action_center'),sb.rpc('system_alerts_list')]):null;
   const waitP=['academic','exam_officer'].includes(me.role)?sb.rpc('results_waiting'):null;
   const hiddenP=isAdmin?null:sb.from('role_dashboard_hidden_tabs').select('tab').eq('role',me.role);
-  const [a,c,i,l,lc,lec,as,fb]=await Promise.all([g(sb.from('applications').select('*, intakes(label), application_courses(course_code,fee_ngn)').order('created_at',{ascending:false}).range(0,999),'applications'),g(t('courses'),'courses'),g(sb.from('intakes').select('*').order('opens_at',{ascending:false}),'intakes'),g(t('lecturers'),'lecturers'),g(t('lecturer_courses'),'lecturer_courses'),g(t('lectures'),'lectures'),g(t('assignments'),'assignments'),g(t('student_feedback'),'feedback')]);
+  const [a,c,i,l,lc,lec,as,fb]=await Promise.all([g(ask('applications'),'applications'),g(ask('courses'),'courses'),g(ask('intakes'),'intakes'),g(ask('lecturers'),'lecturers'),g(ask('lecturer_courses'),'lecturer_courses'),g(ask('lectures'),'lectures'),g(ask('assignments'),'assignments'),g(ask('student_feedback'),'feedback')]);
   const profileIds=[...new Set(a.map(x=>x.user_id).filter(Boolean))];
   // Batch the IN clause to keep request URLs well below browser/proxy limits on larger cohorts.
   const profileBatches=[];

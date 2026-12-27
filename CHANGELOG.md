@@ -1,3 +1,11 @@
+## V20.24 — Portals wait less; the launch plan is up to date (27 December 2026)
+
+- **Fewer waits in a row.** A portal's questions that do not need an earlier answer now go out together with the approval check. Waits one after another: HR 5 to 2, Tutor 5 to 3, Admin 3 to 2; the Student Portal already had one. Two-factor sign-in is still settled first where a member of staff uses it, nothing is shown until the approval check passes, and the database still decides what each person may read.
+- **Unit tests run three at a time** (`scripts/test-unit.mjs`) and always include every file in `tests/unit`.
+- Page cache refreshed (`sw.js` version `ah-pages-v56`).
+- **Launch plan reviewed** (`docs/PRODUCTION_MASTER_PLAN.md`): current progress and a short list of what is left, with who does each item.
+- No database change.
+
 ## V20.23 — Portals open faster (27 December 2026)
 
 - **Fewer downloads.** When the site is published, each portal page's own styles and scripts are joined into a few files (`scripts/combine-pages.mjs`, run by Vercel through `frontend/vercel.json`). The Admin dashboard needs 9 files to open instead of more than 80. The source files stay separate.

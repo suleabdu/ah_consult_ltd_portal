@@ -1,17 +1,20 @@
 (async function () {
  const { esc, day, dt, toast, modal, band, bandPill } = PC, G = window.AHGrading, root = document.getElementById('root');
- let ctx; try { ctx = await PC.boot({ role: 'tutor', loginUrl: 'staff-login' }); } catch (e) { root.innerHTML = '<div class="gate">' + esc(e.message) + '</div>'; return; }
+ // Every question that needs no earlier answer is asked at once. A question is only sent when something waits for it, so each is started here.
+ const ask = q => Promise.resolve(q).then(r => r, error => ({ data: null, error }));
+ const questions = (sb, user) => ({ l: ask(sb.from('lecturers').select('*').eq('user_id', user.id).maybeSingle()), cs: ask(sb.from('courses').select('code,name,category')), it: ask(sb.from('intakes').select('id,label').order('opens_at', { ascending: false })), ro: ask(sb.rpc('tutor_roster')), f: ask(sb.rpc('tutor_feedback')), xs: ask(sb.rpc('portal_exam_analytics')), gr: window.AHGrading.load(sb) });
+ let ctx; try { ctx = await PC.boot({ role: 'tutor', loginUrl: 'staff-login', begin: (sb, user) => ({ ...questions(sb, user), role: ask(sb.from('staff_roles').select('duties,dashboard_highlight').eq('code', 'tutor').maybeSingle()) }) }); } catch (e) { root.innerHTML = '<div class="gate">' + esc(e.message) + '</div>'; return; }
  if (!ctx) return; const { sb, user, staff } = ctx; let L = null, courses = [], taught = [], intakes = [], roster = [], lectures = [], assigns = [], exams = [], fb = [], subs = {}, xstats = [], ui, F = { c: '', i: '' };
- let tutorRole=null;try{const profile=await sb.from('staff_roles').select('duties,dashboard_highlight').eq('code','tutor').maybeSingle();if(!profile.error)tutorRole=profile.data;}catch(_){/* Role guidance is optional and never blocks teaching. */}
+ let tutorRole = null, begun = ctx.begun;
+ const roleReady = ctx.begun.role.then(r => { if (!r.error) tutorRole = r.data; }); // role guidance is optional and never blocks teaching
  async function load() {
-  const lr = await sb.from('lecturers').select('*').eq('user_id', user.id).maybeSingle(); L = lr.data; if (lr.error) throw new Error(lr.error.message + ' (run 009_portals.sql)'); if (!L) return;
-  // Exam totals are requested together with the rest (one wait instead of two in a row).
-  const xsP = sb.rpc('portal_exam_analytics').then(r => r, () => ({ error: true }));
-  const [lc, cs, it, ro, le, as, ex, f] = await Promise.all([sb.from('lecturer_courses').select('course_code').eq('lecturer_id', L.id), sb.from('courses').select('code,name,category'), sb.from('intakes').select('id,label').order('opens_at', { ascending: false }), sb.rpc('tutor_roster'),
-   sb.from('lectures').select('*').eq('lecturer_id', L.id).order('held_at', { ascending: false }), sb.from('assignments').select('*').eq('lecturer_id', L.id).order('issued_at', { ascending: false }), sb.from('exams').select('*').eq('lecturer_id', L.id).order('created_at', { ascending: false }), sb.rpc('tutor_feedback'), window.AHGrading.load(sb)]);
+  const q = begun || questions(sb, user); begun = null;
+  const lr = await q.l; L = lr.data; if (lr.error) throw new Error(lr.error.message + ' (run 009_portals.sql)'); if (!L) return;
+  const [lc, cs, it, ro, le, as, ex, f] = await Promise.all([sb.from('lecturer_courses').select('course_code').eq('lecturer_id', L.id), q.cs, q.it, q.ro,
+   sb.from('lectures').select('*').eq('lecturer_id', L.id).order('held_at', { ascending: false }), sb.from('assignments').select('*').eq('lecturer_id', L.id).order('issued_at', { ascending: false }), sb.from('exams').select('*').eq('lecturer_id', L.id).order('created_at', { ascending: false }), q.f, q.gr]);
   courses = cs.data || []; taught = (lc.data || []).map(x => x.course_code); intakes = it.data || []; roster = ro.error ? [] : (ro.data || []); lectures = le.data || []; assigns = as.data || []; exams = ex.data || []; fb = f.data || [];
   // Exam Portal totals for every exam on the tutor's courses, including exams the administrator set for them (migration 079).
-  try { const xs = await xsP; xstats = xs.error ? [] : ((xs.data || {}).exams || []); } catch (_) { xstats = []; }
+  try { const xs = await q.xs; xstats = xs.error ? [] : ((xs.data || {}).exams || []); } catch (_) { xstats = []; }
   subs = {}; await Promise.all(assigns.map(async a => { const r = await sb.rpc('tutor_submissions', { p_assignment: a.id }); subs[a.id] = r.error ? [] : (r.data || []); }));
  };
  const cname = c => { const x=courses.find(x=>x.code===c); return x ? x.name+' ('+x.category+')' : c; }, ilabel = i => (intakes.find(x => x.id === i) || {}).label || 'All intakes';
@@ -111,7 +114,7 @@
   if (id === 'xportal') { const r = M.querySelector('#examPortalRoot'); AHLater('exams').then(() => { if (r.isConnected) window.AHExamManager.mount({ root: r, sb, toast, esc, mode: 'tutor', userId: user.id, courses: taught.map(c => ({ code: c, name: (courses.find(x => x.code === c) || {}).name || c, category: (courses.find(x => x.code === c) || {}).category || '' })), roster: roster.map(r => ({ name: r.name, email: r.email, student_id: r.student_id, course_code: r.course_code })) }); }).catch(() => { r.textContent = 'The Exam Portal could not load. Check your connection and refresh the page.'; }); }
   if (id === 'profile') M.querySelector('#pw').onclick = async () => { const base = location.origin + location.pathname.replace(/[^/]*$/, ''), r = await sb.auth.resetPasswordForEmail(staff.email, { redirectTo: base + '/forgot-password?next=staff-login' }); toast(r.error ? r.error.message : 'A reset link has been sent to ' + staff.email + '.', !!r.error); };
  }
- try { await load(); } catch (e) { root.innerHTML = '<div class="gate"><b>We could not load your portal.</b><br>' + esc(e.message) + '<br><br><button class="btn" data-reload-page>Try again</button></div>'; return; }
+ try { await load(); await roleReady; } catch (e) { root.innerHTML = '<div class="gate"><b>We could not load your portal.</b><br>' + esc(e.message) + '<br><br><button class="btn" data-reload-page>Try again</button></div>'; return; }
  if (!L) { root.innerHTML = '<div class="gate"><b>Your tutor profile is not linked yet.</b><br>Ask an Administrator to approve your account again in Admin Dashboard, Team &amp; Access.<br><br><button class="btn" id="so2">Sign out</button></div>'; document.getElementById('so2').onclick = () => ctx.signOut(); return; }
  ui = PC.shell({ cap: 'Tutor portal', who: staff.full_name, footer: 'Tutor Portal', calendar: { sb, role: 'tutor', view: 'calendar' }, nav: NAV, hubs: true, purpose: PURPOSE, icons: ICONS, badgeWords: { assign: 'submissions to mark' }, start: 'dash', render: id => V[id](), wire, signOut: ctx.signOut });
  // The Exam Portal gets its tools and exam list quietly, so opening it is instant.
