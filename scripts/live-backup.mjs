@@ -160,10 +160,21 @@ async function proof(name) {
   }
 }
 
+/** Sign-in to the live project is sometimes refused for minutes at a time. The whole backup then starts again with a new login: after 5 minutes, and once more after 10. The Windows task stops at one hour, so no new start is made after 35 minutes. */
+async function steady(waits = (process.env.AHC_BACKUP_WAITS || '5,10').split(',').map(Number)) {
+  const begin = Date.now();
+  for (let i = 0; ; i++) {
+    try { return await backup(); } catch (e) {
+      if (i >= waits.length || Date.now() - begin + waits[i] * MINUTE > 35 * MINUTE) throw e;
+      say(`RETRY   ${e.message.slice(0, 200)} - starting again in ${waits[i]} minutes`); await new Promise((ok) => setTimeout(ok, waits[i] * MINUTE));
+    }
+  }
+}
+
 const [, , what, a, b] = process.argv;
 try {
   if (what === 'unlock') { if (!a || !b || existsSync(b)) throw Error('use: unlock <backup file> <a new folder>'); await open(resolve(a), resolve(b)); console.log('Opened in ' + resolve(b) + '. It holds personal data: delete the folder when you have finished.'); }
   else if (what === 'test') { const n = existsSync(DIR) && newest(); if (!n) throw Error('there is no backup to test yet'); await proof(n); }
-  else if (!what || what === '--test') await backup();
+  else if (!what || what === '--test') await steady();
   else throw Error('unknown command: ' + what);
 } catch (e) { say('FAILED  ' + e.message); process.exit(1); }

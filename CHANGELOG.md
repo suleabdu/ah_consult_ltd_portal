@@ -1,3 +1,11 @@
+## V20.28 — Old emails wait for a decision; backups try again (27 December 2026)
+
+- **Emails older than a week are held.** Switching on an email sender can no longer send months-old notices. Settings › Communications & AI lists them by subject, number and date; an administrator cancels or sends them, with a reason, and the decision is in the activity log. Recent emails, retries and WhatsApp messages are not affected.
+- **Daily backup starts again by itself** with a new login, after 5 and then 10 minutes, when the live project refuses the connection.
+- Test tools: `cross-spawn` updated (security advisory; it is not part of the website).
+- Launch plan reviewed, manual and page cache (`ah-pages-v60`) updated.
+- Database: migration 113. No Edge Function changed.
+
 ## V20.27 — Add one student or course, results that clean themselves, only real students in exams (27 December 2026)
 
 - **Add a student** (Admissions). One window for the details, start date and courses, with the fee worked out. Payment must be stated: Paid with a reference, Waived with a reason, or Owes. A likely duplicate is shown before anything is saved. Administrators and registrars can admit straight away, which issues the student ID.

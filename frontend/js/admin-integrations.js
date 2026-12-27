@@ -5,6 +5,10 @@
  // Authorisation is also enforced by each server RPC.
  function mount({root,sb,toast}) {
   root.innerHTML='<div class="integration-settings">'+
+   '<section class="panel" aria-labelledby="integrationHeldTitle" data-held hidden><h2 id="integrationHeldTitle">Old emails waiting for your decision</h2>'+
+   '<p class="sub">These were written more than a week ago and never sent. They stay here until you cancel or send them. Cancelling does not change any application, payment or result.</p>'+
+   '<ul class="ih-list" data-held-list></ul><label class="f" for="heldWhy">Reason</label><input class="in" id="heldWhy" data-held-why maxlength="300" placeholder="e.g. Out of date" autocomplete="off">'+
+   '<p class="ih-err" role="alert" data-held-err hidden></p><div class="row"><button type="button" class="btn" data-held-do="cancel">Cancel these emails</button><button type="button" class="btn g" data-held-do="send">Send them anyway</button></div></section>'+
    '<section class="panel" aria-labelledby="integrationAiTitle"><h2 id="integrationAiTitle">AI-assisted Careers review</h2>'+
    '<p class="sub">AI organises application evidence for a person to review; it does not make hiring decisions. The reviewer must acknowledge external processing before each review.</p>'+
    '<p class="sub">The server must also have the AI environment switch, an API key and an approved model configured. Saving a model here does not verify provider availability. Keep credentials in server secrets.</p>'+
@@ -61,7 +65,22 @@
    try{const result=await sb.rpc('communication_set_channels',{p_email_enabled:channelInputs.email.checked,p_whatsapp_api_enabled:channelInputs.whatsapp_api.checked,p_whatsapp_manual_enabled:channelInputs.whatsapp_manual.checked});if(result.error)throw Error();saved=true;const refreshed=await sb.rpc('communication_channel_settings');if(refreshed.error||!validChannels(refreshed.data))throw Error();if(root.isConnected){setChannels(refreshed.data);channelStatus.textContent='Communication channel settings saved.';toast('Communication settings saved.');}}
    catch(_){if(root.isConnected){channelFields.disabled=saved;channelsLoaded=!saved;channelStatus.textContent=saved?'Settings were saved, but the current state could not be reloaded. Refresh before making another change.':'Communication settings could not be saved. Please try again.';}}finally{if(root.isConnected)channelRefresh.disabled=false;}
   };
-  loadAi();loadChannels();
+  // V20.28: emails that waited more than a week are held (migration 113). Only subjects, numbers and dates are shown.
+  const held=root.querySelector('[data-held]'),heldList=root.querySelector('[data-held-list]'),heldWhy=root.querySelector('[data-held-why]'),heldErr=root.querySelector('[data-held-err]'),heldButtons=[...root.querySelectorAll('[data-held-do]')];let heldCount=0;
+  const dated=x=>new Date(x).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}),sayHeld=t=>{heldErr.textContent=t;heldErr.hidden=!t;};
+  async function loadHeld(){
+   try{const result=await sb.rpc('communication_waiting');if(result.error||!root.isConnected)return;const groups=(result.data?.groups||[]).filter(g=>g.held);heldCount=Number(result.data?.held)||0;held.hidden=!heldCount;heldList.replaceChildren();
+    groups.forEach(g=>{const li=document.createElement('li'),name=document.createElement('span'),when=document.createElement('small'),n=document.createElement('b'),from=dated(g.oldest),to=dated(g.newest);name.textContent=g.subject;when.textContent=from===to?from:from+' to '+to;name.append(when);n.textContent=g.n;li.append(name,n);heldList.append(li);});
+   }catch(_){/* the panel stays hidden; nothing is sent without a decision */}
+  }
+  heldButtons.forEach(button=>{button.onclick=async()=>{
+   const send=button.dataset.heldDo==='send',why=heldWhy.value.trim(),many=heldCount+' email'+(heldCount===1?'':'s');if(why.length<5){sayHeld('Write a reason (at least 5 characters).');heldWhy.focus();return;}
+   if(!window.confirm(send?'Send '+many+' written more than a week ago? People may receive old news.':'Cancel '+many+'? They will never be sent. This cannot be undone.'))return;
+   sayHeld('');heldButtons.forEach(b=>{b.disabled=true;});
+   try{const result=await sb.rpc('communication_decide_held',{p_action:send?'send':'cancel',p_expected:heldCount,p_reason:why});if(result.error)throw result.error;heldWhy.value='';toast(send?many+' will be sent when email delivery is working.':many+' cancelled.');loadChannels();}
+   catch(e){sayHeld(e.message||'This could not be saved. Please try again.');}finally{heldButtons.forEach(b=>{b.disabled=false;});loadHeld();}
+  };});
+  loadAi();loadChannels();loadHeld();
  }
  window.AHAdminIntegrations={mount};
 })();

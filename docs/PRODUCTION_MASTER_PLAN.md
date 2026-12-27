@@ -1,6 +1,6 @@
 # Production master plan
 
-**Assessed:** 13 December 2026, source V19.2 (commit `1b6430a`). **Reviewed again:** 27 December 2026, source V20.24.
+**Assessed:** 13 December 2026, source V19.2 (commit `1b6430a`). **Reviewed again:** 27 December 2026, source V20.28.
 
 **Overall progress to production launch: about 82%** (61% on 13 December). The figure is an estimate, worked out below.
 
@@ -15,7 +15,7 @@ with real staff. The "To do" lists further down are the original plan; the table
 | --- | --- | --- | --- |
 | 1 | A real payment method | Owner | The only method switched on is "Manual Bank Test", in test mode. Set the real bank account, or the payment provider, in Payment Methods |
 | 2 | Finish the owner steps in `SECURITY.md` | Owner | See that file |
-| 3 | A verified email sender (SMTP) | Owner | Not set up. 42 messages have been queued since 26 October; decide whether they are sent or cancelled before switching it on |
+| 3 | A verified email sender (SMTP) | Owner | Not set up. Emails older than a week are now held (V20.28): cancel or send them in Settings › Communications & AI, then set up the sender |
 | 4 | Keep the backup recovery key in a password manager and a copy of a backup away from this computer | Owner | See the runbook |
 | 5 | Legal approval of the privacy notice, and the record-keeping periods | Owner | Rules are built and switched off until the periods are approved |
 | 6 | Correct office address, project photos, course fees and dates | Owner | 10 gallery photos and 1 open intake are live; the rest is waiting |
@@ -27,10 +27,10 @@ with real staff. The "To do" lists further down are the original plan; the table
 | 7 | A practice copy of the system (second Supabase project) with invented records | Owner approves, then code |
 | 8 | A rehearsal by two or three staff: apply, pay, admit, teach, examine, approve and publish a result | Owner and staff |
 | 9 | Card payments tested in the provider's sandbox | Owner gives the details, then code |
-| 10 | Staff training with the illustrated manual (refreshed for V20.27, `docs/manual/`) | Owner |
+| 10 | Staff training with the illustrated manual (refreshed for V20.28, `docs/manual/`) | Owner |
 | 11 | Give someone the Exam Officer role, or keep approval with the Academic Coordinator | Owner |
 
-**Optional, no effect on launch:** upgrade the Excel reader (`read-excel-file` 5 to 9), keep brand colours in one stylesheet,
+**Optional, no effect on launch:** upgrade the Excel reader (`read-excel-file` 5 to 9; looked at on 27 December and postponed: version 9 had ten fix releases that month, and version 5 has no known faults), keep brand colours in one stylesheet,
 remove `'unsafe-inline'` from the style policy, remove old web address redirects after six months.
 Staff two-factor sign-in stays optional by the owner's decision, so item 3 of Phase 2 will not be done.
 
