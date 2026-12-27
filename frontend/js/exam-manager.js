@@ -427,7 +427,7 @@
     var warmTimer = 0;
     function warm(ids) {
       clearTimeout(warmTimer);
-      var todo = ids.filter(function (id) { return !EXCACHE[id] && !INFLIGHT[id]; }).slice(0, 6);
+      var todo = ids.filter(function (id) { return !EXCACHE[id] && !INFLIGHT[id]; }).slice(0, window.AHLater && !window.AHLater.spare() ? 0 : 3);
       (function next() {
         if (!todo.length || document.hidden || navigator.onLine === false) return;
         warmTimer = setTimeout(function () { getExam(todo.shift()).then(next, next); }, 400);
@@ -1216,13 +1216,13 @@
       })));
     }
 
-    if (bg) loadList(true).then(function () { if (exams.length) warm(exams.slice(0, 6).map(function (e) { return e.id; })); });
+    if (bg) loadList(true);
     else if (place.exam) open(place.exam, place.tab || "details").then(function () { if (screen === "exam" && !listShown) loadList(true); });
     else if (place.view === "control") renderControl();
     else loadList();
     return { reload: loadList, open: open };
   }
-  // Loads the exam list and the first exams into memory without showing anything, so opening
+  // Loads the exam list (not the exams themselves) into memory without showing anything, so opening
   // the Exam Portal tab later is instant. Same options as mount (root is not needed).
   function prefetch(o) {
     var key = (o.userId || "") + "|" + (o.mode || "tutor") + "|" + (o.isAdmin ? 1 : 0);

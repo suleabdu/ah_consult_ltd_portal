@@ -1,5 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "if [ -f ../scripts/combine-pages.mjs ]; then node ../scripts/combine-pages.mjs .; else echo Pages published without joining files; fi",
+  "outputDirectory": ".",
   "cleanUrls": true,
   "trailingSlash": false,
   "rewrites": [
@@ -157,6 +159,15 @@
         {
           "key": "Permissions-Policy",
           "value": "camera=(self), microphone=(self), geolocation=(self), payment=(), usb=()"
+        }
+      ]
+    },
+    {
+      "source": "/bundle/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
         }
       ]
     },

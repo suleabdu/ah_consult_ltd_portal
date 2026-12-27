@@ -21,7 +21,8 @@ import AxeBuilder from '@axe-core/playwright';
 import { layoutProblems, faintText } from './layout-check.mjs';
 import { users, studentRpc, branding, brandingReply, resetBranding, grading, resetGrading, tutorTables, tutorRpc, adminTables, adminRpc, hrTables, hrRpc, resetOperations, resetResults, lookAsOfficer, officerTables, resetMarks, resetHall, HELD_RESULT, bulkImport } from './portal-fixtures.mjs';
 
-const HERE = fileURLToPath(new URL('.', import.meta.url)), FRONT = join(HERE, '..', '..', 'frontend'), OUT = join(HERE, 'out', 'portals');
+import { FRONT } from './site.mjs';
+const HERE = fileURLToPath(new URL('.', import.meta.url)), OUT = join(HERE, 'out', 'portals');
 const MOCK = 'https://mock.supabase.co';
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.ico': 'image/x-icon', '.woff2': 'font/woff2' };
 const list = (v, all) => (v ? v.split(',').map((x) => x.trim()).filter(Boolean) : all);
@@ -475,6 +476,19 @@ for (const key of want.portals) {
     console.log(`  ${label}: ${pages.length} pages and ${views.length - pages.length} hubs checked`);
     await ctx.close();
   }
+}
+// V20.23: speed limits. How many times a portal asks the server, and for how many files, from opening until it is quiet.
+const QUIET = { student: [16, 14], tutor: [22, 20], admin: [36, 20], hr: [28, 16] };
+if ((!process.env.VIEWS || process.env.VIEWS === 'speed') && process.env.JOINED !== '0') for (const key of want.portals.filter((k) => QUIET[k])) {
+  const portal = PORTALS[key], s = session(portal.user), ctx = await browser.newContext({ viewport: WIDTHS.phone, serviceWorkers: 'block' }), api = [], own = [];
+  await ctx.addInitScript(([k, v]) => { try { localStorage.setItem(k, v); } catch (_) { /* storage blocked */ } }, ['sb-mock-auth-token', s.value]);
+  await ctx.route('**/js/config.js', (r) => r.fulfill({ status: 200, contentType: 'text/javascript', body: `window.APP_ENV='local';window.APPLY_CONFIG={SUPABASE_URL:'${MOCK}',SUPABASE_ANON_KEY:'anon-test-key',ENV:'local',LIVE_DATA:false};` }));
+  await ctx.route(/^https?:\/\/(?!localhost)/, (r) => (r.request().url().startsWith(MOCK) ? mockSupabase(r, portal, s, new Set()) : r.abort()));
+  const page = await ctx.newPage(); page.on('request', (r) => { const u = r.url(); if (u.startsWith(MOCK) && r.method() !== 'OPTIONS') api.push(new URL(u).pathname.split('/').pop()); else if (u.startsWith(base) && /\.(js|css)/.test(u)) own.push(new URL(u).pathname); });
+  await page.goto(base + portal.path); await page.waitForSelector('main h1'); const early = own.length; await page.waitForTimeout(6000);
+  const twice = [...new Set(api.filter((x, i) => api.indexOf(x) !== i))]; console.log(`  ${key}: ${early} files to open, ${api.length} server requests until quiet; asked more than once: ${twice.join(', ') || 'none'}`);
+  check(`${key}: opens with few files`, own.length <= QUIET[key][1] && !own.slice(0, early).some((u) => /exam-manager|read-excel/.test(u)), own.join(' ')); check(`${key}: asks the server only for what it needs`, api.length <= QUIET[key][0], `${api.length} requests: ${api.join(' ')}`);
+  await ctx.close();
 }
 // V20.12: the first sign-in. The portal must open once and stay, or stop on the results page: never go back and forth.
 if (want.portals.includes('student')) for (const [what, enter, end] of [['a new student', true, '/portal'], ['someone not admitted yet', false, '/apply']]) {

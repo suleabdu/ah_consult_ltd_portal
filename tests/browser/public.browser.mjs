@@ -13,7 +13,8 @@ import { chromium } from 'playwright';
 import AxeBuilder from '@axe-core/playwright';
 import { layoutProblems, faintText } from './layout-check.mjs';
 
-const HERE = fileURLToPath(new URL('.', import.meta.url)), FRONT = join(HERE, '..', '..', 'frontend'), OUT = join(HERE, 'out', 'public'), MOCK = 'https://mock.supabase.co';
+import { FRONT } from './site.mjs';
+const HERE = fileURLToPath(new URL('.', import.meta.url)), OUT = join(HERE, 'out', 'public'), MOCK = 'https://mock.supabase.co';
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2' };
 const WIDTHS = { small: { width: 320, height: 640 }, phone: { width: 375, height: 812 }, tablet: { width: 820, height: 1180 }, laptop: { width: 1366, height: 800 } };
 const PAGES = ['/', '/services-architecture', '/services-construction', '/services-interior', '/services-consultancy', '/student-hub', '/how-to-apply', '/exams', '/careers', '/verify-document', '/staff-login', '/admin-register', '/forgot-password', '/apply', '/privacy', '/terms', '/payment-success', '/404'];

@@ -149,7 +149,7 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - name: Take the same pictures of the last version and of this one, then compare
-        env: { CI: "1", SHOTS: "1", WIDTHS: "phone,laptop" }
+        env: { CI: "1", SHOTS: "1", WIDTHS: "phone,laptop", JOINED: "0" }
         run: |
           git worktree add ../before HEAD^ && ln -s "$PWD/node_modules" ../before/node_modules
           (cd ../before && node tests/browser/portals.browser.mjs > /dev/null 2>&1) &

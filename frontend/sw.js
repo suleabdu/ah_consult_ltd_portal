@@ -7,9 +7,11 @@
    - nothing from Supabase or any other site is touched: records, sign-in, payments and
      documents always go to the server (and pass through js/offline-cache.js as before);
    - only plain GET requests with a successful answer are saved, and never an answer marked
-     no-store; changing VERSION removes every older copy. */
+     no-store;
+   - changing VERSION replaces the saved pages, but files whose address did not change (styles, scripts,
+     images, the joined /bundle/ files) move to the new cache, so an update downloads only what is new (V20.23). */
 "use strict";
-var VERSION = "ah-pages-v54";
+var VERSION = "ah-pages-v55";
 // The main public pages are saved when the worker is installed, so the first click is fast too.
 var CORE = ["/", "/student-hub", "/how-to-apply", "/apply", "/exams", "/student-login", "/staff-login", "/careers",
   "/services/architecture", "/services/construction", "/services/interior-design", "/services/consultancy"];
@@ -18,17 +20,38 @@ self.addEventListener("install", function (event) {
   event.waitUntil(caches.open(VERSION).then(function (cache) {
     // One page that fails must not stop the others (or the worker) from installing.
     return Promise.all(CORE.map(function (url) {
-      return fetch(url, { credentials: "same-origin" }).then(function (res) { if (saveable(res)) return cache.put(url, res); }).catch(function () {});
+      return fetch(url, { credentials: "same-origin" }).then(function (res) { if (saveable(res)) return cache.put(url, res); if (res.body) return res.body.cancel(); }).catch(function () {});
     }));
   }).then(function () { return self.skipWaiting(); }));
 });
 
 self.addEventListener("activate", function (event) {
   event.waitUntil(caches.keys().then(function (keys) {
-    return Promise.all(keys.filter(function (k) { return k.indexOf("ah-pages-") === 0 && k !== VERSION; }).map(function (k) { return caches.delete(k); }));
+    return Promise.all(keys.filter(function (k) { return k.indexOf("ah-pages-") === 0 && k !== VERSION; }).map(function (k) {
+      return moveFiles(k).catch(function () {}).then(function () { return caches.delete(k); });
+    }));
   }).then(function () { return self.clients.claim(); }));
 });
 
+// Files with their version in the address (?v=…), and images, are still right after an update; pages are not.
+function lasting(url) { return /[?&]v=/.test(url.search) || /^\/(assets|vendor)\//.test(url.pathname); }
+function moveFiles(name) {
+  return Promise.all([caches.open(name), caches.open(VERSION)]).then(function (c) {
+    return c[0].keys().then(function (reqs) {
+      return Promise.all(reqs.filter(function (r) { return lasting(new URL(r.url)); }).map(function (r) {
+        return c[1].match(r).then(function (have) { return have || c[0].match(r).then(function (res) { return res && c[1].put(r, res); }); });
+      }));
+    });
+  });
+}
+// Saving a new version of a file removes its older versions, so the saved copy does not grow with every update.
+function save(cache, key, res) {
+  var url = new URL(typeof key === "string" ? key : key.url);
+  if (!/[?&]v=/.test(url.search)) return cache.put(key, res);
+  return cache.keys(url.href, { ignoreSearch: true }).then(function (old) {
+    return Promise.all(old.filter(function (r) { return r.url !== url.href; }).map(function (r) { return cache.delete(r); }));
+  }).then(function () { return cache.put(key, res); });
+}
 function saveable(res) {
   return res && res.ok && res.status === 200 && res.type === "basic" && !/no-store/i.test(res.headers.get("Cache-Control") || "");
 }
@@ -69,11 +92,13 @@ self.addEventListener("fetch", function (event) {
     return;
   }
 
-  // Everything else from this site: the saved copy at once, refreshed in the background.
+  // Everything else from this site: the saved copy at once, refreshed in the background. A joined file's address
+  // is made from its contents, so its saved copy never needs refreshing.
   event.respondWith(caches.open(VERSION).then(function (cache) {
     return cache.match(key).then(function (hit) {
+      if (hit && url.pathname.indexOf("/bundle/") === 0) return hit;
       var fresh = fetchFresh(req, url).then(function (res) {
-        if (saveable(res)) cache.put(key, res.clone());
+        if (saveable(res)) { var copy = res.clone(); event.waitUntil(save(cache, key, copy).catch(function () {})); }
         return res;
       });
       if (hit) {

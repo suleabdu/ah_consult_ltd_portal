@@ -1,3 +1,11 @@
+## V20.23 — Portals open faster (27 December 2026)
+
+- **Fewer downloads.** When the site is published, each portal page's own styles and scripts are joined into a few files (`scripts/combine-pages.mjs`, run by Vercel through `frontend/vercel.json`). The Admin dashboard needs 9 files to open instead of more than 80. The source files stay separate.
+- **Exam tools and the Excel reader load only when needed** (`frontend/js/later.js`). The dashboards no longer fetch the full details of six exams that nobody has opened; the exam list is still prepared in the background, except on a slow or data-saving connection.
+- **An update downloads only what changed.** The page cache keeps files whose address did not change, removes older versions of the ones that did, and no longer refreshes joined files (`sw.js` version `ah-pages-v55`).
+- **Speed limits on GitHub.** Tests fail if a portal page needs too many files, kilobytes or server requests before it opens. The browser tests now open the joined site, as visitors get it, and check an update of the saved copy.
+- No database change.
+
 ## V20.22 — Results approved and published by the coordinator or exam officer; administrators add assessments (26 December 2026)
 
 - **Results are approved, then published, by the Academic Coordinator or an Exam Officer only.** A new built-in role, Exam Officer, checks results, approves them, sends them back with a reason, publishes and reopens them. Administrators still enter, upload and reopen marks but cannot approve or publish. The database refuses anything else (migration 110).

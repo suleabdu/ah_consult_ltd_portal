@@ -42,3 +42,11 @@ The repository can show the design is sound. Only a rehearsal on staging can sho
    - no warning ever counted twice.
 4. Also run `tests/load/staging-read-only.js` for the public pages.
 5. Record the results and the compute size used in your release evidence.
+
+## How the portals open quickly (V20.23)
+
+- `scripts/combine-pages.mjs` joins the styles and scripts of each portal page when Vercel publishes `frontend/`. The order never changes, `js/config.js` stays on its own, and the original files stay available. If the step fails, Vercel keeps the site that is already live.
+- To see the joined site on a computer: `node scripts/combine-pages.mjs frontend dist`, then serve `dist`.
+- A script written as `<script type="text/x-later" data-later="name" src="…">` loads only after `AHLater("name")`.
+- Limits are in `tests/unit/v20_23_speed.test.mjs` (files and kilobytes) and `tests/browser/portals.browser.mjs` (server requests). Raise one only on purpose.
+- Browser tests open the joined site; `JOINED=0` opens the source files.

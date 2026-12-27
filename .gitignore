@@ -76,3 +76,6 @@ supabase/.temp/
 .claude/
 
 tests/stack/out/
+
+# Joined page files, made when the site is published (scripts/combine-pages.mjs)
+frontend/bundle/

@@ -13,7 +13,8 @@ import { chromium } from 'playwright';
 import AxeBuilder from '@axe-core/playwright';
 import { faintText } from './layout-check.mjs';
 
-const HERE = fileURLToPath(new URL('.', import.meta.url)), FRONT = join(HERE, '..', '..', 'frontend'), OUT = join(HERE, 'out', 'forms'), MOCK = 'https://mock.supabase.co';
+import { FRONT } from './site.mjs';
+const HERE = fileURLToPath(new URL('.', import.meta.url)), OUT = join(HERE, 'out', 'forms'), MOCK = 'https://mock.supabase.co';
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2' };
 const WIDTHS = { phone: { width: 375, height: 812 }, tablet: { width: 820, height: 1180 }, laptop: { width: 1366, height: 800 } };
 const list = (v, all) => (v ? v.split(',').map((x) => x.trim()).filter(Boolean) : all), widths = list(process.env.WIDTHS, Object.keys(WIDTHS)), themes = list(process.env.THEMES, ['light', 'dark']), shots = process.env.SHOTS === '1';
