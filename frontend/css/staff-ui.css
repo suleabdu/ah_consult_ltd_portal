@@ -275,3 +275,5 @@ html[data-ah-theme="dark"] .xm-opts .is-right{color:#86efac}
 .qr-nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}.qr-nums dt{font-size:12px;color:#4b5563}.qr-nums dd{margin:2px 0 0;font-weight:800}
 .qr-ch{list-style:none;margin:0;padding:0;display:grid;gap:8px}.qr-ch li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px}.qr-ch i{grid-column:1/-1;height:8px;border-radius:4px;background:linear-gradient(#6b7280,#6b7280) 0/var(--w) 100% no-repeat #e5e7eb}.qr-ch .is-right i{background-image:linear-gradient(#15803d,#15803d)}
 html[data-ah-theme="dark"] .qr-q{border-color:#374151}html[data-ah-theme="dark"] .qr-nums dt{color:#d1d5db}html[data-ah-theme="dark"] .qr-ch i{background-color:#374151;background-image:linear-gradient(#9ca3af,#9ca3af)}html[data-ah-theme="dark"] .qr-ch .is-right i{background-image:linear-gradient(#22c55e,#22c55e)}
+/* A mark with its limit, or a student ID, stays on one line (V20.25). */
+.nw{white-space:nowrap!important}

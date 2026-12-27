@@ -1,3 +1,10 @@
+## V20.25 — The illustrated manual matches today's portal (27 December 2026)
+
+- **User manual refreshed** (`docs/manual/AH_Consult_User_Manual.pdf`, A4, 78 pages, every role). New guides: practice exam, checking answers, question bank, different questions for each candidate, exam hall, question report, approving and publishing results, Exam Officer, adding marks and assessments, grades and score limits. Every screen was taken again from the current portal with invented records.
+- **Marks and student IDs stay on one line** in Course results and the Exam hall; a mark such as "26 / 30" no longer breaks over three lines (`.nw` in `staff-ui.css`).
+- Page cache refreshed (`sw.js` version `ah-pages-v57`).
+- No database change.
+
 ## V20.24 — Portals wait less; the launch plan is up to date (27 December 2026)
 
 - **Fewer waits in a row.** A portal's questions that do not need an earlier answer now go out together with the approval check. Waits one after another: HR 5 to 2, Tutor 5 to 3, Admin 3 to 2; the Student Portal already had one. Two-factor sign-in is still settled first where a member of staff uses it, nothing is shown until the approval check passes, and the database still decides what each person may read.

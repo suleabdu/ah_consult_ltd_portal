@@ -27,7 +27,7 @@ with real staff. The "To do" lists further down are the original plan; the table
 | 7 | A practice copy of the system (second Supabase project) with invented records | Owner approves, then code |
 | 8 | A rehearsal by two or three staff: apply, pay, admit, teach, examine, approve and publish a result | Owner and staff |
 | 9 | Card payments tested in the provider's sandbox | Owner gives the details, then code |
-| 10 | Refresh the illustrated manual for V20.15 to V20.24, then staff training | Code, then owner |
+| 10 | Staff training with the illustrated manual (refreshed for V20.25, `docs/manual/`) | Owner |
 | 11 | Give someone the Exam Officer role, or keep approval with the Academic Coordinator | Owner |
 
 **Optional, no effect on launch:** upgrade the Excel reader (`read-excel-file` 5 to 9), keep brand colours in one stylesheet,
