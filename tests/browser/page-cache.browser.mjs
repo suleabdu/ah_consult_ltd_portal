@@ -23,7 +23,8 @@ asked = []; await page.reload(); await page.waitForTimeout(1000); check('a secon
 // A new version: one joined file changes, the worker's version changes.
 const old = first.find((u) => /staff-login-3\.js/.test(u)), html = join(FRONT, 'staff-login.html'), sw = join(FRONT, 'sw.js');
 writeFileSync(html, readFileSync(html, 'utf8').replace(old.split('=')[1], 'newnewnew1')); writeFileSync(sw, readFileSync(sw, 'utf8').replace(/ah-pages-v\d+/, 'ah-pages-v999'));
-await page.evaluate(async () => { await (await navigator.serviceWorker.ready).update(); }); await page.waitForFunction(async () => { const k = await caches.keys(); return k.length === 1 && k[0] === 'ah-pages-v999'; }, null, { timeout: 15000 });
+await page.evaluate(async () => { await (await navigator.serviceWorker.ready).update(); }); for (let i = 0; i < 150 && Object.keys(await saved()).join() !== 'ah-pages-v999'; i++) await page.waitForTimeout(100);   // both caches exist until the change-over is finished
+check('the older cache is removed', Object.keys(await saved()).join() === 'ah-pages-v999');
 asked = []; await page.goto(base + '/staff-login'); await page.waitForTimeout(1200); const files = asked.filter((u) => u.startsWith('/bundle/'));
 check('after an update only the changed file is downloaded', files.length === 1 && files[0].endsWith('newnewnew1'), files.join(' ')); check('the new page is shown at once', (await page.content()).includes('newnewnew1'));
 const now = (await saved())['ah-pages-v999']; check('the older copy of a changed file is removed', now.some((u) => u.endsWith('newnewnew1')) && !now.includes(old), now.filter((u) => /staff-login-3/.test(u)).join(' '));
