@@ -286,7 +286,7 @@ Deno.serve(safe(async (req: Request) => {
     if (!held) {
       const who = await db.rpc("portal_exam_credential", { p_email: email, p_secret: secret });
       if (who.error) return dbError(who.error);
-      if (who.data?.needs) return json({ error: "You changed your Student Portal password. Use that password here instead of your student ID.", code: "PASSWORD_NEEDED" }, 401);
+      if (who.data?.needs) return json({ error: "You chose your own Student Portal password. Use that password here instead of your student ID.", code: "PASSWORD_NEEDED" }, 401);
       if (!who.data?.ref) return json({ error: "We could not find an exam for that email and password. Check them, or ask your tutor if you are registered." }, 401);
       ref = who.data.ref;
     }

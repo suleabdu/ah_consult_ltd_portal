@@ -138,7 +138,7 @@
       (handoff ? '<div class="notice i" role="status">Your details were filled in from your Student Portal. Type your password, then press <b>Continue</b>.</div>' : "") +
       (message ? '<div class="notice e" role="alert">' + esc(message) + "</div>" : "") +
       '<form id="exLogin" novalidate><label class="f" for="exEmail">Email address</label><input class="in" id="exEmail" type="email" autocomplete="email" inputmode="email" required maxlength="254" value="' + esc(typed || handoff && handoff.email || creds && creds.email || "") + '">' +
-      '<label class="f" for="exId">Password</label><div class="ex-pass"><input class="in" id="exId" type="password" autocomplete="current-password" required maxlength="72" spellcheck="false" aria-describedby="exIdHint"><button type="button" class="btn g s" id="exShow" aria-pressed="false">Show</button></div><p class="ex-hint" id="exIdHint">This is your student ID, unless you changed your password.</p>' +
+      '<label class="f" for="exId">Password</label><div class="ex-pass"><input class="in" id="exId" type="password" autocomplete="current-password" required maxlength="72" spellcheck="false" aria-describedby="exIdHint"><button type="button" class="btn g s" id="exShow" aria-pressed="false">Show</button></div><p class="ex-hint" id="exIdHint">This is your student ID, unless you chose your own password.</p>' +
       '<p class="ex-field-error" id="exErr" role="alert" hidden></p>' +
       '<button class="btn ex-wide" type="submit" id="exGo">Continue</button></form>' +
       '<div class="ex-try"><p class="sub">New to online exams? Try the screen first. Nothing is saved or marked.</p><button class="btn g ex-wide" type="button" data-practice>Try a practice exam</button></div></div>';
@@ -162,7 +162,7 @@
       var err = document.getElementById("exErr"), bad = function (el, msg) { err.textContent = msg; err.hidden = false; el.setAttribute("aria-invalid", "true"); el.focus(); };
       document.getElementById("exEmail").removeAttribute("aria-invalid"); id.removeAttribute("aria-invalid"); err.hidden = true;
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email)) return bad(document.getElementById("exEmail"), "Enter a valid email address, for example name@example.com.");
-      if (ref.trim().length < 2) return bad(id, "Enter your password. It is your student ID, unless you changed it.");
+      if (ref.trim().length < 2) return bad(id, "Enter your password. It is your student ID, unless you chose your own.");
       var btn = document.getElementById("exGo"), label = btn.textContent; btn.disabled = true; btn.textContent = "Signing in…";
       creds = { email: email, id: "" }; secret = ref; results = null;
       loadBoth().then(listOrStatus)
