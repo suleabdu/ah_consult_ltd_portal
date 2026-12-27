@@ -114,13 +114,14 @@
     function preview(name, got, res) {
       var c = res.counts, good = c["new"] + c.change, by = {}; got.rows.forEach(function (x) { by[x.row] = x; });
       var need = function (x) { return x.warning && (x.state === "new" || x.state === "change"); }, st = function (x) { return need(x) ? "check" : x.state; }, order = { error: 0, check: 1, change: 2, "new": 3, same: 4 };
-      var all = res.rows.slice().sort(function (a, b) { return order[st(a)] - order[st(b)] || a.row - b.row; }), doubt = all.filter(need);
+      var all = res.rows.slice().sort(function (a, b) { return order[st(a)] - order[st(b)] || a.row - b.row; }), doubt = all.filter(need), tidy = all.filter(function (x) { return x.tidied; }).length;
       var p = dialog('<h3>Check before saving</h3><p class="sub">' + esc(name) + ". Nothing is saved yet.</p><p class=\"cr-sum\">" + [[c["new"], "new", "ok"], [c.change, "changed", "wait"], [c.same, "with no change", "none"], [doubt.length, "to confirm", "wait"], [c.error, "to fix", "bad"]].filter(function (x) { return x[0]; }).map(function (x) { return '<span class="pill ' + x[2] + '">' + x[0] + " " + x[1] + "</span>"; }).join(" ") + "</p>" +
-        (got.skipped ? '<p class="sub">' + plural(got.skipped, "row") + " without a mark left out.</p>" : "") + (c.error && good ? '<div class="warnbox">Rows to fix are not saved. Correct them in the file and upload it again.</div>' : "") +
+        (got.skipped ? '<p class="sub">' + plural(got.skipped, "row") + " without a mark left out.</p>" : "") + (tidy ? '<p class="sub">Marks were tidied on ' + plural(tidy, "row") + ". Each change is shown below.</p>" : "") + (c.error && good ? '<div class="warnbox">Rows to fix are not saved. Correct them in the file and upload it again.</div>' : "") +
         (doubt.length ? '<div class="warnbox"><b>Some marks may be for the wrong student.</b> Tick a row only after checking it. Rows you leave unticked are not saved.</div>' : "") +
         '<ul class="cr-rows" tabindex="0" aria-label="Rows in the file">' + all.map(function (x) {
           return "<li><div><b>" + esc(x.name || x.student_id || "Row " + x.row) + "</b><small>Row " + esc(x.row) + " · " + esc(x.student_id || "") + "</small>" +
             (x.message ? '<p class="cr-why">' + esc(x.message) + "</p>" : "<p><b>" + shown(x) + "</b>" + (x.absent ? "" : " / " + num(res.total)) + (x.state === "change" && x.before ? ' <span class="cr-old">was ' + shown(x.before) + "</span>" : "") + "</p>") +
+            (x.tidied ? '<p class="cr-tidy">Tidied: ' + esc(x.tidied) + "</p>" : "") +
             (need(x) ? '<p class="cr-why">' + esc(x.warning) + '</p><label class="cr-tick"><input type="checkbox" data-pm-ok="' + esc(x.row) + '"> <span>I checked. This mark is for ' + esc(x.name) + ".</span></label>" : "") + '</div><span class="pill ' + STATE[st(x)][0] + '">' + STATE[st(x)][1] + "</span></li>";
         }).join("") + '</ul><div class="row">' + (good ? '<button class="btn" type="button" data-pm-go></button>' : "") + '<button class="btn g" type="button" data-pm-x>' + (good ? "Cancel" : "Close") + "</button></div>", "Check before saving", "cr-box");
       var ticks = [].slice.call(p.querySelectorAll("[data-pm-ok]")), go = p.querySelector("[data-pm-go]");

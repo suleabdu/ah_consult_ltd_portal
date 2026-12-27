@@ -22,7 +22,7 @@ function from(name) {
 }
 const db = { from, auth: { admin: { createUser: async ({ email }) => { accounts.push(email); return { data: { user: { id: 'u-' + email } }, error: null }; } } },
   rpc: async (f, a) => { if (f === 'bulk_registration_matches') return { data: matches(a), error: null }; if (f === 'ahct_import_application_row') Object.assign(T.manual_import_rows.find((r) => r.batch_id === a.p_batch && r.row_number === a.p_row), { status: 'imported' }); return { data: null, error: null }; } };
-let handler; const js = transformSync(read('supabase/functions/admin-bulk-import/index.ts'), { loader: 'ts' }).code.replace(/^import .*$/m, '');
+let handler; const js = transformSync(read('supabase/functions/admin-bulk-import/index.ts'), { loader: 'ts' }).code.replace(/^import .*$/gm, '');
 new Function('Deno', 'admin', 'json', 'safe', 'userFrom', js)({ serve: (h) => { handler = h; } }, () => db, (b, status = 200) => ({ status, body: JSON.parse(JSON.stringify(b)) }), (f) => f, async () => ({ id: ME }));
 const send = (b) => handler({ method: 'POST', json: async () => b }), H = ['Source Reference', 'First Name', 'Surname', 'Email', 'Phone', 'Intake', 'Course Codes', 'Date of Birth', 'Gender', 'Registration Note'];
 const row = (i, more = {}) => ({ 'Source Reference': 'PAPER-' + i, 'First Name': 'Name' + i, Surname: 'Test', Email: `s${i}@example.test`, Phone: '0801234500' + i, Intake: 'January 2027', 'Course Codes': 'CAD-B', 'Date of Birth': '', Gender: '', 'Registration Note': '', ...more });

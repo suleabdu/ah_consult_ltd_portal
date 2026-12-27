@@ -24,14 +24,14 @@ function archives({ ok = true, error = null } = {}) {
   w.confirm = () => ok;
   const page = w.AHAdminArchives.make({ esc, name: a => a.n, day: x => 'day ' + x, toast: (m, bad) => log.toasts.push([m, !!bad]),
     tbl: (h, rows) => `<table><tbody>${rows.join('')}</tbody></table>`, trow: (h, cells) => `<tr>${cells.map(c => `<td>${c}</td>`).join('')}</tr>`,
-    sb: { rpc: async (n, a) => { log.calls.push([n, J(a)]); return { error }; } }, load: async () => { log.loads++; }, render: () => { log.renders++; },
-    D: { apps: [{ id: 'active', n: 'Active' }, { id: 'old', n: 'Old', admin_archived_at: '2026-01-01', student_id: 'S1' }, { id: 'new', n: 'New <b>', admin_archived_at: '2026-05-01', admin_archive_reason: 'Duplicate' }] } });
+    sb: { from: () => ({ select: async () => ({ data: [{ application_id: 'new', reason: 'Duplicate <i>' }] }) }), rpc: async (n, a) => { log.calls.push([n, J(a)]); return { error }; } }, load: async () => { log.loads++; }, render: () => { log.renders++; },
+    D: { apps: [{ id: 'active', n: 'Active' }, { id: 'old', n: 'Old', admin_archived_at: '2026-01-01', student_id: 'S1' }, { id: 'new', n: 'New <b>', admin_archived_at: '2026-05-01' }] } });
   M.innerHTML = page.view(); page.wire(M);
   return { M, log };
 }
-let t = archives();
+let t = archives(); await tick(); // the reason comes from a list only staff can read (V20.27)
 assert.deepEqual([...t.M.querySelectorAll('[data-restore]')].map(b => b.dataset.restore), ['new', 'old'], 'archived records only, newest first');
-assert.ok(t.M.innerHTML.includes('New &lt;b&gt;') && t.M.textContent.includes('Duplicate'));
+assert.ok(t.M.innerHTML.includes('New &lt;b&gt;') && t.M.textContent.includes('Duplicate <i>'));
 t.M.querySelector('[data-restore="old"]').click(); await tick();
 assert.deepEqual(t.log, { calls: [['admin_restore_application', { p_application: 'old' }]], toasts: [['Application restored.', false]], loads: 1, renders: 1 });
 t = archives({ ok: false }); t.M.querySelector('[data-restore]').click(); await tick(); assert.deepEqual(t.log.calls, [], 'not confirmed, nothing restored');

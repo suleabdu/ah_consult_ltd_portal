@@ -3,6 +3,7 @@
 -- Runs after every migration (scripts/test-sql.sh), inside one transaction that is rolled back.
 \set ON_ERROR_STOP on
 begin;
+\ir as_student.sql
 insert into auth.users(id, email) values
   ('00000000-0000-0000-0000-0000000000f1','ct1@example.test'),
   ('00000000-0000-0000-0000-0000000000f2','ct2@example.test'),
@@ -34,6 +35,7 @@ grant all on ids to authenticated, anon, service_role;
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000f4',true);
 with e as (insert into public.portal_exams(title, course_code, duration_minutes) values ('CAD Final', 'V192-CAD', 45) returning id) insert into ids select 'exam', id from e;
+select pg_temp.enrol((select v from ids where k='exam'), 'bola@example.test', 'AHS-9') \g /dev/null
 insert into public.portal_exam_candidates(exam_id, full_name, email, candidate_ref) values ((select v from ids where k='exam'), 'Bola Ade', 'bola@example.test', 'AHS-9');
 
 -- ---------- the course tutor sees and manages it; another tutor does not ----------
@@ -141,13 +143,17 @@ insert into public.applications(id, user_id, intake_id, total_ngn, status, admis
 insert into public.applications(id, user_id, intake_id, total_ngn, status)
   select '20000000-0000-0000-0000-0000000000c3', '00000000-0000-0000-0000-0000000000c3', id, 1000, 'pending_payment' from public.intakes where label = 'V192 Intake';
 insert into public.application_courses(application_id, course_code, fee_ngn) values ('20000000-0000-0000-0000-0000000000c1','V192-CAD',1000), ('20000000-0000-0000-0000-0000000000c2','V192-REV',1000), ('20000000-0000-0000-0000-0000000000c3','V192-CAD',1000);
+-- Lists made before migration 112 may hold people who are not students.
+select set_config('request.jwt.claim.sub','',true) \g /dev/null
 insert into public.portal_exam_candidates(exam_id, full_name, email, candidate_ref) values
+  ((select v from ids where k='exam'), 'Old Outsider', 'ext@example.test', 'X-9'),
   ((select v from ids where k='exam'), 'Enrolled Student', 'STU@example.test', 'AHS-V192-1'),
   ((select v from ids where k='exam'), 'Other Course Student', 'other@example.test', 'AHS-V192-2'),
   ((select v from ids where k='exam'), 'Applicant', 'appl@example.test', 'X-3');
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000f4',true) \g /dev/null
 insert into r select 'an enrolled student is recognised as enrolled on the course', enrolment = 'enrolled' and student_id = 'AHS-V192-1' and user_id = '00000000-0000-0000-0000-0000000000c1' from public.portal_exam_candidates where email = 'stu@example.test';
 insert into r select 'a student on another course is recognised', enrolment = 'other_course' and student_id = 'AHS-V192-2' from public.portal_exam_candidates where email = 'other@example.test';
-insert into r select 'a candidate without an account is external', enrolment = 'external' and user_id is null from public.portal_exam_candidates where email = 'bola@example.test';
+insert into r select 'a candidate without an account is external', enrolment = 'external' and user_id is null from public.portal_exam_candidates where email = 'ext@example.test';
 insert into r select 'an applicant who is not admitted is not counted as a student', enrolment = 'applicant' from public.portal_exam_candidates where email = 'appl@example.test';
 update public.applications set admission_decision = 'approved', student_id = 'AHS-V192-3' where id = '20000000-0000-0000-0000-0000000000c3';
 insert into r select 'admission later links the candidate as an enrolled student', enrolment = 'enrolled' and student_id = 'AHS-V192-3' from public.portal_exam_candidates where email = 'appl@example.test';
@@ -155,7 +161,7 @@ insert into public.application_courses(application_id, course_code, fee_ngn) val
 insert into r select 'enrolling on the course updates the link', enrolment = 'enrolled' from public.portal_exam_candidates where email = 'other@example.test';
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000f1',true);
-insert into r select 'analytics split enrolled and not-enrolled candidates', exists (select 1 from jsonb_array_elements(public.portal_exam_analytics()->'exams') x where x->>'id' = (select v::text from ids where k='exam') and (x->>'enrolled_candidates')::int = 3 and (x->>'not_enrolled_candidates')::int = 1);
+insert into r select 'analytics split enrolled and not-enrolled candidates', exists (select 1 from jsonb_array_elements(public.portal_exam_analytics()->'exams') x where x->>'id' = (select v::text from ids where k='exam') and (x->>'enrolled_candidates')::int = 4 and (x->>'not_enrolled_candidates')::int = 1);
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000c1',true);
 insert into r select 'the student sees their Exam Portal exams once published', jsonb_array_length(public.student_portal_exams()) = (select count(*) from public.portal_exams where id = (select v from ids where k='exam') and status in ('published','closed'));
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000c3',true);
@@ -173,21 +179,10 @@ do $$ begin insert into public.portal_exam_candidates(exam_id, full_name, email,
 exception when others then insert into r values ('a student''s email with a different ID is refused', sqlerrm like '%belongs to student AHS-V192-1%'); end $$;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000f4',true);
 set local role authenticated;
-insert into r select 'precheck: unknown email and ID will create a student', public.portal_exam_candidate_precheck((select v from ids where k='exam'), 'newbie@example.test', 'AHS-NEW-1')->>'action' = 'create';
+insert into r select 'precheck: someone who is not a student is refused with the reason', x->>'action' = 'refuse' and x->>'problem' = 'not_student' from (select public.portal_exam_candidate_precheck((select v from ids where k='exam'), 'newbie@example.test', 'AHS-NEW-1') x) z;
 insert into r select 'precheck: an existing student is linked', public.portal_exam_candidate_precheck((select v from ids where k='exam'), 'stu@example.test', 'AHS-V192-1')->>'action' = 'link';
 reset role; select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000f4',true) \g /dev/null
-insert into auth.users(id, email) values ('00000000-0000-0000-0000-0000000000c9','newbie@example.test');
-insert into public.profiles(id, email) values ('00000000-0000-0000-0000-0000000000c9','newbie@example.test') on conflict (id) do update set email = excluded.email;
-set local role service_role;
-select public.portal_exam_register_student('00000000-0000-0000-0000-0000000000f4', (select v from ids where k='exam'), '00000000-0000-0000-0000-0000000000c9', 'New Student', 'newbie@example.test', 'AHS-NEW-1');
-reset role; select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000f4',true) \g /dev/null
-insert into r select 'the new student record has the ID, intake and course', exists (select 1 from public.applications ap join public.application_courses ac on ac.application_id = ap.id
-  where ap.user_id = '00000000-0000-0000-0000-0000000000c9' and ap.student_id = 'AHS-NEW-1' and ap.admission_decision = 'pending' and ac.course_code = 'V192-CAD'
-  and ap.intake_id = (select intake_id from public.portal_exams where id = (select v from ids where k='exam')));
-insert into r select 'the new student ID is reserved', exists (select 1 from public.student_id_reservations where student_id = 'AHS-NEW-1');
-insert into public.portal_exam_candidates(exam_id, full_name, email, candidate_ref) values ((select v from ids where k='exam'), 'New Student', 'newbie@example.test', 'AHS-NEW-1');
-insert into r select 'the new candidate is a registered student', enrolment = 'registered' and student_id = 'AHS-NEW-1' from public.portal_exam_candidates where email = 'newbie@example.test';
-insert into r values ('staff cannot call student registration directly', not has_function_privilege('authenticated','public.portal_exam_register_student(uuid,uuid,uuid,text,text,text)','execute'));
+insert into r values ('the exam list no longer creates student records', to_regprocedure('public.portal_exam_register_student(uuid,uuid,uuid,text,text,text)') is null);
 with e as (insert into public.portal_exams(title, duration_minutes) values ('No intake exam', 30) returning id) insert into ids select 'exam2', id from e;
 update public.portal_exams set intake_id = null, opens_at = now() + interval '42 days', closes_at = now() + interval '43 days' where id = (select v from ids where k='exam2');
 insert into public.portal_exam_questions(exam_id, kind, prompt, marks, options, correct) select (select v from ids where k='exam2'), kind, prompt, marks, options, correct from public.portal_exam_questions where exam_id = (select v from ids where k='exam') limit 1;

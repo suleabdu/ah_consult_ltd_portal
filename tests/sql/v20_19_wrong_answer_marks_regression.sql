@@ -1,6 +1,7 @@
 -- V20.19: marks taken off for a wrong choice (108). Rolled back at the end.
 \set ON_ERROR_STOP on
 begin;
+\ir as_student.sql
 create temp table r(name text, ok boolean);
 create function pg_temp.try(q text) returns text language plpgsql as $$ begin execute q; return 'ok'; exception when others then return sqlstate || ' ' || sqlerrm; end $$;
 create function pg_temp.id(p text) returns uuid language sql as $$ select ('00000000-0000-0000-0000-0000000019' || p)::uuid $$;
@@ -12,6 +13,7 @@ select set_config('request.jwt.claim.sub', pg_temp.id('a1')::text, true), set_co
 insert into public.portal_exams(id, title, course_code, intake_id, duration_minutes) values (pg_temp.id('e1'),'Wrong','V2019A',pg_temp.id('b1'),60);
 insert into public.portal_exam_questions(id, exam_id, kind, prompt, options, correct, marks, position) values
   (pg_temp.id('f1'),pg_temp.id('e1'),'single','a','["x","y"]','[0]',2,1), (pg_temp.id('f2'),pg_temp.id('e1'),'multiple','b','["x","y","z"]','[0,1]',3,2), (pg_temp.id('f3'),pg_temp.id('e1'),'true_false','c','[]','[0]',2,3), (pg_temp.id('f4'),pg_temp.id('e1'),'short','d','[]','["yes"]',2,4), (pg_temp.id('f5'),pg_temp.id('e1'),'essay','e','[]',null,5,5);
+select pg_temp.enrol(pg_temp.id('e1'), 'c' || n || '@v2019.test', 'V2019-' || n) from generate_series(1, 3) n;
 insert into public.portal_exam_candidates(id, exam_id, full_name, email, candidate_ref) select pg_temp.id('d' || n), pg_temp.id('e1'), 'Cand ' || n, 'c' || n || '@v2019.test', 'V2019-' || n from generate_series(1, 3) n;
 create function pg_temp.score(a1 jsonb, a2 jsonb, a3 jsonb, a4 jsonb) returns jsonb language sql as $$ select public.portal_exam_autoscore(pg_temp.id('e1'), jsonb_strip_nulls(jsonb_build_object(pg_temp.id('f1'), a1, pg_temp.id('f2'), a2, pg_temp.id('f3'), a3, pg_temp.id('f4'), a4))) $$;
 insert into r select 'off to begin with: a wrong answer scores 0', (select wrong_mark = 0 from public.portal_exams where id = pg_temp.id('e1')) and (s->'auto_scores'->>pg_temp.id('f1')::text)::numeric = 0 and (s->>'auto_score')::numeric = 5 from (select pg_temp.score('1', '[0,1]', '0', '"no"') s) q;

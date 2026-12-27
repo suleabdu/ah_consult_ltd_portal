@@ -63,12 +63,12 @@ assert.match(m82, /missing_doc := e\.document_required and prev\.document_path i
 // ---------- staff function: add candidates via email + student ID ----------
 const fn = read('supabase/functions/exam-portal/index.ts');
 assert.match(fn, /action === "add_candidates"/);
-assert.match(fn, /created_from: "exam_portal"/); assert.doesNotMatch(fn, /must_change_password/, 'V20.12: nobody is made to change the first password');
+assert.doesNotMatch(fn, /created_from: "exam_portal"/, "V20.27: adding a candidate never creates a student"); assert.doesNotMatch(fn, /must_change_password/, 'V20.12: nobody is made to change the first password');
 {
   // V20.12 (migration 102): the registration ID is the first password of office-created students, set only
   // through student_set_temporary_password (never in the function itself). They may change it, but need not.
   assert.equal((fn.match(/[{,] password:/g) || []).length, 0, 'no password is written by the function itself');
-  assert.equal((fn.match(/student_set_temporary_password/g) || []).length, 3, 'exam candidates, internal registration and activation use the temporary password');
+  assert.equal((fn.match(/student_set_temporary_password/g) || []).length, 2, 'internal registration and activation use the temporary password');
   assert.match(read('supabase/migrations/102_one_exam_flow.sql'), /function public\.student_set_temporary_password\(p_user uuid\)/);
 }
 assert.match(fn, /portal_exam_candidate_precheck/);
@@ -262,7 +262,7 @@ console.log('v19.2 exam operations: all checks passed');
   assert.match(fn, /action === "register_student"/); assert.match(fn, /action === "activate_students"/);
   assert.match(fn, /last_sign_in_at/, 'never overwrites a password the person already uses');
   assert.match(mgr, /data-filter="' \+ f\[0\]/); assert.match(mgr, /Register student/); assert.match(mgr, /"register_student"/);
-  assert.match(adm, /Internally registered/); assert.match(read('frontend/js/admin/applications.js'), /activate_students/);
+  assert.match(adm, /Added by the office/); assert.match(read('frontend/js/admin/applications.js'), /activate_students/);
   // the candidate panel keeps its manual form (regression: a missing "+" once dropped it)
   assert.match(mgr, /data-findlist aria-live="polite"><\/div><\/div>' \+\n/);
   const ln = read('frontend/js/login-nav.js');

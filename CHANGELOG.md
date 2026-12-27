@@ -1,3 +1,18 @@
+## V20.27 — Add one student or course, results that clean themselves, only real students in exams (27 December 2026)
+
+- **Add a student** (Admissions). One window for the details, start date and courses, with the fee worked out. Payment must be stated: Paid with a reference, Waived with a reason, or Owes. A likely duplicate is shown before anything is saved. Administrators and registrars can admit straight away, which issues the student ID.
+- **Add a course** on an admitted student's record, with the same payment question.
+- **Fees owed** (Finance). Admitted students whose fee is not settled are listed; staff record a payment or waive what is left. A payment reference can be used once. Nobody is locked out.
+- **Uploaded results are tidied.** Spaces, `17.0`, `17/30` and halves (`17.5` to 18) are fixed, and `Absent`, `-` and `N/A` mean no mark. Every change is shown before saving. Words, negative marks, marks over the maximum and dates are refused; good rows can be saved while the others wait. Exam mark files are tidied too and keep decimals.
+- **Exam candidates are admitted students of the course.** Anyone else is refused with the reason and a shortcut to put it right. Publishing, opening, signing in and starting are checked each time; an exam already in progress is not interrupted.
+- **Exam sign-in uses the Student Portal password**, which is the student ID until the student changes it. From the Student Portal, **Start this exam** needs no second sign-in. The browser keeps a signed pass for 12 hours, never the password.
+- **Assignments:** work after the due date is accepted only when the tutor allows late work, and is marked Late. A file that was sent is not replaced; a new one is added.
+- **Passport photos** are fixed once the form is submitted. Staff can allow a new one for 14 days.
+- **Download the student list** (Applications). Administrators, registrars and academic coordinators choose registered students or all applications, a start date and a course, and give a reason. The Excel file and its activity log entry (name, role, time, number of students, choices, reason) are made in one step, and the entry cannot be edited or deleted. Email and phone are included only when ticked. Recent downloads are shown in the same window. This replaces the earlier **Export CSV**, which left no record.
+- Internal office notes and website settings are readable only by the staff who need them.
+- Manual, page cache (`ah-pages-v59`) and checks updated.
+- Database: migration 112. Edge Functions changed: `exam-portal`, `admin-bulk-import`.
+
 ## V20.26 — Edit, archive and delete start dates; test payments no longer count as money (27 December 2026)
 
 - **Start dates (intakes).** Edit the name and dates in one window; student IDs already issued do not change. **Archive** takes a used intake out of every list and the application form, keeps its records, and can be undone. **Delete** is for administrators only, and only for an intake that nothing uses, with a reason and the typed name. The database enforces all of this; direct deletes are closed.

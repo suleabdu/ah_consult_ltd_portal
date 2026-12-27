@@ -372,7 +372,7 @@
         "\nStarts: " + opens + "\nFinishes (closing time): " + closes + "\nTime allowed once started: " + mins +
         "\nStart any time between the start and finish times. Once you start, you have " + mins + " and your answers are submitted automatically when the time runs out." +
         "\nExam Portal: " + portalUrl + "\n\n" +
-        CAND.map(function (c) { return c.full_name + " · email: " + c.email + " · ID: " + c.candidate_ref + " · starts: " + (e.opens_at ? fmt(e.opens_at) : "when published") + " · finishes: " + (e.closes_at ? fmt(e.closes_at) : "no closing time") + " · " + mins; }).join("\n");
+        CAND.map(function (c) { return c.full_name + " · email: " + c.email + " · password: " + c.candidate_ref + " (or the one they chose) · starts: " + (e.opens_at ? fmt(e.opens_at) : "when published") + " · finishes: " + (e.closes_at ? fmt(e.closes_at) : "no closing time") + " · " + mins; }).join("\n");
     }
     function copy(text, msg) { if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { toast(msg); }, function () { window.prompt("Copy this:", text); }); else window.prompt("Copy this:", text); }
     async function newExam() {
@@ -555,7 +555,7 @@
       body.innerHTML = adminBar + '<form class="panel xm-form" data-details novalidate><div class="xm-grid">' +
         '<label class="f xm-wide">Exam title<input class="in" name="title" required maxlength="200" value="' + esc(e.title) + '"></label>' +
         '<label class="f">Course<select class="in" name="course_code">' + courseOpts + "</select></label>" +
-        '<label class="f">Intake<select class="in" name="intake_id" required><option value="">Choose the intake</option>' + intakes.filter(function (i) { return !i.archived_at || i.id === e.intake_id; }).map(function (i) { return '<option value="' + esc(i.id) + '"' + (i.id === (e.intake_id || "") ? " selected" : "") + ">" + esc(i.label) + (i.id === curIntake ? " (current)" : "") + "</option>"; }).join("") + '</select><small class="sub">Candidates, results and new student records are linked to this intake.</small></label>' +
+        '<label class="f">Intake<select class="in" name="intake_id" required><option value="">Choose the intake</option>' + intakes.filter(function (i) { return !i.archived_at || i.id === e.intake_id; }).map(function (i) { return '<option value="' + esc(i.id) + '"' + (i.id === (e.intake_id || "") ? " selected" : "") + ">" + esc(i.label) + (i.id === curIntake ? " (current)" : "") + "</option>"; }).join("") + '</select><small class="sub">Candidates and results are linked to this intake.</small></label>' +
         '<label class="f">How it is taken<select class="in" name="exam_mode"' + (locked() ? " disabled" : "") + ">" + [["online", "Online, on the Exam Portal"], ["paper", "On paper"], ["practical", "Practical"]].map(function (x) { return '<option value="' + x[0] + '"' + ((e.exam_mode || "online") === x[0] ? " selected" : "") + ">" + x[1] + "</option>"; }).join("") + '</select><small class="sub">Marking and results are the same for all three.</small></label>' +
         '<label class="f" data-offline>Total marks<input class="in" name="paper_total" type="number" min="1" max="1000" step="0.5" value="' + esc(e.paper_total == null ? "" : e.paper_total) + '"' + (locked() ? " disabled" : "") + '><small class="sub">' + (Q.length ? "Your questions add up to " + totalMarks() + ", and that total is used." : "Needed when you do not add the questions here.") + "</small></label>" +
         '<label class="f">Time allowed (minutes)<input class="in" name="duration_minutes" type="number" min="1" max="600" required value="' + esc(e.duration_minutes) + '"' + (locked() ? " disabled" : "") + "></label>" +
@@ -730,8 +730,10 @@
     // Register a person as a student from the exam manager: category, then courses, then intake.
     // The application goes to Applications for admission review; approval issues the student ID,
     // the admission letter and the sign-in for the Exam Portal and the Student Portal (migration 087).
-    var REGOPT = null;
+    // Staff who may add students directly (admin dashboard) go to that page instead, with the details filled in (V20.27).
+    var REGOPT = null, regLabel = o.addStudent ? "Add student" : "Register student";
     async function registerStudent(p) {
+      if (o.addStudent) { var w = String(p.name || "").trim().split(/\s+/); return o.addStudent({ first: w.length > 1 ? w.slice(0, -1).join(" ") : w[0], last: w.length > 1 ? w[w.length - 1] : "", email: p.email || "", course: current.course_code || "" }); }
       if (!REGOPT) { var o2 = await sb.rpc("internal_registration_options"); if (fail(o2)) return; REGOPT = o2.data || { courses: [], intakes: [] }; }
       var cats = []; REGOPT.courses.forEach(function (c) { if (cats.indexOf(c.category) < 0) cats.push(c.category); });
       var examCourse = REGOPT.courses.filter(function (c) { return c.code === current.course_code; })[0], cat = examCourse ? examCourse.category : cats[0] || "";
@@ -811,18 +813,24 @@
         if (!p || a.status === "in_progress" || (p.status !== "in_progress" && (a.attempt_no || 1) > (p.attempt_no || 1))) started[a.candidate_id] = a; });
       var allowedFor = function (c) { return 1 + Number(current.retakes_allowed || 0) + Number(c.extra_attempts || 0); };
       var rosterFor = (CROSTER || roster).filter(function (r) { return r.email && (!current.course_code || r.course_code === current.course_code) && (!current.intake_id || !r.intake_label || r.intake_label === iname(current.intake_id)) && !CAND.some(function (x) { return x.email === String(r.email).toLowerCase(); }); });
-      var addHtml = '<details class="panel xm-addpanel" data-addpanel' + (!CAND.length || place.addOpen ? " open" : "") + '><summary><span class="btn">Add candidates</span><span class="sub">Find students, enter one candidate, or add many at once</span></summary><p class="sub">Candidates sign in at the Exam Portal with this <b>email address</b> and <b>ID</b> (their password). Enter the <b>student ID</b>: the system checks the email and ID against student records, links existing students, and creates a student record with that ID in this exam\'s intake when none exists.</p>' +
+      var addHtml = '<details class="panel xm-addpanel" data-addpanel' + (!CAND.length || place.addOpen ? " open" : "") + '><summary><span class="btn">Add candidates</span><span class="sub">Find students, enter one candidate, or add many at once</span></summary><p class="sub">Only <b>admitted students' + (current.course_code ? ' on ' + esc(cname(current.course_code)) : '') + '</b> can be added. They sign in with their Student Portal email and password, which is the student ID until they change it.</p>' +
         '<div class="xm-find"><label class="f">Find a person in Student Hub records<input class="in" type="search" data-find maxlength="80" autocomplete="off" placeholder="Name, email or student ID (searches every exam, application and student)"></label>' +
         '<div class="xm-chips" role="group" aria-label="Filter people">' + [["all", "All"], ["students", "Registered students"], ["on_course", "On this course"], ["applicants", "Applicants"], ["not_registered", "Not registered"], ["on_exam", "Already on this exam"]].map(function (f, k) {
           return '<button type="button" class="xm-chip' + (k ? "" : " is-on") + '" data-filter="' + f[0] + '" aria-pressed="' + (k ? "false" : "true") + '">' + f[1] + ' <span data-fcount="' + f[0] + '"></span></button>'; }).join("") + "</div>" +
         '<div class="xm-find-list" data-findlist aria-live="polite"></div></div>' +
-        '<p class="sub xm-or">Or enter a new candidate:</p>' + '<form class="xm-grid xm-cand" data-cand novalidate><label class="f">Full name<input class="in" name="name" maxlength="160" autocomplete="off" required></label><label class="f">Email address<input class="in" name="email" type="email" maxlength="254" autocomplete="off" required></label><label class="f">Student ID<input class="in" name="ref" maxlength="64" autocomplete="off" required></label><div class="f"><span>&nbsp;</span><button class="btn" type="submit">Add</button></div></form>' +
+        '<p class="sub xm-or">Or enter the student\'s details:</p>' + '<form class="xm-grid xm-cand" data-cand novalidate><label class="f">Full name<input class="in" name="name" maxlength="160" autocomplete="off" required></label><label class="f">Email address<input class="in" name="email" type="email" maxlength="254" autocomplete="off" required></label><label class="f">Student ID<input class="in" name="ref" maxlength="64" autocomplete="off" required></label><div class="f"><span>&nbsp;</span><button class="btn" type="submit">Add</button></div></form>' +
         '<details class="xm-bulk"><summary>Add many at once</summary><p class="sub">Paste one candidate per line as <b>Name, Email, ID</b> (or copy three columns from a spreadsheet).</p><textarea class="in" rows="5" data-bulk placeholder="Ada Obi, ada@example.com, AHS-001"></textarea><div class="row"><button class="btn g" type="button" data-bulkgo>Add candidates</button>' +
         (rosterFor.length ? '<button class="btn g" type="button" data-roster>Add ' + rosterFor.length + " enrolled student" + (rosterFor.length > 1 ? "s" : "") + (current.course_code ? " on " + esc(cname(current.course_code)) : "") + "</button>" : "") + "</div></details></details>";
       body.innerHTML = (CAND.length ? '<div class="row xm-toolbar xm-candbar"><b>' + CAND.length + ' candidate' + (CAND.length === 1 ? "" : "s") + '</b><label class="xm-search"><span class="sr-only">Search candidates</span><input class="in" type="search" data-candq placeholder="Search name, email or ID" autocomplete="off"></label><button class="btn g s" type="button" data-copyall>Copy sign-in details for all</button></div>' + addHtml + '<div class="tw"><table class="rt" data-candtable><thead><tr><th>Name</th><th>Email</th><th>ID</th><th>Student record</th><th>Status</th><th></th></tr></thead><tbody>' + CAND.map(function (c) {
           var a = started[c.id], used = tries[c.id] || 0, allow = allowedFor(c), st = !a ? '<span class="pill none">Not started</span>' : a.status === "in_progress" ? '<span class="pill info">Sitting now</span>' : a.absent ? '<span class="pill none">Absent</span>' : a.status === "graded" ? '<span class="pill ok">Marked</span>' : '<span class="pill wait">Submitted</span>';
-          return '<tr data-find="' + esc(((c.full_name || "") + " " + c.email + " " + c.candidate_ref).toLowerCase()) + '"><td data-l="Name">' + esc(c.full_name) + '</td><td data-l="Email">' + esc(c.email) + '</td><td data-l="ID"><code>' + esc(c.candidate_ref) + '</code></td><td data-l="Student record">' + enrolBadge(c) + '</td><td data-l="Status">' + st + (used ? '<br><small class="sub">Attempt ' + used + " of " + allow + "</small>" : "") + "</td><td>" + (a && a.status !== "in_progress" && current.document_required && !a.document_path ? '<span class="pill bad">Document missing</span> ' : "") + retakeCell(c, a, used, allow) + ((c.enrolment || "external") === "external" ? '<button class="btn s" type="button" data-regc="' + c.id + '">Register student</button> ' : "") + ((!a && current.status === "draft") || (o.isAdmin && !(a && a.status === "in_progress")) ? '<button class="btn r s" type="button" data-rmc="' + c.id + '" data-rmc-started="' + (a ? 1 : 0) + '">Remove</button>' : "") + "</td></tr>";
+          return '<tr data-find="' + esc(((c.full_name || "") + " " + c.email + " " + c.candidate_ref).toLowerCase()) + '"><td data-l="Name">' + esc(c.full_name) + '</td><td data-l="Email">' + esc(c.email) + '</td><td data-l="ID"><code>' + esc(c.candidate_ref) + '</code></td><td data-l="Student record">' + enrolBadge(c) + '</td><td data-l="Status">' + st + (used ? '<br><small class="sub">Attempt ' + used + " of " + allow + "</small>" : "") + "</td><td>" + (a && a.status !== "in_progress" && current.document_required && !a.document_path ? '<span class="pill bad">Document missing</span> ' : "") + retakeCell(c, a, used, allow) + ((c.enrolment || "external") === "external" ? '<button class="btn s" type="button" data-regc="' + c.id + '">' + regLabel + '</button> ' : "") + ((!a && current.status === "draft") || (o.isAdmin && !(a && a.status === "in_progress")) ? '<button class="btn r s" type="button" data-rmc="' + c.id + '" data-rmc-started="' + (a ? 1 : 0) + '">Remove</button>' : "") + "</td></tr>";
         }).join("") + "</tbody></table></div>" : '<div class="notice i">No candidates yet. The exam can be published once at least one candidate is registered.</div>' + addHtml);
+      // A shortcut to put the record right, for staff who may do it.
+      var fixBtn = function (why, email, name) {
+        if (why === "not_student" || why === "not registered as a student") return '<button class="btn s" type="button" data-fix="student" data-fix-email="' + esc(email) + '" data-fix-name="' + esc(name || "") + '">' + regLabel + "</button>";
+        return (why === "not_on_course" || why === "not on this course") && o.addCourse ? '<button class="btn s" type="button" data-fix="course" data-fix-email="' + esc(email) + '">Add course</button>' : "";
+      };
+      var wireFix = function (box) { box.querySelectorAll("[data-fix]").forEach(function (b) { b.onclick = function () { if (b.dataset.fix === "student") registerStudent({ name: b.dataset.fixName, email: b.dataset.fixEmail }); else o.addCourse(b.dataset.fixEmail); }; }); };
       var add = async function (list) {
         var rows = [], bad = 0, seen = {};
         list.forEach(function (c) {
@@ -831,8 +839,7 @@
           seen[email] = 1; rows.push({ exam_id: current.id, full_name: name, email: email, candidate_ref: ref });
         });
         if (!rows.length) return toast("No new candidates to add. Check the details" + (bad ? "; duplicates and incomplete rows were skipped" : "") + ".", 1);
-        // Each candidate is checked on email AND student ID: existing students are linked,
-        // and a student record is created with the ID when none exists (exam-portal, migration 081).
+        // Each candidate is checked on email AND student ID, and must be an admitted student of the course (migration 112).
         toast("Checking " + rows.length + " candidate" + (rows.length > 1 ? "s" : "") + " against student records…");
         var out = [];
         for (var i = 0; i < rows.length; i += 50) {
@@ -844,13 +851,12 @@
           }
           out = out.concat(r.data.results);
         }
-        var ok = out.filter(function (x) { return x.ok; }), made = ok.filter(function (x) { return x.created_student; }), no = out.filter(function (x) { return !x.ok; });
+        var ok = out.filter(function (x) { return x.ok; }), no = out.filter(function (x) { return !x.ok; });
         var enrolled = ok.filter(function (x) { return x.enrolment === "enrolled"; }).length;
-        toast(ok.length + " added (" + enrolled + " enrolled student" + (enrolled === 1 ? "" : "s") + (made.length ? ", " + made.length + " new student record" + (made.length > 1 ? "s" : "") + " created" : "") + ")" + (no.length ? "; " + no.length + " not added" : "") + (bad ? "; " + bad + " skipped" : "") + ".", no.length ? 1 : 0);
+        toast(ok.length + " added (" + enrolled + " enrolled student" + (enrolled === 1 ? "" : "s") + ")" + (no.length ? "; " + no.length + " not added" : "") + (bad ? "; " + bad + " skipped" : "") + ".", no.length ? 1 : 0);
         await open(current.id, "candidates");
-        if (made.length) { var hostM = root.querySelector("[data-cand]"); if (hostM) hostM.closest(".panel").insertAdjacentHTML("beforeend", '<div class="notice s xm-addfail"><b>' + made.length + ' new Student Hub account' + (made.length > 1 ? "s" : "") + ' created.</b> Each student signs in to the Student Portal with their email address and their <b>student ID</b> as the password, the same details as the Exam Portal. They can change it in their profile.</div>'); }
         if (no.length) {
-          var host = root.querySelector("[data-cand]"); if (host) host.closest(".panel").insertAdjacentHTML("beforeend", '<div class="notice e xm-addfail"><b>Not added:</b><ul>' + no.map(function (x) { return "<li>" + esc(x.name || x.email) + " (" + esc(x.email) + "): " + esc(x.error) + "</li>"; }).join("") + "</ul></div>");
+          var host = root.querySelector("[data-cand]"); if (host) host.closest(".panel").insertAdjacentHTML("beforeend", '<div class="notice e xm-addfail"><b>Not added:</b><ul>' + no.map(function (x) { return "<li>" + esc(x.name || x.email) + " (" + esc(x.email) + "): " + esc(x.error) + " " + fixBtn(x.problem, x.email, x.name) + "</li>"; }).join("") + "</ul></div>"), wireFix(root);
         }
       };
       var ap = body.querySelector("[data-addpanel]"); if (ap) ap.ontoggle = function () { place.addOpen = ap.open; remember(); };
@@ -876,14 +882,15 @@
           var kd = KIND[h.kind] || KIND.not_registered, act;
           if (h.on_exam) act = '<span class="pill ok">On this exam</span>';
           else if (h.kind === "pending_registration") act = '<span class="sub">Waiting for approval</span>';
-          else act = (h.ref ? '<button class="btn g s" type="button" data-pick="' + k + '">Add</button>' : "") +
-            (h.kind === "not_registered" ? '<button class="btn s" type="button" data-register="' + k + '">Register student</button>' : "");
+          else if (h.kind === "not_registered") act = '<button class="btn s" type="button" data-register="' + k + '">' + regLabel + "</button>";
+          else if (h.problem) act = '<span class="sub">Cannot be added: ' + esc(h.problem) + "</span> " + fixBtn(h.problem, h.email, h.name);
+          else act = h.ref ? '<button class="btn g s" type="button" data-pick="' + k + '">Add</button>' : "";
           return '<li><div class="xm-find-who"><b>' + esc(h.name || h.email) + "</b><small>" + esc(h.email) + (h.ref ? " · <code>" + esc(h.ref) + "</code>" : "") + "</small><small>" +
             '<span class="pill ' + kd[0] + '">' + kd[1] + "</span>" + (h.on_course ? ' <span class="pill ok">On this course</span>' : "") + (h.detail ? " " + esc(h.detail) : "") +
             '</small></div><div class="xm-find-act">' + act + "</div></li>";
         }).join("") + "</ul>" + (d.total > hits.length ? '<p class="sub">Showing ' + hits.length + " of " + d.total + ". Type more to narrow the list.</p>" : "")
           : '<p class="sub">Nobody matches.' + (q ? ' <button class="btn s" type="button" data-register-new>Register "' + esc(q) + '" as a new student</button>' : "") + "</p>";
-        fl.querySelectorAll("[data-pick]").forEach(function (pb) { pb.onclick = function () { var h = hits[Number(pb.dataset.pick)]; pb.disabled = true; add([{ name: h.name, email: h.email, ref: h.ref }]); }; });
+        wireFix(fl); fl.querySelectorAll("[data-pick]").forEach(function (pb) { pb.onclick = function () { var h = hits[Number(pb.dataset.pick)]; pb.disabled = true; add([{ name: h.name, email: h.email, ref: h.ref }]); }; });
         fl.querySelectorAll("[data-register]").forEach(function (pb) { pb.onclick = function () { var h = hits[Number(pb.dataset.register)]; registerStudent({ name: h.name, email: h.email }); }; });
         var rn = fl.querySelector("[data-register-new]"); if (rn) rn.onclick = function () { registerStudent(/@/.test(q) ? { email: q } : { name: q }); };
       };

@@ -8,11 +8,11 @@
   const {sb,C,D,me,isAdmin,can,verify,esc,name,pill,naira,tbl,trow,toast,askNote,modal,api}=ctx;
   const KIND={real:['ok','Real'],test:['wait','Test'],unconfirmed:['none','Not confirmed']};
   const mayMark=()=>(isAdmin||me.role==='finance')&&can('pay');
-  let show='all',query='',page=1,picked=new Set(),LIST=null; // kept while the dashboard is open
+  let OWED=null;let show='all',query='',page=1,picked=new Set(),LIST=null; // kept while the dashboard is open
   const seesReceipts=()=>isAdmin||me.role==='finance'; // the same rule as admin_verified_receipt_register
   const view=()=>{const H=['Name','Reference','Amount','Claimed','Action'];const q=verify().map(a=>trow(H,[`<b>${esc(name(a))}</b><br><small>${esc(a.profiles?.phone||'')}</small>${a.pay_mode==='test'?'<br><span class="pill wait">Test method</span>':''}`,esc(a.pay_reference),naira(a.total_ngn),new Date(a.payment_claimed_at).toLocaleString(),can('pay')?`<button class="btn s" data-pay="approved" data-id="${a.id}">Approve</button> <button class="btn s r" data-pay="query" data-id="${a.id}">Query</button>`:'<small>Finance review required</small>']));
    const qd=D.apps.filter(a=>a.status==='pending_payment'&&a.payment_review==='rejected').map(a=>trow(['Name','Reference','Amount','Your query'],[esc(name(a)),esc(a.pay_reference),naira(a.total_ngn),esc(a.payment_note||'')]));
-   return`<h1>Payments</h1><p class="sub">Approve a payment once you have seen it in the bank, or send the applicant a query. They are notified on their dashboard.</p><h3>Waiting for verification (${q.length})</h3>${tbl(H,q)}<h3 style="margin-top:20px">Queried (${qd.length})</h3>${tbl(['Name','Reference','Amount','Your query'],qd)}<section class="panel" aria-labelledby="payAllT"><h3 id="payAllT">All recorded payments</h3><p class="sub">Only real payments count in Home and Reports.${mayMark()?' Choose payments below to mark them as test or real.':''}</p><div id="payAll" aria-live="polite"><p class="sub">Loading payments…</p></div></section>${seesReceipts()?`<section class="panel"><h3>Official payment receipts</h3><p class="sub">Verified transactions are listed below, including archived PDF status. Preview, download or print the archived original. Reissue logs a certified-copy request and never changes the original PDF.</p><div class="row"><button type="button" class="btn g" id="refreshAdminReceipts">Refresh receipts</button></div><div id="adminReceiptRegister" role="region" aria-live="polite">Loading verified receipt register…</div></section>`:''}`};
+   return`<h1>Payments</h1><p class="sub">Approve a payment once you have seen it in the bank, or send the applicant a query. They are notified on their dashboard.</p><h3>Waiting for verification (${q.length})</h3>${tbl(H,q)}<h3 style="margin-top:20px">Queried (${qd.length})</h3>${tbl(['Name','Reference','Amount','Your query'],qd)}<section class="panel" id="feesOwed" aria-live="polite" aria-label="Fees owed"><h3>Fees owed</h3><p class="sub">Loading fees…</p></section><section class="panel" aria-labelledby="payAllT"><h3 id="payAllT">All recorded payments</h3><p class="sub">Only real payments count in Home and Reports.${mayMark()?' Choose payments below to mark them as test or real.':''}</p><div id="payAll" aria-live="polite"><p class="sub">Loading payments…</p></div></section>${seesReceipts()?`<section class="panel"><h3>Official payment receipts</h3><p class="sub">Verified transactions are listed below, including archived PDF status. Preview, download or print the archived original. Reissue logs a certified-copy request and never changes the original PDF.</p><div class="row"><button type="button" class="btn g" id="refreshAdminReceipts">Refresh receipts</button></div><div id="adminReceiptRegister" role="region" aria-live="polite">Loading verified receipt register…</div></section>`:''}`};
   const day=x=>x?new Date(x).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):'-';
   function payments(box){
    if(!box)return;
@@ -52,8 +52,17 @@
    }
    if(LIST)draw();load();
   }
+  // Admitted students whose fee is not settled. "Owes" never locks anyone out: it is a list for Finance.
+  function owed(box){
+   if(!box)return;
+   const draw=()=>{const H=['Student','Courses','Fee','Settled','Still owed',...(can('pay')?['Action']:[])],n=OWED.length;
+    box.innerHTML=`<h3>Fees owed${n?` (${n})`:''}</h3>${n?`<p class="sub">${naira(OWED.reduce((s,x)=>s+x.owed,0))} from admitted students whose fee is not fully paid or waived.${can('pay')?'':' Finance records payments.'}</p>${tbl(H,OWED.map((x,i)=>trow(H,[`<b>${esc(x.name)}</b><br><small class="nw">${esc(x.student_id||x.email||'')}</small>`,esc(x.courses||'-'),`<span class="nw">${naira(x.due)}</span>`,`<span><span class="nw">${naira(x.paid)}</span>${x.waived?`<br><small>${naira(x.waived)} waived</small>`:''}${x.has_test?'<br><small>Test payments are not counted</small>':''}</span>`,`<b class="nw">${naira(x.owed)}</b>`,...(can('pay')?[`<button type="button" class="btn s" data-owed="paid" data-i="${i}" aria-label="Record payment from ${esc(x.name)}">Record payment</button> <button type="button" class="btn s g" data-owed="waived" data-i="${i}" aria-label="Waive the fee of ${esc(x.name)}">Waive</button>`]:[])])))}`:'<p class="sub">Every admitted student has paid, or has had the fee waived.</p>'}`;
+    box.querySelectorAll('[data-owed]').forEach(b=>b.onclick=()=>ctx.settle?.(OWED[+b.dataset.i],b.dataset.owed))};
+   if(OWED)draw();
+   Promise.resolve(sb.rpc('fees_owed')).then(r=>{if(!box.isConnected)return;if(r.error){box.innerHTML='<h3>Fees owed</h3><p class="sub">This list could not be loaded. '+esc(r.error.message)+'</p>';return}OWED=Array.isArray(r.data)?r.data:[];draw()}).catch(()=>{});
+  }
   function wire(M){
-    payments(M.querySelector('#payAll'));
+    owed(M.querySelector('#feesOwed'));payments(M.querySelector('#payAll'));
     const root=M.querySelector('#adminReceiptRegister');
     const drawReceipts=async()=>{
       if(!root)return;root.textContent='Loading verified receipt records…';

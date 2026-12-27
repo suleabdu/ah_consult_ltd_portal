@@ -1,7 +1,8 @@
-/** AHCT manual applications: validate -> stage -> explicitly confirm -> resumable draft import.
+/** Adds one student (add_student), and AHCT manual applications: validate -> stage -> explicitly confirm -> resumable draft import.
  * Runs with service-role key only server-side. Uploaded file stays in the browser.
  */
 import { admin, json, safe, userFrom } from '../_shared/lib.ts';
+import { prepareIssuedDocuments } from '../_shared/documents.ts';
 
 const FIELDS = ['Source Reference','First Name','Surname','Email','Phone','Intake','Course Codes','Date of Birth','Gender','Registration Note'];
 const clean = (x: unknown, cap = 160) => String(x ?? '').trim().slice(0, cap);
@@ -26,6 +27,51 @@ Deno.serve(safe(async (req) => {
   try { input = await req.json(); } catch { return fail('Malformed request'); }
   if (!input || typeof input !== 'object') return fail('Invalid request');
 
+  // One student, typed in by the office. Nothing is saved until the same duplicate check as the spreadsheet has passed.
+  if (input.action === 'add_student') {
+    const s=input.student&&typeof input.student==='object'?input.student:{},one=(v:unknown,n:number)=>clean(v,n).replace(/\s+/g,' ');
+    const first=one(s.first_name,90),last=one(s.surname,90),mail=clean(s.email,254).toLowerCase(),phone=one(s.phone,40),dob=clean(s.dob,10),gender=clean(s.gender,32),intake=clean(s.intake_id,40);
+    const courses=[...new Set((Array.isArray(s.courses)?s.courses:[]).map((c:unknown)=>clean(c,40)).filter(Boolean))].slice(0,20);
+    const pay=s.payment&&typeof s.payment==='object'?s.payment:{},payment={state:clean(pay.state,10),reference:clean(pay.reference,64),reason:clean(pay.reason,500)};
+    if(!first||!last)return fail('Enter the first name and surname.');
+    if(!emailPattern.test(mail))return fail('Enter a valid email address.');
+    if(!/^[+0-9() .-]{7,25}$/.test(phone))return fail('Enter a valid phone number.');
+    if(dob&&!/^\d{4}-\d{2}-\d{2}$/.test(dob))return fail('Check the date of birth.');
+    if(gender&&!['Male','Female','Other','Prefer not to say'].includes(gender))return fail('Choose a gender from the list.');
+    if(!UUID.test(intake))return fail('Choose a start date.');
+    if(!courses.length)return fail('Choose at least one course.');
+    if(!['paid','waived','owes'].includes(payment.state))return fail('Choose Paid, Waived or Owes.');
+    const quota=await db.rpc('check_rate_limit',{p_key:'student-register:'+auth.id,p_max:200,p_window_seconds:3600});
+    if(!quota.error&&quota.data!==true)return fail('Too many registrations in the last hour. Please wait.',429);
+    const {data:known,error:knownErr}=await db.from('profiles').select('id,full_name').ilike('email',mail.replace(/([%_\\])/g,'\\$1')).maybeSingle();
+    if(knownErr)return fail('Could not check existing students. Nothing was saved.',503);
+    let warning='',uid:string|null=known?.id||null,made=false;
+    if(uid){
+      const [st,ap]=await Promise.all([db.from('staff').select('id').eq('id',uid).maybeSingle(),db.from('applications').select('student_id').eq('user_id',uid).not('status','in','(rejected,expired)').limit(1)]);
+      if(st.error||ap.error)return fail('Could not check existing students. Nothing was saved.',503);
+      if(st.data)return fail('That email belongs to a staff account and cannot be registered as a student.',409);
+      if(ap.data?.length)return fail(`This email already belongs to ${known?.full_name||'a student'}${ap.data[0].student_id?' ('+ap.data[0].student_id+')':''}. Open their record to add a course.`,409);
+      warning=`This email already has an account (${known?.full_name||'no name'}) from an earlier application that was refused or has expired. That account will be used.`;
+    }else{
+      const m=await db.rpc('bulk_registration_matches',{p_rows:[{row_number:1,email:mail,data:{first_name:first,surname:last,phone,...(dob?{date_of_birth:dob}:{})}}],p_batch:null});
+      if(m.error)return fail('Could not check existing students. Nothing was saved.',503);
+      const hit=((m.data||[]) as any[])[0];
+      if(hit?.kind==='block')return fail(hit.reason,409);
+      warning=hit?.reason||'';
+    }
+    if(warning&&clean(input.confirmed,1000)!==warning)return json({status:'review',warning});
+    if(!uid){
+      const {data:created,error:createErr}=await db.auth.admin.createUser({email:mail,email_confirm:true,user_metadata:{full_name:first+' '+last,phone,created_from:'internal_registration'}});
+      if(createErr||!created.user)return fail('Could not create the student account. Check whether this email already has an account.',409);
+      uid=created.user.id;made=true;
+    }
+    const {data:saved,error:saveErr}=await db.rpc('office_add_student',{p_actor:auth.id,p_user:uid,p_data:{first_name:first,surname:last,email:mail,phone,dob,gender,intake_id:intake,courses,payment,admit:s.admit===true,warning}});
+    if(saveErr){if(made)await db.auth.admin.deleteUser(uid);return fail(saveErr.message.replace(/^.*?ERROR:\s*/,''));}
+    // The student ID is the first password; without one yet the account stays locked. A password the student chose is kept.
+    const pw=await db.rpc('student_set_temporary_password',{p_user:uid});
+    if(saved?.admitted){await db.rpc('student_activation_done',{p_user:uid,p_outcome:pw.error?'failed: '+pw.error.message:'student ID set as first password'});prepareIssuedDocuments(db);}
+    return json({status:'saved',...saved,new_account:made});
+  }
   if (input.action === 'history') {
     const {data,error}=await db.from('manual_import_batches').select('id,file_name,status,row_count,created_at')
       .eq('created_by',auth.id).order('created_at',{ascending:false}).limit(12);

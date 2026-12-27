@@ -52,7 +52,7 @@
       var m = ctx.modal('<h3>Set an assignment</h3><p class="sub">Students of the course see it in their portal. The tutor you choose marks it.</p><div class="cr-filters"><label>Course<select class="in" id="awC">' + list.map(function (c) { return opt(c.code, c.name + (c.category ? ' (' + c.category + ')' : ''), c.code === course); }).join('') + '</select></label><label>Tutor<select class="in" id="awL"></select></label>' +
         '<label>Start date (intake)<select class="in" id="awI">' + opt('', 'All intakes') + (D.intakes || []).map(function (i) { return opt(i.id, i.label); }).join('') + '</select></label><label>Due date and time<input class="in" type="datetime-local" id="awD"></label></div>' +
         '<label for="awT">Title</label><input class="in" id="awT" maxlength="160"><label for="awX">Instructions</label><textarea class="in" id="awX" rows="5" maxlength="6000"></textarea>' +
-        '<div class="cr-filters"><label>How students answer<select class="in" id="awS">' + opt('Online', 'Online, in the portal') + opt('Paper', 'On paper') + '</select></label><label class="cr-tick"><input type="checkbox" id="awF"> <span>A file must be attached</span></label></div><p class="cr-err" role="alert"></p><div class="row"><button type="button" class="btn" id="awSave">Set assignment</button><button type="button" class="btn g" id="awNo">Cancel</button></div>');
+        '<div class="cr-filters"><label>How students answer<select class="in" id="awS">' + opt('Online', 'Online, in the portal') + opt('Paper', 'On paper') + '</select></label><label class="cr-tick"><input type="checkbox" id="awF"> <span>A file must be attached</span></label><label class="cr-tick"><input type="checkbox" id="awLate"> <span>Accept late work (it is marked Late)</span></label></div><p class="cr-err" role="alert"></p><div class="row"><button type="button" class="btn" id="awSave">Set assignment</button><button type="button" class="btn g" id="awNo">Cancel</button></div>');
       m.querySelector('.mbox').classList.add('cr-box');
       var q = function (id) { return m.querySelector('#' + id); }, tutors = function () { q('awL').innerHTML = tutorsOf(q('awC').value).map(function (l) { return opt(l.id, l.full_name); }).join(''); };
       tutors(); q('awC').onchange = tutors; q('awNo').onclick = function () { m.remove(); };
@@ -63,7 +63,7 @@
         if (!x) { err.textContent = 'Say what students should do.'; q('awX').focus(); return; }
         if (due && new Date(due) <= new Date()) { err.textContent = 'The due date is in the past.'; q('awD').focus(); return; }
         err.textContent = ''; b.disabled = true;
-        var r = await sb.from('assignments').insert({ lecturer_id: q('awL').value, course_code: q('awC').value, intake_id: q('awI').value || null, title: t, description: x, due_at: due ? new Date(due).toISOString() : null, submission_type: q('awS').value, file_required: q('awF').checked });
+        var r = await sb.from('assignments').insert({ lecturer_id: q('awL').value, course_code: q('awC').value, intake_id: q('awI').value || null, title: t, description: x, due_at: due ? new Date(due).toISOString() : null, submission_type: q('awS').value, file_required: q('awF').checked, allow_late: q('awLate').checked });
         if (r.error) { b.disabled = false; err.textContent = r.error.message; return; }
         m.remove(); toast('Assignment set. The tutor and students can see it now.');
       };

@@ -1,6 +1,7 @@
 -- V20.18: the question bank and random question sets (107). Rolled back at the end.
 \set ON_ERROR_STOP on
 begin;
+\ir as_student.sql
 create temp table r(name text, ok boolean); grant all on r to authenticated, anon, service_role;
 create function pg_temp.try(q text) returns text language plpgsql as $$ begin execute q; return 'ok'; exception when others then return sqlstate || ' ' || sqlerrm; end $$;
 create function pg_temp.be(n int) returns void language sql as $$
@@ -30,6 +31,7 @@ insert into public.portal_exams(id, title, course_code, intake_id, duration_minu
 insert into public.portal_exam_questions(id, exam_id, kind, prompt, correct, marks, position, topic, difficulty) select pg_temp.id('f0'), pg_temp.id('e1'), 'true_false', 'All', '[0]'::jsonb, 1, 1, null, null
   union all select pg_temp.id('f' || n), pg_temp.id('e1'), 'true_false', 'Easy ' || n, '[0]'::jsonb, 2, 1 + n, 'Walls', 'easy' from generate_series(1, 4) n union all select pg_temp.id('f' || n), pg_temp.id('e1'), 'true_false', 'Hard ' || n, '[0]'::jsonb, 5, 1 + n, 'walls', 'hard' from generate_series(5, 7) n;
 update public.portal_exam_questions set bank_id = (select id from public.portal_question_bank where course_code = 'V2018A') where id = pg_temp.id('f1');
+select pg_temp.enrol(pg_temp.id('e1'), 'c' || n || '@v2018.test', 'V2018-' || n) from generate_series(1, 9) n;
 insert into public.portal_exam_candidates(id, exam_id, full_name, email, candidate_ref) select pg_temp.id('d' || n), pg_temp.id('e1'), 'Cand ' || n, 'c' || n || '@v2018.test', 'V2018-' || n from generate_series(1, 9) n;
 insert into r select 'without a random set nothing changes', public.portal_exam_max(pg_temp.id('e1')) = 24 and public.portal_exam_question_count(pg_temp.id('e1')) = 8;
 create function pg_temp.draw(d text) returns text language sql as $$ select pg_temp.try(format('update public.portal_exams set draw = %L where id = %L', d, pg_temp.id('e1'))) $$;

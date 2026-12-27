@@ -40,7 +40,7 @@
  ];
  // These control dashboard navigation only. They do not grant data or task access.
  const TABS=[
-  ['Admin · admissions & finance', [['admin.apps','Applications'],['admin.bulkImport','Register many students'],['admin.payments','Payments'],['admin.enrolment','Course enrolment'],['admin.deferments','Deferral requests'],['admin.intakes','Start dates (intakes)'],['admin.appQuestions','Application questions']]],
+  ['Admin · admissions & finance', [['admin.apps','Applications'],['admin.addStudent','Add a student'],['admin.bulkImport','Register many students'],['admin.payments','Payments'],['admin.enrolment','Course enrolment'],['admin.deferments','Deferral requests'],['admin.intakes','Start dates (intakes)'],['admin.appQuestions','Application questions']]],
   ['Admin · academic delivery', [['admin.courses','Courses'],['admin.lecturers','Tutors'],['admin.results','Course results']]],
   ['Admin · documents & engagement', [['admin.documents','Student documents'],['admin.docTemplates','Document designer'],['admin.media','Homepage gallery'],['admin.whatsapp','WhatsApp communications']]],
   ['Admin · governance & system', [['admin.intelligence','Reports & analytics'],['admin.payset','Payment methods'],['admin.team','Users & accounts'],['admin.perms','Role permissions'],['admin.site','Website settings'],['admin.audit','Activity log'],['admin.health','System health'],['admin.release','Release checks'],['admin.archives','Application archives'],['admin.recruitmentDeletion','Career application deletion requests'],['admin.records','Record keeping'],['admin.danger','Restricted deletion']]],
@@ -54,7 +54,7 @@
   if(level!=='read'&&level!=='write')return [];
   const write=level==='write',adminWorkspace=role!=='tutor';
   const mapping={
-   applications:[...(adminWorkspace?['admin.apps','admin.documents','admin.deferments']:[]),...(role==='registrar'&&write?['admin.bulkImport','admin.appQuestions']:[])],
+   applications:[...(adminWorkspace?['admin.apps','admin.documents','admin.deferments']:[]),...(role==='registrar'&&write?['admin.addStudent','admin.bulkImport','admin.appQuestions']:[])],
    payments:adminWorkspace?['admin.payments',...((write||role==='registrar'||role==='academic')?['admin.enrolment']:[])]:[],
    intakes:adminWorkspace?['admin.intakes']:[],courses:adminWorkspace?['admin.courses']:[],lecturers:adminWorkspace?['admin.lecturers']:[],results:adminWorkspace?['admin.results']:[],
    media:adminWorkspace&&write?['admin.media']:[],website_settings:role==='operations'&&write?['admin.site']:[],

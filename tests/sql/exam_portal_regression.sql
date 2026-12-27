@@ -4,6 +4,7 @@
 -- Everything happens inside one transaction that is rolled back.
 \set ON_ERROR_STOP on
 begin;
+\ir as_student.sql
 insert into auth.users(id, email) values
   ('00000000-0000-0000-0000-0000000000e1','tutor1@example.test'),
   ('00000000-0000-0000-0000-0000000000e2','tutor2@example.test'),
@@ -45,6 +46,7 @@ do $$ begin
   begin perform public.portal_exam_set_status((select v from ids where k='exam'), 'published'); insert into r values ('cannot publish without candidates', false);
   exception when others then insert into r values ('cannot publish without candidates', sqlerrm like '%candidate%'); end;
 end $$;
+select pg_temp.enrol((select v from ids where k='exam'), 'ada@example.test', 'AHS-001') \g /dev/null
 insert into public.portal_exam_candidates(exam_id, full_name, email, candidate_ref) values ((select v from ids where k='exam'), '  Ada   Obi ', ' Ada@Example.TEST ', 'AHS-001');
 insert into r select 'candidate email and name are normalised', email = 'ada@example.test' and full_name = 'Ada Obi' from public.portal_exam_candidates where exam_id = (select v from ids where k='exam');
 select public.portal_exam_set_status((select v from ids where k='exam'), 'published');
@@ -154,6 +156,7 @@ insert into r values ('result and supervision functions are service-role only',
 -- ---------- supervision: warnings, then automatic submission ----------
 -- This exam is set to submit after the warning limit (migration 082 makes "flag only" the default).
 update public.portal_exams set warning_action = 'submit' where id = (select v from ids where k='exam');
+select pg_temp.enrol((select v from ids where k='exam'), 'ben@example.test', 'AHS-002') \g /dev/null
 insert into public.portal_exam_candidates(exam_id, full_name, email, candidate_ref) values ((select v from ids where k='exam'), 'Ben Ude', 'ben@example.test', 'AHS-002');
 do $$ declare p jsonb; w jsonb; begin
   p := public.portal_exam_start('ben@example.test','AHS-002',(select v from ids where k='exam'), repeat('d',64), null, null);
@@ -336,6 +339,7 @@ insert into public.portal_exam_candidates(exam_id, full_name, email, candidate_r
   ('00000000-0000-0000-0000-00000000aa01', 'Twin Exams', 'twin@example.test', 'AHS-TWIN'),
   ('00000000-0000-0000-0000-00000000aa02', 'Twin Exams', 'twin@example.test', 'AHS-TWIN'),
   ('00000000-0000-0000-0000-00000000aa03', 'Twin Exams', 'twin@example.test', 'AHS-ALT');
+select pg_temp.enrol('00000000-0000-0000-0000-00000000aa01', 'twin@example.test', 'AHS-TWIN') \g /dev/null
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000e4',true) \g /dev/null
 select public.portal_exam_set_status(id, 'published') from public.portal_exams where id::text like '00000000-0000-0000-0000-00000000aa0%' \g /dev/null
@@ -367,11 +371,11 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000e1',true) \g /dev/null
 do $$ declare x jsonb; begin
   x := public.portal_exam_candidate_search('00000000-0000-0000-0000-00000000aa04', 'twin');
-  insert into r values ('search finds candidates of every exam', exists (select 1 from jsonb_array_elements(x->'rows') e where e->>'email' = 'twin@example.test' and e->>'kind' = 'not_registered'));
+  insert into r values ('search finds candidates of every exam', exists (select 1 from jsonb_array_elements(x->'rows') e where e->>'email' = 'twin@example.test' and e->>'kind' = 'student'));
   x := public.portal_exam_candidate_search('00000000-0000-0000-0000-00000000aa04', 'draftp', 'on_exam');
   insert into r values ('search marks people already on the exam', (x->'rows'->0->>'on_exam')::boolean and (x->'counts'->>'on_exam')::int = 1);
   x := public.portal_exam_candidate_search('00000000-0000-0000-0000-00000000aa04', '', 'not_registered');
-  insert into r values ('a filter lists people without typing', (x->>'total')::int >= 2 and not exists (select 1 from jsonb_array_elements(x->'rows') e where e->>'kind' <> 'not_registered'));
+  insert into r values ('a filter lists people without typing', (x->>'total')::int >= 1 and not exists (select 1 from jsonb_array_elements(x->'rows') e where e->>'kind' <> 'not_registered'));
   x := public.portal_exam_remove_candidate((select id from public.portal_exam_candidates where email = 'draftp@example.test'));
   insert into r values ('a tutor can remove a candidate before publishing', (x->>'removed')::boolean and not exists (select 1 from public.portal_exam_candidates where email = 'draftp@example.test'));
   begin perform public.portal_exam_remove_candidate((select id from public.portal_exam_candidates where exam_id = '00000000-0000-0000-0000-00000000aa01'), 'Registered by mistake');
@@ -434,6 +438,7 @@ insert into public.portal_exams(id, title, duration_minutes, created_by) values
 insert into public.portal_exam_questions(exam_id, kind, prompt, marks, position) values ('00000000-0000-0000-0000-00000000aa05', 'essay', 'Explain.', 5, 1);
 insert into public.portal_exam_candidates(exam_id, full_name, email, candidate_ref) values
   ('00000000-0000-0000-0000-00000000aa05', 'Ctl Person', 'ctl@example.test', 'AHS-CTL');
+select pg_temp.enrol('00000000-0000-0000-0000-00000000aa05', 'ctl@example.test', 'AHS-CTL') \g /dev/null
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000e1',true) \g /dev/null
 do $$ declare x jsonb; begin
   begin perform public.portal_exam_open('00000000-0000-0000-0000-00000000aa05', now() + interval '30 minutes');
@@ -470,6 +475,7 @@ select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000e1'
 do $$ declare ex uuid := (select v from ids where k='exam'); begin
   begin update public.portal_exams set instructions = 'Changed by the tutor' where id = ex; insert into r values ('a tutor cannot change a published exam', false);
   exception when others then insert into r values ('a tutor cannot change a published exam', sqlerrm like '%Only an administrator can change its settings%'); end;
+  perform pg_temp.enrol(ex, 'late@example.test', 'AHS-LATE');
   begin insert into public.portal_exam_candidates(exam_id, full_name, email, candidate_ref) values (ex, 'Late Comer', 'late@example.test', 'AHS-LATE');
     insert into r values ('a tutor cannot add candidates to a published exam', false);
   exception when others then insert into r values ('a tutor cannot add candidates to a published exam', sqlerrm like '%Only an administrator can change its candidates%'); end;
@@ -489,6 +495,7 @@ insert into r select 'an administrator can correct a published exam', instructio
 -- ---------- administrator time extensions (migration 083) ----------
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000e1',true) \g /dev/null
 with e as (insert into public.portal_exams(title, duration_minutes) values ('Time Extension Test', 30) returning id) insert into ids select 'tx_exam', id from e;
+select pg_temp.enrol((select v from ids where k='tx_exam'), 'tim.extra@example.test', 'AHS-TX1') \g /dev/null
 with c as (insert into public.portal_exam_candidates(exam_id, full_name, email, candidate_ref) values ((select v from ids where k='tx_exam'), 'Tim Extra', 'tim.extra@example.test', 'AHS-TX1') returning id) insert into ids select 'tx_cand', id from c;
 with a as (insert into public.portal_exam_attempts(exam_id, candidate_id, deadline_at, session_expires_at)
   values ((select v from ids where k='tx_exam'), (select v from ids where k='tx_cand'), now() + interval '10 minutes', now() + interval '20 minutes') returning id) insert into ids select 'tx_att', id from a;

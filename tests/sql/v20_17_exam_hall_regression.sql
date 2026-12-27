@@ -1,6 +1,7 @@
 -- V20.17: the exam hall: start code, check-in, live list, second computer (106). Rolled back at the end.
 \set ON_ERROR_STOP on
 begin;
+\ir as_student.sql
 create temp table r(name text, ok boolean); grant all on r to authenticated, anon, service_role;
 create temp table s(k text primary key, v jsonb); grant all on s to authenticated, anon, service_role;
 create function pg_temp.try(q text) returns text language plpgsql as $$ begin execute q; return 'ok'; exception when others then return sqlstate || ' ' || sqlerrm; end $$;
@@ -17,6 +18,7 @@ select pg_temp.be(1);
 insert into public.portal_exams(id, title, course_code, intake_id, duration_minutes) values (pg_temp.id('e1'),'Hall','V2017A',pg_temp.id('b1'),60), (pg_temp.id('e2'),'Paper','V2017A',pg_temp.id('b1'),60);
 update public.portal_exams set exam_mode = 'paper', paper_total = 50 where id = pg_temp.id('e2');
 insert into public.portal_exam_questions(id, exam_id, kind, prompt, options, correct, marks, position) values (pg_temp.id('f1'),pg_temp.id('e1'),'single','Q1','["a","b"]','[1]',2,1), (pg_temp.id('f2'),pg_temp.id('e1'),'essay','Q2','[]',null,2,2);
+select pg_temp.enrol(pg_temp.id('e1'), 'c' || n || '@v2017.test', 'V2017-' || n) from generate_series(1, 3) n;
 insert into public.portal_exam_candidates(id, exam_id, full_name, email, candidate_ref) select pg_temp.id('d' || n), pg_temp.id('e1'), 'Cand ' || n, 'c' || n || '@v2017.test', 'V2017-' || n from generate_series(1, 3) n;
 select public.portal_exam_set_status(pg_temp.id('e1'),'published');
 create function pg_temp.h(n int) returns text language sql as $$ select lpad(n::text, 64, '0') $$;

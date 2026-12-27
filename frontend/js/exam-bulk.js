@@ -165,12 +165,12 @@
           var q = await o.sb.from("portal_exam_questions").insert(x.questions.map(function (r, n) { return Object.assign({ exam_id: id, position: n + 1 }, r); }));
           out.questions = q.error ? 0 : x.questions.length; if (q.error) out.notes.push("Questions were not saved: " + q.error.message);
         } else out.questions = 0;
-        out.added = 0; out.created = 0;
+        out.added = 0;
         for (var c = 0; c < x.candidates.length; c += 50) {
           var r = await o.sb.functions.invoke("exam-portal", { body: { action: "add_candidates", exam_id: id, candidates: x.candidates.slice(c, c + 50) } });
           var rs = r.data && Array.isArray(r.data.results) ? r.data.results : null;
           if (!rs) { out.notes.push("Candidates " + (c + 1) + "-" + Math.min(c + 50, x.candidates.length) + " could not be added. Add them from the exam's Candidates tab."); continue; }
-          rs.forEach(function (y) { if (y.ok) { out.added++; if (y.created_student) out.created++; } else out.notes.push(y.email + ": " + y.error); });
+          rs.forEach(function (y) { if (y.ok) out.added++; else out.notes.push(y.email + ": " + y.error); });
         }
         out.status = "Draft";
         if (publish && x.complete && out.questions && out.added) {
@@ -183,7 +183,7 @@
       var made = report.filter(function (x) { return !x.error; }).length;
       body.innerHTML = '<div class="notice ' + (made === list.length ? "s" : "w") + '">' + made + " of " + list.length + " exams set up. Open each exam to review it" + (publish ? "" : " and publish it when ready") + ".</div>" +
         '<div class="tw"><table class="rt"><thead><tr><th>Exam</th><th>Status</th><th>Questions</th><th>Candidates</th><th>Notes</th></tr></thead><tbody>' + report.map(function (x) {
-          return '<tr><td data-l="Exam"><b>' + esc(x.title) + '</b></td><td data-l="Status">' + (x.error ? '<span class="pill bad">Not created</span>' : '<span class="pill ' + (x.status === "Published" ? "ok" : "none") + '">' + x.status + "</span>") + '</td><td data-l="Questions">' + (x.error ? "–" : x.questions) + '</td><td data-l="Candidates">' + (x.error ? "–" : x.added + (x.created ? " (" + x.created + " new student record" + (x.created > 1 ? "s" : "") + ")" : "")) + '</td><td data-l="Notes">' + (x.error ? esc(x.error) : x.notes.length ? '<ul class="xb-probs">' + x.notes.map(function (t) { return "<li>" + esc(t) + "</li>"; }).join("") + "</ul>" : "–") + "</td></tr>";
+          return '<tr><td data-l="Exam"><b>' + esc(x.title) + '</b></td><td data-l="Status">' + (x.error ? '<span class="pill bad">Not created</span>' : '<span class="pill ' + (x.status === "Published" ? "ok" : "none") + '">' + x.status + "</span>") + '</td><td data-l="Questions">' + (x.error ? "–" : x.questions) + '</td><td data-l="Candidates">' + (x.error ? "–" : x.added) + '</td><td data-l="Notes">' + (x.error ? esc(x.error) : x.notes.length ? '<ul class="xb-probs">' + x.notes.map(function (t) { return "<li>" + esc(t) + "</li>"; }).join("") + "</ul>" : "–") + "</td></tr>";
         }).join("") + '</tbody></table></div><div class="row"><button class="btn" type="button" data-done>Done</button></div>';
       body.querySelector("[data-done]").onclick = function () { close(); if (o.onDone) o.onDone(); };
       if (o.onDone) o.onDone();

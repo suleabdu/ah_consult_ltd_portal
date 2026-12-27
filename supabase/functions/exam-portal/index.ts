@@ -1,15 +1,16 @@
 // Exam Portal for candidates (/exams). Candidates have no account: they sign in
-// with the email address and ID their tutor registered, and this function then
-// acts for them through service-role-only database functions (migration 075).
+// with their email address and Student Portal password (the student ID until they
+// change it, migration 112), and this function then acts for them through
+// service-role-only database functions (migration 075). Sign-in returns a signed
+// pass, so the browser never keeps the password.
 //
-// JSON actions:  login {email,id} · start {email,id,exam_id} · save {session,answers}
+// JSON actions:  login {email,id} or {pass} · pass {} (signed-in student: their own pass) · start {pass or email,id,exam_id} · save {session,answers}
 //                ready {email,id,exam_id,code,device} – is the start code right (migration 106) ·
 //                submit {session,answers,auto,seq} · pictures {session} · proctor {session,kind,detail}
 //                results {email,id} – public result check and result slip (migration 077)
 //                add_candidates {exam_id, candidates:[{name,email,ref}]} – staff only (signed in).
-//                  Each candidate is checked on email AND student ID (migration 081). Existing
-//                  students are linked; when no record exists a student account and record are
-//                  created with that ID, which is also the first Student Portal password.
+//                  Each candidate is checked on email AND student ID (migration 081) and must be an
+//                  admitted student of the exam's course (migration 112). Others are refused with the reason.
 //                register_student {exam_id,name,email,phone,category,courses[],intake_id} – staff only.
 //                  Creates (or reuses) the Student Hub account and a submitted application marked
 //                  internal_registration for admission review (migration 087). No ID yet, so the
@@ -21,7 +22,7 @@
 //
 // The session is a random secret returned by "start"; only its SHA-256 hash is
 // stored. The deadline is enforced on the server; the browser timer is a guide.
-import { admin, clientIp, json, safe, userClient, userFrom } from "../_shared/lib.ts";
+import { admin, clientIp, json, safe, timingSafeEqual, userClient, userFrom } from "../_shared/lib.ts";
 import { prepareIssuedDocuments } from "../_shared/documents.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -42,6 +43,7 @@ const MIME: Record<string, string> = {
 };
 const MESSAGES: Record<string, [string, number]> = {
   EXAM_NOT_ALLOWED: ["Those details do not match a candidate for this exam.", 403],
+  EXAM_NOT_ELIGIBLE: ["You cannot sit this exam now, because your student record or course has changed. Please contact the training office.", 403],
   EXAM_NOT_OPEN: ["This exam has not opened yet. Please come back at the opening time.", 409],
   EXAM_ANOTHER_IN_PROGRESS: ["You are already sitting another exam. Submit it (or let its time end) before you start this one.", 409],
   EXAM_CLOSED: ["This exam is closed.", 409],
@@ -75,6 +77,17 @@ function withoutScores(data: any): any {
   const out = strip(data);
   if (Array.isArray(data.exams)) out.exams = data.exams.map(strip);
   return out;
+}
+// The pass: who signed in and until when, signed with a key only this function can make. It holds no password.
+const PASS_HOURS = 12, b64 = (s: string) => btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+async function passMark(part: string) {
+  const enc = new TextEncoder(), key = await crypto.subtle.importKey("raw", enc.encode("exam-pass|" + Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return Array.from(new Uint8Array(await crypto.subtle.sign("HMAC", key, enc.encode(part)))).map((x) => x.toString(16).padStart(2, "0")).join("");
+}
+async function makePass(email: string, ref: string) { const part = b64(encodeURIComponent(JSON.stringify([email, ref, Date.now() + PASS_HOURS * 3600e3]))); return part + "." + await passMark(part); }
+async function readPass(pass: string): Promise<{ email: string; ref: string } | null> {
+  const m = /^([A-Za-z0-9_-]{8,1500})\.([0-9a-f]{64})$/.exec(pass); if (!m || !timingSafeEqual(m[2], await passMark(m[1]))) return null;
+  try { const [email, ref, until] = JSON.parse(decodeURIComponent(atob(m[1].replace(/-/g, "+").replace(/_/g, "/")))); return until > Date.now() ? { email, ref } : null; } catch { return null; }
 }
 function seqOf(v: unknown): number | null { return typeof v === "number" && Number.isSafeInteger(v) && v > 0 ? v : null; }
 // Pictures are private: the paper carries a link that works for 12 hours, and never the place where the picture is kept.
@@ -172,20 +185,8 @@ Deno.serve(safe(async (req: Request) => {
         if (name.length < 2 || !EMAIL.test(email) || !ref) throw Error("Enter a full name, a valid email address and an ID.");
         const check = await me.rpc("portal_exam_candidate_precheck", { p_exam: examId, p_email: email, p_ref: ref });
         if (check.error) throw Error(check.error.message);
-        if (check.data?.action === "create") {
-          let uid: string | null = null;
-          const made = await db.auth.admin.createUser({ email, email_confirm: true, user_metadata: { full_name: name, created_from: "exam_portal" } });
-          if (made.error || !made.data.user) {
-            const found = await db.from("profiles").select("id").ilike("email", email).maybeSingle();
-            uid = found.data?.id ?? null;
-            if (!uid) throw Error("A Student Hub account could not be created for this email.");
-          } else uid = made.data.user.id;
-          const reg = await db.rpc("portal_exam_register_student", { p_actor: staff.id, p_exam: examId, p_user: uid, p_name: name, p_email: email, p_ref: ref });
-          if (reg.error) { if (!made.error && made.data.user) await db.auth.admin.deleteUser(made.data.user.id); throw Error(reg.error.message); }
-          // The student ID is the first password. The student may change it in their portal.
-          if (!made.error && made.data.user) await db.rpc("student_set_temporary_password", { p_user: uid });
-          out.created_student = true;
-        }
+        // Only admitted students of the course sit an exam. The database refuses the rest too, whichever way they are added.
+        if (check.data?.action === "refuse") { out.problem = check.data.problem; throw Error(check.data.message); }
         const ins = await me.from("portal_exam_candidates").insert({ exam_id: examId, full_name: name, email, candidate_ref: ref }).select("id,enrolment,student_id").single();
         if (ins.error) throw Error(/duplicate|unique/i.test(ins.error.message) ? "Already registered for this exam." : ins.error.message);
         Object.assign(out, { ok: true, enrolment: ins.data.enrolment, student_id: ins.data.student_id });
@@ -261,20 +262,39 @@ Deno.serve(safe(async (req: Request) => {
     // Results are shown only inside the Student Portal, after the student signs in.
     return json({ error: "Results are available in the Student Portal. Sign in to the Student Portal to view and print your result.", portal: true }, 403);
   }
+  if (action === "pass") {
+    // A student already signed in to the Student Portal does not type anything again.
+    const me = await userFrom(req), email = String(me?.email || "").trim().toLowerCase();
+    if (!me || !email) return json({ error: "Please sign in again." }, 401);
+    const mine = await db.from("portal_exam_candidates").select("candidate_ref,portal_exams!inner(status)").eq("email", email).in("portal_exams.status", ["published", "closed"]).order("created_at", { ascending: false }).limit(1).maybeSingle();
+    if (mine.error || !mine.data) return json({ error: "You are not registered for an exam. Ask your tutor." }, 404);
+    return json({ email, ref: mine.data.candidate_ref, pass: await makePass(email, mine.data.candidate_ref) });
+  }
   if (action === "login" || action === "ready" || action === "start") {
-    const email = String(body.email || "").trim().toLowerCase(), ref = String(body.id || "").trim();
-    if (!EMAIL.test(email) || email.length > 254 || ref.length < 2 || ref.length > 64) return json({ error: "Enter the email address and ID your tutor registered." }, 400);
+    const held = body.pass ? await readPass(String(body.pass)) : null;
+    if (body.pass && !held) return json({ error: "Please sign in again.", code: "SIGN_IN_AGAIN" }, 401);
+    // The password is used exactly as typed.
+    const email = held ? held.email : String(body.email || "").trim().toLowerCase(), secret = String(body.id || "");
+    if (!held && (!EMAIL.test(email) || email.length > 254 || secret.trim().length < 2 || secret.length > 72)) return json({ error: "Enter your email address and password." }, 400);
     const limits = await Promise.all([
       db.rpc("check_rate_limit", { p_key: "exam-login:ip:" + ipHash, p_max: IP_LIMIT, p_window_seconds: 900 }),
-      db.rpc("check_rate_limit", { p_key: "exam-login:email:" + await sha(email), p_max: 20, p_window_seconds: 900 }),
+      held ? { data: true, error: null } : db.rpc("check_rate_limit", { p_key: "exam-login:email:" + await sha(email), p_max: 20, p_window_seconds: 900 }),
     ]);
     if (limits.some((r) => r.error)) return json({ error: "Sign-in is temporarily unavailable. Please try again." }, 503);
     if (limits.some((r) => r.data !== true)) return json({ error: "Too many attempts. Please wait 15 minutes and try again." }, 429);
+    let ref = held?.ref || "";
+    if (!held) {
+      const who = await db.rpc("portal_exam_credential", { p_email: email, p_secret: secret });
+      if (who.error) return dbError(who.error);
+      if (who.data?.needs) return json({ error: "You changed your Student Portal password. Use that password here instead of your student ID.", code: "PASSWORD_NEEDED" }, 401);
+      if (!who.data?.ref) return json({ error: "We could not find an exam for that email and password. Check them, or ask your tutor if you are registered." }, 401);
+      ref = who.data.ref;
+    }
     if (action === "login") {
       const r = await db.rpc("portal_exam_candidate_exams", { p_email: email, p_ref: ref });
       if (r.error) return dbError(r.error);
-      if (!r.data) return json({ error: "We could not find an exam for that email and ID. Check them against the details your tutor gave you." }, 401);
-      return json(withoutScores(r.data));
+      if (!r.data) return json({ error: "You are not registered for an exam. Ask your tutor.", code: held ? "SIGN_IN_AGAIN" : undefined }, 401);
+      return json({ ...withoutScores(r.data), pass: await makePass(email, ref) });
     }
     const examId = String(body.exam_id || "");
     if (!UUID.test(examId)) return json({ error: "Choose an exam." }, 400);

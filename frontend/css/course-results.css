@@ -10,7 +10,7 @@
 .cr-rows{list-style:none;margin:12px 0;padding:0;max-height:46vh;overflow:auto;border:1px solid var(--line,#e5e7eb);border-radius:12px}
 .cr-rows li{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:12px 14px;border-bottom:1px solid var(--line,#e5e7eb)}
 .cr-rows li:last-child{border-bottom:0}.cr-rows li>div{min-width:0;overflow-wrap:anywhere}.cr-rows small{display:block}.cr-rows p{margin:4px 0 0}
-.cr-rows .pill{flex:none}.cr-old{opacity:.8}
+.cr-rows .pill{flex:none}.cr-old{opacity:.8}.cr-rows .cr-tidy{color:#1d4ed8;font-size:13.5px}html[data-ah-theme="dark"] body .cr-rows .cr-tidy{color:#93c5fd!important}
 .cr-why,.cr-err{color:#b91c1c;font-weight:600}.cr-err:empty{display:none}
 html[data-ah-theme="dark"] body .cr-why,html[data-ah-theme="dark"] body p.cr-err{color:#fca5a5!important}
 /* Ticks for rows a person must confirm: course results and "Register many students". */

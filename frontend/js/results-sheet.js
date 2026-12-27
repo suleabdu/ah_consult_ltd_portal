@@ -3,7 +3,7 @@
  *   AHResultsSheet.read(file)                - Promise of { rows: [{ row, student_id, name, course_code, attendance, ca, exams }], skipped }
  *   AHResultsSheet.sameName(a, b)            - whether two spellings can be the same person (order and middle names do not matter)
  *   AHResultsSheet.downloadExam(fileName, rows, top) / readExam(file) - the same for one paper or practical exam: { row, student_id, name, mark, feedback }
- * Marks stay as typed text here; the database checks them. Rows with no marks at all are left out. */
+ * Marks stay as typed text here; the database tidies and checks them (mark_tidy, migration 112). Rows with no marks at all are left out. */
 (function () {
   'use strict';
   var HEAD = ['Student ID', 'Student Name', 'Course Code', 'Attendance', 'CA', 'Exams'], MAX_BYTES = 5 * 1024 * 1024, MAX_ROWS = 1000;
@@ -14,7 +14,7 @@
     var g = limits(), wrong = [['attendance', 'Attendance'], ['ca', 'CA'], ['exams', 'Exams']].some(function (p, i) { var h = (row || []).map(function (v) { return String(v == null ? '' : v).trim(); }).filter(function (v) { return new RegExp('^' + p[1] + '( ?\\(\\d+\\))?$', 'i').test(v); })[0], m = h && h.match(/\d+/); return h && Number(m ? m[0] : [40, 30, 30][i]) !== g[p[0]]; });
     if (wrong) throw new Error('This template was made before the score limits changed. They are now Attendance ' + g.attendance + ', CA ' + g.ca + ' and Exams ' + g.exams + '. Download the template again and enter the marks there.');
   }
-  var HELP = function () { var g = limits(); return ['How to use this template', '', '1. Open the Results sheet. Each row is one student on one course.', '2. Type the marks: Attendance 0 to ' + g.attendance + ', CA 0 to ' + g.ca + ', Exams 0 to ' + g.exams + '. Whole numbers only.',
+  var HELP = function () { var g = limits(); return ['How to use this template', '', '1. Open the Results sheet. Each row is one student on one course.', '2. Type the marks: Attendance 0 to ' + g.attendance + ', CA 0 to ' + g.ca + ', Exams 0 to ' + g.exams + '. Halves are rounded up to a whole number, and the check shows every change before you save.',
     '3. Do not change the headings, Student ID, Student Name or Course Code, and keep one row for each student and course.', '4. Type 0 only when the mark really is zero. Leave a mark empty if you do not have it yet: an empty cell never removes a saved mark.', '5. Save the file as .xlsx or .csv, then choose Upload results and check the preview.',
     '', 'The total and grade are worked out by the system: ' + (window.AHGrading ? window.AHGrading.key() : '') + '.', 'Marks from the Exam Portal fill the Exams column by themselves once an exam is marked.', 'Uploaded marks are drafts. A result can be published when all three marks are in. Students see their marks when all their courses are published.']; };
   var NS = 'http://schemas.openxmlformats.org/', XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
@@ -51,6 +51,16 @@
       'xl/worksheets/sheet2.xml': XML + '<worksheet xmlns="' + NS + 'spreadsheetml/2006/main"><cols><col min="1" max="1" width="120" customWidth="1"/></cols><sheetData>' + HELP().map(function (h, i) { return '<row r="' + (i + 1) + '">' + text('A' + (i + 1), h, 0) + '</row>'; }).join('') + '</sheetData></worksheet>'
     };
   }
+  // Any list (V20.27): one sheet with headings, and a second sheet that says where it came from.
+  function col(i) { return (i > 25 ? String.fromCharCode(64 + Math.floor(i / 26)) : '') + String.fromCharCode(65 + i % 26); }
+  function tableParts(t) {
+    var p = parts([]), row = function (cells, n, s) { return '<row r="' + n + '">' + cells.map(function (v, i) { return typeof v === 'number' ? '<c r="' + col(i) + n + '" s="' + s + '"><v>' + v + '</v></c>' : text(col(i) + n, v, s); }).join('') + '</row>'; };
+    var wide = t.heads.map(function (h, i) { return Math.min(48, Math.max(12, h.length + 2, t.rows.reduce(function (m, r) { return Math.max(m, String(r[i]).length + 2); }, 0))); });
+    p['xl/workbook.xml'] = p['xl/workbook.xml'].replace('name="Results"', 'name="Students"').replace('name="Instructions"', 'name="About this file"');
+    p['xl/worksheets/sheet1.xml'] = XML + '<worksheet xmlns="' + NS + 'spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>' + wide.map(function (w, i) { return '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + w + '" customWidth="1"/>'; }).join('') + '</cols><sheetData>' + row(t.heads, 1, 1) + t.rows.map(function (r, i) { return row(r, i + 2, 0); }).join('') + '</sheetData></worksheet>';
+    p['xl/worksheets/sheet2.xml'] = XML + '<worksheet xmlns="' + NS + 'spreadsheetml/2006/main"><cols><col min="1" max="1" width="110" customWidth="1"/></cols><sheetData>' + t.about.map(function (h, i) { return row([h], i + 1, 0); }).join('') + '</sheetData></worksheet>';
+    return p;
+  }
   // A plain, uncompressed zip: all an .xlsx needs.
   var TABLE = null;
   function crc(b) {
@@ -68,7 +78,7 @@
     var count = Object.keys(files).length;
     return out.concat(dir, [new Uint8Array([80, 75, 5, 6, 0, 0, 0, 0].concat(le(count, 2), le(count, 2), le(dirSize, 4), le(at, 4), le(0, 2)))]);
   }
-  function build(rows, top) { return new Blob(zip(top == null ? parts(rows) : examParts(rows, top)), { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }); }
+  function build(rows, top) { return new Blob(zip(rows.heads ? tableParts(rows) : top == null ? parts(rows) : examParts(rows, top)), { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }); }
   function download(name, rows, top) {
     var a = document.createElement('a'); a.href = URL.createObjectURL(build(rows, top)); a.download = name.replace(/[^\w.-]+/g, '-'); document.body.appendChild(a); a.click();
     setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
@@ -83,6 +93,10 @@
     }
     rows[rows.length - 1].push(cell); return rows;
   }
+  // A spreadsheet turns some typing (10/5) into a date; it is passed on as a date so the check can say so.
+  function cellText(c) { return c == null ? '' : c instanceof Date ? (isNaN(c) ? '' : c.toISOString().slice(0, 10)) : String(c).trim(); }
+  // A dash or N/A in place of a mark means there is none.
+  function noMark(v) { return /^[\s\u00a0\u200b\ufeff]*(-+|\u2013|\u2014|n\/a|na)?[\s\u00a0\u200b\ufeff]*$/i.test(v); }
   async function readExam(file) {
     var g = await grid(file), key = function (v) { return String(v == null ? '' : v).toLowerCase().replace(/[^a-z]/g, ''); }, at = -1, cols = {};
     for (var i = 0; i < Math.min(g.length, 10) && at < 0; i++) if ((g[i] || []).map(key).indexOf('studentid') >= 0) at = i;
@@ -90,8 +104,8 @@
     if (cols.student_id === undefined || cols.mark === undefined) throw new Error('This is not the marks template. It needs the headings Student ID and Mark.');
     var rows = [], skipped = 0;
     g.slice(at + 1).forEach(function (line, n) {
-      var v = function (k) { var c = cols[k] === undefined ? '' : line[cols[k]]; return c == null ? '' : String(c).trim(); }, r = { row: at + n + 2, student_id: v('student_id'), name: v('name'), mark: v('mark'), feedback: v('feedback') };
-      if (!r.mark) { if (r.student_id) skipped++; return; }
+      var v = function (k) { return cellText(cols[k] === undefined ? '' : line[cols[k]]); }, r = { row: at + n + 2, student_id: v('student_id'), name: v('name'), mark: v('mark'), feedback: v('feedback') };
+      if (noMark(r.mark)) { if (r.student_id) skipped++; return; }
       rows.push(r);
     });
     if (!rows.length) throw new Error('No marks were found in this file. Fill in the Mark column first.');
@@ -116,9 +130,8 @@
     checkLimits(grid[at]);
     var rows = [], skipped = 0;
     grid.slice(at + 1).forEach(function (g, n) {
-      var v = function (k) { var c = g[cols[k]]; return c == null ? '' : String(c).trim(); }, r = { row: at + n + 2, student_id: v('student_id'), name: cols.name === undefined ? '' : v('name'), course_code: v('course_code'), attendance: v('attendance'), ca: v('ca'), exams: v('exams') };
-      var marks = r.attendance + r.ca + r.exams;
-      if (!marks) { if (r.student_id || r.course_code) skipped++; return; }
+      var v = function (k) { return cellText(g[cols[k]]); }, r = { row: at + n + 2, student_id: v('student_id'), name: cols.name === undefined ? '' : v('name'), course_code: v('course_code'), attendance: v('attendance'), ca: v('ca'), exams: v('exams') };
+      if (noMark(r.attendance) && noMark(r.ca) && noMark(r.exams)) { if (r.student_id || r.course_code) skipped++; return; }
       rows.push(r);
     });
     if (!rows.length) throw new Error('No marks were found in this file. Fill in at least one mark first.');
@@ -129,5 +142,5 @@
     var words = function (t) { return String(t || '').toLowerCase().replace(/['’`.]/g, '').split(/[^\p{L}\p{N}]+/u).filter(Boolean); }, x = words(a), y = words(b), inside = function (p, q) { return p.every(function (w) { return q.indexOf(w) >= 0; }); };
     return !x.length || !y.length || inside(x, y) || inside(y, x);
   }
-  window.AHResultsSheet = { download: download, build: build, read: read, checkLimits: checkLimits, sameName: sameName, downloadExam: download, readExam: readExam };
+  window.AHResultsSheet = { download: download, table: download, build: build, read: read, checkLimits: checkLimits, sameName: sameName, downloadExam: download, readExam: readExam };
 })();

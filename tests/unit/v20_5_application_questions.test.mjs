@@ -34,6 +34,6 @@ console.log('PASS shared application questions');
 for (const [page, script] of [['apply.html', '/js/pages/apply.js'], ['student-hub.html', '/js/apply-window.js'], ['admin-dashboard.html', '/js/admin/application-questions.js']]) { const h = read('frontend/' + page), at = h.indexOf('/js/application-questions.js'); assert.ok(at > 0 && at < h.indexOf(script), page + ' loads the helper first'); assert.match(h, /css\/application-questions\.css/); }
 const dash = read('frontend/js/pages/admin-dashboard.js'), apps = read('frontend/js/admin/applications.js'), ed = read('frontend/js/admin/application-questions.js'), sql = read('supabase/migrations/094_application_questions.sql');
 assert.match(dash, /\['appQuestions','Application questions',\(\)=>isAdmin\|\|\(me\.role==='registrar'&&can\('adm'\)\)\]/, 'administrators and registrars only');
-assert.match(apps, /\.\.\.extra\.values\(\)/, 'the export has a column for each added question'); assert.match(apps, /kv\(esc\(x\.label\),answer\(x\)\)/, 'the wording is escaped in the record');
+assert.match(read('frontend/js/admin/student-list.js'), /extra\.forEach\(\(label,id\)=>cols\.push/, 'the export has a column for each added question'); assert.match(apps, /kv\(esc\(x\.label\),answer\(x\)\)/, 'the wording is escaped in the record');
 const words = /\\m\((password[^)]*)\)\\M/.exec(sql)[1]; assert.ok(ed.includes('(' + words + ')'), 'the page and the database refuse the same words');
 console.log('PASS application questions: pages, permission and export');

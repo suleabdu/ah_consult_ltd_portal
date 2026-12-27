@@ -41,8 +41,7 @@ t.q('#fq').value = 'ADA@'; t.q('#fq').oninput({ target: t.q('#fq') }); await wai
 t.page.filterBy('Submitted'); assert.match(t.page.view(), /<option selected>Submitted/);
 t = setup({ role: 'viewer' }); assert.equal(t.q('[data-perm-del]'), null); assert.deepEqual([...t.q('#bulkAction').options].map(o => o.value), ['']);
 assert.deepEqual([...setup({ role: 'registrar' }).q('#bulkAction').options].map(o => o.value), ['', 'approved', 'rejected', 'letter', 'results', 'transcript'], 'a registrar cannot bulk delete');
-t = setup({ apps: [app('f', { n: '=HYPERLINK("http://x")', form_data: { phone: '+234 803 000', skills: '@SUM(A1)', occupation: '-1+cmd', education: 'BSc' } })] }); t.q('#csv').click();
-const cells = t.log.csv.split('\n')[1]; assert.ok(cells.includes(`"'=HYPERLINK(""http://x"")"`) && cells.includes(`"'@SUM(A1)"`) && cells.includes(`"'-1+cmd"`), 'typed answers can never run as spreadsheet formulas'); assert.ok(cells.includes('"+234 803 000"') && cells.includes('"BSc"'), 'phone numbers and ordinary text are unchanged');
+assert.equal(setup({ role: 'finance' }).q('#csv,#slOpen'), null, 'V20.27: the list leaves only through the recorded download');
 
 // ---------- details window ----------
 const act = async (t, x, d, note = '') => { const m = t.box(); if (m.querySelector('#nt')) m.querySelector('#nt').value = note; m.querySelector(`[data-x="${x}"][data-d="${d}"]`).click(); await tick(); };

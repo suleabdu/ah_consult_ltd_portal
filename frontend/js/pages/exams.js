@@ -14,7 +14,7 @@
   "use strict";
   var C = window.APPLY_CONFIG, root = document.getElementById("exRoot"), who = document.getElementById("exWho") || document.createElement("span"), signOutBtn = document.getElementById("so") || document.createElement("button");
   var CREDS = "ahct_exam_creds", PAPER = "ahct_exam_paper";
-  var proctor = null, supervised = null, creds = null, list = null, paper = null, answers = {}, skew = 0, timer = null, saveTimer = null, dirty = false, saving = false, submitting = false, lastSaved = null, cbt = null;
+  var proctor = null, supervised = null, creds = null, secret = "", list = null, paper = null, answers = {}, skew = 0, timer = null, saveTimer = null, dirty = false, saving = false, submitting = false, lastSaved = null, cbt = null;
 
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
   var when = function (x) { return x ? new Date(x).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : ""; };
@@ -63,8 +63,8 @@
     var b = e.target.closest && e.target.closest("[data-logout],[data-full-result],[data-practice]"); if (!b) return;
     if (b.hasAttribute("data-practice")) practice(); else if (b.hasAttribute("data-logout")) logout(); else fullResult(b);
   });
-  // Opens the Student Portal results with the details already used here: the student ID is also the first
-  // password. It is an ordinary sign-in, so a student who chose a personal password is asked for that one.
+  // Opens the Student Portal results with the details already used here. The password just typed is only in this
+  // page's memory (never stored), so after a refresh a student with a personal password is asked for it again.
   function library() {
     if (window.supabase && window.supabase.createClient) return Promise.resolve();
     return new Promise(function (ok, no) { var s = document.createElement("script"); s.src = "/vendor/supabase.min.js"; s.onload = ok; s.onerror = function () { s.remove(); no(new Error("The page could not be loaded. Check your connection and try again.")); }; document.head.appendChild(s); });
@@ -77,7 +77,7 @@
       return sb.auth.getSession().then(function (s) {
         var u = s.data && s.data.session && s.data.session.user;
         if (u && String(u.email || "").toLowerCase() === email) return {};
-        var ids = [list && list.candidate_ref, creds.id, creds.id.toUpperCase()].filter(function (v, i, a) { return v && a.indexOf(v) === i; });
+        var ids = [secret, list && list.candidate_ref, creds.id, creds.id.toUpperCase()].filter(function (v, i, a) { return v && a.indexOf(v) === i; });
         // Supabase answers "invalid credentials" for a wrong password; anything else (too many tries, no network) is shown as it is.
         var next = function (i) { return sb.auth.signInWithPassword({ email: email, password: ids[i] }).then(function (r) { return r.error && /invalid/i.test(r.error.message) && i + 1 < ids.length ? next(i + 1) : r; }); };
         return next(0);
@@ -95,7 +95,11 @@
     signOut();
   }
   // Sign-in loads the exam list and the status of each exam. The full result is in the Student Portal.
-  function loadBoth() { return call({ action: "login", email: creds.email, id: creds.id }); }
+  // After signing in, every request carries the signed pass; the password itself is not kept.
+  function me(o) { return Object.assign(o, creds.pass ? { pass: creds.pass } : { email: creds.email, id: secret || creds.id }); }
+  function loadBoth() { return call(me({ action: "login" })).then(function (d) { if (creds && d.pass) { creds = { email: creds.email, id: d.candidate_ref || creds.id, pass: d.pass }; store(CREDS, creds); } return d; }); }
+  // Why a registered student cannot start, in words addressed to them.
+  function barred(x) { var w = { "not registered as a student": "you are not registered as a student", "not admitted yet": "you are not admitted yet", "student record is archived": "your student record is archived", "has deferred this course": "you have deferred this course", "not on this course": "you are not on this course" }; return "You cannot start this exam, because " + (w[x.not_eligible] || "your student record has changed") + ". Please contact the training office."; }
   function store(k, v) { try { if (v == null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* private mode */ } }
   function load(k) { try { return JSON.parse(sessionStorage.getItem(k) || "null"); } catch (e) { return null; } }
   function toast(m, bad) { var t = document.createElement("div"); t.className = "toast" + (bad ? " e" : ""); t.setAttribute("role", bad ? "alert" : "status"); t.textContent = m; document.body.appendChild(t); setTimeout(function () { t.remove(); }, bad ? 7000 : 3500); }
@@ -130,21 +134,21 @@
     try { handoff = JSON.parse(sessionStorage.getItem("ahExamHandoff") || "null"); sessionStorage.removeItem("ahExamHandoff"); } catch (e) { handoff = null; }
     if (handoff && (!handoff.t || Date.now() - handoff.t > 600000)) handoff = null;
     var signIn = '<div class="ex-login-card"><h2 class="ex-login-title">Sign in to your exam</h2>' +
-      '<p class="sub">Use your <b>email address</b> and your <b>student ID</b> as the password. The same details open your Student Portal.</p>' +
-      (handoff ? '<div class="notice i" role="status">Your details were filled in from your Student Portal. Check them, then press <b>Continue</b>.</div>' : "") +
+      '<p class="sub">Use the same <b>email address</b> and <b>password</b> as your Student Portal.</p>' +
+      (handoff ? '<div class="notice i" role="status">Your details were filled in from your Student Portal. Type your password, then press <b>Continue</b>.</div>' : "") +
       (message ? '<div class="notice e" role="alert">' + esc(message) + "</div>" : "") +
       '<form id="exLogin" novalidate><label class="f" for="exEmail">Email address</label><input class="in" id="exEmail" type="email" autocomplete="email" inputmode="email" required maxlength="254" value="' + esc(typed || handoff && handoff.email || creds && creds.email || "") + '">' +
-      '<label class="f" for="exId">Student ID (password)</label><div class="ex-pass"><input class="in" id="exId" type="password" autocomplete="current-password" required maxlength="64" spellcheck="false" value="' + esc(handoff && handoff.id || "") + '"><button type="button" class="btn g s" id="exShow" aria-pressed="false">Show</button></div>' +
+      '<label class="f" for="exId">Password</label><div class="ex-pass"><input class="in" id="exId" type="password" autocomplete="current-password" required maxlength="72" spellcheck="false" aria-describedby="exIdHint"><button type="button" class="btn g s" id="exShow" aria-pressed="false">Show</button></div><p class="ex-hint" id="exIdHint">This is your student ID, unless you changed your password.</p>' +
       '<p class="ex-field-error" id="exErr" role="alert" hidden></p>' +
       '<button class="btn ex-wide" type="submit" id="exGo">Continue</button></form>' +
       '<div class="ex-try"><p class="sub">New to online exams? Try the screen first. Nothing is saved or marked.</p><button class="btn g ex-wide" type="button" data-practice>Try a practice exam</button></div></div>';
     var about = '<h1 class="ex-page-title">Exam Portal</h1><p class="ex-lead">Sit your registered exams, and open your full result when it is ready.</p>' +
-      '<ol class="ex-steps"><li><b>Sign in</b><span>Use your email address and student ID.</span></li>' +
+      '<ol class="ex-steps"><li><b>Sign in</b><span>Use your email address and Student Portal password.</span></li>' +
       "<li><b>Start the open exam</b><span>Your exams are listed with their opening and closing times.</span></li>" +
       "<li><b>Answer and submit</b><span>Your answers save as you go. Press Submit when you finish.</span></li>" +
       "<li><b>See your result</b><span>One press opens your full result in your Student Portal, once all your courses are complete.</span></li></ol>" +
       '<div class="ex-placeholder" aria-hidden="true">Your exam questions appear here after you sign in and start an exam.</div>' +
-      '<p class="ex-help">Already a student? <a href="/portal#exams">Open Exams in your Student Portal</a> and press <b>Start this exam</b>: your details are filled in for you.</p>';
+      '<p class="ex-help">Already a student? <a href="/portal#exams">Open Exams in your Student Portal</a> and press <b>Start this exam</b>: no need to sign in again.</p>';
     var sched = RULES + '<div id="exSchedule" class="ex-schedule" aria-live="polite" aria-labelledby="exSchedTitle">' + (schedData ? scheduleHtml(schedData) : '<h2 id="exSchedTitle" class="ex-box-title">Current and upcoming exams</h2><p class="sub">Checking which exams are open…</p>') + "</div>";
     root.innerHTML = frame("login", signIn, sched, about);
     // The schedule is cached and refreshes quietly in the background (only when it is more
@@ -154,15 +158,15 @@
     document.getElementById("exShow").onclick = function () { var on = id.type === "password"; id.type = on ? "text" : "password"; this.textContent = on ? "Hide" : "Show"; this.setAttribute("aria-pressed", String(on)); };
     form.onsubmit = function (e) {
       e.preventDefault();
-      var email = document.getElementById("exEmail").value.trim(), ref = id.value.trim();
+      var email = document.getElementById("exEmail").value.trim(), ref = id.value;
       var err = document.getElementById("exErr"), bad = function (el, msg) { err.textContent = msg; err.hidden = false; el.setAttribute("aria-invalid", "true"); el.focus(); };
       document.getElementById("exEmail").removeAttribute("aria-invalid"); id.removeAttribute("aria-invalid"); err.hidden = true;
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email)) return bad(document.getElementById("exEmail"), "Enter a valid email address, for example name@example.com.");
-      if (ref.length < 2) return bad(id, "Enter your student ID.");
+      if (ref.trim().length < 2) return bad(id, "Enter your password. It is your student ID, unless you changed it.");
       var btn = document.getElementById("exGo"), label = btn.textContent; btn.disabled = true; btn.textContent = "Signing in…";
-      creds = { email: email, id: ref }; results = null;
-      loadBoth().then(function (data) { store(CREDS, creds); listOrStatus(data); })
-        .catch(function (e2) { creds = null; btn.disabled = false; btn.textContent = label; err.textContent = e2.message; err.hidden = false; });
+      creds = { email: email, id: "" }; secret = ref; results = null;
+      loadBoth().then(listOrStatus)
+        .catch(function (e2) { creds = null; secret = ""; btn.disabled = false; btn.textContent = label; err.textContent = e2.message; err.hidden = false; });
     };
     // Focus without scrolling: on phones this would otherwise jump past the page header.
     (typed || creds && creds.email ? id : document.getElementById("exEmail")).focus({ preventScroll: true });
@@ -206,7 +210,7 @@
     var box = document.getElementById("exSchedule"); if (!box) return;
     box.innerHTML = scheduleHtml(d);
   }
-  function signOut() { endSupervision(); store(CREDS, null); store(PAPER, null); creds = null; results = null; showLogin(); }
+  function signOut() { endSupervision(); store(CREDS, null); store(PAPER, null); creds = null; secret = ""; results = null; showLogin(); }
   signOutBtn.onclick = logout;
 
   // ---------------- exam list ----------------
@@ -223,6 +227,7 @@
     if (x.attempt_status === "submitted") return ["submitted", "Submitted"];
     if (x.attempt_status === "in_progress") return x.deadline_at && Date.parse(x.deadline_at) < t ? ["submitted", "Time ended"] : ["progress", "In progress"];
     if (x.status !== "published" || (closes && closes <= t)) return ["closed", "Closed"];
+    if (x.not_eligible) return ["closed", "Not available to you"];
     if (offline(x)) return ["paper", x.exam_mode === "practical" ? "Practical exam" : "Paper exam"];
     if (opens && opens > t) return ["soon", "Opens " + when(x.opens_at)];
     return ["open", "Open now"];
@@ -239,16 +244,16 @@
   function examCard(x, busy) {
     var st = stateOf(x), id = esc(x.id), hist = x.history || [], last = hist[hist.length - 1], other = busy && busy !== x.id;
     var lockBtn = '<button class="btn" type="button" disabled title="Submit the exam you are sitting first">Finish your current exam first</button>';
-    var action = x.can_retake ? (other ? lockBtn : '<button class="btn" data-start="' + id + '">Retake exam (attempt ' + (Number(x.attempts_used) + 1) + " of " + esc(x.attempts_allowed) + ")</button>")
+    var action = x.not_eligible ? "" : x.can_retake ? (other ? lockBtn : '<button class="btn" data-start="' + id + '">Retake exam (attempt ' + (Number(x.attempts_used) + 1) + " of " + esc(x.attempts_allowed) + ")</button>")
       : st[0] === "progress" ? '<button class="btn" data-start="' + id + '">Resume exam</button>'
       : st[0] === "open" ? (other ? lockBtn : '<button class="btn" data-start="' + id + '">Start exam</button>')
       : st[0] === "soon" ? '<button class="btn g" type="button" disabled>Opens ' + esc(when(x.opens_at)) + "</button>" : "";
-    var retakeNote = x.can_retake ? '<div class="ex-retake-note" role="note"><b>Retake available.</b> ' + (last && last.auto_submitted ? "Your last attempt was submitted automatically" : "Your last attempt was voided") + ", so you may sit this exam again" + (x.closes_at ? " until <b>" + esc(when(x.closes_at)) + "</b>" : " while it is open") + ". " + (x.retake_policy === "latest" ? "Your latest attempt counts." : "Your highest marked attempt counts.") + "</div>" : "";
+    var retakeNote = x.not_eligible && x.status === "published" ? '<div class="notice w" role="note">' + esc(barred(x)) + "</div>" : x.can_retake ? '<div class="ex-retake-note" role="note"><b>Retake available.</b> ' + (last && last.auto_submitted ? "Your last attempt was submitted automatically" : "Your last attempt was voided") + ", so you may sit this exam again" + (x.closes_at ? " until <b>" + esc(when(x.closes_at)) + "</b>" : " while it is open") + ". " + (x.retake_policy === "latest" ? "Your latest attempt counts." : "Your highest marked attempt counts.") + "</div>" : "";
     var result = x.result_ready ? '<div class="ex-portal-note">' + markedHtml(x) + '<button class="btn s" type="button" data-full-result>See my full result</button></div>'
       : x.attempt_status && x.attempt_status !== "in_progress" ? '<p class="sub">Submitted ' + esc(when(x.submitted_at)) + ". Your tutor is marking it.</p>"
       : st[0] === "paper" ? '<p class="sub">This exam is ' + (x.exam_mode === "practical" ? "a practical" : "written on paper") + ". Your tutor tells you where to go.</p>" : "";
     var histHtml = hist.length > 1 || Number(x.retakes_allowed) > 0 ? historyHtml(x) : "";
-    return '<article class="ex-card panel is-' + st[0] + '"><div class="ex-card-top"><div><h3>' + esc(x.title) + "</h3>" + (x.course_name || x.course_code ? '<p class="sub">' + esc(x.course_name || x.course_code) + "</p>" : "") + '</div><span class="ex-state is-' + st[0] + '">' + esc(x.can_retake ? "Retake available" : st[1]) + "</span></div>" +
+    return '<article class="ex-card panel is-' + st[0] + '"><div class="ex-card-top"><div><h3>' + esc(x.title) + "</h3>" + (x.course_name || x.course_code ? '<p class="sub">' + esc(x.course_name || x.course_code) + "</p>" : "") + '</div><span class="ex-state is-' + st[0] + '">' + esc(x.can_retake && !x.not_eligible ? "Retake available" : st[1]) + "</span></div>" +
       '<dl class="ex-facts"><div><dt>Time allowed</dt><dd>' + esc(mins(x.duration_minutes)) + "</dd></div><div><dt>" + (Number(x.question_count) ? "Questions" : "Marks") + "</dt><dd>" + (Number(x.question_count) ? esc(x.question_count) + " · " : "") + esc(marks(x.total_marks)) + "</dd></div>" +
       (x.opens_at ? "<div><dt>Opens</dt><dd>" + esc(when(x.opens_at)) + "</dd></div>" : "") + (x.closes_at ? "<div><dt>Closes</dt><dd>" + esc(when(x.closes_at)) + "</dd></div>" : "") +
       (offline(x) ? "" : "<div><dt>Document upload</dt><dd>" + (x.document_required ? "Required (" + esc((x.allowed_file_types || []).join(", ").toUpperCase()) + ", up to " + esc(x.max_file_mb) + " MB)" : "Not required") + "</dd></div>") + "</dl>" +
@@ -376,7 +381,7 @@
     var begin = function () { return start(x.id, code.value); };
     go.onclick = function () {
       go.disabled = true; go.textContent = "Opening…"; err.hidden = true;
-      if (supervisedExam) return (x.code_required || x.checkin_required ? call({ action: "ready", email: creds.email, id: creds.id, exam_id: x.id, code: code.value, device: device() }) : Promise.resolve())
+      if (supervisedExam) return (x.code_required || x.checkin_required ? call(me({ action: "ready", exam_id: x.id, code: code.value, device: device() })) : Promise.resolve())
         .then(function () { var c = code.value; close(); supervise(x, c); }, function (e) { if (!refuse(e)) { close(); toast(e.message, true); } });
       begin().then(close, function (e) { if (refuse(e)) return; close(); if (e.handled) return; toast(e.message, true); refreshList(); });
     };
@@ -413,7 +418,7 @@
   // This browser's own number: continuing on the same computer needs no start code, and a second computer is noticed.
   function device() { try { var d = localStorage.getItem("ahct_exam_device"); if (!d) { d = eventId(); localStorage.setItem("ahct_exam_device", d); } return d; } catch (e) { return null; } }
   function start(examId, code) {
-    return call({ action: "start", email: creds.email, id: creds.id, exam_id: examId, code: code, device: device() }).catch(function (e) {
+    return call(me({ action: "start", exam_id: examId, code: code, device: device() })).catch(function (e) {
       if (/already submitted/i.test(e.message || "")) { e.handled = true; loadBoth().then(function (d) { showList(d, "This exam has already been submitted. Its status is below."); }).catch(function (e2) { showLogin(e2.message); }); }
       throw e;
     }).then(function (p) {
@@ -645,10 +650,12 @@
 
   // ---------------- boot ----------------
   creds = load(CREDS);
+  // "Start this exam" in the Student Portal: the student is already signed in there, so nothing is typed again.
+  try { var fromPortal = JSON.parse(sessionStorage.getItem("ahExamHandoff") || "null"); if (fromPortal && fromPortal.pass && Date.now() - fromPortal.t < 600000) { sessionStorage.removeItem("ahExamHandoff"); if (!creds || creds.email !== fromPortal.email) store(PAPER, null); creds = { email: fromPortal.email, id: fromPortal.id, pass: fromPortal.pass }; store(CREDS, creds); } } catch (e) { /* private mode */ }
   var pending = load(PAPER);
   if (creds && pending && pending.exam) {
     root.innerHTML = '<div class="gate">Restoring your exam…</div>';
-    call({ action: "login", email: creds.email, id: creds.id }).then(function (data) {
+    loadBoth().then(function (data) {
       showList(data); var x = (data.exams || []).filter(function (e) { return e.id === pending.exam && e.attempt_status === "in_progress"; })[0];
       if (!x) { store(PAPER, null); return; }
       if (x.proctoring_enabled && x.require_camera !== false) { toast("Your exam is still running. Turn your camera back on to continue.", true); confirmStart(x); }

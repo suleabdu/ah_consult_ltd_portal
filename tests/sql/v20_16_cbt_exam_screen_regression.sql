@@ -1,6 +1,7 @@
 -- V20.16: the CBT exam screen: mixed options, pictures, marked for review, late answers (105). Rolled back at the end.
 \set ON_ERROR_STOP on
 begin;
+\ir as_student.sql
 create temp table r(name text, ok boolean); grant all on r to authenticated, anon, service_role;
 create temp table s(k text primary key, v jsonb); grant all on s to authenticated, anon, service_role;
 create function pg_temp.try(q text) returns text language plpgsql as $$ begin execute q; return 'ok'; exception when others then return sqlstate || ' ' || sqlerrm; end $$;
@@ -21,6 +22,7 @@ insert into public.portal_exam_questions(id, exam_id, kind, prompt, options, cor
  (pg_temp.id('f2'),pg_temp.id('e1'),'multiple','Q2','["a","b","c","All of the above"]','[3]',2,2,false,null,null),
  (pg_temp.id('f3'),pg_temp.id('e1'),'single','Q3','["1","2","3","4","5"]','[0]',2,3,true,null,null), (pg_temp.id('f4'),pg_temp.id('e1'),'true_false','Q4','[]','[0]',2,4,false,null,null), (pg_temp.id('f5'),pg_temp.id('e1'),'essay','Q5','[]',null,2,5,false,null,null);
 insert into r select 'a picture must sit in an exam folder', pg_temp.try($q$update public.portal_exam_questions set image_path = '../x.png' where id = pg_temp.id('f2')$q$) like '23514%';
+select pg_temp.enrol(pg_temp.id('e1'), 'c' || n || '@v2016.test', 'V2016-' || n) from generate_series(1, 6) n;
 insert into public.portal_exam_candidates(id, exam_id, full_name, email, candidate_ref) select pg_temp.id('d' || n), pg_temp.id('e1'), 'Cand ' || n, 'c' || n || '@v2016.test', 'V2016-' || n from generate_series(1, 6) n;
 -- Pictures: the course tutor may add them to a draft, nobody else, and only an administrator after publishing.
 select pg_temp.be(2); insert into r select 'the course tutor may add pictures to a draft', public.portal_exam_image_access('00000000-0000-0000-0000-0000000016e1/a.png', true);
