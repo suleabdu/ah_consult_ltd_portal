@@ -145,6 +145,32 @@ async function journey() {
 
   // 7. The system watches itself.
   const alerts = must(await staff.rpc('system_alerts_list'), 'alerts'); check('7 no server function crashed on the way', !alerts.open.some((z) => z.key === 'function_errors'), JSON.stringify(alerts.open)); const { data: crashes } = await db.from('function_errors').select('*'); check('7 no crash was recorded', !crashes || !crashes.length, JSON.stringify(crashes));
+
+  // 8. V20.29: an administrator downloads a backup; the system is emptied; the backup brings everything back.
+  const FILE_PASSWORD = 'practice file password';
+  // The database of this very system, found by its own port: a computer can run more than one.
+  const db_box = execFileSync('docker', ['ps', '--filter', 'publish=' + new URL(env.DB_URL).port, '--format', '{{.Names}}'], { encoding: 'utf8' }).trim(); if (!/^supabase_db_[\w.-]+$/.test(db_box)) throw Error('the practice database was not found: ' + db_box);
+  const psql = (sql, user = 'postgres') => execFileSync('docker', ['exec', '-i', db_box, 'psql', '-U', user, '-d', 'postgres', '-qAtX', '-v', 'ON_ERROR_STOP=1'], { input: sql, encoding: 'utf8', maxBuffer: 64e6 }).trim();
+  // Tables that change by themselves while this runs are left out of the comparison.
+  const print = () => psql(`select format('select %L, count(*), md5(coalesce(string_agg(md5(t::text), %L order by md5(t::text)), %L)) from public.%I t', relname, '', '', relname) from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and relname not in ('backup_runs','backup_exports','backup_chunks','backup_schedule','audit_log','system_monitor','system_alerts','function_errors','access_codes','rate_limits') order by relname \\gexec
+select 'accounts', count(*), md5(string_agg(id || email || raw_user_meta_data::text || created_at, '' order by id)) from auth.users;`);
+  const tool = (...a) => execFileSync('node', [join(ROOT, 'scripts', 'portal-backup.mjs'), ...a], { encoding: 'utf8', env: { ...process.env, AHC_BACKUP_PASSWORD: FILE_PASSWORD, SUPABASE_URL: API, SUPABASE_SERVICE_ROLE_KEY: SERVICE } }), file = join(OUT, 'practice.ahbackup'), folder = join(OUT, 'opened');
+  if (psql("select count(*) from public.courses where code = 'REAL-1'") !== '1') throw Error('this is not the practice database');
+  const v = await open('backup'), g = v.page, before = print();
+  if (!(await part('8 the backup is downloaded', g, async () => {
+    // As from the reminder email: signed out, so sign-in comes first and then the page the link named.
+    await g.goto(base + '/admin-dashboard#health'); await g.waitForURL(/staff-login/); await signIn(g, 'admissions'); await g.waitForSelector('#bkOpen'); check('8 the link in the email opens the page after signing in', g.url().endsWith('/admin-dashboard#health'), g.url()); await g.click('#bkOpen'); await g.fill('#bkPw', password); await g.fill('#bkNew', FILE_PASSWORD); await g.fill('#bkAgain', FILE_PASSWORD); await g.check('#bkSaved');
+    const [d] = await Promise.all([g.waitForEvent('download', { timeout: 60000 }), g.click('#bkGo')]); await d.saveAs(file); await g.waitForSelector('.bk-ok'); check('8 no uploaded file is missing', !(await g.$('#bkDone .warnbox')), await g.innerText('#bkDone'));
+  }))) return;
+  check('8 the download is in the activity log with a name', must(await db.from('audit_log').select('actor_name').eq('action', 'backup_downloaded'), 'log')[0]?.actor_name === 'Ade Admin'); check('8 nothing is left waiting on the server', psql('select count(*) from public.backup_chunks') === '0');
+  check('8 a finance account cannot make a backup', /Only an administrator/.test((await (await as('finance')).rpc('backup_begin')).error?.message || '')); const older = await staff.rpc('backup_chunk', { p_id: '00000000-0000-0000-0000-000000000000', p_n: 1 }); check('8 or collect a part once it is finished', !!older.error);
+  const files = JSON.parse(psql("select coalesce(json_agg(json_build_object('b', bucket_id, 'n', name)), '[]') from storage.objects")); check('8 there are uploaded files to bring back', files.length > 0); check('8 the file is complete', /^Complete\./.test(tool('check', file)), tool('check', file)); tool('open', file, folder);
+  let refusal = ''; try { psql(readFileSync(join(folder, 'restore.sql'), 'utf8')); } catch (x) { refusal = String(x.stderr || x.message); } check('8 it refuses to go into a system that is in use', print() === before && !!refusal);
+  psql('truncate auth.users cascade; truncate public.applications, public.courses, public.audit_log cascade;', 'supabase_admin'); for (const f of files) await db.storage.from(f.b).remove([f.n]); check('8 the system is empty', print() !== before && psql('select count(*) from auth.users') === '0' && psql('select count(*) from storage.objects') === '0');
+  psql(readFileSync(join(folder, 'restore.sql'), 'utf8')); const after = print().split('\n'), was = before.split('\n'); check('8 every table is back exactly as it was', was.length > 80 && after.join() === was.join(), was.filter((x) => !after.includes(x)).join(' ; '));
+  check('8 every uploaded file is back', tool('files', folder).startsWith(files.length + ' files') && psql('select count(*) from storage.objects') === String(files.length));
+  must(await db.auth.admin.updateUserById(people.student.id, { password: password + 'x' }), 'new password'); const back = createClient(API, ANON, { auth: { persistSession: false } }); must(await back.auth.signInWithPassword({ email: people.student.email, password: password + 'x' }), 'sign-in after the restore');
+  const again = must(await back.rpc('my_full_result'), 'result after the restore'); check('8 the student sees the same result with a new password', JSON.stringify(again) === JSON.stringify(whole) && again.state !== 'held', JSON.stringify([again, whole]).slice(0, 380));
 }
 try { await journey(); } catch (e) { check('the journey ran to the end', false, e.stack); }
 check('no page had a script error', !errors.length, errors.join('; '));

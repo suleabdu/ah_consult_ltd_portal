@@ -15,7 +15,7 @@ async function sendEmail(job:any) {
   const key = Deno.env.get("RESEND_API_KEY");
   const from = Deno.env.get("RESEND_FROM_EMAIL");
   if (!key || !from) throw new Error("Email provider is not configured. Set RESEND_API_KEY and RESEND_FROM_EMAIL.");
-  const action = job.metadata?.action_url ? `<p><a href="${escapeHtml(job.metadata.action_url)}">Open AH Student Hub</a></p>` : "";
+  const action = job.metadata?.action_url ? `<p><a href="${escapeHtml(job.metadata.action_url)}">${escapeHtml(job.metadata.action_label || "Open AH Student Hub")}</a></p>` : "";
   const html = `<div style="font-family:Arial,sans-serif;line-height:1.6"><h2>${escapeHtml(job.subject ?? "AH Student Hub")}</h2><p>${escapeHtml(job.message).replace(/\n/g,"<br>")}</p>${action}<hr><small>AH Consult Ltd · AH Student Hub</small></div>`;
   const copies=job.metadata?.source==="recruitment_feedback"?{cc:job.metadata?.cc||[],bcc:job.metadata?.bcc||[]}:{ };
   const r = await fetch("https://api.resend.com/emails", { method:"POST", headers:{Authorization:`Bearer ${key}`,"Content-Type":"application/json"}, body:JSON.stringify({from,to:[job.recipient],...copies,subject:job.subject ?? "AH Student Hub",html}) });

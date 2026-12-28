@@ -12,7 +12,7 @@ if(!window.supabase||!C||!C.SUPABASE_URL){gate('Setup problem: js/config.js did 
 else start().catch(e=>gate('Error: '+esc(e.message)+' <br><a href="/staff-login">Back to sign in</a>'));
 async function start(){
  const sb=supabase.createClient(C.SUPABASE_URL,C.SUPABASE_ANON_KEY),{data:{session}}=await sb.auth.getSession();
- if(!session)return location.replace('/staff-login');
+ if(!session){if(/^#[A-Za-z]{2,30}$/.test(location.hash))try{sessionStorage.setItem('ah-after-login',location.hash)}catch(_){/* private window */}return location.replace('/staff-login')}
  window.AHLoader?.stage(1,'Loading your records…');
  const assurance=await sb.auth.mfa.getAuthenticatorAssuranceLevel();
  if(assurance.error||(assurance.data?.nextLevel==='aal2'&&assurance.data?.currentLevel!=='aal2'))return location.replace('/staff-login');
@@ -70,7 +70,7 @@ async function start(){
   // Archived intakes stay out of every list and choice; Start dates still shows them, and old lectures still find their name.
   Object.assign(D,{apps,courses:c,intakes:i.filter(x=>!x.archived_at),allIntakes:i,lects:l,lc,lectures:lec,assigns:as,fb});
   if(isAdmin){const [st,au,ac,al]=await adminP;Object.assign(D,{staff:st,audit:au});
-   D.alerts=al&&!al.error&&al.data&&al.data.open||[];D.action=ac.error?null:ac.data; if(ac.error)errs.push('action center: '+ac.error.message)}
+   D.alerts=al&&!al.error&&al.data&&al.data.open||[];D.backupDue=!!(al&&!al.error&&al.data&&al.data.backup_due);D.action=ac.error?null:ac.data; if(ac.error)errs.push('action center: '+ac.error.message)}
   const [rp,pv,ss,ac,ca,ls,ta,df,roles]=await restP;
   const appMap=Object.fromEntries(apps.map(x=>[x.id,x]));
   const additions=ca.map(x=>({...x,applications:appMap[x.application_id]||null}));
@@ -215,6 +215,7 @@ V.calendar=()=>'<h1>Academic calendar</h1><p class="sub">'+((isAdmin||me.role===
   if(lvl('applications')!=='none'&&n2)t.push(['apps',n2+' submitted form'+(n2>1?'s':'')+' waiting for an admissions decision',{st:'Submitted'}]);
   const n6=(D.deferments||[]).filter(d=>d.status==='pending').length;if(lvl('applications')!=='none'&&n6)t.push(['deferments',n6+' deferral request'+(n6>1?'s':'')+' to review']);
   {const al=D.alerts||[],u=al.filter(x=>x.severity==='urgent').length;if(isAdmin&&al.length)(u?t.unshift.bind(t):t.push.bind(t))(['health',(u?u+' urgent system alert'+(u>1?'s':''):al.length+' system warning'+(al.length>1?'s':''))+' to look at'])}
+  if(isAdmin&&D.backupDue)t.push(['health','Download this week\'s backup']);
   {const w=D.waiting||{};if(mayOpen('results')){if(w.approve)t.push(['results',w.approve+' result'+(w.approve>1?'s':'')+' waiting for your approval']);if(w.publish)t.push(['results',w.publish+' approved result'+(w.publish>1?'s':'')+' to publish'])}}
   if(isAdmin&&n5)t.push(['team',n5+' staff registration'+(n5>1?'s':'')+' waiting for approval']);
   return `<section class="panel tasks" aria-labelledby="tasksTitle"><h2 id="tasksTitle">Your tasks today</h2>${t.length?`<ul class="task-list">${t.map(x=>`<li><button type="button" class="task-item" ${toAttr(x[0],x[2])}><span>${esc(x[1])}</span><span class="task-go" aria-hidden="true">Open ›</span></button></li>`).join('')}</ul>`:'<p class="sub" style="margin:0">Nothing is waiting for you. Well done.</p>'}${D.action?`<h3 class="tasks-sub">At a glance</h3><div class="cards">${homeCard('apps','Applications to review',D.action.applications_review,{to:{st:'To review'}})}${homeCard('payments','Payments to check',D.action.payments_review)}${homeCard('deferments','Deferral requests',D.action.deferments_review)}${homeCard('apps','Students',D.action.students,{to:{st:'Admitted'}})}</div>`:''}</section>`};
@@ -282,7 +283,7 @@ V.calendar=()=>'<h1>Academic calendar</h1><p class="sub">'+((isAdmin||me.role===
  const activityPage=window.AHAdminActivity?window.AHAdminActivity.make({sb,canSee:()=>lvl('governance_audit')!=='none'}):null;
  V.audit=()=>activityPage?activityPage.view():'<h1>Activity log</h1><div class="warnbox">This page did not load. Refresh the page to try again.</div>';
  /* ======== System health: js/admin/health.js ======== */
- const healthPage=window.AHAdminHealth?window.AHAdminHealth.make({sb,esc,toast,isAdmin,swr:(...a)=>swr(...a),canSee:()=>lvl('governance_health')!=='none',go:v=>go(v),pages:()=>navf().map(x=>x[0])}):null;
+ const healthPage=window.AHAdminHealth?window.AHAdminHealth.make({sb,esc,toast,isAdmin,config:C,email:me.email||session.user.email,changed:()=>{sb.rpc('system_alerts_list').then(r=>{if(!r.error&&r.data){D.alerts=r.data.open||[];D.backupDue=!!r.data.backup_due}})},swr:(...a)=>swr(...a),canSee:()=>lvl('governance_health')!=='none',go:v=>go(v),pages:()=>navf().map(x=>x[0])}):null;
  V.health=()=>healthPage?healthPage.view():'<h1>System health</h1><div class="warnbox">This page did not load. Refresh the page to try again.</div>';
  /* ======== Careers data deletion requests: js/admin/careers-deletion.js ======== */
  const careersDeletionPage=window.AHAdminCareersDeletion?window.AHAdminCareersDeletion.make({sb,isAdmin,esc,toast,askNote,fmtDate:x=>fmtDate(x)}):null;

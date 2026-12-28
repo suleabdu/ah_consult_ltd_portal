@@ -1,3 +1,13 @@
+## V20.29 — Download a backup from the portal; weekly reminder (28 December 2026)
+
+- **Download backup** in Settings › System health, for administrators. They type their portal password again (and their authenticator code if they use one) and choose a password for the file. The page collects every record and uploaded file, locks them in one file (AES-256), opens that file again to check it, and saves it. Each download is in the activity log.
+- **Check a backup file** shows whether an older file still opens and what it holds.
+- **Weekly reminder** by email to up to five addresses, on a chosen day at 8 in the morning. It carries a link, never the backup. Until email sending is set up, the reminder is a task on the administrator's Home page.
+- **Restore tool** `scripts/portal-backup.mjs`. The real-steps test now makes a backup, empties the system, restores it and compares every table and file.
+- Not in the file: passwords (people choose a new one after a restore), keys of outside services and staff sign-up codes. The daily backup on the owner's computer continues.
+- After signing in, a link to an admin page opens that page.
+- Database: migration 114. Edge Function: communication-worker.
+
 ## V20.28 — Old emails wait for a decision; backups try again (27 December 2026)
 
 - **Emails older than a week are held.** Switching on an email sender can no longer send months-old notices. Settings › Communications & AI lists them by subject, number and date; an administrator cancels or sends them, with a reason, and the decision is in the activity log. Recent emails, retries and WhatsApp messages are not affected.

@@ -6,7 +6,8 @@ function eye(id,btn){const i=$(id);i.type=i.type==='password'?'text':'password';
 
 let tries=+sessionStorage.getItem('t')||0,until=+sessionStorage.getItem('u')||0,mfaFactor=null,setupFactor=null,staffDestination=null,routing=false;
 function showView(id){['loginView','resetView','mfaChoice','mfaSetup','mfaChallenge'].forEach(x=>{$('#'+x).hidden=x!==id});say('')}
-function proceed(){location.href=staffDestination}
+// A link such as the weekly backup email opens its page after signing in (admin dashboard only).
+function proceed(){let to='';try{to=sessionStorage.getItem('ah-after-login')||'';sessionStorage.removeItem('ah-after-login')}catch(_){/* private window */}location.href=staffDestination+(staffDestination==='admin-dashboard'&&/^#[A-Za-z]{2,30}$/.test(to)?to:'')}
 async function logout(){await sb.auth.signOut();mfaFactor=null;setupFactor=null;staffDestination=null;showView('loginView')}
 if(localStorage.getItem('ahct_staff_email')){$('#em').value=localStorage.getItem('ahct_staff_email');$('#rem').checked=true}
 $('#pw').addEventListener('keyup',e=>{$('#caps').hidden=!(e.getModifierState&&e.getModifierState('CapsLock'))});

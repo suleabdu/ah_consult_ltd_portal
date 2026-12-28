@@ -266,6 +266,15 @@ async function heldEmails(page, label) {
   await page.click('[data-held-do=cancel]'); check(`${L}: a reason is needed`, /reason/.test(await page.innerText('[data-held-err]'))); if (want.shots) await page.screenshot({ path: join(OUT, `${L}.png`.replace(/ /g, '_')) });
   await page.fill('[data-held-why]', 'Out of date'); page.once('dialog', (d) => d.accept()); const [sent] = await Promise.all([page.waitForRequest((r) => /communication_decide_held/.test(r.url())), page.click('[data-held-do=cancel]')]), b = sent.postDataJSON(); check(`${L}: the decision is sent with its reason`, b.p_action === 'cancel' && b.p_expected === 3 && b.p_reason === 'Out of date'); await page.waitForTimeout(3600);
 }
+// V20.29: the backup button and the weekly reminder. The download itself is proven in tests/stack/journey.mjs.
+async function backup(page, label) {
+  const L = `${label} backup`, room = '#healthBackupRoot', shot = async (n) => { if (want.shots) await page.locator(room).screenshot({ path: join(OUT, `${L} ${n}.png`.replace(/ /g, '_')) }); }; await page.waitForSelector('#bwSave');
+  const look = async (n) => { const bad = await page.evaluate(layoutProblems); check(`${L} ${n}: everything has room`, !bad.length, bad.slice(0, 5).join(' | ')); check(`${L} ${n}: buttons are easy to tap`, !/phone/.test(label) || !(await smallButtons(page, room))); await axeClean(page, room, `${L} ${n}`); await readable(page, room, `${L} ${n}`, 6); await shot(n); };
+  check(`${L}: it says who is not an administrator and when the last one was made`, /Not an administrator.*academy-example/.test(await page.innerText(room)) && /Last downloaded:.*Grace Admin/.test(await page.innerText(room))); await look('closed');
+  await page.click('#bkOpen'); await page.fill('#bkPw', 'portal-password'); await page.fill('#bkNew', 'short'); await page.click('#bkGo'); check(`${L}: a short file password is refused`, /at least 12/.test(await page.innerText('#bkMsg'))); await look('open'); await page.click('#bkCancel');
+  await page.click('#bkTest'); await page.setInputFiles('#bkFile', { name: 'x.ahbackup', mimeType: 'application/octet-stream', buffer: Buffer.from('not a backup, only some text that is long enough') }); await page.fill('#bkFilePw', 'whatever'); await page.click('#bkCheckGo'); await page.waitForFunction(() => /not a Student Hub backup/.test(document.querySelector('#bkMsg').textContent)); await look('check'); await page.click('#bkCheckCancel');
+  await page.fill('#bwMail', 'admin@example.test'); const [sent] = await Promise.all([page.waitForRequest((r) => /backup_schedule_set/.test(r.url())), page.click('#bwSave')]); check(`${L}: the reminder is saved`, sent.postDataJSON().p_emails.length === 1); await page.waitForTimeout(3600);
+}
 async function feesOwed(page, label) {
   const L = `${label} fees owed`; await page.waitForSelector('#feesOwed [data-owed=paid]'); const t = await page.innerText('#feesOwed'); check(`${L}: names and amounts are listed as plain text`, /Ada <b>Student<\/b>/.test(t) && /100,000/.test(t) && /Test payments are not counted/.test(t), t.slice(0, 200)); await axeClean(page, '#feesOwed', L);
   await page.click('[data-owed=waived]'); await page.waitForSelector('#seGo'); await page.click('#seGo'); check(`${L}: a waiver needs a reason`, /Say why/.test(await page.innerText('.mdl .st-err'))); { const bad = await page.evaluate(layoutProblems); check(`${L}: the window has room`, !bad.length, bad.slice(0, 5).join(' | ')); } await axeClean(page, '.mdl', L + ' window'); await readable(page, '.mdl', L, 6); if (want.shots) await page.screenshot({ path: join(OUT, `${L}.png`.replace(/ /g, '_')) });
@@ -473,7 +482,7 @@ for (const key of want.portals) {
       if (key === 'admin' && v === 'apps') await studentList(page, label);
       if (key === 'admin' && v === 'apps') { await page.evaluate(() => document.querySelector('#main tr.cl').click()); await page.waitForSelector('.mdl .kv'); const kv = await page.innerText('.mdl .kv'); check(`${label}: the record shows answers to added questions`, /How did you hear about us\?/i.test(kv) && /Facebook/.test(kv), kv.slice(0, 200)); await page.click('.mdl #cl'); }
       if (key === 'admin' && v === 'appQuestions') await questionEditor(page, label, portal);
-      if (key === 'admin' && v === 'health') await systemAlerts(page, label);
+      if (key === 'admin' && v === 'health') { await systemAlerts(page, label); await backup(page, label); }
       if (key === 'admin' && v === 'records') await recordKeeping(page, label);
       if (key === 'admin' && v === 'intakes') await startDates(page, label);
       if (key === 'admin' && v === 'payments') { await feesOwed(page, label); await testMoney(page, label); }
