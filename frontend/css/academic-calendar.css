@@ -1,5 +1,5 @@
 /* css/academic-calendar.css  -  academic calendar strip and timeline (js/academic-calendar.js).
-   Loaded by every dashboard, the Student Hub and the Exam Portal. Classes are prefixed cal-. */
+   Loaded by the student, tutor and admin dashboards only. Classes are prefixed cal-. */
 .cal-bar{background:#fbf6ec;border-bottom:1px solid #ecd6ae;color:#431407;font:500 12.5px/1.45 'Open Sans','Helvetica Neue',Arial,sans-serif}
 .cal-bar[hidden]{display:none}
 .cal-bar-in{display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px;max-width:1440px;margin:0 auto;padding:7px clamp(14px,2.6vw,30px)}
@@ -11,7 +11,6 @@
 .cal-chip b{color:var(--k,#475569)}.cal-chip.is-quiet{color:#52514c}
 .cal-bar-next{color:#5f3d05}.cal-bar-req{flex:1 1 280px;color:#5f3d05}
 .cal-bar-link{margin-left:auto;font-weight:700;color:#945f08;white-space:nowrap}
-.cal-bar-host:empty{display:none}
 @media (max-width:720px){.cal-bar-in{gap:5px 10px}.cal-bar-req{flex-basis:100%}.cal-bar-link{margin-left:0}}
 @media print{.cal-bar{display:none!important}}
 .cal-head{display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-bottom:8px}.cal-head h3{margin:0}
@@ -25,9 +24,6 @@
 .cal-ed-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.cal-ed-head h3{margin:0}
 #calPeriods{margin-top:16px}
 @media (max-width:640px){.cal-item{grid-template-columns:1fr;gap:4px}}
-/* Student Hub section */
-.cal-public .t-cat{margin:18px 0 8px;font:700 .75rem/1.2 Montserrat,'Helvetica Neue',Arial,sans-serif;text-transform:uppercase;letter-spacing:.12em;color:#945f08}
-.cal-public .cal-head h3{font-size:1.15rem}.cal-public .pill{display:inline-block;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:700;background:#dcfce7;color:#166534}
 html[data-ah-theme="dark"] .cal-bar{background:#2a2415;border-color:#4a3c20;color:#fce8c6}html[data-ah-theme="dark"] .cal-chip{background:#1b1f27;color:#e5e7eb;border-color:#3b4a57}
 html[data-ah-theme="dark"] .cal-bar-next,html[data-ah-theme="dark"] .cal-bar-req{color:#e3bd7c}
 html[data-ah-theme="dark"] .cal-item{background:#151f28;border-color:#2d3b47}html[data-ah-theme="dark"] .cal-item.is-now{background:#2a2412;box-shadow:0 0 0 2px #5b4a1c}
@@ -37,3 +33,10 @@ html body .cal-bar.is-missing{background:#fdecea;border-left:5px solid #b91c1c;c
 .cal-rules{margin:0 0 14px}.cal-rules summary{cursor:pointer;font-weight:700;min-height:32px}.cal-rules ul,.cal-out{margin:6px 0 0;padding-left:20px;line-height:1.6}#calConflicts:not(:empty){margin-top:14px}
 .cal-duty{color:#724e10}html[data-ah-theme="dark"] .cal-duty{color:#f0cf93!important}
 .cal-ed-head+.notice{margin-top:12px}
+
+/* V20.32: several calendars, extending a period, and going on with a reason */
+.cal-more{border-top:1px solid #e5e7eb;padding:10px 0 0;margin-top:12px}.cal-more summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+.cal-out li{display:flex;justify-content:space-between;align-items:center;gap:8px 14px;flex-wrap:wrap;padding:6px 0}.cal-out{list-style:none;padding-left:0}
+.cal-out-row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:16px;padding-top:12px;border-top:1px solid #e5e7eb}.cal-out-row .sub{margin:0}
+.cal-ask h4{margin:16px 0 8px}.cal-ask>.btn{width:100%}
+html[data-ah-theme="dark"] :is(.cal-more,.cal-out-row){border-color:#2d3b47}

@@ -60,7 +60,7 @@
 
   /* ---- Signatures & rules ---- */
   var RULES = [['signatures_required', 'A signature is needed to approve', 'Approving an admission, a result, a deferral, a certificate or a manual payment is refused until the person approving has added a signature.'],
-    ['calendar_required', 'The academic calendar controls academic work', 'Classes, assignments, exams, marking, publishing results and new intakes are only possible in the matching period of the published calendar.']];
+    ['calendar_required', 'The academic calendar controls academic work', 'Classes, assignments, exams, marking and publishing results wait for the matching period of the calendar of their intake. You and the coordinator can extend a period, or go on with a reason. New intakes are never stopped.']];
   function rulesView() {
     return '<div class="panel" id="rulePanel"><h3>Rules</h3><div id="ruleList" aria-live="polite">Loading…</div></div><div class="panel"><h3>Who has added a signature</h3><p class="sub">Each person adds their own signature from the account menu, under My signature. For their protection it is never shown here, and nobody can add it for them.</p><div id="signList" aria-live="polite">Loading…</div></div>';
   }

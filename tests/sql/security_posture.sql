@@ -13,8 +13,6 @@ declare
     || array['recruitment_featured_vacancies', 'recruitment_public_vacancies', 'recruitment_public_vacancy']
     -- Returns only whether AI Suggest is switched on (two booleans):
     || array['ai_suggest_status']
-    -- The published academic calendar for the website (published calendar, public periods only; staff-only periods need a staff role):
-    || array['academic_calendar_published']
     -- The published application questions (wording and choices only; no drafts, staff names or answers):
     || array['application_form_get']
     -- Yes or no for the outside watch: are the checks running, does anything urgent need attention:

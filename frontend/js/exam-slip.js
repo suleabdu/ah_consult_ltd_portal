@@ -56,11 +56,11 @@
       '</tbody><tfoot><tr><th colspan="2">Total</th><th>' + esc(r.max_score) + "</th><th>" + esc(r.score) + "</th></tr></tfoot></table>" +
       '<div class="ex-slip-summary"><div><span>Percentage</span><b>' + esc(r.percent != null ? r.percent + "%" : "—") + "</b></div>" + (r.pass_mark != null ? "<div><span>Pass mark</span><b>" + esc(r.pass_mark) + "</b></div><div><span>Outcome</span><b class=\"" + (r.passed ? "is-pass" : "is-fail") + "\">" + (r.passed ? "PASS" : "BELOW PASS MARK") + "</b></div>" : "") + "</div>" +
       (r.feedback ? '<div class="ex-slip-feedback"><b>Examiner\'s comments</b><p>' + esc(r.feedback) + "</p></div>" : "") +
-      '<footer class="ex-slip-foot"><div><span>Marked by</span><b>' + esc(r.marked_by || "Examiner") + "</b></div><div><span>Published</span><b>" + esc(when(r.published_at)) + "</b></div><div><span>Printed</span><b>" + esc(when(new Date().toISOString())) + '</b></div><p>This result slip was produced by ' + esc(inst.letterhead_name || "AH Student Hub") + '. Check its authenticity with the institution using the slip reference.</p></footer></article>';
+      '<footer class="ex-slip-foot"><div><span>Marked by</span><b>' + esc(r.marked_by || "Examiner") + '</b></div><p>This result slip was produced by ' + esc(inst.letterhead_name || "AH Student Hub") + '. Check its authenticity with the institution using the slip reference.</p></footer></article>';
   }
   function open(x, data) {
     var host = document.createElement("div"); host.className = "slip-host"; host.setAttribute("role", "dialog"); host.setAttribute("aria-modal", "true"); host.setAttribute("aria-label", "Result slip");
-    host.innerHTML = '<div class="ex-slip-tools"><button class="btn g s" type="button" data-slip-close>← Back to results</button><button class="btn" type="button" data-slip-print>Print or save as PDF</button></div>' + html(x, data);
+    host.innerHTML = '<div class="ex-slip-tools"><button class="btn g s" type="button" data-slip-close>← Back to results</button><button class="btn" type="button" data-slip-print>Print or save as PDF</button><p class="ex-slip-tip">If your browser adds its own date or web address, untick <b>Headers and footers</b> in the print window.</p></div>' + html(x, data);
     document.body.appendChild(host); document.body.classList.add("slip-open");
     var close = function () { host.remove(); document.body.classList.remove("slip-open"); document.removeEventListener("keydown", key); };
     var key = function (e) { if (e.key === "Escape") close(); };

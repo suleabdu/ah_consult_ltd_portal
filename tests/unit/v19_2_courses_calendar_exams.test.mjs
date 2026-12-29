@@ -32,11 +32,13 @@ assert.deepEqual(w.current.map(p=>p.title),['First semester']);assert.equal(w.ne
 assert.ok(w.progress>0&&w.progress<100);
 const html=AH.timeline(data,'tutor');
 assert.match(html,/Deliver planned lectures/,'tutor duty shown for the current period');
-assert.match(html,/Schedule enforced/);assert.doesNotMatch(html,/<b>x<\/b>/,'titles are escaped');
-assert.match(AH.timeline({periods:[]},'public'),/No academic calendar/);
+assert.doesNotMatch(html,/<b>x<\/b>/,'titles are escaped');
+assert.match(AH.timeline({periods:[]},'student'),/No academic calendar/);
 assert.match(cal,/academic_calendar_published/);dom.window.close();
-for(const page of ['admin-dashboard','tutor','portal','hr-dashboard','student-hub','exams'])
+for(const page of ['admin-dashboard','tutor','portal'])
  assert.match(readFileSync(`frontend/${page}.html`,'utf8'),/js\/academic-calendar\.js/,`${page}: calendar module loaded`);
+for(const page of ['index','student-hub','exams','how-to-apply','apply','hr-dashboard'])
+ assert.doesNotMatch(readFileSync(`frontend/${page}.html`,'utf8'),/academic-calendar|data-ah-calendar/,`${page}: no academic calendar`);
 assert.match(readFileSync('frontend/js/portal-core.js','utf8'),/AHCalendar\.banner/,'shell dashboards show the calendar strip');
 
 // ---------- /exams: schedule, status switch, shared header ----------

@@ -1,3 +1,12 @@
+## V20.32 — A calendar for each intake, and clearer result slips (30 December 2026)
+
+- **The academic calendar is private.** It no longer appears on the Student Hub or the Exam Portal sign-in page. Students see the calendar of their own intake; tutors, the coordinator, exam officers, registrars and administrators see every published one.
+- **A calendar for each intake.** Several can be published together. A new intake starts a draft calendar with its admissions period by itself.
+- **Planning is never blocked.** Intakes, calendars and periods can be created and changed at any time. A calendar stretches to fit its periods, and periods can move together with a new start date.
+- **Extend or go on.** When work falls outside a period, an administrator or the coordinator can extend the period or go on with a reason, which is kept in the activity log. Tutors and exam officers get a clear message. One switch in Settings turns the rule on or off.
+- **Result slips** no longer show a published date, a printed date, a signing date or a status. The columns always fit, so "Distinction" is never cut off on a tablet or on paper.
+- Database: migration 121. Edge Functions: student-document. Page cache `ah-pages-v64`.
+
 ## V20.31 — New brand, signed documents, certificates, and a calendar that runs the academy (29 December 2026)
 
 - **Brand.** Bronze, navy and charcoal from the brand guide, the new logo and the slogan "A center for expert-driven solutions." on every page and document. The Student Hub is named AH Student Hub.

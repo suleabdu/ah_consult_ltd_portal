@@ -190,7 +190,9 @@ export const v31Rpc = {
   certificate_settings_get: { display_name: "AH Student's Hub.", heading: 'Certificate of Completion', intro: 'this is to certify that', body_text: '{{student_id}} has successfully completed the {{courses}} {{course_word}}.', signatory_title: 'Academy Coordinator', show_seal: true, show_partner: false, seal_image: SIGN, partner_image: null },
   certificate_settings_save: (b) => { v31.log.push(['certificate', b.p.heading, b.p.show_seal]); return b.p; },
   results_move_targets: [{ code: 'REV-B', name: 'Revit Basics', level: 'Beginner' }], results_clear: (b) => { v31.log.push(['clear', b.p_course, b.p_reason]); return true; }, results_move: (b) => { v31.log.push(['move', b.p_from, b.p_to, b.p_reason]); return true; },
-  academic_calendar_conflicts: [{ kind: 'Exam', title: 'Final <b>paper</b>', course: 'CAD-B', at: day(-90), until: day(-91) }]
+  academic_calendar_conflicts: [{ kind: 'Exam', title: 'Final <b>paper</b>', course: 'CAD-B', at: day(-90), until: day(-91), intake: 'i1', kinds: ['exams', 'ca'] }],
+  academic_calendar_extend: (b) => { v31.log.push(['extend', b.p_kinds.join(), b.p_intake]); return { title: 'Examinations', starts_at: day(-80), ends_at: day(-92) }; }, academic_calendar_override: (b) => { v31.log.push(['outside', b.p_reason, b.p_minutes]); return { until: day(-1) }; },
+  academic_calendar_save: (b) => { v31.log.push(['calendar', b.p_id, b.p_data.move, b.p_data.intake_id]); return { id: b.p_id, outside: 1 }; }
 };
 Object.assign(tutorRpc, { results_move_targets: v31Rpc.results_move_targets, results_clear: v31Rpc.results_clear, results_move: v31Rpc.results_move });
 export const adminRpc = {

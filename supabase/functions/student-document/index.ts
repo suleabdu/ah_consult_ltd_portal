@@ -366,7 +366,7 @@ async function identityBlock(d: Draw, pdf: PDFDocument, fields: [string, string]
 type ResultRow = { course: string; level: string; code: string; parts: [unknown, unknown][]; total: number; grade: string; remark: string };
 // SN, Course, Code, the three scores, Score, Grade and Remarks, with the total and how the average is reached.
 function resultsTable(d: Draw, rows: ResultRow[]) {
-  const left = 52, widths = [24, 118, 56, 60, 44, 44, 46, 38, 61.28], names = ["Attendance", "Test", "Exam"];
+  const left = 52, widths = [24, 112, 52, 58, 42, 42, 44, 38, 79.28], names = ["Attendance", "Test", "Exam"];
   const shared = names.map((_, i) => rows.length && rows[0].parts[i][1] != null && rows.every((r) => r.parts[i][1] === rows[0].parts[i][1]) ? rows[0].parts[i][1] : null);
   const heads = ["SN", "Course", "Code", ...names.map((n, i) => shared[i] != null ? `${n}|/${shared[i]}` : n), "Score|/100", "Grade", "Remarks"];
   const cell = (i: number) => left + widths.slice(0, i).reduce((a, b) => a + b, 0), middle = (i: number) => i === 0 || (i > 2 && i < 8);
@@ -751,7 +751,8 @@ async function prepare(req: Request, receipt: { test: boolean }): Promise<Respon
   }else{
   // Date is the first line below the native institutional masthead, right-aligned above
   // the centered title for all six document families (including receipts).
-  d.write(`Date: ${issuedDate}`, 9, { align: "right", color: MUTED });
+  // A result carries no date, status or signing date: only the scores, the signature and the code to check it.
+  if (key !== "result_statement") d.write(`Date: ${issuedDate}`, 9, { align: "right", color: MUTED });
   d.y -= 11;
   d.heading(documentName);
   d.y -= 12;
@@ -809,16 +810,12 @@ async function prepare(req: Request, receipt: { test: boolean }): Promise<Respon
       return {course:textSafe(course?.name||r.course_code),level:textSafe(course?.category||""),code:textSafe(r.course_code),parts:[[r.attendance,rules?.attendance_max],[r.ca,rules?.ca_max],[r.exams,rules?.exams_max]] as [unknown,unknown][],total:Number(r.total||0),grade:letterOf(r),remark:textSafe(r.band||"-")};
     }));
     d.y -= 10;
-    const requiredCodes=new Set((appCourses||[]).filter((c:any)=>!c.deferred).map((c:any)=>String(c.course_code)));
-    const publishedCodes=new Set(results.map((r:any)=>String(r.course_code)));
-    if(key==='result_statement')d.write([...requiredCodes].every(c=>publishedCodes.has(c))?'COMPLETE PUBLISHED RESULTS':'PARTIAL PUBLISHED RESULTS',9,{bold:true,color:ORANGE});
-    d.paragraph(stripDocumentSubject(interpolate(template?.body_text)) || (key === "result_statement"
-      ? "This statement reflects only results officially published in the student system as of the issue date."
-      : "This final transcript contains the reviewed published results for all non-deferred enrolled courses."));
+    if (key === "academic_transcript") d.paragraph(stripDocumentSubject(interpolate(template?.body_text)) || "This final transcript contains the reviewed published results for all non-deferred enrolled courses.");
   }
 
   // Published template body appears in its intended narrative position above, not as a duplicated appendix.
-  await closing(d,pdf,signatures.length?signatures:manualReceipt||key!=="payment_receipt"?[office]:[],verifyUrl,
+  const signers=key==='result_statement'?signatures.map(s=>s&&({...s,signed_at:null})):signatures;
+  await closing(d,pdf,signers.length?signers:manualReceipt||key!=="payment_receipt"?[office]:[],verifyUrl,
     key==="payment_receipt"&&!manualReceipt?`Confirmed electronically by ${safeProviderField(receiptPayment?.provider)||"the payment provider"}. This receipt is issued automatically and needs no signature. It acknowledges the provider-verified transaction and is not a provider-issued PDF. Quote the payment reference for enquiries.`:"");
   const copyNotice=currentStyle?'UPDATED-STYLE REPRINT - archived original retained':'';
   d.footer(documentName, preview ? "SAMPLE - NOT ISSUED" : String(doc.id), officialWebsite,

@@ -98,8 +98,9 @@ end $$;
 select public.academic_calendar_set_status((select v from ids where k='cal'), 'published');
 insert into r select 'academic coordinator publishes the calendar', status = 'published' and published_by_name = 'Academic Lead' from public.academic_calendars where id = (select v from ids where k='cal');
 insert into r select 'staff see staff-only periods', jsonb_array_length(public.academic_calendar_published()->'periods') = 3;
+reset role; update public.portal_rules set calendar_required = true; set local role authenticated;
 
--- enforcement: lectures inside teaching; exams inside exam or CA periods
+-- enforcement (portal_rules.calendar_required): lectures inside teaching; exams inside exam or CA periods
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000f4',true);
 insert into public.lectures(lecturer_id, course_code, title, held_at) values ((select id from lect where email = 'ct1@example.test'),'V192-CAD','Inside teaching', now() + interval '5 days');
 insert into r values ('lecture inside a teaching period is accepted', true);
@@ -122,11 +123,11 @@ do $$ begin
 end $$;
 
 reset role; select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000f4',true) \g /dev/null
-insert into r values ('signed-out visitors can read the published calendar', has_function_privilege('anon','public.academic_calendar_published()','execute'));
+insert into r values ('signed-out visitors cannot read the calendar', not has_function_privilege('anon','public.academic_calendar_published()','execute'));
 insert into r values ('signed-out visitors cannot publish', not has_function_privilege('anon','public.academic_calendar_set_status(uuid,text)','execute'));
 select set_config('request.jwt.claim.sub','',true);
-set local role anon;
-insert into r select 'visitors see public periods only', jsonb_array_length(public.academic_calendar_published()->'periods') = 2;
+set local role authenticated;
+insert into r select 'someone who is neither staff nor a student has no calendar', public.academic_calendar_published()->'calendar' = 'null' and public.academic_calendar_published()->>'required' = 'false';
 reset role; select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000f4',true) \g /dev/null
 
 -- ---------- exam candidates are matched to student records (migration 081) ----------
