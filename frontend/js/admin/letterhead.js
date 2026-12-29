@@ -1,11 +1,11 @@
-/* Admin dashboard: Website settings > Document letterhead (V20.14). The name, logo and address at the top of every
+/* Admin dashboard: Settings > Document letterhead (V20.14). The name, logo and address at the top of every
    student document, with a live preview and one save button. It saves a style, adds the logo and publishes it through the
    document-branding Edge Function, which accepts an administrator only. Designs and wording stay in Document designer. */
 (function () {
   'use strict';
   var FIELDS = [['letterhead_name', 'Letterhead name', 40, 'The last word prints in orange, the words before it in charcoal.'], ['organisation_tagline', 'Line under the name', 150, ''], ['postal_address', 'Address', 300, ''], ['phone', 'Telephone', 80, ''], ['email', 'Email', 150, ''], ['website', 'Website (optional)', 250, 'Starts with https://']];
   function view(esc) {
-    return '<div class="panel" id="letterheadPanel" data-settings-section="Document letterhead"><h3>Document letterhead</h3><p class="sub">The name, logo and address at the top of every student document: admission letters, receipts, exam slips, results and transcripts.</p>' +
+    return '<div class="panel" id="letterheadPanel"><h3>Document letterhead</h3><p class="sub">The name, logo and address at the top of every student document: admission letters, receipts, exam slips, results and transcripts.</p>' +
       '<p class="sub" id="lhState" role="status">Loading the letterhead…</p><form id="lhForm" class="lh-form" novalidate hidden><div class="lh-fields">' +
       FIELDS.map(function (f) { return '<label>' + esc(f[1]) + (f[0] === 'postal_address' ? '<textarea class="in" rows="2" maxlength="300" name="postal_address"></textarea>' : '<input class="in" name="' + f[0] + '" maxlength="' + f[2] + '"' + (f[0] === 'email' ? ' type="email"' : f[0] === 'website' ? ' type="url"' : '') + '>') + (f[3] ? '<small>' + esc(f[3]) + '</small>' : '') + '</label>'; }).join('') +
       '<div class="lh-logo"><b>Logo</b><small>PNG or JPEG. Without a logo, the Student Hub symbol is used.</small><div class="row"><label class="btn s g">Choose a logo<input type="file" id="lhLogo" accept="image/png,image/jpeg" class="lh-file"></label><button type="button" class="btn s g" id="lhNoLogo">Use the symbol</button></div></div>' +

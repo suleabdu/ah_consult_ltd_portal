@@ -5,6 +5,8 @@
 body :is(#main,main) .hub h2.hub-heading{margin:0 0 10px!important;line-height:1.4!important;font-family:inherit!important;font-size:13px!important;font-weight:700!important;letter-spacing:.05em!important;text-transform:uppercase;color:#57534e}
 .hub-grid{list-style:none;margin:0;padding:0;display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr))}
 .hub-grid>li{display:flex}
+/* Two or four cards share the row in halves, so a group never leaves an empty place beside it (V20.30). */
+@media (min-width:1100px){.hub-grid:has(>li:nth-child(2):last-child),.hub-grid:has(>li:nth-child(4):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}}
 :is(#main,main) a.hub-card{flex:1;display:flex;align-items:flex-start;gap:14px;min-height:92px;padding:16px;border:1px solid #e7e5e4;border-radius:12px;background:#fff;color:#1c1917;text-decoration:none;box-shadow:0 1px 2px rgba(0,0,0,.04);transition:border-color .15s,box-shadow .15s}
 .hub-card:hover{border-color:var(--ah-accent,#ae4c1d);box-shadow:0 4px 14px rgba(0,0,0,.07)}
 .hub-card:focus-visible{outline:3px solid #ea580c;outline-offset:2px}
@@ -34,3 +36,6 @@ html[data-ah-app][data-ah-theme="dark"] .hub-card-text{color:var(--dk-muted)}
 html[data-ah-app][data-ah-theme="dark"] .hub-card-go{color:var(--dk-muted)}
 html[data-ah-app][data-ah-theme="dark"] .hub-card:hover .hub-card-go{color:#fdba74}
 html[data-ah-app][data-ah-theme="dark"] .nav-find-results button small{color:var(--dk-muted)}
+/* A page that deletes for good does not look like the others. */
+:is(#main,main) a.hub-card.is-danger{border-color:#fca5a5}.hub-card.is-danger .hub-card-icon{background:#fef2f2;color:#b91c1c}.hub-card.is-danger:hover{border-color:#b91c1c}
+html[data-ah-app][data-ah-theme="dark"] :is(#main,main) a.hub-card.is-danger{border-color:#7f1d1d}html[data-ah-app][data-ah-theme="dark"] .hub-card.is-danger .hub-card-icon{background:#3b1414;color:#fca5a5}html[data-ah-app][data-ah-theme="dark"] .hub-card.is-danger:hover{border-color:#fca5a5}

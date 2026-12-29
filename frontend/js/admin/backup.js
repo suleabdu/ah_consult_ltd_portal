@@ -1,4 +1,4 @@
-/* System health > Backup (V20.29). An administrator types their portal password again, chooses a password for the file,
+/* Settings > Backups (V20.29). An administrator types their portal password again, chooses a password for the file,
    and the page collects the records (backup_begin, backup_chunk) and the uploaded files, locks them into one file
    (js/backup-file.js), opens that file again to compare it, and saves it. Nothing leaves the browser unlocked.
    Below it: the weekly reminder email (backup_schedule_get / _set). */
@@ -39,7 +39,7 @@
   function mount(root, o) {
     var esc = o.esc, sb = o.sb, busy = false, day = function (v) { return new Date(v).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }); };
     var pass = function (id, label, auto, hint) { return '<label for="' + id + '">' + label + '</label>' + (hint ? '<p class="sub bk-hint" id="' + id + 'H">' + hint + '</p>' : '') + '<input class="in" id="' + id + '" type="password" autocomplete="' + auto + '"' + (hint ? ' aria-describedby="' + id + 'H"' : '') + '>'; };
-    root.innerHTML = '<section class="panel md bk" aria-labelledby="bkT"><h3 id="bkT">Backup</h3><p class="sub">Save a complete copy of the Student Hub on this computer: every record and every uploaded file, in one locked file.</p><p class="bk-last" id="bkLast"></p>' +
+    root.innerHTML = '<section class="panel md bk" aria-labelledby="bkT"><h3 id="bkT">Download a backup</h3><p class="sub">Save a complete copy of the Student Hub on this computer: every record and every uploaded file, in one locked file.</p><p class="bk-last" id="bkLast"></p>' +
       '<div class="row" id="bkStart"><button type="button" class="btn" id="bkOpen">Download backup</button><button type="button" class="btn g" id="bkTest">Check a backup file</button></div>' +
       '<form id="bkForm" hidden novalidate>' + pass('bkPw', 'Your portal password', 'current-password') + '<div id="bkCodeBox" hidden><label for="bkCode">Code from your authenticator app</label><input class="in" id="bkCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></div>' +
       pass('bkNew', 'Choose a password for the file', 'new-password', 'At least 12 characters. Use a different password from your portal password.') + pass('bkAgain', 'Type the file password again', 'new-password') +

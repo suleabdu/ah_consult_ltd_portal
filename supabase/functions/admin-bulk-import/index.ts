@@ -3,10 +3,12 @@
  */
 import { admin, json, safe, userFrom } from '../_shared/lib.ts';
 import { prepareIssuedDocuments } from '../_shared/documents.ts';
+import { intakeClosed, longDate, oneLine, tidyBirthDate, tidyEmail, tidyGender, tidyIntake, tidyPhone } from '../_shared/tidy.ts';
 
-const FIELDS = ['Source Reference','First Name','Surname','Email','Phone','Intake','Course Codes','Date of Birth','Gender','Registration Note'];
+const FIELDS = ['Source Reference','First Name','Surname','Email','Phone','Intake','Package','Course Codes','Extra Courses','Date of Birth','Gender','Registration Note'];
+// Templates downloaded before the Full Package was added have no such columns, and still work.
+const NEWER = ['Package','Extra Courses'];
 const clean = (x: unknown, cap = 160) => String(x ?? '').trim().slice(0, cap);
-const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const fail = (message: string, code = 400) => json({ error: message }, code);
 const hexDigest = async (v: unknown) => {
@@ -29,18 +31,18 @@ Deno.serve(safe(async (req) => {
 
   // One student, typed in by the office. Nothing is saved until the same duplicate check as the spreadsheet has passed.
   if (input.action === 'add_student') {
-    const s=input.student&&typeof input.student==='object'?input.student:{},one=(v:unknown,n:number)=>clean(v,n).replace(/\s+/g,' ');
-    const first=one(s.first_name,90),last=one(s.surname,90),mail=clean(s.email,254).toLowerCase(),phone=one(s.phone,40),dob=clean(s.dob,10),gender=clean(s.gender,32),intake=clean(s.intake_id,40);
-    const courses=[...new Set((Array.isArray(s.courses)?s.courses:[]).map((c:unknown)=>clean(c,40)).filter(Boolean))].slice(0,20);
+    const s=input.student&&typeof input.student==='object'?input.student:{},one=(v:unknown,n:number)=>oneLine(v).slice(0,n),codes=(v:unknown)=>[...new Set((Array.isArray(v)?v:[]).map((c:unknown)=>clean(c,40)).filter(Boolean))].slice(0,20);
+    const first=one(s.first_name,90),last=one(s.surname,90),email=tidyEmail(s.email),tel=tidyPhone(s.phone),born=tidyBirthDate(s.dob),sex=tidyGender(s.gender),intake=clean(s.intake_id,40);
+    const mail=email.value,phone=tel.value,dob=born.value,gender=sex.value,courses=codes(s.courses),extra=codes(s.extra),pack=clean(s.package,40);
     const pay=s.payment&&typeof s.payment==='object'?s.payment:{},payment={state:clean(pay.state,10),reference:clean(pay.reference,64),reason:clean(pay.reason,500)};
     if(!first||!last)return fail('Enter the first name and surname.');
-    if(!emailPattern.test(mail))return fail('Enter a valid email address.');
-    if(!/^[+0-9() .-]{7,25}$/.test(phone))return fail('Enter a valid phone number.');
-    if(dob&&!/^\d{4}-\d{2}-\d{2}$/.test(dob))return fail('Check the date of birth.');
-    if(gender&&!['Male','Female','Other','Prefer not to say'].includes(gender))return fail('Choose a gender from the list.');
+    for(const x of [email,tel,born,sex])if(x.problem)return fail(x.problem+'.');
     if(!UUID.test(intake))return fail('Choose a start date.');
     if(!courses.length)return fail('Choose at least one course.');
     if(!['paid','waived','owes'].includes(payment.state))return fail('Choose Paid, Waived or Owes.');
+    const price=await db.rpc('price_courses',{p_package:pack||null,p_courses:courses,p_extra:extra});
+    if(price.error||!price.data)return fail('Could not check the course fees. Nothing was saved.',503);
+    if(!price.data.ok)return fail(price.data.reason);
     const quota=await db.rpc('check_rate_limit',{p_key:'student-register:'+auth.id,p_max:200,p_window_seconds:3600});
     if(!quota.error&&quota.data!==true)return fail('Too many registrations in the last hour. Please wait.',429);
     const {data:known,error:knownErr}=await db.from('profiles').select('id,full_name').ilike('email',mail.replace(/([%_\\])/g,'\\$1')).maybeSingle();
@@ -59,13 +61,14 @@ Deno.serve(safe(async (req) => {
       if(hit?.kind==='block')return fail(hit.reason,409);
       warning=hit?.reason||'';
     }
+    warning=[warning,...[email,tel,born].map(x=>x.check?x.check+(/[.?]$/.test(x.check)?'':'.'):'')].filter(Boolean).join(' ');
     if(warning&&clean(input.confirmed,1000)!==warning)return json({status:'review',warning});
     if(!uid){
       const {data:created,error:createErr}=await db.auth.admin.createUser({email:mail,email_confirm:true,user_metadata:{full_name:first+' '+last,phone,created_from:'internal_registration'}});
       if(createErr||!created.user)return fail('Could not create the student account. Check whether this email already has an account.',409);
       uid=created.user.id;made=true;
     }
-    const {data:saved,error:saveErr}=await db.rpc('office_add_student',{p_actor:auth.id,p_user:uid,p_data:{first_name:first,surname:last,email:mail,phone,dob,gender,intake_id:intake,courses,payment,admit:s.admit===true,warning}});
+    const {data:saved,error:saveErr}=await db.rpc('office_add_student',{p_actor:auth.id,p_user:uid,p_data:{first_name:first,surname:last,email:mail,phone,dob,gender,intake_id:intake,courses,package:pack,extra,payment,admit:s.admit===true,warning}});
     if(saveErr){if(made)await db.auth.admin.deleteUser(uid);return fail(saveErr.message.replace(/^.*?ERROR:\s*/,''));}
     // The student ID is the first password; without one yet the account stays locked. A password the student chose is kept.
     const pw=await db.rpc('student_set_temporary_password',{p_user:uid});
@@ -100,44 +103,62 @@ Deno.serve(safe(async (req) => {
     if (!Array.isArray(input.rows) || input.rows.length === 0 || input.rows.length > 100)
       return fail('Upload between 1 and 100 application rows per file');
     if (JSON.stringify(input).length > 250000) return fail('Import is too large');
-    if (input.columns?.length !== FIELDS.length || FIELDS.some((f,i)=>input.columns[i]!==f))
-      return fail('Columns do not match the AHCT template. Download a fresh template and keep the headings unchanged.');
-    const { data: intakes, error: intakeErr } = await db.from('intakes').select('id,label').is('archived_at', null);
-    const { data: courses, error: courseErr } = await db.from('courses').select('code,fee_ngn,workflow_status,is_active');
-    if (intakeErr || courseErr) return fail('Could not verify the current intake and course catalogue',503);
-    const byIntake = new Map<string, any[]>();
-    (intakes||[]).forEach(x=>{for(const key of [String(x.id).toLowerCase(),String(x.label).trim().toLowerCase()])byIntake.set(key,[...(byIntake.get(key)||[]),x]);});
-    const byCode = new Map((courses||[]).map(x=>[x.code.toUpperCase(),x]));
-    const rows: any[] = [], errors: {row:number;name?:string;reason:string}[]=[];
+    const cols:string[]=(Array.isArray(input.columns)?input.columns:[]).map((c:unknown)=>oneLine(c)),missing=FIELDS.filter(f=>!cols.includes(f)&&!NEWER.includes(f)),unknown=cols.filter(c=>!FIELDS.includes(c));
+    if (missing.length||unknown.length||new Set(cols).size!==cols.length)
+      return fail(`Columns do not match the AHCT template${missing.length?' (missing: '+missing.join(', ')+')':unknown.length?' (not known: '+unknown.map(c=>c.slice(0,30)).slice(0,5).join(', ')+')':''}. Download a fresh template and keep the headings unchanged.`);
+    const [{ data: intakes, error: intakeErr },{ data: packs, error: packErr }] = await Promise.all([db.from('intakes').select('id,label,is_active,opens_at,closes_at').is('archived_at', null),db.from('packages').select('code,name').eq('is_active',true)]);
+    if (intakeErr || packErr) return fail('Could not verify the current intake and course catalogue',503);
+    const rows: any[] = [], errors: {row:number;name?:string;reason:string}[]=[], checks: {rows:number[];name?:string;reason:string}[]=[];
+    const changes: {row:number;name:string;items:{field:string;from:string;to:string}[]}[]=[], closed=new Map<string,{intake:any;rows:number[]}>();
     const seenRef = new Set<string>();
     // Row numbers as the officer sees them in the spreadsheet (blank rows in between are skipped by the page).
     const lines=Array.isArray(input.lines)&&input.lines.length===input.rows.length&&new Set(input.lines).size===input.lines.length&&input.lines.every((n:unknown)=>Number.isInteger(n)&&Number(n)>=2&&Number(n)<=10000)?input.lines:null;
+    const asked=(v:string)=>oneLine(v).toUpperCase().split(/[,;|/&+\s]+/).filter(x=>x&&x!=='AND');
     for (const [index, raw] of input.rows.entries()) {
-      const line=lines?lines[index]:index+2;const problems:string[]=[];
+      const line=lines?lines[index]:index+2;const problems:string[]=[],doubts:string[]=[],items:{field:string;from:string;to:string}[]=[];
       if (!raw || typeof raw!=='object' || Array.isArray(raw)) {errors.push({row:line,reason:'Invalid row format'});continue;}
-      const get=(f:string,n=160)=>clean(raw[f],n);
-      const ref=get('Source Reference',64).toUpperCase(),first=get('First Name',90),last=get('Surname',90),
-        mail=get('Email',254).toLowerCase(),phone=get('Phone',40),intakeName=get('Intake',130).toLowerCase(),note=get('Registration Note',350),
-        dob=get('Date of Birth',20),gender=get('Gender',32);
-      const codes=get('Course Codes',300).toUpperCase().split(/[,;|\s]+/).filter(Boolean);
+      const typed=(f:string,n=160)=>String(raw[f]??'').slice(0,n),get=(f:string,n=160)=>oneLine(typed(f,n*2)).slice(0,n);
+      // Every value that is stored differently from how it was typed is shown to the officer before anything is created.
+      const took=(f:string,to:string)=>{const from=typed(f,300);if(from!==to&&(from.trim()||to))items.push({field:f,from:from.slice(0,80),to});return to;};
+      const use=(f:string,x:{value:string;problem?:string;check?:string},shown=x.value)=>{if(x.problem)problems.push(x.problem);else{took(f,shown);if(x.check)doubts.push(x.check);}return x.value;};
+      const ref=get('Source Reference',64).toUpperCase(),first=took('First Name',get('First Name',90)),last=took('Surname',get('Surname',90)),note=get('Registration Note',350);
+      if(ref!==typed('Source Reference').trim().toUpperCase())took('Source Reference',ref);
+      const mail=use('Email',tidyEmail(raw['Email'])),phone=use('Phone',tidyPhone(raw['Phone'])),gender=use('Gender',tidyGender(raw['Gender']));
+      const born=tidyBirthDate(raw['Date of Birth']),plain=born.problem||!born.value?'':longDate(born.value);
+      if(born.problem)problems.push(born.problem);else{if(born.value&&oneLine(raw['Date of Birth'])!==born.value)took('Date of Birth',plain);if(born.check)doubts.push(born.check);}
+      const at=tidyIntake(raw['Intake'],(intakes||[]) as any[]);if(oneLine(raw['Intake']).toLowerCase()===String(at.intake?.id||'-').toLowerCase()){/* chosen by its ID: nothing to show */}else use('Intake',at);
+      const wanted=get('Package',60),key=wanted.toLowerCase().replace(/\bpackage\b|[^a-z0-9]/g,'');let pack:any=null;
+      if(wanted&&!['no','none','na','nil'].includes(key)){
+        const named=(packs||[]).filter((p:any)=>[p.code,p.name].some(x=>String(x).toLowerCase().replace(/\bpackage\b|[^a-z0-9]/g,'')===key)),any=['yes','y','full',''].includes(key)&&(packs||[]).length===1?packs||[]:[];
+        pack=(named.length?named:any)[0]||null;if(pack)took('Package',wanted===pack.code?wanted:pack.name);else problems.push(`No package is called “${wanted.slice(0,40)}”. ${(packs||[]).length?'Use '+(packs||[]).map((p:any)=>p.name).join(' or ')+', or leave it empty':'Leave it empty'}`);
+      }
+      const codes=[...new Set(asked(typed('Course Codes',300)))],extra=[...new Set(asked(typed('Extra Courses',300)))];
+      if(asked(typed('Course Codes',300)).length>codes.length)took('Course Codes',codes.join(', '));if(asked(typed('Extra Courses',300)).length>extra.length)took('Extra Courses',extra.join(', '));
       if(!/^[A-Z0-9][A-Z0-9/_-]{2,63}$/.test(ref))problems.push('Source Reference must contain 3–64 letters/numbers/-/_');
       if(!first||!last)problems.push('First Name and Surname required');
-      if(!emailPattern.test(mail)||mail.length>254)problems.push('Valid Email required for a student portal invitation');
-      if(!/^[+0-9() .-]{7,25}$/.test(phone))problems.push('Valid Phone required');
       if(seenRef.has(ref))problems.push('Duplicate paper Source Reference in this spreadsheet');seenRef.add(ref);
-      const matching=byIntake.get(intakeName)||[];
-      if(matching.length!==1)problems.push('Intake must match exactly one existing intake label or ID');
-      if(!codes.length||codes.length>10||new Set(codes).size!==codes.length)problems.push('Choose 1–10 unique Course Codes');
-      for(const code of codes){const c=byCode.get(code);if(!c||c.workflow_status!=='published'||!c.is_active)problems.push(`Course ${code} is not published`);}
-      if(dob&&!/^\d{4}-\d{2}-\d{2}$/.test(dob))problems.push('Date of Birth must be YYYY-MM-DD');
-      if(gender&&!['Male','Female','Other','Prefer not to say'].includes(gender))problems.push('Unrecognized Gender; use the template dropdown');
+      if(!codes.length||codes.length>10)problems.push('Choose 1–10 Course Codes');
       if(Object.values(raw).some(v=>typeof v==='string'&&/^\s*=/.test(v)))problems.push('Spreadsheet formulas are not permitted');
-      if(problems.length){errors.push({row:line,name:(first+' '+last).trim(),reason:problems.join('; ')+'.'});continue;}
-      rows.push({row_number:line,source_reference:ref,email:mail,data:{
-        first_name:first,surname:last,email:mail,phone,intake_id:matching[0].id,course_codes:codes,
-        ...(dob?{date_of_birth:dob}:{}),...(gender?{gender}:{}),note
+      const who=(first+' '+last).trim();
+      if(problems.length)errors.push({row:line,name:who,reason:problems.join('; ')+'.'});
+      if(items.length)changes.push({row:line,name:who,items});
+      if(doubts.length)checks.push({rows:[line],name:who,reason:doubts.map(x=>x+(/[.?]$/.test(x)?'':'.')).join(' ')});
+      if(at.intake&&intakeClosed(at.intake)){const c=closed.get(at.intake.id)||{intake:at.intake,rows:[]};c.rows.push(line);closed.set(at.intake.id,c);}
+      rows.push({row_number:line,source_reference:ref,email:mail,bad:problems.length>0,data:{
+        first_name:first,surname:last,email:mail,phone,intake_id:at.intake?.id,course_codes:codes,...(pack?{package:pack.code}:{}),...(extra.length?{extra_codes:extra}:{}),
+        ...(born.value?{date_of_birth:born.value}:{}),...(gender?{gender}:{}),note
       }});
     }
+    for(const c of closed.values())checks.push({rows:c.rows,reason:`${c.intake.label} is closed. ${c.rows.length===1?'One row goes':c.rows.length+' rows go'} into it. Students in a closed intake cannot pay online.`});
+    // Fees and the package rule come from the database, the same as for an online application.
+    const askable=rows.filter(r=>r.data.course_codes.length&&r.data.course_codes.length<=10),fees=new Map<number,any>();
+    if(askable.length){
+      const {data:priced,error}=await db.rpc('price_course_rows',{p_rows:askable.map(r=>({package:r.data.package||null,courses:r.data.course_codes,extra:r.data.extra_codes||[]}))});
+      if(error||!Array.isArray(priced)||priced.length!==askable.length)return fail('Could not check the course fees',503);
+      askable.forEach((r,i)=>{const p=priced[i];if(!p.ok||Number(p.total)<=0){errors.push({row:r.row_number,name:(r.data.first_name+' '+r.data.surname).trim(),reason:p.ok?'These courses have no fee.':p.reason});r.bad=true;}else fees.set(r.row_number,p);});
+    }
+    for(const c of checks)for(const n of c.rows){const r=rows.find(x=>x.row_number===n);if(r)r.data.checks=[...(r.data.checks||[]),c.reason];}
+    for(let i=rows.length-1;i>=0;i--){if(rows[i].bad)rows.splice(i,1);else delete rows[i].bad;}
     const warnings: {row:number;name:string;reason:string}[]=[];
     // My own earlier previews that were never confirmed are replaced by this one, so correcting a file and uploading it again works.
     const replaced = new Set<string>();
@@ -175,10 +196,11 @@ Deno.serve(safe(async (req) => {
       const byRow=new Map<number,{row:number;name?:string;reason:string}>();
       for(const e of errors){const had=byRow.get(e.row);if(had)had.reason+=' '+e.reason;else byRow.set(e.row,{...e});}
       const list=[...byRow.values()].sort((a,b)=>a.row-b.row);
-      return json({ready:false,total:input.rows.length,valid:input.rows.length-list.length,errors:list.slice(0,100)});
+      return json({ready:false,total:input.rows.length,valid:input.rows.length-list.length,errors:list.slice(0,100),changes});
     }
-    const preview=rows.slice(0,10).map(r=>({row:r.row_number,source:r.source_reference,name:r.data.first_name+' '+r.data.surname,courses:r.data.course_codes.join(', ')}));
-    if(sameFile)return json({ready:true,batchId:sameFile.id,total:rows.length,valid:rows.length,status:sameFile.status,duplicateUpload:true,errors:[],warnings,preview});
+    const preview=rows.map(r=>({row:r.row_number,source:r.source_reference,name:r.data.first_name+' '+r.data.surname,
+      courses:r.data.course_codes.join(', '),extra:(r.data.extra_codes||[]).join(', '),package:packs?.find((p:any)=>p.code===r.data.package)?.name||'',intake:(intakes||[]).find((i:any)=>i.id===r.data.intake_id)?.label||'',total:Number(fees.get(r.row_number)?.total||0)}));
+    if(sameFile)return json({ready:true,batchId:sameFile.id,total:rows.length,valid:rows.length,status:sameFile.status,duplicateUpload:true,errors:[],warnings,checks,changes,preview});
     const {data:recent,error:quotaErr}=await db.from('manual_import_batches').select('row_count').eq('created_by',auth.id).gte('created_at',new Date(Date.now()-24*3600*1000).toISOString());
     if(quotaErr)return fail('Import quota verification is unavailable',503);
     if((recent||[]).reduce((sum,b)=>sum+Number(b.row_count||0),0)+rows.length>500)return fail('Daily import limit reached (500 rows per officer). Try again tomorrow.',429);
@@ -187,7 +209,7 @@ Deno.serve(safe(async (req) => {
     const {error:rowErr}=await db.from('manual_import_rows').insert(rows.map(r=>({...r,batch_id:batch.id})));
     if(rowErr){await db.from('manual_import_batches').delete().eq('id',batch.id);return fail('Unable to stage application rows',500);}
     if(replaced.size)await db.from('manual_import_batches').delete().in('id',[...replaced]).eq('created_by',auth.id).eq('status','validated');
-    return json({ready:true,batchId:batch.id,total:rows.length,valid:rows.length,errors:[],warnings,preview});
+    return json({ready:true,batchId:batch.id,total:rows.length,valid:rows.length,errors:[],warnings,checks,changes,preview});
   }
 
   if(input.action==='commit'){
@@ -206,10 +228,14 @@ Deno.serve(safe(async (req) => {
     const matches=((found||[]) as any[]).filter(x=>waiting.has(x.row)),blocked=new Map(matches.filter(x=>x.kind==='block').map(x=>[x.row,x.reason]));
     const doubtful=matches.filter(x=>x.kind==='confirm').map(x=>({row:x.row,name:waiting.get(x.row),reason:x.reason}));
     const agreed=new Set((Array.isArray(input.different)?input.different:[]).map(Number));
-    if(doubtful.some(x=>!agreed.has(x.row)))return json({status:'review',warnings:doubtful,imported:entries.filter(x=>x.status==='imported').length,failed:0,pending:0,errors:[]});
+    // Rows with something else to confirm (a likely typing mistake, a closed intake) were ticked separately.
+    const seen=new Set((Array.isArray(input.checked)?input.checked:[]).map(Number)),open=entries.filter(x=>waiting.has(x.row_number)&&x.data.checks?.length);
+    const checks=open.map(x=>({rows:[x.row_number],name:waiting.get(x.row_number),reason:x.data.checks.join(' ')}));
+    if(doubtful.some(x=>!agreed.has(x.row))||open.some(x=>!seen.has(x.row_number)))return json({status:'review',warnings:doubtful,checks,imported:entries.filter(x=>x.status==='imported').length,failed:0,pending:0,errors:[]});
     const {data:locked,error:lockErr}=await db.from('manual_import_batches').update({status:'processing',updated_at:new Date().toISOString()}).eq('id',batch.id).eq('status',batch.status).select('id').maybeSingle();
     if(lockErr||!locked)return fail('Another import is already processing',409);
     if(batch.status==='validated'&&doubtful.length)await db.from('audit_log').insert({actor:auth.id,action:'manual_application.duplicates_confirmed',target:batchId,note:('Confirmed as different people: '+doubtful.map(x=>`row ${x.row} ${x.name}: ${x.reason}`).join(' | ')).slice(0,2000)});
+    if(batch.status==='validated'&&checks.length)await db.from('audit_log').insert({actor:auth.id,action:'manual_application.warnings_confirmed',target:batchId,note:checks.map(x=>`row ${x.rows[0]} ${x.name}: ${x.reason}`).join(' | ').slice(0,2000)});
     const {data:current,error:currentErr}=await db.from('manual_import_rows').select('*').eq('batch_id',batchId).order('row_number');
     if(currentErr||!current){await db.from('manual_import_batches').update({status:'partial'}).eq('id',batchId).eq('status','processing');return fail('Unable to retrieve staged application rows',503);}
     const failures: {row:number;reason:string}[]=[];

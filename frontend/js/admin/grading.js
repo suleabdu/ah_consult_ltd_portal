@@ -1,11 +1,11 @@
-/* Admin dashboard: Website settings > Grading and score limits (V20.20). The administrator sets how many marks
+/* Admin dashboard: Settings > Grading and score limits (V20.20). The administrator sets how many marks
    Attendance, CA and Exams carry, and the grades. The database checks the rules, says what they would change, and keeps
    published results on the rules they were published under (grading_save, migration 109). */
 (function () {
   'use strict';
   var PARTS = [['attendance', 'Attendance'], ['ca', 'CA'], ['exams', 'Exams']];
   function view() {
-    return '<div class="panel gr" id="gradingPanel" data-settings-section="Grading &amp; score limits"><h3>Grading and score limits</h3><p class="sub">Used everywhere marks appear: tutors’ marking, result uploads and templates, Exam Portal marks, students’ results, transcripts and result statements.</p>' +
+    return '<div class="panel gr" id="gradingPanel"><h3>Grading and score limits</h3><p class="sub">Used everywhere marks appear: tutors’ marking, result uploads and templates, Exam Portal marks, students’ results, transcripts and result statements.</p>' +
       '<p class="sub" id="grState" role="status">Loading the grading rules…</p><form id="grForm" novalidate hidden><fieldset><legend>Score limits</legend><div class="gr-parts">' +
       PARTS.map(function (p) { return '<label>' + p[1] + '<input class="in" type="number" inputmode="numeric" min="1" max="98" step="1" name="' + p[0] + '" aria-describedby="grSum"></label>'; }).join('') + '</div><p id="grSum" class="gr-sum" role="status"></p></fieldset>' +
       '<fieldset><legend>Grades</legend><p class="sub">Highest first. Each grade starts at its mark and ends just below the grade above it.</p><ol class="gr-list" id="grBands"></ol><button type="button" class="btn s g" id="grAdd">Add a grade</button></fieldset>' +

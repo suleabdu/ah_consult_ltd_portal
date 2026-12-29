@@ -1,3 +1,15 @@
+## V20.30 — Cleaner student records, Full Package everywhere, clearer Settings (28 December 2026)
+
+- **Uploaded and typed details are tidied first.** Dates such as 21st September 2001 (day first), phone numbers, emails, extra spaces and start dates such as "Sept 2026" are stored one way. Every change in a spreadsheet is listed before anything is created. A start date that could mean two intakes is never guessed.
+- **Things to check.** A likely typing mistake (gmial.com), an unusual phone number or date of birth, and a closed intake must be ticked before students are created. The confirmation is in the activity log.
+- **Full Package in all three ways of registering:** the online application, Add a student and Register many students. One rule in the database decides which courses a package covers and what it costs.
+- **Extra courses with the package**, each at its own fee, from the start.
+- **New spreadsheet template** with Package and Extra Courses columns. Older copies still work.
+- A student the office registered finds the chosen courses already filled in when continuing online.
+- Creating students from a confirmed spreadsheet works again.
+- **Settings:** the cards are in five groups that fill their rows. Grading & scores, Document letterhead and Backups have cards of their own, and permanent deletion comes last and looks different.
+- Database: migration 115. Edge Functions: admin-bulk-import and create-application. Page cache `ah-pages-v62`.
+
 ## V20.29 — Download a backup from the portal; weekly reminder (28 December 2026)
 
 - **Download backup** in Settings › System health, for administrators. They type their portal password again (and their authenticator code if they use one) and choose a password for the file. The page collects every record and uploaded file, locks them in one file (AES-256), opens that file again to check it, and saves it. Each download is in the activity log.

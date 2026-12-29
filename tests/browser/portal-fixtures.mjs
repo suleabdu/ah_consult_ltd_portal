@@ -140,7 +140,9 @@ export const adminTables = {
   staff: [{ id: AID, full_name: 'Grace Admin', email: 'grace.admin@example.test', role: 'administrator', status: 'approved', created_at: day(400) },
     { id: TID, full_name: 'Tunde Tutor', email: 'tunde.tutor@example.test', role: 'tutor', status: 'approved', created_at: day(200) },
     { id: FID, full_name: 'Femi Finance', email: 'femi.finance@example.test', role: 'finance', status: 'approved', created_at: day(100) }],
-  courses: [...COURSES.map((c) => ({ ...c, workflow_status: 'published' })),
+  packages: [{ code: 'FULL', name: 'Full Package', fee_ngn: 100000, max_courses: null, is_active: true }],
+  courses: [...COURSES.map((c) => ({ ...c, workflow_status: 'published', in_full_package: true })),
+    { code: 'RVT-P', name: 'Revit for BIM', category: 'Professional', fee_ngn: 60000, in_full_package: true, is_active: true, workflow_status: 'published' },
     { code: 'ARCD1', name: 'Architectural Design', category: 'Beginner', fee_ngn: 50000, workflow_status: 'draft', created_by: TID, package_requested: true },
     { code: 'BIM2', name: 'BIM Coordination', category: 'Intermediate', fee_ngn: 120000, workflow_status: 'approved', created_by: TID }],
   intakes: [...INTAKES,
@@ -249,8 +251,9 @@ studentRpc.my_data_export = () => myData;
 // V20.9: "Register many students". Row 3 looks like someone already registered; a file called repeat.csv has the same person twice.
 export const added = []; // V20.27: students added one at a time
 export const bulkImport = (b) => b.action === 'add_student' ? (added.push(b), /^0801111/.test(b.student.phone) && !b.confirmed ? { status: 'review', warning: 'Same phone number as Ngozi Eze (AHS-2027-002).' } : { status: 'saved', application_id: 'app9', student_id: b.student.admit ? 'AHS-2027-009' : null, admitted: b.student.admit, total: 75000, new_account: true }) : b.action === 'preview' ? (b.fileName === 'repeat.csv' ? { ready: false, total: 2, valid: 0, errors: [{ row: 2, name: 'Ada <b>Bello</b>', reason: 'Same person as row 4 (Ada Bello). Same name and phone number.' }, { row: 4, name: 'Ada Bello', reason: 'Same person as row 2 (Ada Bello). Same name and phone number.' }] }
-  : { ready: true, batchId: 'b1', total: 2, valid: 2, errors: [], warnings: [{ row: 3, name: 'Musa Eze', reason: 'Same phone number as Ngozi Eze (AHS-2027-002).' }], preview: b.rows.map((r, i) => ({ row: b.lines[i], source: r['Source Reference'], name: r['First Name'] + ' ' + r.Surname, courses: r['Course Codes'] })) })
-  : b.action === 'commit' ? (String(b.different) === '3' ? { status: 'completed', imported: 2, failed: 0, pending: 0, errors: [] } : { status: 'review', warnings: [{ row: 3, name: 'Musa Eze', reason: 'x' }] }) : { batches: [] };
+  : { ready: true, batchId: 'b1', total: 2, valid: 2, errors: [], warnings: [{ row: 3, name: 'Musa Eze', reason: 'Same phone number as Ngozi Eze (AHS-2027-002).' }], preview: b.rows.map((r, i) => ({ row: b.lines[i], source: r['Source Reference'], name: r['First Name'] + ' ' + r.Surname, courses: r['Course Codes'], intake: 'January 2027', package: i ? 'Full Package' : '', extra: i ? 'REV-B' : '', total: i ? 190000 : 75000 })),
+    checks: [{ rows: [2], name: 'Ada <b>Bello</b>', reason: 'The email ends in gmial.com. Did they mean gmail.com?' }], changes: [{ row: 2, name: '<b>Ada</b> Bello', items: [{ field: 'First Name', from: ' <b>Ada ', to: '<b>Ada' }, { field: 'Intake', from: 'Sept', to: 'January 2027' }, { field: 'Phone', from: '+234 801 111 2222', to: '08011112222' }] }, { row: 3, name: 'Musa Eze', items: [{ field: 'Date of Birth', from: '21st September 2001', to: '21 September 2001' }] }] })
+  : b.action === 'commit' ? (String(b.different) === '3' && String(b.checked) === '2' ? { status: 'completed', imported: 2, failed: 0, pending: 0, errors: [] } : { status: 'review', warnings: [{ row: 3, name: 'Musa Eze', reason: 'x' }] }) : { batches: [] };
 
 // V20.14: the document letterhead behaves like the document-branding function: a copy is saved, then published.
 let letterheads;

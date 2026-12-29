@@ -203,3 +203,5 @@ html[data-ah-app][data-ah-theme="dark"] .website-settings-index{background:var(-
   html[data-ah-app] img{opacity:1}
 }
 html[data-ah-app][data-ah-theme="dark"] body #nav .nav-guide{color:var(--dk-muted)!important}
+/* Sections directly on a page have no box in the light theme, so they have none here: the words would touch its edge. */
+html[data-ah-app][data-ah-theme="dark"] body.v18 #app main>.panel{background:transparent!important}

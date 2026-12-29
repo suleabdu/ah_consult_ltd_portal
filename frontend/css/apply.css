@@ -136,3 +136,4 @@ html[data-ah-theme="dark"] body.v18 #app .top #menu :is(.menu-head small,.menu-c
 html[data-ah-theme="dark"] body.v18 #app .top #menu button.menu-danger .menu-copy b{color:#fca5a5!important}
 /* Until the sign-in form or the application is ready, the footer waits too: it used to show at the top, then jump down. */
 body:has(#auth[hidden]):has(#app[hidden])>.site-footer{display:none}
+.extra-courses{margin-top:18px}.extra-courses summary{min-height:48px;display:flex;align-items:center;font-weight:700;cursor:pointer}.extra-courses summary::before{content:"›";margin-right:8px;font-size:22px;line-height:1;transition:transform .15s}.extra-courses[open] summary::before{transform:rotate(90deg)}

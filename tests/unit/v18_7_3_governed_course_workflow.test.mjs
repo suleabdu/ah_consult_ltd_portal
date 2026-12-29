@@ -28,8 +28,11 @@ assert.ok(sql.includes('in_full_package=false')||sql.includes("'draft',false,coa
 assert.ok(sql.includes('package_requested'));
 assert.ok(admin.includes('administrator must confirm separately'));
 assert.ok(admin.includes("sb.rpc('ahct_course_package'"));
-assert.ok(create.includes('.eq("workflow_status", "published")'));
-assert.ok(create.includes('!c.in_full_package'));
+// V20.30: one database function decides which courses may be sold and what a package covers, for every way of registering.
+const price=fs.readFileSync(new URL('../../supabase/migrations/115_package_everywhere.sql',import.meta.url),'utf8');
+assert.ok(create.includes('price_courses'));
+assert.match(price,/workflow_status\s*(=|<>|is distinct from)\s*'published'/);
+assert.ok(price.includes('in_full_package'));
 assert.ok(apply.includes("eq('workflow_status','published')"));
 assert.ok(apply.includes('x.in_full_package'));
 assert.ok(read('frontend/js/hub-catalogue.js').includes('workflow_status=eq.published'),'the public catalogue asks for published courses only');

@@ -214,7 +214,7 @@ async function courseResults(page, label) {
   resetResults(); await page.waitForTimeout(3600);
 }
 
-// V20.20: the administrator changes the score limits and grades from Website settings.
+// V20.20: the administrator changes the score limits and grades in Settings.
 async function gradingRules(page, label) {
   const L = `${label} grading rules`, li = (n, k) => `#grBands li:nth-child(${n}) [data-k=${k}]`; resetGrading(); await page.reload(); await page.waitForSelector('#grForm:not([hidden])');
   await page.fill('[name=attendance]', '20'); await page.click('#grSave'); check(`${L}: limits must add up to 100`, /add up to 80/.test(await page.innerText('#grErr')) && !grading.log.length); await page.fill('[name=exams]', '50');
@@ -224,7 +224,7 @@ async function gradingRules(page, label) {
   let asked = ''; page.once('dialog', (d) => { asked = d.message(); d.accept(); }); await page.click('#grSave'); await page.waitForFunction(() => /Grading rules saved/.test(document.body.innerText)); check(`${L}: says what changes before saving`, /2 unpublished results already have marks/.test(asked) && /5 published results stay as published/.test(asked) && grading.log.join() === 'false,true', asked);
   resetGrading(); await page.waitForTimeout(3600);
 }
-// V20.14: name, logo and address of the document letterhead, from Website settings.
+// V20.14: name, logo and address of the document letterhead, in Settings.
 async function letterhead(page, label) {
   const L = `${label} letterhead`, f = (n) => `#lhForm [name=${n}]`; resetBranding(); await page.reload(); await page.waitForSelector('#lhForm:not([hidden])'); const word = () => page.$eval('#lhPreview .hub-word', (e) => e.innerHTML);
   check(`${L}: shows what is in use`, (await word()) === '<span>Student</span> <em>Hub</em>' && (await page.inputValue(f('postal_address'))) === 'Office 1, Sample Plaza, Bauchi' && /Office 1/.test(await page.innerText('#lhPreview')));
@@ -240,13 +240,21 @@ async function letterhead(page, label) {
 
 // V20.9: repeated students are refused, and a possible duplicate needs its own tick.
 // V20.27: add one student with the payment stated, and settle a fee that is owed.
+// V20.30: Settings cards sit in full rows, everyday work first, and permanent deletion looks different.
+async function settingsCards(page, label) {
+  const L = `${label} settings`, g = await page.evaluate(() => [...document.querySelectorAll('#main .hub-grid')].map((u) => { const r = u.getBoundingClientRect(), rows = {}; [...u.children].forEach((c) => { const b = c.getBoundingClientRect(); (rows[Math.round(b.top)] = rows[Math.round(b.top)] || []).push(b); }); const last = Object.values(rows).at(-1); return { n: u.children.length, gap: Math.round(r.right - Math.max(...last.map((b) => b.right))) }; }));
+  check(`${L}: five groups, and none leaves an empty place`, g.map((x) => x.n).join() === '2,4,2,3,3' && (/tablet/.test(label) || g.every((x) => x.gap <= 1)), JSON.stringify(g)); const d = await page.$$eval('.hub-card.is-danger', (e) => e.map((x) => x.innerText)); check(`${L}: permanent deletion stands apart`, d.length === 1 && /delet/i.test(d[0]), d.join());
+  await axeClean(page, '#main', L); await readable(page, '#main', L, 6); if (want.shots) await page.screenshot({ path: join(OUT, `${L}.png`.replace(/ /g, '_')), fullPage: true });
+}
 async function addStudent(page, label) {
   const L = `${label} add a student`, room = async (n) => { const bad = await page.evaluate(layoutProblems); check(`${L}: ${n} has room`, !bad.length, bad.slice(0, 5).join(' | ')); }, err = () => page.innerText('.st-err'); added.length = 0;
   check(`${L}: buttons are easy to tap`, !/phone/.test(label) || !(await smallButtons(page, '#main'))); await axeClean(page, '#main', L); await page.click('#stGo'); check(`${L}: a missing name is named`, /first name/.test(await err()));
   for (const [k, v] of Object.entries({ first_name: 'Musa', surname: 'Bello', email: 'musa@example.test', phone: '08011112222' })) await page.fill(`[name=${k}]`, v); await page.selectOption('[name=intake_id]', 'i1'); await page.check('[name=course] >> nth=0'); check(`${L}: the fee is worked out`, /[1-9]/.test(await page.innerText('#stTotal')));
+  await page.check('[name=stPack][value=FULL]'); check(`${L}: the package has one list for each category, at the package fee`, (await page.$$('[name=pkgCourse]')).length === 2 && !(await page.isVisible('#stSolo')) && /100,000/.test(await page.innerText('#stTotal'))); await page.selectOption('[name=pkgCourse] >> nth=0', 'CAD-B'); await page.click('#stGo'); check(`${L}: every category is needed`, /Choose a Professional course/.test(await err()), await err());
+  await page.selectOption('[name=pkgCourse] >> nth=1', 'RVT-P'); await page.click('#stExtra summary'); check(`${L}: a package course is not offered again as an extra`, !(await page.$('[name=extra][value=CAD-B]'))); await page.check('[name=extra][value=REV-B]'); check(`${L}: an extra course adds its own fee`, /1[1-9]\d,000/.test(await page.innerText('#stTotal')), await page.innerText('#stTotal'));
   await page.click('#stGo'); check(`${L}: payment must be chosen`, /Paid, Waived or Owes/.test(await err()) && !added.length); await page.check('[name=stPay][value=paid]'); await page.click('#stGo'); check(`${L}: Paid needs a reference`, /payment reference/.test(await err())); await page.fill('[name=reference]', 'FBN 7781'); await room('the form'); await readable(page, '#main', L, 6);
   await page.click('#stGo'); await page.waitForSelector('#stWarn:not([hidden])'); check(`${L}: a possible duplicate is shown before saving`, /Ngozi Eze/.test(await page.innerText('#stWarn')) && !added[0].confirmed); await room('the warning'); await axeClean(page, '#main', L + ' warning'); if (want.shots) await page.screenshot({ path: join(OUT, `${L}_warning.png`.replace(/ /g, '_')), fullPage: true });
-  await page.click('#stGo'); check(`${L}: and must be ticked`, /Tick the box/.test(await err())); await page.check('[name=sure]'); await page.click('#stGo'); await page.waitForSelector('.st-done'); const s = added[1]; check(`${L}: everything is sent once confirmed`, added.length === 2 && !!s.confirmed && s.student.payment.state === 'paid' && s.student.admit === true && s.student.courses.length === 1, JSON.stringify(s)); check(`${L}: the student ID is shown`, /AHS-2027-009/.test(await page.innerText('.st-done')));
+  await page.click('#stGo'); check(`${L}: and must be ticked`, /Tick the box/.test(await err())); await page.check('[name=sure]'); await page.click('#stGo'); await page.waitForSelector('.st-done'); const s = added[1]; check(`${L}: everything is sent once confirmed`, added.length === 2 && !!s.confirmed && s.student.payment.state === 'paid' && s.student.admit === true && s.student.courses.length === 2 && s.student.package === 'FULL' && s.student.extra.join() === 'REV-B', JSON.stringify(s)); check(`${L}: the student ID is shown`, /AHS-2027-009/.test(await page.innerText('.st-done')));
   await room('the result'); await axeClean(page, '#main', L + ' done'); if (want.shots) await page.screenshot({ path: join(OUT, `${L}_done.png`.replace(/ /g, '_')) }); await page.click('#stMore'); await page.waitForSelector('#stForm'); await page.waitForTimeout(3600);
 }
 // V20.27: the student list leaves only through a recorded download.
@@ -268,7 +276,7 @@ async function heldEmails(page, label) {
 }
 // V20.29: the backup button and the weekly reminder. The download itself is proven in tests/stack/journey.mjs.
 async function backup(page, label) {
-  const L = `${label} backup`, room = '#healthBackupRoot', shot = async (n) => { if (want.shots) await page.locator(room).screenshot({ path: join(OUT, `${L} ${n}.png`.replace(/ /g, '_')) }); }; await page.waitForSelector('#bwSave');
+  const L = `${label} backup`, room = '#backupRoot', shot = async (n) => { if (want.shots) await page.locator(room).screenshot({ path: join(OUT, `${L} ${n}.png`.replace(/ /g, '_')) }); }; await page.waitForSelector('#bwSave');
   const look = async (n) => { const bad = await page.evaluate(layoutProblems); check(`${L} ${n}: everything has room`, !bad.length, bad.slice(0, 5).join(' | ')); check(`${L} ${n}: buttons are easy to tap`, !/phone/.test(label) || !(await smallButtons(page, room))); await axeClean(page, room, `${L} ${n}`); await readable(page, room, `${L} ${n}`, 6); await shot(n); };
   check(`${L}: it says who is not an administrator and when the last one was made`, /Not an administrator.*academy-example/.test(await page.innerText(room)) && /Last downloaded:.*Grace Admin/.test(await page.innerText(room))); await look('closed');
   await page.click('#bkOpen'); await page.fill('#bkPw', 'portal-password'); await page.fill('#bkNew', 'short'); await page.click('#bkGo'); check(`${L}: a short file password is refused`, /at least 12/.test(await page.innerText('#bkMsg'))); await look('open'); await page.click('#bkCancel');
@@ -286,7 +294,8 @@ async function registerMany(page, label) {
   check(`${L}: every copy of a repeated student is listed by name`, /2 rows to fix\. Nothing was imported/.test(t) && /Row 2 · Ada <b>Bello<\/b>/.test(t) && /Row 4 · Ada Bello/.test(t), t); await page.check('#importConfirm'); check(`${L}: and cannot be confirmed`, await page.isDisabled('#importCommit')); await axeClean(page, '#importReport', L);
   await page.setInputFiles('#importFile', csv('ok.csv')); await page.click('#importPreview'); await page.waitForSelector('[data-import-different]'); await page.check('#importConfirm'); const shut = await page.isDisabled('#importCommit');
   check(`${L}: rows are easy to tick and fit the screen`, (await page.$eval('.bi-tick', (e) => e.getBoundingClientRect().height)) >= 44 && !(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1))); await axeClean(page, '#importReport', L + ' possible duplicate'); if (want.shots) await page.locator('#importReport').screenshot({ path: join(OUT, L.replace(/\W+/g, '_') + '.png') });
-  await page.click('.bi-tick'); check(`${L}: a possible duplicate must be ticked first`, shut && !(await page.isDisabled('#importCommit')));
+  { const c = await page.innerText('.bi-changes'); check(`${L}: every tidied value is shown, as plain text`, /4 values tidied in 2 rows/.test(c) && /Sept[\s\S]*January 2027/.test(c) && /<b>Ada[\s\S]*extra spaces removed/.test(c), c); await readable(page, '#importReport', L, 6); const bad = await page.evaluate(layoutProblems); check(`${L}: the report has room`, !bad.length, bad.slice(0, 5).join(' | ')); }
+  await page.click('.bi-tick'); check(`${L}: a likely typing mistake must be ticked too`, await page.isDisabled('#importCommit')); await page.click('#importChecks .bi-tick'); check(`${L}: a possible duplicate must be ticked first`, shut && !(await page.isDisabled('#importCommit')));
   page.once('dialog', (d) => d.accept()); await page.click('#importCommit'); await page.waitForFunction(() => /2 created/.test(document.querySelector('#importReport')?.innerText || '') || !document.querySelector('[data-import-different]')); check(`${L}: then the students are created`, true); await page.waitForTimeout(3600);
 }
 
@@ -482,7 +491,9 @@ for (const key of want.portals) {
       if (key === 'admin' && v === 'apps') await studentList(page, label);
       if (key === 'admin' && v === 'apps') { await page.evaluate(() => document.querySelector('#main tr.cl').click()); await page.waitForSelector('.mdl .kv'); const kv = await page.innerText('.mdl .kv'); check(`${label}: the record shows answers to added questions`, /How did you hear about us\?/i.test(kv) && /Facebook/.test(kv), kv.slice(0, 200)); await page.click('.mdl #cl'); }
       if (key === 'admin' && v === 'appQuestions') await questionEditor(page, label, portal);
-      if (key === 'admin' && v === 'health') { await systemAlerts(page, label); await backup(page, label); }
+      if (key === 'admin' && v === 'health') await systemAlerts(page, label);
+      if (key === 'admin' && v === 'backups') await backup(page, label);
+      if (key === 'admin' && v === 'area-settings') await settingsCards(page, label);
       if (key === 'admin' && v === 'records') await recordKeeping(page, label);
       if (key === 'admin' && v === 'intakes') await startDates(page, label);
       if (key === 'admin' && v === 'payments') { await feesOwed(page, label); await testMoney(page, label); }
@@ -491,7 +502,8 @@ for (const key of want.portals) {
       if (key === 'admin' && v === 'results') await courseResults(page, label);
       if (key === 'officer' && v === 'results') { lookAsOfficer(true); await page.evaluate(() => document.querySelector('#crCourse').dispatchEvent(new Event('change'))); await page.waitForSelector('#crApprove'); check(`${label} results: approving is offered, teaching pages are not`, !(await page.$('.as-bar')) && !!(await page.$('[data-cr-back]'))); lookAsOfficer(false); }
       if (key === 'admin' && v === 'attendance') { await page.click('[data-reg]'); await page.waitForSelector('[data-save]'); const bad = await page.evaluate(layoutProblems); check(`${label} attendance: an administrator takes a register, and it has room`, /Ada Student/.test(await page.innerText('#attRoot')) && !bad.length, bad.slice(0, 4).join(' | ')); await page.click('[data-st] [data-v="late"]'); await page.click('[data-save]'); await page.waitForSelector('.toast'); check(`${label} attendance: the register is saved`, /Register saved for 1 student/.test(await page.innerText('.toast'))); await page.click('[data-back]'); }
-      if (key === 'admin' && v === 'site') { await letterhead(page, label); await gradingRules(page, label); }
+      if (key === 'admin' && v === 'letterhead') await letterhead(page, label);
+      if (key === 'admin' && v === 'grading') await gradingRules(page, label);
       if (key === 'admin' && v === 'bulkImport') await registerMany(page, label);
       if (key === 'student' && v === 'profile') await ownData(page, label);
       if (key === 'student' && v === 'home') await studentHome(page, label);
@@ -539,7 +551,7 @@ for (const key of want.portals) {
     }
     if (theme === want.themes[0]) await homeCards(page, key, label, errors);
     const pages = views.filter((v) => !v.startsWith('area-'));
-    if (key === 'admin') check(`${label}: every admin page is reachable from the menu and cards`, pages.length === 32, pages.length + ' pages');
+    if (key === 'admin') check(`${label}: every admin page is reachable from the menu and cards`, pages.length === 35, pages.length + ' pages');
     if (key === 'hr') check(`${label}: every HR page is reachable from the menu`, pages.length === 10, pages.length + " pages: " + pages.join());
     if (key === 'tutor') check(`${label}: every tutor page is reachable from the menu and cards`, pages.length === 11, pages.length + ' pages');
     if (key === 'student') check(`${label}: every student page is reachable from the menu and cards`, pages.length === 16, pages.length + ' pages');

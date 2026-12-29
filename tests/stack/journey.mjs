@@ -146,6 +146,18 @@ async function journey() {
   // 7. The system watches itself.
   const alerts = must(await staff.rpc('system_alerts_list'), 'alerts'); check('7 no server function crashed on the way', !alerts.open.some((z) => z.key === 'function_errors'), JSON.stringify(alerts.open)); const { data: crashes } = await db.from('function_errors').select('*'); check('7 no crash was recorded', !crashes || !crashes.length, JSON.stringify(crashes));
 
+  // V20.30: the office registers a student from a spreadsheet, with the Full Package and an extra course; the values are untidy on purpose.
+  const sold = must(await db.from('courses').select('code,category,fee_ngn,in_full_package').eq('is_active', true).eq('workflow_status', 'published').gt('fee_ngn', 0).order('code'), 'courses'), pack = must(await db.from('packages').select('code,name,fee_ngn').eq('is_active', true).limit(1), 'package')[0];
+  const covered = [...new Map(sold.filter((c) => c.in_full_package).map((c) => [c.category, c.code])).values()], more = sold.find((c) => !covered.includes(c.code)), u = await open('upload');
+  await part('7 the office uploads students', u.page, async () => {
+    const g = u.page; await signIn(g, 'admissions'); await g.goto(base + '/admin-dashboard#bulkImport'); await g.waitForSelector('#importFile');
+    const head = 'Source Reference,First Name,Surname,Email,Phone,Intake,Package,Course Codes,Extra Courses,Date of Birth,Gender,Registration Note', line = `paper-1,  Musa ,Bello,MUSA@example.test,+234 803 000 0001,practice intake,full package,"${covered.join(', ').toLowerCase()}",${more.code},21st September 2001,m,`;
+    await g.setInputFiles('#importFile', { name: 'students.csv', mimeType: 'text/csv', buffer: Buffer.from(head + '\n' + line + '\n') }); await g.click('#importPreview'); await g.waitForSelector('.bi-changes,.bi-list'); const t = await g.innerText('#importReport'); check('7 the changes are shown before anything is created', /21 September 2001/.test(t) && /08030000001/.test(t) && must(await db.from('applications').select('id').eq('total_ngn', -1), 'none').length === 0 && !must(await db.from('profiles').select('id').eq('email', 'musa@example.test'), 'profile').length, t.slice(0, 380));
+    await g.check('#importConfirm'); g.once('dialog', (d) => d.accept()); await g.click('#importCommit'); await g.waitForFunction(() => /Import completed|attention/.test(document.querySelector('#importReport').innerText), null, { timeout: 60000 }); check('7 the student is created', /1 created/.test(await g.innerText('#importReport')), await g.innerText('#importReport'));
+  });
+  const musa = must(await db.from('applications').select('*,application_courses(course_code,fee_ngn),profiles!applications_user_id_fkey(full_name,email)').eq('package_code', pack.code), 'uploaded student')[0];
+  check('7 the record is clean, with the package and the extra fee', musa?.profiles.full_name === 'Musa Bello' && musa.form_data.dob === '2001-09-21' && musa.form_data.phone === '08030000001' && musa.intake_id === intake.id && musa.total_ngn === pack.fee_ngn + more.fee_ngn && musa.application_courses.length === covered.length + 1 && musa.application_courses.filter((c) => c.fee_ngn > 0).length === 1, JSON.stringify(musa));
+  const first = createClient(API, ANON, { auth: { persistSession: false } }).auth.signInWithPassword({ email: 'musa@example.test', password: musa?.student_id || 'none' }); check('7 the student ID opens the account', !(await first).error, (await first).error?.message);
   // 8. V20.29: an administrator downloads a backup; the system is emptied; the backup brings everything back.
   const FILE_PASSWORD = 'practice file password';
   // The database of this very system, found by its own port: a computer can run more than one.
@@ -159,7 +171,7 @@ select 'accounts', count(*), md5(string_agg(id || email || raw_user_meta_data::t
   const v = await open('backup'), g = v.page, before = print();
   if (!(await part('8 the backup is downloaded', g, async () => {
     // As from the reminder email: signed out, so sign-in comes first and then the page the link named.
-    await g.goto(base + '/admin-dashboard#health'); await g.waitForURL(/staff-login/); await signIn(g, 'admissions'); await g.waitForSelector('#bkOpen'); check('8 the link in the email opens the page after signing in', g.url().endsWith('/admin-dashboard#health'), g.url()); await g.click('#bkOpen'); await g.fill('#bkPw', password); await g.fill('#bkNew', FILE_PASSWORD); await g.fill('#bkAgain', FILE_PASSWORD); await g.check('#bkSaved');
+    await g.goto(base + '/admin-dashboard#backups'); await g.waitForURL(/staff-login/); await signIn(g, 'admissions'); await g.waitForSelector('#bkOpen'); check('8 the link in the email opens the page after signing in', g.url().endsWith('/admin-dashboard#backups'), g.url()); await g.click('#bkOpen'); await g.fill('#bkPw', password); await g.fill('#bkNew', FILE_PASSWORD); await g.fill('#bkAgain', FILE_PASSWORD); await g.check('#bkSaved');
     const [d] = await Promise.all([g.waitForEvent('download', { timeout: 60000 }), g.click('#bkGo')]); await d.saveAs(file); await g.waitForSelector('.bk-ok'); check('8 no uploaded file is missing', !(await g.$('#bkDone .warnbox')), await g.innerText('#bkDone'));
   }))) return;
   check('8 the download is in the activity log with a name', must(await db.from('audit_log').select('actor_name').eq('action', 'backup_downloaded'), 'log')[0]?.actor_name === 'Ade Admin'); check('8 nothing is left waiting on the server', psql('select count(*) from public.backup_chunks') === '0');

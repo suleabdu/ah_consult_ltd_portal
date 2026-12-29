@@ -1,10 +1,10 @@
-// "Proceed to payment": locks the price server-side (per-course or Full Package), creates the application and a payment account.
+// "Proceed to payment": locks the price server-side (per course, or the Full Package with any extra courses), creates the application and a payment account.
 import { admin, json, safe, safeReturnUrl, userFrom } from "../_shared/lib.ts";
 import { createPayment, envProvider, loadProvider } from "../_shared/pay.ts";
 Deno.serve(safe(async (req) => {
   const user = await userFrom(req); if (!user) return json({ error: "Please sign in again." }, 401);
   const body = await req.json();
-  const { intakeId, courseCodes, packageCode, returnUrl, key, applicationId } = body;
+  const { intakeId, courseCodes, extraCodes, packageCode, returnUrl, key, applicationId } = body;
   const idempotencyKey = String(key ?? req.headers.get("idempotency-key") ?? "").trim();
   if (idempotencyKey.length < 8 || idempotencyKey.length > 200) return json({ error: "Invalid request key. Please reload the application and try again." }, 400);
   const db = admin();
@@ -45,19 +45,12 @@ Deno.serve(safe(async (req) => {
   const { data: intake } = await db.from("intakes").select("*").eq("id", effectiveIntakeId).single();
   const now = Date.now();
   if (!intake?.is_active || (intake.opens_at && now < +new Date(intake.opens_at)) || (intake.closes_at && now > +new Date(intake.closes_at))) return json({ error: "This intake is closed." }, 400);
-  const uniqueCodes = [...new Set(courseCodes.map((x: any) => String(x).trim()).filter(Boolean))];
-  const { data: courses } = await db.from("courses").select("*").in("code", uniqueCodes).eq("is_active", true).eq("workflow_status", "published");
-  if (!courses || courses.length !== uniqueCodes.length) return json({ error: "A selected course is unavailable." }, 400);
-
-  let total = courses.reduce((s: number, c: any) => s + Number(c.fee_ngn || 0), 0), pkg: any = null;
-  if (packageCode) {
-    const { data: p } = await db.from("packages").select("*").eq("code", packageCode).eq("is_active", true).maybeSingle();
-    if (!p) return json({ error: "This package is unavailable." }, 400);
-    if (courses.some((c: any) => !c.in_full_package)) return json({ error: "One of the selected courses has not been approved for the Full Package." }, 400);
-    if (p.max_courses && uniqueCodes.length > p.max_courses) return json({ error: `The package allows up to ${p.max_courses} courses.` }, 400);
-    if (new Set(courses.map((c: any) => c.category)).size !== courses.length) return json({ error: "With the Full Package you can choose only one course from each level." }, 400);
-    pkg = p; total = p.fee_ngn;
-  }
+  // One price rule for every way of registering (migration 115): course fees, or the package fee plus any extra courses.
+  const list = (x: unknown) => [...new Set((Array.isArray(x) ? x : []).map((v) => String(v).trim()).filter(Boolean))].slice(0, 30);
+  const { data: priced, error: priceError } = await db.rpc("price_courses", { p_package: packageCode ? String(packageCode) : null, p_courses: list(courseCodes), p_extra: list(extraCodes) });
+  if (priceError || !priced) { console.error("price", priceError?.message); return json({ error: "The course fees could not be checked. Please try again." }, 503); }
+  if (!priced.ok) return json({ error: priced.reason }, 400);
+  const total = Number(priced.total), lines = (priced.lines as any[]).map((x) => ({ course_code: x.course_code, fee_ngn: x.fee_ngn })), pkg = priced.package ? { code: priced.package } : null;
 
   const { data: byKey } = await db.from("applications").select("*").eq("idempotency_key", idempotencyKey).eq("user_id", user.id).maybeSingle();
   if (byKey && byKey.id !== applicationId) return json({ application: byKey, idempotent: true });
@@ -70,7 +63,7 @@ Deno.serve(safe(async (req) => {
   if (priorAttempt?.status === "reserved") return json({ error: "Your payment setup is already being prepared. Please wait a moment and try again." }, 409);
   if (priorAttempt?.status === "failed") await db.from("payment_attempts").update({ status: "reserved", last_error: null }).eq("id", priorAttempt.id);
   else if (!priorAttempt) {
-    const { error: reserveError } = await db.from("payment_attempts").insert({ user_id: user.id, intake_id: effectiveIntakeId, idempotency_key: idempotencyKey, amount_ngn: total, course_codes: uniqueCodes, package_code: pkg?.code ?? null, status: "reserved" });
+    const { error: reserveError } = await db.from("payment_attempts").insert({ user_id: user.id, intake_id: effectiveIntakeId, idempotency_key: idempotencyKey, amount_ngn: total, course_codes: lines.map((x) => x.course_code), package_code: pkg?.code ?? null, status: "reserved" });
     if (reserveError) return json({ error: "Another payment setup is already in progress for this intake. Please wait and try again." }, 409);
   }
 
@@ -90,7 +83,7 @@ Deno.serve(safe(async (req) => {
 
   let app: any = draft;
   if (draft) {
-    const { error: swapErr } = await db.rpc("replace_application_courses", { p_application_id: draft.id, p_rows: courses.map((c:any)=>({course_code:c.code,fee_ngn:pkg?0:c.fee_ngn})) });   // one transaction: delete + insert
+    const { error: swapErr } = await db.rpc("replace_application_courses", { p_application_id: draft.id, p_rows: lines });   // one transaction: delete + insert
     if (swapErr) { console.error("replace courses", swapErr.message); return json({ error: "Could not save your selected courses. Please try again." }, 500); }
     const { data: updated, error } = await db.from("applications").update({ total_ngn: total, package_code: pkg?.code ?? null, idempotency_key: idempotencyKey, pay_reference: ref, pay_bank: out.bank, pay_account: out.account, pay_provider: prov.kind, pay_provider_id: prov.id, pay_mode: prov.mode, pay_url: out.url, pay_gateway_ref: out.gatewayRef, status: "pending_payment" }).eq("id", draft.id).select().single();
     if (error) return json({ error: "Could not prepare your payment. Please try again." }, 500); app = updated;
@@ -101,7 +94,7 @@ Deno.serve(safe(async (req) => {
     if (error) return json({ error:"Could not start your application. Please try again." },500); app=inserted;
   }
   if (!draft) {
-    const { error: courseError } = await db.rpc("replace_application_courses", { p_application_id: app.id, p_rows: courses.map((c:any)=>({course_code:c.code,fee_ngn:pkg?0:c.fee_ngn})) });
+    const { error: courseError } = await db.rpc("replace_application_courses", { p_application_id: app.id, p_rows: lines });
     if (courseError) { console.error("save courses", courseError.message); return json({ error: "Could not save your selected courses. Please try again." }, 500); }
   }
   await db.from("payment_attempts").update({status:"completed",application_id:app.id,provider_reference:app.pay_reference,provider_transaction_id:app.pay_gateway_ref,completed_at:new Date().toISOString()}).eq("user_id",user.id).eq("idempotency_key",idempotencyKey);

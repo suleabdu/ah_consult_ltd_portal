@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { timingSafeEqual as same } from 'node:crypto';
 import { transformSync } from 'esbuild';
 import { JSDOM } from 'jsdom';
+import * as tidy from '../../supabase/functions/_shared/tidy.ts';
 const read = (p) => readFileSync(new URL('../../' + p, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const load = (file, given) => { let handler; const js = transformSync(read(file), { loader: 'ts' }).code.replace(/^import .*$/gm, ''); given.Deno = { env: { get: () => 'test-key' }, serve: (h) => { handler = h; } }; given.json = (b, status = 200) => ({ status, body: JSON.parse(JSON.stringify(b)) }); given.safe = (f) => f; new Function(...Object.keys(given), js)(...Object.values(given)); return handler; };
 
@@ -35,14 +36,16 @@ const load = (file, given) => { let handler; const js = transformSync(read(file)
   let known = null, apps = [], hit = [], saveErr = null; const log = [];
   const from = (t) => { const q = { select: () => q, eq: () => q, ilike: () => q, not: () => q, limit: async () => ({ data: apps, error: null }), maybeSingle: async () => ({ data: t === 'profiles' ? known : log.includes('staffcheck') && t === 'staff' && known ? null : t === 'staff' && !known ? { role: 'registrar', status: 'approved' } : t === 'staff' ? { role: 'registrar', status: 'approved' } : null, error: null }) }; return q; };
   const users = { createUser: async (u) => { log.push(['create', u.email]); return { data: { user: { id: 'new' } }, error: null }; }, deleteUser: async (id) => { log.push(['delete', id]); return {}; }, updateUserById: async (id, x) => { log.push(['password', id, x.password]); return { error: null }; }, getUserById: async () => ({ data: { user: {} } }) };
-  const db = { from, auth: { admin: users }, rpc: async (f, a) => { log.push([f, a]); return f === 'bulk_registration_matches' ? { data: hit, error: null } : f === 'office_add_student' ? (saveErr ? { data: null, error: { message: saveErr } } : { data: { application_id: 'a1', student_id: 'S9', admitted: true, total: 100 }, error: null }) : { data: true, error: null }; } };
-  const handler = load('supabase/functions/admin-bulk-import/index.ts', { admin: () => db, userFrom: async () => ({ id: 'me' }), prepareIssuedDocuments: async () => null });
+  const db = { from, auth: { admin: users }, rpc: async (f, a) => { log.push([f, a]); return f === 'price_courses' ? { data: a.p_courses.includes('NOPE') ? { ok: false, reason: 'NOPE is not open.' } : { ok: true, total: 100, lines: [] }, error: null } : f === 'bulk_registration_matches' ? { data: hit, error: null } : f === 'office_add_student' ? (saveErr ? { data: null, error: { message: saveErr } } : { data: { application_id: 'a1', student_id: 'S9', admitted: true, total: 100 }, error: null }) : { data: true, error: null }; } };
+  const handler = load('supabase/functions/admin-bulk-import/index.ts', { admin: () => db, userFrom: async () => ({ id: 'me' }), prepareIssuedDocuments: async () => null, ...tidy });
   const student = { first_name: 'Musa', surname: 'Bello', email: 'Musa@example.test', phone: '08011112222', intake_id: '00000000-0000-4000-8000-000000000001', courses: ['CAD-B'], payment: { state: 'owes' }, admit: true };
   const send = (s, more = {}) => handler({ method: 'POST', json: async () => ({ action: 'add_student', student: { ...student, ...s }, ...more }) });
-  for (const [bad, say] of [[{ email: 'x' }, /email/], [{ courses: [] }, /course/], [{ payment: {} }, /Paid, Waived or Owes/], [{ phone: 'abc' }, /phone/]]) assert.match((await send(bad)).body.error, say);
+  for (const [bad, say] of [[{ email: 'x' }, /email/], [{ courses: [] }, /course/], [{ payment: {} }, /Paid, Waived or Owes/], [{ phone: 'abc' }, /phone/], [{ courses: ['NOPE'] }, /not open/], [{ dob: '31/02/2001' }, /not a real date/]]) assert.match((await send(bad)).body.error, say);
   assert.ok(!log.some((x) => x[0] === 'create'), 'nothing is created from wrong details');
   hit = [{ kind: 'confirm', reason: 'Same phone as Ngozi.' }]; let r = (await send({})).body; assert.deepEqual(r, { status: 'review', warning: 'Same phone as Ngozi.' }); assert.ok(!log.some((x) => x[0] === 'create'));
   r = (await send({}, { confirmed: 'Same phone as Ngozi.' })).body; assert.equal(r.status, 'saved'); assert.equal(r.student_id, 'S9'); assert.ok(log.some((x) => x[0] === 'create' && x[1] === 'musa@example.test'));
+  hit = []; r = (await send({ email: ' Musa@gmial.com ', phone: '+234 801 111 2222', dob: '21st September 2001', package: 'FULL', extra: ['X-1'] })).body; assert.equal(r.status, 'review'); assert.match(r.warning, /Did they mean gmail\.com\?/);
+  log.length = 0; r = (await send({ email: ' Musa@gmial.com ', phone: '+234 801 111 2222', dob: '21st September 2001', package: 'FULL', extra: ['X-1'] }, { confirmed: r.warning })).body; const kept = log.find((x) => x[0] === 'office_add_student')[1].p_data; assert.deepEqual([kept.phone, kept.dob, kept.package, kept.extra], ['08011112222', '2001-09-21', 'FULL', ['X-1']], 'stored clean, with the package and the extra course');
   hit = [{ kind: 'block', reason: 'Same person as Ada.' }]; assert.equal((await send({}, { confirmed: 'Same person as Ada.' })).status, 409, 'a certain duplicate cannot be confirmed away');
   hit = []; saveErr = 'ERROR: This payment reference has already been used.'; r = await send({}); assert.match(r.body.error, /^This payment reference/); assert.deepEqual(log.at(-1), ['delete', 'new'], 'a new account is removed again when saving fails');
 }

@@ -38,7 +38,7 @@
   var courseIcon = function (name) { return svg(ICONS.filter(function (x) { return x[0].test(name || "course"); })[0][1], "aw-ico"); };
 
   // ---------- state ----------
-  var S = { dlg: null, body: null, foot: null, step: 1, mode: "course", courses: [], pkgs: [], intakes: [], intake: "", cat: "", picked: [], part: 1, choose: false, editing: false, user: null, app: null, photo: null, photoUrl: null, form: {} };
+  var S = { dlg: null, body: null, foot: null, step: 1, mode: "course", courses: [], pkgs: [], intakes: [], intake: "", cat: "", picked: [], extra: [], extraOpen: false, part: 1, choose: false, editing: false, user: null, app: null, photo: null, photoUrl: null, form: {} };
 
   function client() {
     if (sb) return sb;
@@ -84,9 +84,14 @@
   var course = function (code) { return S.courses.filter(function (c) { return c.code === code; })[0] || null; };
   var pkg = function () { return S.mode === "package" ? S.pkgs[0] || null : null; };
   var picked = function () { return S.picked.map(course).filter(Boolean); };
-  var total = function () { var p = pkg(); return p ? Number(p.fee_ngn || 0) : picked().reduce(function (s, c) { return s + Number(c.fee_ngn || 0); }, 0); };
+  // Courses taken on top of the package, each at its own fee.
+  var extras = function () { return S.mode === "package" ? (S.extra || []).map(course).filter(Boolean) : []; };
+  var chosen = function () { return picked().concat(extras()); };
+  // The package covers one course from every category, or as many as its limit allows.
+  var pkgNeed = function () { var p = S.pkgs[0], n = pkgCats().length; return p && Number(p.max_courses) ? Math.min(Number(p.max_courses), n) : n; };
+  var total = function () { var p = pkg(); return p ? extras().reduce(function (s, c) { return s + Number(c.fee_ngn || 0); }, Number(p.fee_ngn || 0)) : picked().reduce(function (s, c) { return s + Number(c.fee_ngn || 0); }, 0); };
   function selectionValid() {
-    if (S.mode === "package") { var cs = pkgCats(); return cs.length > 0 && cs.every(function (cat) { return picked().some(function (c) { return c.category === cat && c.in_full_package; }); }) && S.picked.length === cs.length; }
+    if (S.mode === "package") { var got = picked().map(function (c) { return c.category; }); return pkgNeed() > 0 && S.picked.length === pkgNeed() && picked().every(function (c, i) { return c.in_full_package && got.indexOf(c.category) === i; }); }
     return S.picked.length > 0 && picked().length === S.picked.length && picked().every(function (c) { return c.category === S.cat; });
   }
 
@@ -94,7 +99,7 @@
   var STEPS = ["Course", "About you", "Contact", "Photo and account", "Check and pay"];
   // The chosen course and the total, in view at every step while the form is filled in.
   function showSum(on) {
-    var list = picked(), p = pkg(), name = p ? p.name : list[0] ? list[0].name : "", sub = p ? list.length + " of " + pkgCats().length + " courses chosen" : list[0] ? list[0].category : "";
+    var list = picked(), p = pkg(), name = p ? p.name : list[0] ? list[0].name : "", sub = p ? list.length + " of " + pkgNeed() + " courses chosen" + (extras().length ? ", " + extras().length + " extra" : "") : list[0] ? list[0].category : "";
     var fee = naira(S.app && S.app.status === "pending_payment" && S.app.total_ngn || total()), side = S.dlg.querySelector("#awSideSum"), mini = S.dlg.querySelector("#awMini");
     side.innerHTML = name ? "<span>" + esc(name) + "<small>" + esc(sub) + "</small></span><b>" + fee + "</b>" : "<span>No course chosen yet</span>";
     mini.innerHTML = name ? "<span>" + esc(name) + " <small>" + esc(sub) + "</small></span><b>" + fee + "</b>" : "";
@@ -145,11 +150,21 @@
     if (!S.intakes.length) { S.body.innerHTML = '<div class="aw-empty"><h3>Applications are closed right now</h3><p>There is no open intake at the moment. Please check the academic calendar or contact the admissions office for the next intake date.</p></div>'; footer([["Close", close, "g"]]); return; }
     // From a course card the course is already chosen; from Apply now, or for the Full Package, it is chosen here.
     var c = opts.mode === "course" || !opts.mode ? course(opts.code) : null;
-    S.mode = opts.mode === "package" ? "package" : "course"; S.choose = !c; S.cat = c ? c.category : ""; S.picked = c ? [c.code] : [];
+    S.mode = opts.mode === "package" ? "package" : "course"; S.choose = !c; S.cat = c ? c.category : ""; S.picked = c ? [c.code] : []; S.extra = [];
     try { S.form = JSON.parse(sessionStorage.getItem(FORM_KEY) || "{}") || {}; } catch (_) { S.form = {}; }
     if (S.user) await loadMine();
+    if (S.choose && S.app && S.app.status === "draft") await officeChoice();
     if (S.app && S.app.status && S.app.status !== "draft") return existingStep();
     detailsStep();
+  }
+  // A student registered by the office finds the courses the office already chose.
+  async function officeChoice() {
+    var r = await sb.from("application_courses").select("course_code,fee_ngn").eq("application_id", S.app.id), rows = (r.data || []).filter(function (x) { return course(x.course_code); });
+    if (!rows.length) return;
+    var pack = S.app.package_code && S.pkgs[0] && S.pkgs[0].code === S.app.package_code, codes = function (list) { return list.map(function (x) { return x.course_code; }); };
+    if (pack) { S.mode = "package"; S.cat = ""; S.picked = codes(rows.filter(function (x) { return !Number(x.fee_ngn); })); S.extra = codes(rows.filter(function (x) { return Number(x.fee_ngn); })); }
+    else if (S.mode !== "package" && rows.every(function (x) { return course(x.course_code).category === course(rows[0].course_code).category; })) { S.cat = course(rows[0].course_code).category; S.picked = codes(rows); }
+    if (S.app.intake_id && S.intakes.some(function (x) { return x.id === S.app.intake_id; })) S.intake = S.app.intake_id;
   }
   async function loadMine() {
     var r = await Promise.all([
@@ -179,13 +194,26 @@
     if (S.mode === "package") return html + '<div class="aw-pick"><h4>2. Choose one course in each category</h4><div class="aw-grid">' + pkgCats().map(function (cat) {
       var cur = picked().filter(function (c) { return c.category === cat; })[0];
       return field(pkgKey(cat), esc(cat) + " course", '<select id="aw_' + pkgKey(cat) + '" data-aw-pkgcat="' + esc(cat) + '"><option value="">Choose a course</option>' + S.courses.filter(function (c) { return c.category === cat && c.in_full_package; }).map(function (c) { return '<option value="' + esc(c.code) + '"' + (cur && cur.code === c.code ? " selected" : "") + ">" + esc(c.name) + "</option>"; }).join("") + "</select>");
-    }).join("") + "</div></div>";
+    }).join("") + '</div><div id="awExtra">' + extraHtml() + "</div></div>";
     if (!S.cat) return html;
     return html + '<div class="aw-pick"><div role="radiogroup" id="aw_course" tabindex="-1" aria-labelledby="awCourseT"><h4 id="awCourseT">2. Choose your ' + esc(S.cat) + ' course</h4><div class="aw-opts">' + S.courses.filter(function (c) { return c.category === S.cat; }).map(function (c, i) {
       return radio("aw_pickcourse", "aw_pickcourse" + i, c.code, S.picked[0] === c.code, c.name, "", naira(c.fee_ngn), courseIcon(c.name));
     }).join("") + '</div></div><p class="aw-err" id="awe_course"></p></div>';
   }
   var pkgKey = function (cat) { return "pkg_" + cat.replace(/\W/g, ""); };
+  // Optional: more courses with the package, at their own fees.
+  function extraHtml() {
+    var more = S.courses.filter(function (c) { return S.picked.indexOf(c.code) < 0; }); if (!more.length) return "";
+    return '<details class="aw-extra"' + (extras().length || S.extraOpen ? " open" : "") + '><summary>Add extra courses <small>(optional)</small></summary><p class="aw-help">For example, a second course from the same category. Each one is added at its own fee.</p><div class="aw-opts">' + more.map(function (c) {
+      var on = S.extra.indexOf(c.code) >= 0;
+      return '<label class="aw-opt' + (on ? " on" : "") + '"><input type="checkbox" name="aw_extra" value="' + esc(c.code) + '"' + (on ? " checked" : "") + "><span><b>" + esc(c.name).replace(/\//g, "/<wbr>") + "</b><small>" + esc(c.category) + "</small></span><em>" + naira(c.fee_ngn) + "</em></label>";
+    }).join("") + "</div></details>";
+  }
+  function wireExtra() {
+    var box = S.body.querySelector("#awExtra"), d = box && box.querySelector("details"); if (!d) return;
+    d.addEventListener("toggle", function () { S.extraOpen = d.open; });
+    box.querySelectorAll("[name=aw_extra]").forEach(function (x) { x.onchange = function () { S.extra = S.extra.filter(function (c) { return c !== x.value; }).concat(x.checked ? [x.value] : []); x.closest(".aw-opt").classList.toggle("on", x.checked); showSum(true); }; });
+  }
   function courseCardHtml() {
     var it = S.intakes, intakeCtl = it.length > 1 ? '<select id="aw_intake">' + it.map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === S.intake ? " selected" : "") + ">" + esc(x.label) + "</option>"; }).join("") + "</select>" : '<b>' + esc((it[0] || {}).label || "") + "</b>";
     var c = picked()[0], choose = S.choose || !c ? chooserHtml()
@@ -194,15 +222,15 @@
   }
   // Each part is one short step. All parts stay on the page and one is shown at a time, so nothing typed or chosen is lost between steps.
   var PARTS = [["Choose your course", ["category", "course"]], ["About you", ["surname", "firstName", "dob", "gender"]], ["Contact details", ["phone", "whatsappConsent", "state", "address"]], ["Your photo", ["photo", "email", "pw"]]];
-  function partErrors(errs, n) { var out = {}, extra = n > 1 ? Q.ask(STEP[n], picked()).map(function (q) { return q.id; }) : []; Object.keys(errs).forEach(function (k) { if (extra.indexOf(k) >= 0 || PARTS[n - 1][1].indexOf(k) >= 0 || (n === 1 && k.indexOf("pkg_") === 0)) out[k] = errs[k]; }); return out; }
+  function partErrors(errs, n) { var out = {}, extra = n > 1 ? Q.ask(STEP[n], chosen()).map(function (q) { return q.id; }) : []; Object.keys(errs).forEach(function (k) { if (extra.indexOf(k) >= 0 || PARTS[n - 1][1].indexOf(k) >= 0 || (n === 1 && k.indexOf("pkg_") === 0)) out[k] = errs[k]; }); return out; }
   // The added questions for this step. They depend on the chosen course, so they are drawn again when that changes.
   function drawExtra(n) {
-    var box = S.body.querySelector('[data-extra="' + n + '"]'), list = Q.ask(STEP[n], picked()), sig = list.map(function (q) { return q.id; }).join() || "none";
+    var box = S.body.querySelector('[data-extra="' + n + '"]'), list = Q.ask(STEP[n], chosen()), sig = list.map(function (q) { return q.id; }).join() || "none";
     if (!box || box.dataset.sig === sig) return;
     keepExtra(); box.innerHTML = Q.html(list, S.form.extra, XO); box.dataset.sig = sig; box.hidden = !list.length;
     box.querySelectorAll("input,textarea").forEach(function (el) { el.addEventListener("change", keepForm); if (el.type !== "checkbox" && el.tagName !== "TEXTAREA") el.addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); next(); } }); });
   }
-  function keepExtra() { S.form.extra = Q.read(S.body, Q.ask("", picked()), XO, S.form.extra); return S.form.extra; }
+  function keepExtra() { S.form.extra = Q.read(S.body, Q.ask("", chosen()), XO, S.form.extra); return S.form.extra; }
   function showPart(n, moved) {
     if (n > 1) drawExtra(n);
     S.part = n; steps(n, n === 4 && !S.user ? "Photo and account" : PARTS[n - 1][0]);
@@ -271,13 +299,14 @@
     if (it) it.onchange = function () { S.intake = it.value; };
     if (change) change.onclick = function () { S.choose = true; redrawCourse("aw_category"); showSum(true); };
     b.querySelectorAll("[name=aw_pickcat]").forEach(function (r) { r.onchange = function () {
-      S.mode = r.value ? "course" : "package"; S.cat = r.value; S.picked = []; redrawCourse(r.id); showSum(true);
+      S.mode = r.value ? "course" : "package"; S.cat = r.value; S.picked = []; S.extra = []; S.extraOpen = false; redrawCourse(r.id); showSum(true);
       var p = S.body.querySelector(".aw-pick"); if (p) p.scrollIntoView({ block: "nearest" });   // the courses may open below the screen on a phone
     }; });
     b.querySelectorAll("[name=aw_pickcourse]").forEach(function (r) { r.onchange = function () {
       S.picked = [r.value]; showSum(true); b.querySelectorAll("[name=aw_pickcourse]").forEach(function (x) { x.closest(".aw-opt").classList.toggle("on", x.checked); });
     }; });
-    b.querySelectorAll("[data-aw-pkgcat]").forEach(function (sel) { sel.onchange = function () { var catName = sel.dataset.awPkgcat; S.picked = picked().filter(function (c) { return c.category !== catName; }).map(function (c) { return c.code; }).concat(sel.value ? [sel.value] : []); showSum(true); }; });
+    b.querySelectorAll("[data-aw-pkgcat]").forEach(function (sel) { sel.onchange = function () { var catName = sel.dataset.awPkgcat; S.picked = picked().filter(function (c) { return c.category !== catName; }).map(function (c) { return c.code; }).concat(sel.value ? [sel.value] : []); S.extra = S.extra.filter(function (c) { return c !== sel.value; }); b.querySelector("#awExtra").innerHTML = extraHtml(); wireExtra(); showSum(true); }; });
+    wireExtra();
   }
   function wireDetails() {
     var b = S.body;
@@ -326,9 +355,9 @@
       var pw = S.body.querySelector("#aw_pw").value;
       if (pw.length < 8 || !/[A-Za-z]/.test(pw) || !/\d/.test(pw)) e.pw = "Use at least 8 characters with letters and numbers.";
     }
-    Object.assign(e, Q.errors(Q.ask("", picked()), keepExtra()));
+    Object.assign(e, Q.errors(Q.ask("", chosen()), keepExtra()));
     if (!selectionValid()) {
-      if (S.choose && S.mode === "package") pkgCats().forEach(function (cat) { if (!picked().some(function (c) { return c.category === cat; })) e[pkgKey(cat)] = "Choose your " + cat + " course."; });
+      if (S.choose && S.mode === "package") pkgCats().forEach(function (cat) { var has = picked().some(function (c) { return c.category === cat; }); if (S.picked.length < pkgNeed() ? !has : has) e[pkgKey(cat)] = has ? "This package covers " + pkgNeed() + " courses. Clear one." : "Choose your " + cat + " course."; });
       else if (S.choose && !S.cat) e.category = "Choose a category to see its courses.";
       else e.course = "Choose your course.";
     }
@@ -376,7 +405,7 @@
       // The application page (apply.html) picks up exactly where this window stops.
       try {
         localStorage.setItem("ahct_draft_" + S.app.id, JSON.stringify(form));
-        localStorage.setItem("ahct_flow_" + S.user.id, JSON.stringify({ n: 3, intake: S.intake, mode: S.mode === "package" ? "pkg" : "cat", cat: S.mode === "package" ? "" : S.cat, picked: S.picked.slice(), appId: S.app.id }));
+        localStorage.setItem("ahct_flow_" + S.user.id, JSON.stringify({ n: 3, intake: S.intake, mode: S.mode === "package" ? "pkg" : "cat", cat: S.mode === "package" ? "" : S.cat, picked: S.picked.slice(), extra: extras().map(function (c) { return c.code; }), appId: S.app.id }));
         sessionStorage.removeItem(FORM_KEY);
       } catch (_) { /* storage unavailable */ }
       summaryStep();
@@ -388,8 +417,8 @@
     S.editing = false; steps(5, "Check and pay");
     if (!S.photoUrl && S.app && S.app.passport_path) { try { var su = await sb.storage.from("passports").createSignedUrl(S.app.passport_path, 1800); if (su.data) S.photoUrl = su.data.signedUrl; } catch (_) { /* preview only */ } }
     var f = S.app.form_data || S.form, it = S.intakes.filter(function (x) { return x.id === S.intake; })[0], p = pkg();
-    var rows = picked().map(function (c) { return '<li><span><b>' + esc(c.name) + "</b><small>" + esc(c.category) + "</small></span><b>" + (p ? "Included" : naira(c.fee_ngn)) + "</b></li>"; }).join("");
-    var said = function (step) { var ids = Q.ask(step, picked()).map(function (q) { return q.id; }); return (S.app.extra_answers || []).filter(function (a) { return ids.indexOf(a.id) >= 0; }).map(function (a) { return [esc(a.label), Q.text(a)]; }); }, others = said("photo");
+    var rows = chosen().map(function (c, i) { return '<li><span><b>' + esc(c.name) + "</b><small>" + esc(c.category) + "</small></span><b>" + (p && i < S.picked.length ? "Included" : naira(c.fee_ngn)) + "</b></li>"; }).join("");
+    var said = function (step) { var ids = Q.ask(step, chosen()).map(function (q) { return q.id; }); return (S.app.extra_answers || []).filter(function (a) { return ids.indexOf(a.id) >= 0; }).map(function (a) { return [esc(a.label), Q.text(a)]; }); }, others = said("photo");
     var dl = function (list) { return '<dl class="aw-sum">' + list.map(function (x) { return "<div><dt>" + x[0] + "</dt><dd>" + esc(x[1]) + "</dd></div>"; }).join("") + "</dl>"; };
     var head = function (title, part, label) { return '<div class="aw-sum-head"><h3>' + title + '</h3><button type="button" class="aw-link" data-aw-edit="' + part + '" aria-label="' + label + '">Edit</button></div>'; };
     S.body.innerHTML = '<section class="aw-card">' + head(p ? esc(p.name) : "Course", 1, "Edit course") + '<p class="aw-help">Intake: <b>' + esc(it ? it.label : "") + '</b></p><ul class="aw-lines">' + rows + '</ul><div class="aw-total"><span>Total to pay</span><b>' + naira(total()) + "</b></div></section>" +
@@ -407,7 +436,7 @@
   async function makePayment(e) {
     var btn = e.currentTarget; busy(btn, "Preparing secure payment…");
     var p = pkg();
-    var r = await call("create-application", { applicationId: S.app.id, intakeId: S.intake, courseCodes: S.picked.slice(), packageCode: p ? p.code : null, key: uid(), returnUrl: new URL("payment-success", location.href).href });
+    var r = await call("create-application", { applicationId: S.app.id, intakeId: S.intake, courseCodes: S.picked.slice(), extraCodes: extras().map(function (c) { return c.code; }), packageCode: p ? p.code : null, key: uid(), returnUrl: new URL("payment-success", location.href).href });
     if (!r.ok) { idle(btn); return say(esc(friendly(r.error || "We could not prepare your payment. Please try again."))); }
     S.app = r.application || S.app;
     if (S.app.status !== "pending_payment" && S.app.status !== "draft") return verifyDone();
@@ -464,7 +493,7 @@
 
   // ---------- existing applicant / status check ----------
   function existingStep() {
-    S.mode = "course"; S.picked = []; S.choose = false;   // the course clicked just now is not the one already applied for
+    S.mode = "course"; S.picked = []; S.extra = []; S.choose = false;   // the course clicked just now is not the one already applied for
     steps(5, "Your application", true);
     var a = S.app || {}, label = a.admission_decision === "approved" ? "Admitted" : a.status === "pending_payment" ? "Awaiting payment" : a.status === "paid" ? "Payment verified" : a.status === "submitted" || a.status === "under_review" ? "Under review" : a.status || "In progress";
     S.body.innerHTML = '<section class="aw-card"><p class="aw-eyebrow">SIGNED IN AS ' + esc(S.user.email) + '</p><h3>You already have an application</h3><div class="aw-status"><span>Status</span><b>' + esc(label) + "</b></div>" +

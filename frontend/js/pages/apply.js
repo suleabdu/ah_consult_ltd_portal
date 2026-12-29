@@ -103,11 +103,15 @@ const cats=()=>[...new Set(S.courses.map(x=>x.category))].sort((a,b)=>rk(a)-rk(b
 const packageCats=()=>[...new Set(S.courses.filter(x=>x.in_full_package).map(x=>x.category))].sort((a,b)=>rk(a)-rk(b)||a.localeCompare(b));
 const picked=()=>S.courses.filter(x=>S.picked.has(x.code));
 const pkg=()=>S.w?.mode==='pkg'?S.pkgs[0]:null;
-const total=()=>pkg()?pkg().fee_ngn:picked().reduce((s,x)=>s+Number(x.fee_ngn||0),0);
+// Courses taken on top of the Full Package, each at its own fee. The package covers one course per category, or up to its limit.
+const extras=()=>S.w?.mode==='pkg'?S.courses.filter(x=>S.extra?.has(x.code)&&!S.picked.has(x.code)):[];
+const chosen=()=>[...picked(),...extras()];
+const pkgNeed=()=>{const n=packageCats().length,most=Number(S.pkgs[0]?.max_courses||0);return most?Math.min(most,n):n};
+const total=()=>pkg()?extras().reduce((s,x)=>s+Number(x.fee_ngn||0),Number(pkg().fee_ngn||0)):picked().reduce((s,x)=>s+Number(x.fee_ngn||0),0);
  async function loadCatalog(){const [i,c,p,nextIntake]=await Promise.all([sb.from('intakes').select('*').eq('is_active',true),sb.from('courses').select('*').eq('is_active',true).eq('workflow_status','published'),sb.from('packages').select('*').eq('is_active',true),NEWAPP&&S.user?sb.rpc('student_next_intake_eligibility'):Promise.resolve({data:null,error:null}),AHQuestions.load(sb)]);const now=Date.now();S.intakes=(i.data||[]).filter(x=>(!x.opens_at||now>=+new Date(x.opens_at))&&(!x.closes_at||now<=+new Date(x.closes_at))&&!(NEWAPP&&(S.myIntakes||[]).includes(x.id)));S.courses=c.data||[];S.pkgs=p.data||[];S.nextIntakeEligibility=!nextIntake.error&&nextIntake.data?nextIntake.data:null;if(NEWAPP&&S.nextIntakeEligibility?.eligible===false)S.intakes=[];}
 function flowKey(){return 'ahct_flow_'+(S.user?.id||'guest')}
 function readFlowState(){try{return JSON.parse(localStorage.getItem(flowKey())||'null')}catch(_){return null}}
-function saveFlowState(){if(!S.user||!S.w)return;try{localStorage.setItem(flowKey(),JSON.stringify({n:S.w.n,intake:S.w.intake,part:S.w.part||1,mode:S.w.mode,cat:S.w.cat,picked:[...S.picked],appId:S.app?.id||null}))}catch(e){console.warn('Could not save application progress locally:',e)}}
+function saveFlowState(){if(!S.user||!S.w)return;try{localStorage.setItem(flowKey(),JSON.stringify({n:S.w.n,intake:S.w.intake,part:S.w.part||1,mode:S.w.mode,cat:S.w.cat,picked:[...S.picked],extra:extras().map(c=>c.code),appId:S.app?.id||null}))}catch(e){console.warn('Could not save application progress locally:',e)}}
 async function pickView(){
  await loadCatalog();
   if(!S.intakes.length){const blocked=NEWAPP&&S.nextIntakeEligibility?.eligible===false,reason=S.nextIntakeEligibility?.reason||'Your other application is still in progress.';view=$('#content');view.innerHTML=`<div class="empty-state"><p class="eyebrow">APPLICATIONS</p><h2>${blocked?'Finish your current application first':NEWAPP?'No new intake available':'Applications are currently closed'}</h2><p class="sub">${blocked?esc(reason):NEWAPP?'You already have an application for every open intake.':'There is no open intake right now. Please check back soon.'}</p><a class="text-link" href="${blocked?'/portal':'/'}">${blocked?'Open Student Portal':'Back to AH Consult home'}</a></div>`;return}
@@ -119,6 +123,8 @@ async function pickView(){
  const chosenIntake=(appIntake&&intakeList.includes(appIntake))?appIntake:((restore?.intake&&intakeList.includes(restore.intake))?restore.intake:intakeList.includes(WANTINTAKE)?WANTINTAKE:S.intakes[0].id);
  S.w={n:restore&&[1,2,3].includes(Number(restore.n))?Number(restore.n):1,part:restore&&[1,2,3].includes(Number(restore.part))?Number(restore.part):1,intake:chosenIntake,mode:restore?.mode||'',cat:restore?.cat||'',appId:S.app?.id||null};
  S.picked=new Set((restore?.picked||[]).filter(code=>S.courses.some(c=>c.code===code)));
+ S.extra=new Set((restore?.extra||[]).filter(code=>S.courses.some(c=>c.code===code)));
+ if(!restore&&S.app?.status==='draft')await officeChoice(S.w);
  if(!restore)applyCoursePref(S.w);
  saveFlowState();
  await continuousWizard();
@@ -133,6 +139,13 @@ async function ensureDraft(){
 // Course deep-links from the homepage, e.g. apply.html?course=AutoCAD&category=Beginner. The choice is remembered for this browser
 // tab (sign-up / sign-in may navigate away) and applied once, when the application wizard starts. Unknown values are ignored.
 (function(){try{const q=new URLSearchParams(location.search),c=(q.get('course')||'').trim();if(c)sessionStorage.setItem('ahct_pref',JSON.stringify({course:c.slice(0,60),category:(q.get('category')||'').trim().slice(0,40)}))}catch(_){}})();
+// A student registered by the office finds the courses the office already chose.
+async function officeChoice(w){
+ const r=await sb.from('application_courses').select('course_code,fee_ngn').eq('application_id',S.app.id),rows=(r.data||[]).map(x=>({...x,c:S.courses.find(c=>c.code===x.course_code)})).filter(x=>x.c);
+ if(!rows.length)return;
+ if(S.app.package_code&&S.pkgs[0]?.code===S.app.package_code){w.mode='pkg';w.cat='';rows.forEach(x=>(Number(x.fee_ngn)?S.extra:S.picked).add(x.c.code))}
+ else if(rows.every(x=>x.c.category===rows[0].c.category)){w.mode='cat';w.cat=rows[0].c.category;rows.forEach(x=>S.picked.add(x.c.code))}
+}
 function applyCoursePref(w){
   try{
     const raw=sessionStorage.getItem('ahct_pref');if(!raw||!w||w.prefDone)return;
@@ -164,11 +177,11 @@ async function compress(file){
   if(!window.AHPassport)throw new Error('The photo tool did not load. Refresh the page and try again.');
   return window.AHPassport.compress(file);
 }
-async function saveFormDraft(){if(!S.app?.id)throw new Error('Start your application before saving your details.');const f=collectDetails(),answers=extraNow();if(!$('#pp')?.files?.[0]&&!S.app.passport_path)throw new Error('Upload your passport photograph.');let path=S.app.passport_path;const file=$('#pp')?.files?.[0];if(file){const blob=await compress(file);const {data:{user}}=await sb.auth.getUser();path=`${user.id}/${S.app.id}/passport.jpg`;const up=await sb.storage.from('passports').upload(path,blob,{contentType:'image/jpeg',upsert:true});if(up.error)throw new Error('Photo upload failed: '+up.error.message);S.photoUrl=null;}const r=await sb.rpc('save_application_form',{p_app:S.app.id,p_form:f,p_passport:path});if(r.error)throw new Error(userFacingError(r.error.message));S.app=r.data||S.app;S.app.form_data=S.app.form_data||f;S.app.passport_path=path;S.app.extra_answers=await AHQuestions.save(sb,S.app,picked(),answers).catch(e=>{throw new Error(userFacingError(e.message))});try{localStorage.setItem('ahct_draft_'+S.app.id,JSON.stringify(S.app.form_data));}catch(_){}if(file&&$('#pp')){ $('#pp').value='';const pv=$('#pv');if(pv)pv.innerHTML='<span class="pill ok">Passport photo saved</span>'; }return true;}
+async function saveFormDraft(){if(!S.app?.id)throw new Error('Start your application before saving your details.');const f=collectDetails(),answers=extraNow();if(!$('#pp')?.files?.[0]&&!S.app.passport_path)throw new Error('Upload your passport photograph.');let path=S.app.passport_path;const file=$('#pp')?.files?.[0];if(file){const blob=await compress(file);const {data:{user}}=await sb.auth.getUser();path=`${user.id}/${S.app.id}/passport.jpg`;const up=await sb.storage.from('passports').upload(path,blob,{contentType:'image/jpeg',upsert:true});if(up.error)throw new Error('Photo upload failed: '+up.error.message);S.photoUrl=null;}const r=await sb.rpc('save_application_form',{p_app:S.app.id,p_form:f,p_passport:path});if(r.error)throw new Error(userFacingError(r.error.message));S.app=r.data||S.app;S.app.form_data=S.app.form_data||f;S.app.passport_path=path;S.app.extra_answers=await AHQuestions.save(sb,S.app,chosen(),answers).catch(e=>{throw new Error(userFacingError(e.message))});try{localStorage.setItem('ahct_draft_'+S.app.id,JSON.stringify(S.app.form_data));}catch(_){}if(file&&$('#pp')){ $('#pp').value='';const pv=$('#pv');if(pv)pv.innerHTML='<span class="pill ok">Passport photo saved</span>'; }return true;}
 // Wording and added questions published by staff: js/application-questions.js.
 const XO={prefix:'',err:'e_',field:'form-field',wide:'form-field-wide',errClass:'err'},PART_STEP=['about','contact','photo'];
 const savedExtra=()=>{let local={};try{local=JSON.parse(localStorage.getItem('ahct_draft_'+(S.app?.id||''))||'{}')}catch(_){}return {...AHQuestions.values(S.app?.extra_answers),...(local.extra||{})}};
-const extraNow=()=>AHQuestions.read($('#content'),AHQuestions.ask('',picked()),XO,savedExtra());
+const extraNow=()=>AHQuestions.read($('#content'),AHQuestions.ask('',chosen()),XO,savedExtra());
 function formHtml(){
  let local={};try{local=JSON.parse(localStorage.getItem('ahct_draft_'+(S.app?.id||''))||'{}')}catch(_){}
  const profile=S.profile||{},meta=S.user?.user_metadata||{},rawName=String(profile.full_name||meta.full_name||'').trim(),parts=rawName.split(/\s+/).filter(Boolean);
@@ -177,7 +190,7 @@ function formHtml(){
  // The copy on this device keeps the tick as whatsappConsent; the saved application keeps it as whatsapp_consent.
  const consent=typeof local.whatsappConsent==='boolean'?local.whatsappConsent:d.whatsapp_consent===true;
  const field=(id,label,control,required=true)=>`<div class="form-field"><label for="${id}">${AHQuestions.word(id,label)}${required?' <span class="required-mark">*</span>':''}</label>${AHQuestions.help(id)}${control}<div class="err" id="e_${id}"></div></div>`;
- const extra=step=>AHQuestions.html(AHQuestions.ask(step,picked()),savedExtra(),XO);
+ const extra=step=>AHQuestions.html(AHQuestions.ask(step,chosen()),savedExtra(),XO);
  // Every part is on the page and one is shown at a time, so nothing typed or chosen is lost between steps.
  return `<div class="field-grid" data-part="1">
  ${field('surname','Surname',`<input id="surname" value="${esc(d.surname||'')}" autocomplete="family-name" required>`)}
@@ -202,7 +215,7 @@ function progressHtml(current){
 function flowTitle(kicker,title,copy,n){return `${progressHtml(n)}<header class="stage-heading"><p class="eyebrow">${kicker}</p><h1>${title}</h1><p>${copy}</p></header>`}
 function courseSelectionValid(){
  if(!S.w)return false;
- if(S.w.mode==='pkg'){const categories=packageCats();return categories.length>0&&S.picked.size===categories.length&&categories.every(c=>S.courses.some(x=>x.in_full_package&&x.category===c&&S.picked.has(x.code)));}
+ if(S.w.mode==='pkg'){const list=picked();return pkgNeed()>0&&S.picked.size===pkgNeed()&&list.every(x=>x.in_full_package)&&new Set(list.map(x=>x.category)).size===list.length;}
  return S.w.mode==='cat'&&!!S.w.cat&&S.picked.size>0&&[...S.picked].every(code=>S.courses.some(x=>x.code===code&&x.category===S.w.cat));
 }
 function programmeChoicesHtml(){
@@ -215,21 +228,25 @@ function renderCoursePicker(){
  if(!S.w.mode){target.innerHTML='<div class="empty-hint">Choose a programme above to see the available courses.</div>';updateProgrammeSummary();return;}
  const list=S.w.mode==='pkg'?packageCats():[S.w.cat];
  target.innerHTML=list.filter(Boolean).map(c=>`${S.w.mode==='pkg'?`<div class="course-group-title">${esc(c)}</div>`:''}${S.courses.filter(x=>x.category===c&&(S.w.mode!=='pkg'||x.in_full_package)).map(x=>`<label class="course-option ${S.picked.has(x.code)?'selected':''}"><input type="checkbox" value="${esc(x.code)}" ${S.picked.has(x.code)?'checked':''}><span class="course-copy"><strong>${esc(x.name)}</strong><small>${S.w.mode==='pkg'?'Included in package':esc(c)}</small></span><span class="course-price">${S.w.mode==='pkg'?'Included':naira(x.fee_ngn)}</span></label>`).join('')}`).join('')||'<div class="empty-hint">There are no courses available for this option. Please choose another category.</div>';
+ if(S.w.mode==='pkg'&&list.length)target.insertAdjacentHTML('beforeend','<div id="extraPicker"></div>');
+ const drawExtra=()=>{const box=target.querySelector('#extraPicker');if(!box)return;const open=box.querySelector('details')?.open||extras().length>0,more=S.courses.filter(x=>!S.picked.has(x.code)).sort((a,b)=>rk(a.category)-rk(b.category)||a.name.localeCompare(b.name));
+  box.innerHTML=more.length?`<details class="extra-courses" ${open?'open':''}><summary>Add extra courses (optional)</summary><p class="field-help">For example, a second course from the same category. Each one is added at its own fee.</p>${more.map(x=>`<label class="course-option ${S.extra.has(x.code)?'selected':''}"><input type="checkbox" data-extra-course value="${esc(x.code)}" ${S.extra.has(x.code)?'checked':''}><span class="course-copy"><strong>${esc(x.name)}</strong><small>${esc(x.category)}</small></span><span class="course-price">${naira(x.fee_ngn)}</span></label>`).join('')}</details>`:'';
+  box.querySelectorAll('[data-extra-course]').forEach(x=>x.onchange=()=>{S.extra[x.checked?'add':'delete'](x.value);x.closest('label').classList.toggle('selected',x.checked);saveFlowState();updateProgrammeSummary()})};
  target.querySelectorAll('input[type="checkbox"]').forEach(input=>input.addEventListener('change',()=>{
   const code=input.value,course=S.courses.find(x=>x.code===code);
   if(S.w.mode==='pkg'&&input.checked&&course){for(const old of [...S.picked]){const item=S.courses.find(x=>x.code===old);if(item&&item.category===course.category)S.picked.delete(old)}}
   if(input.checked)S.picked.add(code);else S.picked.delete(code);
-  target.querySelectorAll('.course-option').forEach(label=>{const box=label.querySelector('input[type=checkbox]');if(!box)return;box.checked=S.picked.has(box.value);label.classList.toggle('selected',box.checked)});
-  saveFlowState();updateProgrammeSummary();
+  target.querySelectorAll('.course-option').forEach(label=>{const box=label.querySelector('input[type=checkbox]');if(!box||box.matches('[data-extra-course]'))return;box.checked=S.picked.has(box.value);label.classList.toggle('selected',box.checked)});
+  S.extra.delete(code);drawExtra();saveFlowState();updateProgrammeSummary();
  }));
- updateProgrammeSummary();
+ drawExtra();updateProgrammeSummary();
 }
 function updateProgrammeSummary(){
  const count=$('#selectedCount'),sum=$('#selectedTotal'),hint=$('#selectionHint'),next=$('#toDetails');
- if(count)count.textContent=`${S.picked.size} course${S.picked.size===1?'':'s'} selected`;
+ if(count)count.textContent=`${chosen().length} course${chosen().length===1?'':'s'} selected`;
  if(sum)sum.textContent=naira(total());
  if(next)next.disabled=!courseSelectionValid()||!S.w.intake;
- if(hint){if(!S.w.mode)hint.textContent='Choose a programme to continue.';else if(S.w.mode==='pkg'&&!courseSelectionValid())hint.textContent='Choose one Full Package-approved course under every available category to continue.';else if(!courseSelectionValid())hint.textContent='Select at least one course to continue.';else hint.textContent='Your selection is ready. You can review everything before paying.';}
+ if(hint){if(!S.w.mode)hint.textContent='Choose a programme to continue.';else if(S.w.mode==='pkg'&&!courseSelectionValid())hint.textContent=pkgNeed()<packageCats().length?`Choose ${pkgNeed()} courses, each from a different category, to continue.`:'Choose one course under every category to continue.';else if(!courseSelectionValid())hint.textContent='Select at least one course to continue.';else hint.textContent='Your selection is ready. You can review everything before paying.';}
  document.querySelectorAll('[data-programme-choice]').forEach(label=>{const inp=label.querySelector('input');label.classList.toggle('selected',!!inp&&inp.checked)});
 }
 async function renderProgrammeStage(){
@@ -240,7 +257,7 @@ async function renderProgrammeStage(){
  document.querySelectorAll('input[name="programmePath"]').forEach(input=>input.addEventListener('change',()=>{
   const value=input.value;
   if(value==='__FULL__'){S.w.mode='pkg';S.w.cat=''}else{S.w.mode='cat';S.w.cat=value}
-  S.picked.clear();saveFlowState();document.querySelectorAll('[data-programme-choice]').forEach(label=>{const r=label.querySelector('input');label.classList.toggle('selected',!!r&&r.checked)});renderCoursePicker();updateProgrammeSummary();
+  S.picked.clear();S.extra.clear();saveFlowState();document.querySelectorAll('[data-programme-choice]').forEach(label=>{const r=label.querySelector('input');label.classList.toggle('selected',!!r&&r.checked)});renderCoursePicker();updateProgrammeSummary();
  }));
  renderCoursePicker();
  $('#toDetails').onclick=async e=>{
@@ -264,13 +281,13 @@ function detailErrors(){
  if(!['Male','Female'].includes(f.gender))errors.gender='Select your gender.';if(!STATES.includes(f.state))errors.state='Select your state.';
  if(f.address.length<3)errors.address='Enter your home address.';
  if(!$('#pp')?.files?.[0]&&!S.app?.passport_path)errors.passport='Upload your passport photograph.';
- return Object.assign(errors,AHQuestions.errors(AHQuestions.ask('',picked()),extraNow()));
+ return Object.assign(errors,AHQuestions.errors(AHQuestions.ask('',chosen()),extraNow()));
 }
 function persistLocalDetails(){if(!S.app?.id)return;try{localStorage.setItem('ahct_draft_'+S.app.id,JSON.stringify({...collectDetails(),extra:extraNow()}))}catch(e){console.warn('Could not save details locally:',e)}}
 // Steps 2 to 4. DETAIL_PARTS lists the answers each step asks for; the last step saves everything together.
 const DETAIL_PARTS=[['surname','firstName','dob','gender'],['phone','whatsappConsent','state','address'],['passport']];
 const PART_TITLES=[['About you','Use your names exactly as they should appear on your letters and certificates.'],['Contact details','We use these to reach you about your application, payment and admission.'],['Your photo','Add a passport photograph. It appears on your student record and official documents.']];
-const partErrors=(errors,n)=>{const extra=AHQuestions.ask(PART_STEP[n-1],picked()).map(q=>q.id);return Object.fromEntries(Object.entries(errors).filter(([k])=>DETAIL_PARTS[n-1].includes(k)||extra.includes(k)))};
+const partErrors=(errors,n)=>{const extra=AHQuestions.ask(PART_STEP[n-1],chosen()).map(q=>q.id);return Object.fromEntries(Object.entries(errors).filter(([k])=>DETAIL_PARTS[n-1].includes(k)||extra.includes(k)))};
 function showPart(n){
  S.w.part=n;saveFlowState();const editing=!!S.w.editing;
  $('#stageHead').innerHTML=flowTitle(`STEP ${n+1} OF 5`,PART_TITLES[n-1][0],PART_TITLES[n-1][1],n+1);
@@ -304,21 +321,21 @@ function scheduleAutoSave(){
 }
 async function renderReviewStage(){
  // A question that belongs to a newly chosen course, or was added since the details were saved, is asked before the check.
- const wanted=AHQuestions.ask('',picked()),due=AHQuestions.errors(wanted,savedExtra()),late=wanted.find(q=>due[q.id]);
+ const wanted=AHQuestions.ask('',chosen()),due=AHQuestions.errors(wanted,savedExtra()),late=wanted.find(q=>due[q.id]);
  if(late){S.w.n=2;S.w.part=PART_STEP.indexOf(late.step)+1;await renderDetailsStage();note('Please answer the question marked below to continue.','i');fe(0,partErrors(detailErrors(),S.w.part));return}
  view=$('#content');
  if(S.app?.passport_path&&!S.photoUrl){try{const r=await sb.storage.from('passports').createSignedUrl(S.app.passport_path,1800);if(r.data?.signedUrl)S.photoUrl=r.data.signedUrl}catch(e){console.warn('Could not preview passport:',e)}}
- const f=S.app?.form_data||collectDetails(),name=[f.firstName,f.otherNames,f.surname].filter(Boolean).join(' '),it=S.intakes.find(x=>x.id===S.w.intake)||S.intakeAll.find(x=>x.id===S.w.intake),P=pkg(),courses=picked();
+ const f=S.app?.form_data||collectDetails(),name=[f.firstName,f.otherNames,f.surname].filter(Boolean).join(' '),it=S.intakes.find(x=>x.id===S.w.intake)||S.intakeAll.find(x=>x.id===S.w.intake),P=pkg(),courses=chosen();
  const said=step=>{const ids=AHQuestions.ask(step,courses).map(q=>q.id);return (S.app?.extra_answers||[]).filter(a=>ids.includes(a.id)).map(a=>`<div><span>${esc(a.label)}</span><strong>${esc(AHQuestions.text(a))}</strong></div>`).join('')};
- const coursesHtml=courses.map(c=>`<div class="review-course"><div><strong>${esc(c.name)}</strong><small>${esc(c.category)}</small></div><b>${P?'Included':naira(c.fee_ngn)}</b></div>`).join('');
+ const coursesHtml=courses.map(c=>`<div class="review-course"><div><strong>${esc(c.name)}</strong><small>${esc(c.category)}</small></div><b>${P&&S.picked.has(c.code)?'Included':naira(c.fee_ngn)}</b></div>`).join('');
  view.innerHTML=`<div class="application-flow">${flowTitle('STEP 5 OF 5','Check and pay','Please check your details. Once your payment is verified, your application is submitted automatically.',5)}<section class="stage-card review-stage"><div class="review-section"><div class="review-section-head"><div><h2>About you</h2></div><button type="button" class="inline-edit" id="editDetails" aria-label="Edit about you">Edit</button></div><div class="review-person"><div>${S.photoUrl?`<img src="${esc(S.photoUrl)}" alt="Passport photograph">`:'<div class="review-photo-placeholder">Photo</div>'}<button type="button" class="inline-edit" id="editPhoto" aria-label="Change photo">Change</button></div><div class="review-data-grid"><div><span>Full name</span><strong>${esc(name)}</strong></div><div><span>Date of birth</span><strong>${esc(f.dob)}</strong></div><div><span>Gender</span><strong>${esc(f.gender)}</strong></div>${said('about')}${said('photo')}</div></div></div><div class="review-section"><div class="review-section-head"><div><h2>Contact details</h2></div><button type="button" class="inline-edit" id="editContact" aria-label="Edit contact details">Edit</button></div><div class="review-data-grid"><div><span>Email</span><strong>${esc(S.user?.email)}</strong></div><div><span>WhatsApp</span><strong>${esc(f.phone)}</strong></div><div><span>State</span><strong>${esc(f.state)}</strong></div><div><span>Home address</span><strong>${esc(f.address)}</strong></div>${said('contact')}</div></div><div class="review-section"><div class="review-section-head"><div><h2>Training selection</h2><p class="field-help">${esc(it?.label||'Selected intake')}</p></div><button type="button" class="inline-edit" id="editProgramme" aria-label="Edit your training">Edit</button></div><div class="review-programme"><div><span>Programme</span><strong>${esc(P?.name||(S.w.mode==='pkg'?'Full Package':S.w.cat))}</strong></div><div><span>Courses selected</span><strong>${courses.length}</strong></div></div>${coursesHtml}</div><div class="review-total"><div><span>Total to pay</span><small>Secure payment · Application submission follows payment verification</small></div><strong>${naira(total())}</strong></div><label class="review-consent" for="confirmDetails"><input type="checkbox" id="confirmDetails"><span><strong>I confirm that these details are correct.</strong><small>I understand that AH Consult will submit my application after my payment is successfully verified.</small></span></label><div class="stage-actions"><button type="button" class="secondary-action" id="backDetails">&#8592; Back</button><button type="button" id="paySubmit" disabled>Pay &amp; submit application <span aria-hidden="true">&#8594;</span></button></div></section><p class="privacy-note">Never share your password or payment confirmation code with anyone. AH Consult will update your status here.</p></div>`;
  S.w.editing=false;const edit=(n,part)=>()=>{S.w.n=n;S.w.part=part;S.w.editing=true;saveFlowState();continuousWizard()};
  $('#editProgramme').onclick=edit(1,1);$('#editDetails').onclick=edit(2,1);$('#editContact').onclick=edit(2,2);$('#editPhoto').onclick=edit(2,3);
  $('#backDetails').onclick=()=>{S.w.n=2;S.w.part=3;saveFlowState();continuousWizard()};
  $('#confirmDetails').onchange=e=>{$('#paySubmit').disabled=!e.target.checked};
  $('#paySubmit').onclick=async e=>{const b=e.currentTarget;if(!$('#confirmDetails').checked)return;busy(b,'Preparing secure payment…');
-  try{await sb.rpc('save_application_form',{p_app:S.app.id,p_form:S.app.form_data||f,p_passport:S.app.passport_path}).then(r=>{if(r.error)throw new Error(r.error.message)});S.app.extra_answers=await AHQuestions.save(sb,S.app,picked(),savedExtra());
-   const r=await call('create-application',{applicationId:S.app.id,intakeId:S.w.intake,courseCodes:[...S.picked],packageCode:P?.code||null,key:uid(),returnUrl:authBase()+'payment-success'});
+  try{await sb.rpc('save_application_form',{p_app:S.app.id,p_form:S.app.form_data||f,p_passport:S.app.passport_path}).then(r=>{if(r.error)throw new Error(r.error.message)});S.app.extra_answers=await AHQuestions.save(sb,S.app,chosen(),savedExtra());
+   const r=await call('create-application',{applicationId:S.app.id,intakeId:S.w.intake,courseCodes:[...S.picked],extraCodes:extras().map(c=>c.code),packageCode:P?.code||null,key:uid(),returnUrl:authBase()+'payment-success'});
    if(!r.ok)throw new Error(r.error||'We could not prepare your payment. Please try again.');
    S.app=r.application||S.app;saveFlowState();
    if(S.app.status==='paid'){await finalizeAndShowStatus();return;}
@@ -407,7 +424,7 @@ async function statusView(){
  const canPortal=!!a&&a.admission_decision==='approved'&&docsOk;S.canOpenPortal=canPortal;$('#nvPortal').hidden=!canPortal&&!S.hasAdmitted;
  const intakeLabel=(S.intakeAll||[]).find(i=>i.id===a?.intake_id)?.label||S.intakes.find(i=>i.id===a?.intake_id)?.label||'—';
  const statusTone=b[0]==='ok'?'success':b[0]==='bad'?'error':b[0]==='none'?'neutral':'pending';
- const courseHtml=courses.length?courses.map(c=>`<div class="status-course"><span>${esc(c.name)} <small>${esc(c.category||'')}</small></span><strong>${a.package_code?'Included':naira(c.fee_ngn||0)}</strong></div>`).join(''):'<p class="field-help">Course selection details will appear here.</p>';
+ const courseHtml=courses.length?courses.map(c=>`<div class="status-course"><span>${esc(c.name)} <small>${esc(c.category||'')}</small></span><strong>${a.package_code&&!Number(c.fee_ngn)?'Included':naira(c.fee_ngn||0)}</strong></div>`).join(''):'<p class="field-help">Course selection details will appear here.</p>';
  const ref=a?(a.student_id||('AH-'+String(a.id||'').slice(0,8).toUpperCase())):'—';
  let nextAction='';
  if(!a)nextAction=`<div class="next-action"><div><strong>Ready to apply?</strong><p>Choose an open intake and course to begin.</p></div><button type="button" id="startNow">Start application</button></div>`;

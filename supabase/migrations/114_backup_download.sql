@@ -158,7 +158,7 @@ begin
   insert into public.communication_outbox(channel, recipient, subject, message, metadata) select 'email', m, 'Download this week''s backup',
     'It is time to save this week''s copy of the Student Hub records.' || E'\n\n' || case when saved is null then 'No backup has been downloaded yet.' else 'The last backup was downloaded on ' || to_char(saved at time zone 'Africa/Lagos', 'FMDD Mon YYYY') || '.' end ||
     E'\n\n' || 'Press the button, sign in with your administrator account and press Download backup. Keep the file somewhere safe. This email contains no student information, and the link works only for administrators.',
-    jsonb_build_object('source', 'backup_reminder', 'action_url', s.site || '/admin-dashboard#health', 'action_label', 'Download this week''s backup') from unnest(s.emails) m;
+    jsonb_build_object('source', 'backup_reminder', 'action_url', s.site || '/admin-dashboard#backups', 'action_label', 'Download this week''s backup') from unnest(s.emails) m;
   get diagnostics n = row_count; update public.backup_schedule set last_sent = here::date where id; return n;
 end $$;
 revoke all on function public.backup_hourly(timestamptz) from public, anon, authenticated, service_role;
@@ -175,5 +175,5 @@ end $$;
 -- With the weekly reminder on, a week between backups is normal.
 select pg_temp.patch('public.system_alert_scan()', $a$oldest < now() - interval '3 days' then$a$, $b$oldest < now() - (case when (select enabled from public.backup_schedule where id) then interval '8 days' else interval '3 days' end) then$b$);
 select pg_temp.patch('public.system_alert_scan()', $a$case when oldest < now() - interval '7 days' then 'urgent'$a$, $b$case when oldest < now() - case when (select enabled from public.backup_schedule where id) then interval '14 days' else interval '7 days' end then 'urgent'$b$);
-select pg_temp.patch('public.system_alert_scan()', 'Turn on the computer that makes the daily backup and check its backup log.', 'Press Download backup on this page, or turn on the computer that makes the daily backup and check its backup log.');
+select pg_temp.patch('public.system_alert_scan()', 'Turn on the computer that makes the daily backup and check its backup log.', 'Press Download backup in Settings, Backups, or turn on the computer that makes the daily backup and check its backup log.');
 select pg_temp.patch('public.system_alerts_list()', $a$return jsonb_build_object('last_scan',$a$, $b$return jsonb_build_object('backup_due', public.is_admin() and public.backup_is_due(), 'last_scan',$b$);

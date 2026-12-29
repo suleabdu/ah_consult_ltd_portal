@@ -5,14 +5,14 @@
   'use strict';
   var KPIS = [['Database', 'database'], ['Applications', 'applications'], ['Notifications 24h', 'notifications_24h'], ['Communications queued', 'communications_queued'], ['Communications failed', 'communications_failed'], ['Documents issued (30d)', 'documents_issued'], ['Audit events 24h', 'audit_24h']];
   // Where each alert is put right.
-  var OPEN = { payment_not_applied: 'payments', payments_failing: 'payset', payment_claims_waiting: 'payments', messages_waiting: 'integrations', messages_failed: 'integrations', documents_failed: 'documents', no_open_intake: 'intakes' };
+  var OPEN = { payment_not_applied: 'payments', payments_failing: 'payset', payment_claims_waiting: 'payments', messages_waiting: 'integrations', messages_failed: 'integrations', documents_failed: 'documents', no_open_intake: 'intakes', backup_missing: 'backups' };
   function make(ctx) {
     var sb = ctx.sb, esc = ctx.esc, when = function (v) { return v ? new Date(v).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '-'; };
     function view() {
       return '<h1>System health</h1><p class="sub">Problems the system has found, and live counts from the database.</p>' +
         '<section class="panel" id="healthAlerts" aria-live="polite" aria-labelledby="healthAlertsT"><h3 id="healthAlertsT">Needs attention</h3><p class="sub">Checking…</p></section>' +
         '<div id="healthKpi" class="cards" aria-live="polite"><div class="card"><small>Loading</small><b>…</b></div></div>' +
-        (ctx.isAdmin ? '<div id="healthBackupRoot"></div>' : '') + '<div class="panel"><h3>What this means</h3><p class="sub" style="margin:0">The system checks itself every five minutes for stuck payments, failing jobs, server errors, messages that are not sent, a closed application form and missing backups. An alert disappears by itself when the problem is gone. The website is also checked from outside every half hour; if it does not open, GitHub emails the project owner.</p></div>';
+        '<div class="panel"><h3>What this means</h3><p class="sub" style="margin:0">The system checks itself every five minutes for stuck payments, failing jobs, server errors, messages that are not sent, a closed application form and missing backups. An alert disappears by itself when the problem is gone. The website is also checked from outside every half hour; if it does not open, GitHub emails the project owner.</p></div>';
     }
     function alerts(x) {
       var open = x.open || [], late = !x.last_scan || Date.now() - new Date(x.last_scan) > 20 * 60000, pages = ctx.pages ? ctx.pages() : [];
@@ -45,10 +45,6 @@
       }
       function load() { ctx.swr('alerts', function () { return sb.rpc('system_alerts_list'); }, draw, function (e) { box.innerHTML = '<h3 id="healthAlertsT">Needs attention</h3><div class="warnbox">' + esc((e && e.message) || 'Alerts could not be loaded.') + '</div>'; }); }
       load();
-      // V20.29: the backup button and the weekly reminder; their scripts arrive with this page.
-      var room = M.querySelector('#healthBackupRoot');
-      if (room && window.AHLater) window.AHLater('backup').then(function () { if (room.isConnected) window.AHBackup.mount(room, { sb: sb, esc: esc, toast: ctx.toast, config: ctx.config, email: ctx.email, changed: function () { load(); if (ctx.changed) ctx.changed(); } }); })
-        .catch(function () { room.innerHTML = '<div class="warnbox">The backup section could not load. Refresh the page.</div>'; });
       ctx.swr('health', function () { return sb.rpc('system_health_snapshot'); }, function (r) {
         if (r.error) throw r.error;
         var x = r.data || {};

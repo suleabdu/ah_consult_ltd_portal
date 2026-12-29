@@ -7,7 +7,7 @@ const dash = read('frontend/js/pages/admin-dashboard.js');
 assert.match(dash, /intakes:i\.filter\(x=>!x\.archived_at\),allIntakes:i/, 'admin choices leave archived intakes out, Start dates still has them');
 assert.match(dash, /D\.payTotals\.real\.ngn/); assert.ok(!/homeCard\('payments'[^\n]*total_ngn/.test(dash), 'Home no longer adds up application fees');
 for (const f of ['pages/tutor', 'exam-manager', 'academic-calendar', 'attendance-materials']) assert.match(read(`frontend/js/${f}.js`), /!\s?i\.archived_at/, f + ' leaves archived intakes out of its choices');
-assert.match(read('supabase/functions/admin-bulk-import/index.ts'), /from\('intakes'\)\.select\('id,label'\)\.is\('archived_at', null\)/);
+assert.match(read('supabase/functions/admin-bulk-import/index.ts'), /from\('intakes'\)\.select\('id,label,[a-z_,]+'\)\.is\('archived_at', null\)/);
 
 const pdf = read('supabase/functions/student-document/index.ts');
 assert.match(pdf, /return receipt\.test \? await stampTest\(response\) : response/, 'the stamp is added to what is handed over, not to the archive');

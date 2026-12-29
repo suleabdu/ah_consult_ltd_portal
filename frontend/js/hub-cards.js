@@ -49,7 +49,7 @@
   }
   function card(c) {
     var badge = c.badge ? '<span class="hub-badge" aria-label="' + esc(c.badgeLabel || (c.badge + ' waiting')) + '">' + esc(c.badge) + '</span>' : '';
-    return '<li><a class="hub-card" href="#' + esc(c.id) + '" data-hub-go="' + esc(c.id) + '">' +
+    return '<li><a class="hub-card' + (c.tone === 'danger' ? ' is-danger' : '') + '" href="#' + esc(c.id) + '" data-hub-go="' + esc(c.id) + '">' +
       '<span class="hub-card-icon">' + icon(c.icon) + '</span>' +
       '<span class="hub-card-body"><span class="hub-card-title">' + esc(c.title) + badge + '</span>' +
       (c.text ? '<span class="hub-card-text">' + esc(c.text) + '</span>' : '') + '</span>' +

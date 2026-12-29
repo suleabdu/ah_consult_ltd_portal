@@ -15,7 +15,6 @@
 .md [hidden]{display:none!important}.md-msg{margin:8px 0 0;color:#b91c1c;font-weight:600}.md-msg:empty{display:none}
 html[data-ah-theme="dark"] body .md p.md-msg{color:#fca5a5!important}
 #healthAlerts .btn,.rk .btn,.md .btn,#rkRoot .btn{min-height:44px!important}
-@media(max-width:760px){html[data-ah-theme="dark"] body #healthAlerts.panel,html[data-ah-theme="dark"] body #healthAlerts~.panel{padding:14px!important}}
 /* Two-factor status list (js/staff-two-factor.js). */
 .tf-list{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
 .tf-row{display:grid;grid-template-columns:1fr auto auto;gap:6px 14px;align-items:center;padding:10px 12px;border:1px solid var(--line,#e5e7eb);border-radius:10px}
