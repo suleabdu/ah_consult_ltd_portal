@@ -105,7 +105,7 @@ insert into public.lectures(lecturer_id, course_code, title, held_at) values ((s
 insert into r values ('lecture inside a teaching period is accepted', true);
 do $$ begin
   begin insert into public.lectures(lecturer_id, course_code, title, held_at) values ((select id from lect where email = 'ct1@example.test'),'V192-CAD','During exams', now() + interval '45 days'); insert into r values ('lecture outside teaching is refused when enforced', false);
-  exception when others then insert into r values ('lecture outside teaching is refused when enforced', sqlerrm like '%teaching period%'); end;
+  exception when others then insert into r values ('lecture outside teaching is refused when enforced', sqlerrm like '%no teaching or%period%'); end;
 end $$;
 insert into public.portal_exam_questions(exam_id, position, kind, prompt, options, correct, marks)
   values ((select v from ids where k='exam'), 1, 'single', 'Which command draws a line?', '["LINE","CIRCLE"]', '[0]', 2);
@@ -118,7 +118,7 @@ do $$ begin
     update public.portal_exams set opens_at = now() + interval '3 days', closes_at = now() + interval '4 days' where id = (select v from ids where k='exam');
     perform public.portal_exam_set_status((select v from ids where k='exam'), 'published');
     insert into r values ('exam outside an exam period cannot be published', false);
-  exception when others then insert into r values ('exam outside an exam period cannot be published', sqlerrm like '%exam or continuous assessment%'); end;
+  exception when others then insert into r values ('exam outside an exam period cannot be published', sqlerrm like '%exam or test (CA) period%'); end;
 end $$;
 
 reset role; select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000f4',true) \g /dev/null

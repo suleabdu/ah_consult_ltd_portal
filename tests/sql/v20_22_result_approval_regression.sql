@@ -61,7 +61,7 @@ select pg_temp.be(1); set local role authenticated; select public.reopen_result_
 insert into r select 'a reopened result must be approved again', (pg_temp.res()).approved_at is null and (pg_temp.res()).published_at is null;
 
 reset role;
-insert into r select 'only staff pages read the note', array_agg(proname::text order by proname) = array['results_overview','results_save','results_send_back','tutor_roster'] from pg_proc where pronamespace = 'public'::regnamespace and prosrc like '%staff_note%';
+insert into r select 'only staff pages read the note', array_agg(proname::text order by proname) = array['results_move','results_overview','results_save','results_send_back','tutor_roster'] from pg_proc where pronamespace = 'public'::regnamespace and prosrc like '%staff_note%';
 select pg_temp.be(1); set local role authenticated;
 -- Assignments set by the office.
 insert into r select 'an administrator sets an assignment for a tutor of the course only', pg_temp.work((select id from public.lecturers where user_id = pg_temp.id('a',3)), 'V2022A') = 'ok' and pg_temp.work((select id from public.lecturers where user_id = pg_temp.id('a',3)), 'V2022B') like '42501%'; reset role;

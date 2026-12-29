@@ -19,8 +19,8 @@ html{scroll-padding-top:88px}
 .site-header .bar{min-height:72px}
 .site-header .links{gap:1.35rem!important}
 .site-header .links a,.site-header .acct a:not(.btn),.site-header .acct .ph-link{text-transform:none!important;letter-spacing:0!important;
-  font:600 .875rem/1.2 'Open Sans','Helvetica Neue',Arial,sans-serif!important;color:#2b2b2b;padding:.6rem 0!important}
-.site-header .links a[aria-current="page"]{color:#111}
+  font:600 .875rem/1.2 'Open Sans','Helvetica Neue',Arial,sans-serif!important;color:#24313d;padding:.6rem 0!important}
+.site-header .links a[aria-current="page"]{color:#151f28}
 .site-header .btn{text-transform:none!important;letter-spacing:.01em!important;font-size:.875rem!important;padding:.72rem 1.15rem!important}
 /* Menu button: icon and the word "Menu" together (clearer than an icon alone). */
 .site-header .menu-btn{gap:.55rem;border-radius:6px!important;border-width:1px!important;text-transform:none!important;letter-spacing:0!important;font:600 .875rem/1 'Open Sans','Helvetica Neue',Arial,sans-serif!important;padding:0 .95rem!important}
@@ -41,8 +41,8 @@ html{scroll-padding-top:88px}
   .site-header .menu.open a:not(.btn),.site-header .menu.open .ph-link{display:flex!important;align-items:center;justify-content:space-between;width:100%;min-height:48px;break-inside:avoid;
     padding:.8rem .1rem!important;border:0!important;border-bottom:1px solid var(--ph-line,#e4e4e0)!important;border-radius:0!important;margin:0!important;text-align:left;white-space:normal!important;font-size:.9375rem!important}
   .site-header .menu.open a:not(.btn)::after{content:"\203A";font-size:1.15rem;line-height:1;color:#9a9a96;margin-left:1rem}
-  .site-header .menu.open a:not(.btn):hover{color:#ae4c1d}
-  .site-header .menu.open a[aria-current="page"]{color:#ae4c1d;box-shadow:inset 3px 0 0 currentColor;padding-left:.75rem!important}
+  .site-header .menu.open a:not(.btn):hover{color:#945f08}
+  .site-header .menu.open a[aria-current="page"]{color:#945f08;box-shadow:inset 3px 0 0 currentColor;padding-left:.75rem!important}
   .site-header .menu.open .btn{display:flex!important;width:100%;margin:1rem 0 0!important;break-inside:avoid;min-height:46px}
   .site-header .menu.open .ph-who{display:block;padding:.8rem 0 0!important}
   .site-header .menu.open{max-height:calc(100vh - 80px)!important;overflow-y:auto!important}
@@ -92,8 +92,8 @@ header.top.top #globalSearch{background:rgba(255,255,255,.07)!important;border-c
 .ta-btn{display:inline-flex!important;align-items:center;gap:10px;min-height:42px;padding:4px 10px 4px 4px!important;border-radius:999px!important;background:rgba(255,255,255,.06)!important;
   border:1px solid rgba(255,255,255,.14)!important;color:#fff!important;cursor:pointer;max-width:260px;text-align:left}
 .ta-btn:hover,header.top.ta-open .ta-btn{background:rgba(255,255,255,.12)!important}
-.ta-btn:focus-visible{outline:2px solid #fdba74;outline-offset:2px}
-.ta-av{display:inline-grid;place-items:center;flex:none;width:32px;height:32px;border-radius:50%;background:#ae4c1d;color:#fff;font:700 12.5px/1 var(--font,'Roboto',Arial,sans-serif);letter-spacing:.02em}
+.ta-btn:focus-visible{outline:2px solid #e3bd7c;outline-offset:2px}
+.ta-av{display:inline-grid;place-items:center;flex:none;width:32px;height:32px;border-radius:50%;background:#945f08;color:#fff;font:700 12.5px/1 var(--font,'Roboto',Arial,sans-serif);letter-spacing:.02em}
 .ta-id{display:flex;flex-direction:column;min-width:0;line-height:1.2}
 .ta-btn .ta-name{font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ta-btn .ta-role{font-size:11px;color:#cbd5e1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -108,7 +108,7 @@ header.top.ta-open .ta-caret{transform:rotate(-135deg) translateY(-1px)}
 .ta-items>a,.ta-items>button{display:inline-flex!important;align-items:center;gap:6px;min-height:40px;padding:8px 14px!important;border-radius:8px!important;border:1px solid rgba(255,255,255,.16)!important;
   background:transparent!important;color:#f8fafc!important;font:600 13px/1 var(--font,'Roboto',Arial,sans-serif)!important;text-decoration:none!important;cursor:pointer}
 .ta-items>a:hover,.ta-items>button:hover{background:rgba(255,255,255,.1)!important}
-html body header.top .ta-items>#so{border:1px solid #fdba74!important;color:#fdba74!important;background:transparent!important}
+html body header.top .ta-items>#so{border:1px solid #e3bd7c!important;color:#e3bd7c!important;background:transparent!important}
 .ta-sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
 @media (max-width:900px){.ta-btn .ta-id{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}.ta-btn{padding:4px 8px 4px 4px!important}}
 /* Phones: the search gets its own full-width row under the brand. */

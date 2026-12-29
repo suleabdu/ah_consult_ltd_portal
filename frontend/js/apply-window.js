@@ -108,7 +108,7 @@
   function frame() {
     if (S.dlg) return;
     var d = document.createElement("dialog"); d.className = "aw"; d.setAttribute("aria-labelledby", "awTitle");
-    d.innerHTML = '<div class="aw-shell"><aside class="aw-side" aria-label="Your application"><p class="aw-brand"><img src="/assets/brand/ah-logo.png" alt="" width="62" height="48"><span>AH Student Hub</span></p><div class="aw-art" aria-hidden="true"></div>' +
+    d.innerHTML = '<div class="aw-shell"><aside class="aw-side" aria-label="Your application"><p class="aw-brand"><img src="/assets/brand/mark-light.svg" alt="" width="52" height="52"><span>AH Student Hub</span></p><div class="aw-art" aria-hidden="true"></div>' +
       '<ol class="aw-steps" id="awSteps" aria-label="Application steps">' + STEPS.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + '</ol><div class="aw-side-sum" id="awSideSum" hidden></div></aside>' +
       '<div class="aw-main"><header class="aw-head"><div class="aw-head-t"><p class="aw-eyebrow" id="awEyebrow">AH STUDENT HUB · APPLICATION</p><h2 id="awTitle" tabindex="-1" aria-describedby="awProgressText">Apply for training</h2></div>' +
       '<button type="button" class="aw-x" data-aw-close aria-label="Close the application window">✕</button>' +

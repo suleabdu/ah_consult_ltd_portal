@@ -12,7 +12,7 @@ assert.match(exam, /withoutScores/); assert.doesNotMatch(exams, /graded_score|gr
 assert.doesNotMatch(letter, /drawText\("AH Consult/, 'the letterhead name comes from the settings');
 
 // Settings > Document letterhead.
-const profile = { id: 'lh1', label: 'Official', is_default: true, letterhead_name: 'Student Hub', organisation_name: 'AH Consult Ltd', organisation_tagline: 'Training', postal_address: '1 Road', phone: '080', email: 'a@example.test', website: '', header_alignment: 'left', stationery_style: 'classic_frame', accent_color: 'navy', show_watermark: true, has_logo: true };
+const profile = { id: 'lh1', label: 'Official', is_default: true, letterhead_name: 'Student Hub', organisation_name: 'AH Consult Ltd', organisation_tagline: 'Training', postal_address: '1 Road', phone: '+234 803 000 0000, +234 806 000 0000', email: 'a@example.test', website: '', header_alignment: 'left', stationery_style: 'classic_frame', accent_color: 'navy', show_watermark: true, has_logo: true };
 async function open({ fail = '', signedIn = true } = {}) {
   const dom = new JSDOM('<main id="root"></main>', { runScripts: 'outside-only', url: 'https://hub.example.test/' }), w = dom.window, log = [], toasts = []; let asked = '', yes = true;
   w.URL.createObjectURL = () => 'blob:x'; w.URL.revokeObjectURL = () => {}; w.confirm = (m) => { asked = m; return yes; };
@@ -29,10 +29,10 @@ async function open({ fail = '', signedIn = true } = {}) {
 const word = (t) => t.q('#lhPreview .hub-word').innerHTML;
 let t = await open(); assert.equal(word(t), '<span>Student</span> <em>Hub</em>'); assert.equal(t.q('#lhForm').hidden, false); assert.ok(t.q('#lhPreview .dd-classic_frame'), 'the published design is kept');
 t.set('letterhead_name', 'My <img src=x> Hub'); assert.equal(t.q('#lhPreview img[src=x]'), null, 'typed text stays text');
-for (const [field, value, message] of [['letterhead_name', 'H', /letterhead name/], ['postal_address', ' ', /address/], ['website', 'http://x.test', /https/]]) { const old = t.q('[name=' + field + ']').value; t.set(field, value); await t.save(); assert.match(t.q('#lhErr').textContent, message); t.set(field, old); }
+for (const [field, value, message] of [['letterhead_name', 'H', /letterhead name/], ['postal_address', ' ', /address/], ['phone2', 'call me', /telephone number/], ['website', 'http://x.test', /https/]]) { const old = t.q('[name=' + field + ']').value; t.set(field, value); await t.save(); assert.match(t.q('#lhErr').textContent, message); t.set(field, old); }
 assert.equal(t.log.length, 0); t.say(false); await t.save(); assert.equal(t.log.length, 0, 'Cancel sends nothing'); assert.match(t.asked(), /Documents already issued stay/);
 t.say(true); t.set('letterhead_name', 'Student  Hub '); t.set('postal_address', '2 New Road'); t.q('#lhNoLogo').click(); await t.save();
-assert.deepEqual(t.log.map((x) => x.action + ':' + x.profile_id), ['save:lh1', 'remove_logo:new1', 'publish:new1']); assert.equal(t.log[0].letterhead_name, 'Student Hub'); assert.equal(t.log[0].postal_address, '2 New Road'); assert.equal(t.log[0].stationery_style, 'classic_frame'); assert.equal(t.log[0].organisation_name, 'AH Consult Ltd'); assert.equal(t.toasts.length, 1);
+assert.deepEqual(t.log.map((x) => x.action + ':' + x.profile_id), ['save:lh1', 'remove_logo:new1', 'publish:new1']); assert.equal(t.log[0].letterhead_name, 'Student Hub'); assert.equal(t.log[0].postal_address, '2 New Road'); assert.equal(t.log[0].phone, '+234 803 000 0000, +234 806 000 0000', 'two numbers are kept'); assert.equal(t.log[0].stationery_style, 'classic_frame'); assert.equal(t.log[0].organisation_name, 'AH Consult Ltd'); assert.equal(t.toasts.length, 1);
 t = await open({ fail: 'publish' }); await t.save(); assert.deepEqual(t.log.map((x) => x.action), ['save', 'publish', 'delete'], 'a copy that could not be published is removed'); assert.match(t.q('#lhErr').textContent, /Not possible now/); assert.equal(t.q('#lhSave').disabled, false); assert.equal(t.toasts.length, 0);
 t = await open({ signedIn: false }); assert.match(t.q('#lhState').textContent, /sign in again/); assert.equal(t.q('#lhForm').hidden, true);
 

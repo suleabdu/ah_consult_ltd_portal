@@ -3,12 +3,15 @@
    document-branding Edge Function, which accepts an administrator only. Designs and wording stay in Document designer. */
 (function () {
   'use strict';
-  var FIELDS = [['letterhead_name', 'Letterhead name', 40, 'The last word prints in orange, the words before it in charcoal.'], ['organisation_tagline', 'Line under the name', 150, ''], ['postal_address', 'Address', 300, ''], ['phone', 'Telephone', 80, ''], ['email', 'Email', 150, ''], ['website', 'Website (optional)', 250, 'Starts with https://']];
+  var FIELDS = [['letterhead_name', 'Letterhead name', 40, 'Printed in capitals, in the lettering of the logo.'], ['organisation_tagline', 'Slogan under the name', 150, ''], ['postal_address', 'Address', 300, ''], ['phone', 'Telephone numbers', 80, 'Up to three. All of them are printed on every document.'], ['email', 'Email', 150, ''], ['website', 'Website (optional)', 250, 'Starts with https://']];
+  // Two numbers and a spare one, saved together as "+234 …, +234 …".
+  var PHONES = ['phone1', 'phone2', 'phone3'];
+  function phones() { return PHONES.map(function (n, i) { return '<input class="in" type="tel" autocomplete="off" name="' + n + '" maxlength="24" aria-label="Telephone number ' + (i + 1) + '" placeholder="' + (i ? (i === 1 ? 'Second number' : 'Third number (optional)') : 'First number') + '">'; }).join(''); }
   function view(esc) {
     return '<div class="panel" id="letterheadPanel"><h3>Document letterhead</h3><p class="sub">The name, logo and address at the top of every student document: admission letters, receipts, exam slips, results and transcripts.</p>' +
       '<p class="sub" id="lhState" role="status">Loading the letterhead…</p><form id="lhForm" class="lh-form" novalidate hidden><div class="lh-fields">' +
-      FIELDS.map(function (f) { return '<label>' + esc(f[1]) + (f[0] === 'postal_address' ? '<textarea class="in" rows="2" maxlength="300" name="postal_address"></textarea>' : '<input class="in" name="' + f[0] + '" maxlength="' + f[2] + '"' + (f[0] === 'email' ? ' type="email"' : f[0] === 'website' ? ' type="url"' : '') + '>') + (f[3] ? '<small>' + esc(f[3]) + '</small>' : '') + '</label>'; }).join('') +
-      '<div class="lh-logo"><b>Logo</b><small>PNG or JPEG. Without a logo, the Student Hub symbol is used.</small><div class="row"><label class="btn s g">Choose a logo<input type="file" id="lhLogo" accept="image/png,image/jpeg" class="lh-file"></label><button type="button" class="btn s g" id="lhNoLogo">Use the symbol</button></div></div>' +
+      FIELDS.map(function (f) { var many = f[0] === 'phone'; return (many ? '<fieldset class="lh-phones"><legend>' + esc(f[1]) + '</legend>' : '<label>' + esc(f[1])) + (f[0] === 'phone' ? phones() : f[0] === 'postal_address' ? '<textarea class="in" rows="2" maxlength="300" name="postal_address"></textarea>' : '<input class="in" name="' + f[0] + '" maxlength="' + f[2] + '"' + (f[0] === 'email' ? ' type="email"' : f[0] === 'website' ? ' type="url"' : '') + '>') + (f[3] ? '<small>' + esc(f[3]) + '</small>' : '') + (many ? '</fieldset>' : '</label>'); }).join('') +
+      '<div class="lh-logo"><b>Logo</b><small>PNG or JPEG. Without a picture here, documents carry the AH logo.</small><div class="row"><label class="btn s g">Choose a logo<input type="file" id="lhLogo" accept="image/png,image/jpeg" class="lh-file"></label><button type="button" class="btn s g" id="lhNoLogo">Use the AH logo</button></div></div>' +
       '<p class="lh-err" id="lhErr" role="alert"></p><div class="row"><button class="btn" type="submit" id="lhSave">Save and use on documents</button><button class="btn g" type="button" id="lhUndo">Undo changes</button></div><small>Documents already issued keep the letterhead they were issued with.</small></div>' +
       '<div class="lh-preview"><b>Preview</b><div id="lhPreview" aria-live="off"></div></div></form></div>';
   }
@@ -22,7 +25,7 @@
       return r;
     }
     var act = async function (action, extra) { return (await call('', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ action: action }, extra)) })).json(); };
-    var val = function (k) { return form.elements[k].value.replace(/\s+/g, ' ').trim(); };
+    var val = function (k) { return k === 'phone' ? PHONES.map(val).filter(Boolean).join(', ') : form.elements[k].value.replace(/\s+/g, ' ').trim(); };
     var drop = function (u) { if (u) URL.revokeObjectURL(u); };
     function draw() {
       var f = {}; ['stationery_style', 'accent_color', 'header_alignment'].forEach(function (k) { f[k] = { value: live[k] }; }); f.show_watermark = { value: String(live.show_watermark !== false) };
@@ -30,11 +33,11 @@
       panel.querySelector('#lhPreview').innerHTML = window.AHDocumentDesigns.page(live.stationery_style, f, noLogo ? '' : picked || logoUrl, false);
       panel.querySelector('#lhNoLogo').disabled = noLogo || !(picked || logoUrl);
     }
-    function fill() { FIELDS.forEach(function (x) { form.elements[x[0]].value = live[x[0]] || ''; }); file = null; noLogo = false; drop(picked); picked = ''; err.textContent = ''; draw(); }
+    function fill() { FIELDS.forEach(function (x) { if (x[0] === 'phone') { var p = String(live.phone || '').split(/\s*[,;|\/]\s*/).filter(Boolean); PHONES.forEach(function (n, i) { form.elements[n].value = p[i] || ''; }); } else form.elements[x[0]].value = live[x[0]] || ''; }); file = null; noLogo = false; drop(picked); picked = ''; err.textContent = ''; draw(); }
     async function load() {
       try {
         var x = await (await call('?settings=1')).json(), base = (x.profiles || []).find(function (p) { return p.is_default; });
-        live = Object.assign({}, x.identity, { profile_id: base ? base.id : null, label: base ? base.label : 'Student Hub letterhead' });
+        live = Object.assign({}, x.identity, { profile_id: base ? base.id : null, label: base ? base.label : 'AH Student Hub letterhead' });
         drop(logoUrl); logoUrl = '';
         if (live.has_logo) try { logoUrl = URL.createObjectURL(await (await call('?logo=1')).blob()); } catch (e) { /* the preview shows the symbol */ }
         if (!panel.isConnected) return drop(logoUrl);
@@ -52,7 +55,8 @@
     panel.querySelector('#lhUndo').onclick = fill;
     form.onsubmit = async function (e) {
       e.preventDefault(); err.textContent = '';
-      var bad = val('letterhead_name').length < 2 ? ['letterhead_name', 'Enter the letterhead name.'] : !val('postal_address') ? ['postal_address', 'Enter the address.'] : !val('phone') && !val('email') ? ['phone', 'Enter a telephone number or an email.'] : !form.elements.email.checkValidity() ? ['email', 'Check the email address.'] : val('website') && !/^https:\/\/[^\s]+$/.test(val('website')) ? ['website', 'The website must start with https://'] : null;
+      var badPhone = PHONES.filter(function (n) { return val(n) && !/^\+?[0-9 ()-]{7,24}$/.test(val(n)); })[0];
+      var bad = val('letterhead_name').length < 2 ? ['letterhead_name', 'Enter the letterhead name.'] : !val('postal_address') ? ['postal_address', 'Enter the address.'] : !val('phone') && !val('email') ? ['phone1', 'Enter a telephone number or an email.'] : badPhone ? [badPhone, 'Check this telephone number. Use digits, spaces and + only.'] : !form.elements.email.checkValidity() ? ['email', 'Check the email address.'] : val('website') && !/^https:\/\/[^\s]+$/.test(val('website')) ? ['website', 'The website must start with https://'] : null;
       if (bad) { err.textContent = bad[1]; form.elements[bad[0]].focus(); return; }
       if (!confirm('Use this letterhead on all new student documents?\n\nDocuments already issued stay as they are.')) return;
       var label = save.textContent, draft = null; save.disabled = true; save.textContent = 'Saving…';

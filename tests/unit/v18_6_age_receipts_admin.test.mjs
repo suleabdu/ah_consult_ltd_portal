@@ -11,7 +11,7 @@ const cases=[
  ['dedicated applicant receipts tab',app.includes('id="nvReceipts"')&&app.includes('async function receiptsView()')],
  ['receipt reconciliation reads only verified payments',mig.includes('student_repair_verified_receipts')&&mig.includes('p.verified_at is not null')],
  ['receipt preview download print actions',docs.includes("['preview','download','print']")],
- ['close preview button has visible text',docs.includes('color:#111827!important')],
+ ['close preview button has visible text',docs.includes('color:#151f28!important')],
  ['admin finance receipt register',ad.includes('admin_verified_receipt_register')],
  ['admin receipt reissue requires audit reason',mig.includes('receipt_reissued_certified_copy')],
  ['admin staff PDF access only verified roles',pdf.includes('staffCanView')&&pdf.includes("'finance'&&doc.document_type!=='payment_receipt'" )],

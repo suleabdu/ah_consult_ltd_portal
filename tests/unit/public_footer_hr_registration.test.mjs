@@ -9,7 +9,8 @@ const canonical=page('index').querySelector('footer.site-footer').outerHTML;
 for(const name of ['student-hub','recruitment','services-architecture','services-construction','services-interior','services-consultancy','privacy','terms','verify-document','exams']){
  const document=page(name);
  assert.equal(document.querySelectorAll('footer').length,1,`${name}: one footer`);
- assert.equal(document.querySelector('footer.site-footer').outerHTML,canonical,`${name}: homepage footer`);
+ // Student Hub pages carry the Student Hub logo; the rest of the footer is the same.
+ assert.equal(document.querySelector('footer.site-footer').outerHTML.replace('/brand/hub-logo-full-light.svg" alt="AH Student Hub"','/brand/logo-full-light.svg" alt="AH Consult Ltd"'),canonical,`${name}: homepage footer`);
  for(const a of document.querySelectorAll('footer a[href]')){
   const href=a.getAttribute('href');if(href.startsWith('mailto:')||href.startsWith('https:'))continue;
   assert.doesNotThrow(()=>readFileSync(`frontend/${(href.split(/[?#]/)[0].replace(/^\//, '') || 'index')}.html`),`${name}: footer link ${href}`);
@@ -18,7 +19,7 @@ for(const name of ['student-hub','recruitment','services-architecture','services
 for(const name of ['apply','staff-login','admin-register','forgot-password','staff-invite-accept','payment-success']){
  const document=page(name),footer=document.querySelector('footer.site-footer');
  assert.equal(document.querySelectorAll('footer').length,1,`${name}: one footer`);
- assert.equal(footer.querySelector('.foot-grid').outerHTML,page('index').querySelector('.foot-grid').outerHTML,`${name}: homepage footer navigation`);
+ assert.equal(footer.querySelector('.foot-grid').outerHTML.replace('/brand/hub-logo-full-light.svg" alt="AH Student Hub"','/brand/logo-full-light.svg" alt="AH Consult Ltd"'),page('index').querySelector('.foot-grid').outerHTML,`${name}: homepage footer navigation`);
  assert.ok(document.querySelector('link[href^="/css/public-footer.css"]'),`${name}: responsive footer styles`);
 }
 // Signed-in dashboards use the compact one-line footer, not the homepage footer.

@@ -11,6 +11,8 @@ wipe() { psql -c "drop schema if exists public cascade; drop schema if exists au
 wipe
 psql -f tests/sql/supabase_stub.sql 2>&1 | grep -v "wal_level\|HINT" || true
 for f in $(ls supabase/migrations/*.sql | sort); do echo "migrate  $(basename "$f")"; psql -f "$f"; done
+# The older tests are about their own subject, so the calendar and signature rules are off for them; v20_31 turns both on and tests them.
+psql -c "update public.portal_rules set calendar_required = false, signatures_required = false"
 for f in tests/sql/phase2_smoke.sql tests/sql/phase11_release_smoke.sql tests/sql/phase12_preflight.sql; do echo "smoke    $(basename "$f")"; psql -o /dev/null -f "$f"; done
 echo "posture  security_posture.sql"; psql -f tests/sql/security_posture.sql
 echo "hardening hardening_test.sql";  psql -At -f tests/sql/hardening_test.sql | grep -E "^(PASS|FAIL)"
@@ -40,6 +42,7 @@ echo "v20.27   v20_27_add_student_exam_checks_regression.sql"; psql -At -f tests
 echo "v20.28   v20_28_waiting_messages_regression.sql"; psql -At -f tests/sql/v20_28_waiting_messages_regression.sql | grep -E "^(PASS|FAIL)"
 echo "v20.29   v20_29_backup_download_regression.sql"; psql -At -f tests/sql/v20_29_backup_download_regression.sql | grep -E "^(PASS|FAIL)"
 echo "v20.30   v20_30_package_everywhere_regression.sql"; psql -At -f tests/sql/v20_30_package_everywhere_regression.sql | grep -E "^(PASS|FAIL)"
+echo "v20.31   v20_31_signatures_certificate_calendar_regression.sql"; psql -At -f tests/sql/v20_31_signatures_certificate_calendar_regression.sql | grep -E "^(PASS|FAIL)"
 echo "native   native_identity_profiles_posture.sql"; psql -f tests/sql/native_identity_profiles_posture.sql
 # While the complete database is still here: back it up, restore the copy and compare the two.
 bash scripts/backup-drill.sh

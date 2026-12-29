@@ -23,7 +23,7 @@
   }
   function styles() {
     if (document.querySelector('link[data-pcg-css]')) return;
-    var l = document.createElement("link"); l.rel = "stylesheet"; l.href = "/css/password-guard.css?v=1"; l.setAttribute("data-pcg-css", ""); document.head.appendChild(l);
+    var l = document.createElement("link"); l.rel = "stylesheet"; l.href = "/css/password-guard.css?v=2"; l.setAttribute("data-pcg-css", ""); document.head.appendChild(l);
   }
   // opt.onSaved is set when a signed-in student changes the password from the profile: the dialog can then be cancelled.
   function show(sb, user, opt) {

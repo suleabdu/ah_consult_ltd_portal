@@ -9,7 +9,7 @@
   "use strict";
   var KINDS = {
     orientation: ["Orientation", "#0e7490"], admissions: ["Admissions", "#7c3aed"], registration: ["Registration", "#2563eb"],
-    teaching: ["Teaching", "#15803d"], ca: ["Continuous assessment", "#b45309"], exams: ["Examinations", "#c2410c"],
+    teaching: ["Teaching", "#15803d"], ca: ["Continuous assessment", "#b45309"], exams: ["Examinations", "#945f08"],
     results: ["Results", "#be185d"], "break": ["Break", "#64748b"], holiday: ["Holiday", "#64748b"], event: ["Event", "#475569"]
   };
   // What each period asks of each role. "staff" is the fallback for other staff roles.
@@ -54,6 +54,14 @@
     var el = document.createElement("section"); el.className = "cal-bar"; el.setAttribute("aria-label", "Academic calendar"); el.hidden = true;
     if (o.into) o.into.appendChild(el); else if (o.before && o.before.parentNode) o.before.parentNode.insertBefore(el, o.before); else return null;
     load(o.sb).then(function (d) {
+      // Academic work waits for a calendar (portal_rules.calendar_required): staff are told on every page until one is published.
+      if (!d.calendar && d.required && ["public", "student"].indexOf(o.role || "public") < 0) {
+        var may = ["administrator", "academic"].indexOf(o.role) >= 0;
+        el.hidden = false; el.classList.add("is-missing");
+        el.innerHTML = '<div class="cal-bar-in"><span><b>No academic calendar is published.</b> New intakes, lectures, assignments, exams, marking and results are closed until ' + (may ? "you publish one." : "the Academic Coordinator publishes one.") + "</span>" + (o.href ? '<a class="cal-bar-link" href="' + esc(o.href) + '" data-cal-open>' + (may ? "Set up the calendar" : "See the calendar") + "</a>" : "") + "</div>";
+        var go = el.querySelector("[data-cal-open]"); if (go && o.onOpen) go.onclick = function (e) { e.preventDefault(); o.onOpen(); };
+        return;
+      }
       if (!d.calendar) { if (o.showEmpty) { el.hidden = false; el.innerHTML = '<div class="cal-bar-in"><span class="cal-bar-session">Academic calendar</span><span class="cal-bar-now">No academic calendar has been published yet.</span></div>'; } return; }
       var w = where(d), role = o.role || "public", c = d.calendar;
       if (!w.current.length && !w.next.length) return; // nothing running or coming up: no empty strip (the full calendar stays in the menu)
@@ -108,16 +116,33 @@
         var html = '<div class="panel cal-panel">' + timeline(pub, role) + "</div>" + (o.canEdit ? editor() : "");
         if (!o.canEdit) { LAST[lastKey] = html; if (shown === html) return; }
         root.innerHTML = html;
-        if (o.canEdit) wire();
+        if (o.canEdit) { wire(); conflicts(); }
       }).catch(function (e) { if (shown) return; root.innerHTML = '<div class="notice e">The academic calendar could not be loaded: ' + esc(e.message || e) + "</div>"; });
     }
     function editor() {
       return '<div class="panel"><div class="cal-ed-head"><h3>Manage calendars</h3><button class="btn s" type="button" data-cal="new">New calendar</button></div>' +
-        '<p class="sub">Draft a calendar, add its periods, then publish it. Publishing replaces the current calendar on every dashboard and the Student Hub. Turn on <b>Enforce schedule</b> to require exam windows inside exam or CA periods, lectures inside teaching periods and intake application windows inside admissions periods.</p>' +
-        (cals.length ? '<div class="tw"><table class="rt"><thead><tr><th>Session</th><th>Title</th><th>Dates</th><th>Status</th><th>Enforced</th><th></th></tr></thead><tbody>' + cals.map(function (c) {
+        '<p class="sub">Draft a calendar, add its periods, then publish it. Publishing replaces the current calendar on every dashboard and the Student Hub.</p>' + rules() +
+        (cals.length ? '<div class="tw"><table class="rt"><thead><tr><th>Session</th><th>Title</th><th>Dates</th><th>Status</th><th>Always enforced</th><th></th></tr></thead><tbody>' + cals.map(function (c) {
           return "<tr><td><b>" + esc(c.session_label) + "</b></td><td>" + esc(c.title) + "</td><td>" + esc(day(c.starts_on)) + " – " + esc(day(c.ends_on)) + '</td><td><span class="pill ' + (c.status === "published" ? "ok" : c.status === "draft" ? "info" : "") + '">' + esc(c.status) + "</span></td><td>" + (c.enforce ? "Yes" : "No") +
             '</td><td class="row"><button class="btn s g" data-cal="open" data-id="' + esc(c.id) + '">Periods</button>' + (c.status !== "published" ? '<button class="btn s" data-cal="publish" data-id="' + esc(c.id) + '">Publish</button>' : '<button class="btn s g" data-cal="archive" data-id="' + esc(c.id) + '">Archive</button>') + "</td></tr>";
-        }).join("") + "</tbody></table></div>" : '<div class="notice i">No calendars yet. Create the first one.</div>') + '<div id="calPeriods"></div></div>';
+        }).join("") + "</tbody></table></div>" : '<div class="notice i">No calendars yet. Create the first one.</div>') + '<div id="calPeriods"></div><div id="calConflicts" aria-live="polite"></div></div>';
+    }
+    function rules() {
+      return '<details class="cal-rules"' + (cals.some(function (c) { return c.status === "published"; }) ? "" : " open") + '><summary>What each period opens</summary><ul>' + [["Admissions", "new intakes and their application dates"], ["Orientation and Teaching", "lectures; assignments are due inside Teaching or Continuous assessment"], ["Continuous assessment", "tests on the Exam Portal, lectures and assignments"], ["Examinations", "exams on the Exam Portal, and approving results"], ["Teaching to Results", "entering marks"], ["Results", "approving and publishing results"]].map(function (x) { return "<li><b>" + x[0] + ":</b> " + x[1] + ".</li>"; }).join("") + "</ul></details>";
+    }
+    // Dated work that falls outside the published periods: it is refused on the day unless the calendar or the date changes.
+    function conflicts() {
+      var box = root.querySelector("#calConflicts"); if (!box || !cals.some(function (c) { return c.status === "published"; })) return;
+      sb.rpc("academic_calendar_conflicts").then(function (r) {
+        if (r.error || !box.isConnected || !(r.data || []).length) return;
+        box.innerHTML = '<div class="warnbox"><b>' + r.data.length + (r.data.length === 1 ? " item does" : " items do") + ' not fit the published calendar.</b> Change its date, or add a period that covers it.<ul class="cal-out">' + r.data.map(function (x) { return "<li><b>" + esc(x.kind) + ":</b> " + esc(x.title) + (x.course ? " (" + esc(x.course) + ")" : "") + " · " + esc(day(x.at)) + (x.until ? " to " + esc(day(x.until)) : "") + "</li>"; }).join("") + "</ul></div>";
+      });
+    }
+    // A whole session at once: the usual order of periods spread over the calendar's dates, to be adjusted afterwards.
+    var STANDARD = [["admissions", "Admissions", 0, 0.24], ["registration", "Registration", 0.18, 0.26], ["orientation", "Orientation", 0.24, 0.28], ["teaching", "Teaching", 0.28, 0.78], ["ca", "Tests (continuous assessment)", 0.5, 0.6], ["exams", "Examinations", 0.78, 0.88], ["results", "Marking and results", 0.88, 1]];
+    function standard(c) {
+      var a = new Date(c.starts_on + "T00:00:00"), days = Math.round((new Date(c.ends_on + "T00:00:00") - a) / 86400000) + 1, at = function (n) { var d = new Date(a); d.setDate(d.getDate() + n); return d; };
+      return STANDARD.map(function (s) { var from = Math.min(days - 1, Math.round(s[2] * days)), to = Math.max(from + 1, Math.round(s[3] * days)); return { calendar_id: c.id, kind: s[0], title: s[1], starts_at: at(from).toISOString(), ends_at: at(to).toISOString(), is_public: true }; });
     }
     function wire() {
       root.querySelectorAll("[data-cal]").forEach(function (b) {
@@ -137,7 +162,7 @@
         '<label class="f">Session<input class="in" name="session_label" required maxlength="40" placeholder="2026/2027" value="' + esc(c ? c.session_label : "") + '"></label>' +
         '<label class="f">Title<input class="in" name="title" required maxlength="160" placeholder="Academic calendar 2026/2027" value="' + esc(c ? c.title : "") + '"></label>' +
         '<div class="row"><label class="f">Starts<input class="in" type="date" name="starts_on" required value="' + esc(c ? c.starts_on : "") + '"></label><label class="f">Ends<input class="in" type="date" name="ends_on" required value="' + esc(c ? c.ends_on : "") + '"></label></div>' +
-        '<label class="xm-check"><input type="checkbox" name="enforce"' + (c && c.enforce ? " checked" : "") + '> Enforce schedule (exams, lectures and intakes must fit the calendar)</label>' +
+        '<label class="xm-check"><input type="checkbox" name="enforce"' + (c && c.enforce ? " checked" : "") + '> Always enforce this calendar, even if the calendar rule is turned off in Settings</label>' +
         '<label class="f">Notes<textarea class="in" name="notes" maxlength="4000" rows="3">' + esc(c ? c.notes || "" : "") + '</textarea></label>' +
         '<div class="row"><button class="btn" type="submit">Save</button><button class="btn g" type="button" data-x>Cancel</button></div></form>';
       document.body.appendChild(m);
@@ -145,7 +170,7 @@
       m.querySelector("form").onsubmit = function (e) {
         e.preventDefault(); var f = e.target, row = { session_label: f.session_label.value.trim(), title: f.title.value.trim(), starts_on: f.starts_on.value, ends_on: f.ends_on.value, enforce: f.enforce.checked, notes: f.notes.value.trim() || null };
         if (row.ends_on <= row.starts_on) return toast("The end date must be after the start date.", 1);
-        (c ? sb.from("academic_calendars").update(row).eq("id", c.id) : sb.from("academic_calendars").insert(row)).then(function (r) { if (r.error) return toast(r.error.message, 1); m.remove(); toast("Calendar saved."); refresh(); });
+        (c ? sb.from("academic_calendars").update(row).eq("id", c.id) : sb.from("academic_calendars").insert(row)).then(function (r) { if (r.error) return toast(r.error.message, 1); m.remove(); toast(c ? "Calendar saved." : "Calendar saved. Now add its periods."); refresh(); });
       };
     }
     function openPeriods(id) {
@@ -158,11 +183,12 @@
           (periods.length ? '<div class="tw"><table class="rt"><thead><tr><th>Type</th><th>Title</th><th>Starts</th><th>Ends</th><th>Visible to</th><th></th></tr></thead><tbody>' + periods.map(function (p) {
             return '<tr><td><span class="cal-kind" style="--k:' + (KINDS[p.kind] || [0, "#475569"])[1] + '">' + esc(kindLabel(p.kind)) + "</span></td><td>" + esc(p.title) + "</td><td>" + esc(day(p.starts_at)) + "</td><td>" + esc(day(p.ends_at)) + "</td><td>" + (p.is_public ? "Everyone" : "Staff only") +
               '</td><td class="row"><button class="btn s g" data-p="edit" data-id="' + esc(p.id) + '">Edit</button><button class="btn s g" data-p="del" data-id="' + esc(p.id) + '">Remove</button></td></tr>';
-          }).join("") + "</tbody></table></div>" : '<div class="notice i">No periods yet. Add admissions, registration, teaching, CA, exams and results periods.</div>');
+          }).join("") + "</tbody></table></div>" : '<div class="notice i"><b>No periods yet.</b> Fill in a standard session and adjust the dates, or add the periods one by one.<div class="row"><button class="btn s" type="button" data-p="std">Fill in a standard session</button></div></div>');
         box.querySelectorAll("[data-p]").forEach(function (b) {
           b.onclick = function () {
             var p = periods.filter(function (x) { return x.id === b.dataset.id; })[0];
             if (b.dataset.p === "editcal") return calForm(sel);
+            if (b.dataset.p === "std") { b.disabled = true; return sb.from("academic_calendar_periods").insert(standard(sel)).then(function (r) { if (r.error) { b.disabled = false; return toast(r.error.message, 1); } toast("Seven periods added. Check each date, then publish the calendar."); openPeriods(id); }); }
             if (b.dataset.p === "add") return periodForm(null);
             if (b.dataset.p === "edit") return periodForm(p);
             if (b.dataset.p === "del" && confirm("Remove the period \"" + p.title + "\"?")) sb.from("academic_calendar_periods").delete().eq("id", p.id).then(function (r) { if (r.error) return toast(r.error.message, 1); toast("Period removed."); openPeriods(id); });

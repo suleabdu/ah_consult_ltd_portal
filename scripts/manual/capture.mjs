@@ -11,7 +11,7 @@ const b = await launch(), queue = Object.values(groups).sort((x, y) => y.length 
 async function shoot(page, j) {
   const vh = j.phone ? 780 : j.vh || (j.clip === 'page' ? 1000 : /mbox|dialog/.test(j.clip || '') ? 960 : 2600), w = j.phone ? 390 : j.w || (j.clip === 'page' ? 1180 : 1120); await page.setViewportSize({ width: w, height: vh });
   if (j.v) { if (page.dirty) { await page.reload({ waitUntil: 'load' }); await page.waitForFunction(() => document.querySelectorAll('[data-v]').length > 0); await page.waitForTimeout(500); } await go(page, j.v); } else { await page.goto(base + j.u, { waitUntil: 'load' }); await page.waitForTimeout(900); }
-  page.dirty = !!j.do; page.setDefaultTimeout(6000); if (j.do) { await j.do(page); await page.waitForTimeout(500); }
+  page.dirty = !!j.do; page.setDefaultTimeout(25000); if (j.do) { await j.do(page); await page.waitForTimeout(500); }
   await page.evaluate(() => { document.activeElement && document.activeElement.blur && document.activeElement.blur(); const walk = document.createTreeWalker(document.body, 4); while (walk.nextNode()) if (/localhost:\d+/.test(walk.currentNode.data)) walk.currentNode.data = walk.currentNode.data.replace(/localhost:\d+/g, 'ahconsultportal.vercel.app'); else if (/12345678/.test(walk.currentNode.data)) walk.currentNode.data = walk.currentNode.data.replace(/12345678/g, '(given by the office)'); document.querySelectorAll('#calBar,.cal-bar,[data-cal-bar]').forEach((e) => e.remove()); });
   // The picture runs from the page title (or just above the first numbered button) to just below the last one.
   const find = async (sel) => { const all = page.locator(sel); for (let k = 0, t = await all.count(); k < t; k++) { const q = all.nth(k); if (await q.isVisible()) { const r = await q.boundingBox(); if (r && r.width > 2) return r; } } return null; };
@@ -42,5 +42,5 @@ async function shoot(page, j) {
   if (page.problems.length) { bad.push(`${j.key}: script error ${page.problems.join('; ')}`); page.problems.length = 0; }
 }
 const lane = async () => { for (let g; (g = queue.shift());) { const { ctx, page } = await open(b, g[0].r, { width: g[0].phone ? 390 : 1180, height: 860, scale: 1.75 }); for (const j of g) { try { if (j.r === null || j.r === 'applicant') { const f = await open(b, j.r, { scale: 1.75, width: 1180, height: 860 }); try { await shoot(f.page, j); } finally { await f.ctx.close(); } } else await shoot(page, j); } catch (e) { page.dirty = true; bad.push(`${j.key} "${j.t}": ${e.message.split('\n').slice(0, 3).join(' ').slice(0, 220)}`); } } await ctx.close(); } };
-const t0 = Date.now(); await Promise.all([lane(), lane()]); await b.close(); stop(); writeFileSync(file, JSON.stringify(marks));
+const t0 = Date.now(); await Promise.all(process.env.LANES === '1' ? [lane()] : [lane(), lane()]); await b.close(); stop(); writeFileSync(file, JSON.stringify(marks));
 console.log(`${jobs.length} pictures in ${Math.round((Date.now() - t0) / 1000)} s; ${bad.length} to fix`); bad.forEach((x) => console.log('  ' + x)); process.exit(bad.length ? 1 : 0);

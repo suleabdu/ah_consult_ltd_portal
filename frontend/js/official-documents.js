@@ -57,11 +57,11 @@
    const lastFocus=document.activeElement;
    const overlay=document.createElement('div');overlay.className='official-document-preview';
    overlay.setAttribute('role','presentation');
-   overlay.style.cssText='position:fixed;inset:0;background:rgba(15,23,42,.73);z-index:10000;padding:12px;display:flex;align-items:center;justify-content:center';
+   overlay.style.cssText='position:fixed;inset:0;background:rgba(21,31,40,.73);z-index:10000;padding:12px;display:flex;align-items:center;justify-content:center';
    const panel=document.createElement('div');panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-label',displayTitle(record)+' PDF preview');
    panel.style.cssText='background:white;width:min(960px,100%);height:min(93vh,960px);display:flex;flex-direction:column;border-radius:12px;padding:12px;gap:8px;box-sizing:border-box';
    const heading=document.createElement('h2');heading.textContent=displayTitle(record);heading.style.cssText='font-size:17px;line-height:1.3;margin:0';
-   const close=document.createElement('button');close.type='button';close.textContent='Close preview';close.setAttribute('aria-label','Close PDF preview');close.style.cssText='align-self:flex-end;padding:7px 12px;border:1px solid #cbd5e1;background:#ffffff;color:#111827!important;border-radius:6px;cursor:pointer;font-weight:700';
+   const close=document.createElement('button');close.type='button';close.textContent='Close preview';close.setAttribute('aria-label','Close PDF preview');close.style.cssText='align-self:flex-end;padding:7px 12px;border:1px solid #cbd5e1;background:#ffffff;color:#151f28!important;border-radius:6px;cursor:pointer;font-weight:700';
    const iframe=document.createElement('iframe');iframe.src=url;iframe.title=displayTitle(record);iframe.style.cssText='border:1px solid #e5e7eb;width:100%;flex:1;min-height:0';
    const onKey=e=>{if(e.key==='Escape'){e.preventDefault();cleanup();}};
    const cleanup=()=>{document.removeEventListener('keydown',onKey);URL.revokeObjectURL(url);overlay.remove();lastFocus?.focus?.();};
@@ -101,7 +101,7 @@
   for(const doc of docs){
    const row=document.createElement('div');row.className='official-document-row';row.style.cssText='display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;border-top:1px solid #e5e7eb;padding:12px 0';
    const info=document.createElement('div'),strong=document.createElement('strong'),meta=document.createElement('small');
-   strong.textContent=displayTitle(doc);meta.style.cssText='display:block;color:var(--muted,#4b5563);margin-top:4px';
+   strong.textContent=displayTitle(doc);meta.style.cssText='display:block;color:var(--muted,#52514c);margin-top:4px';
    meta.textContent=(doc.status==='available'?'Issued '+(doc.issued_at?new Date(doc.issued_at).toLocaleDateString('en-GB'):'—'):normalKey(doc)==='payment_receipt'?'Verified payment · preparing receipt PDF':'Official document being prepared')+(doc.metadata?.payment_reference?' · '+doc.metadata.payment_reference:'');
    info.append(strong,meta);
    const payment=options.receiptsOnly?(options.payments||[]).find(p=>String(p.id)===String(doc.metadata?.payment_id)):null;

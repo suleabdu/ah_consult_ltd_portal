@@ -10,7 +10,7 @@
  */
 import { createServer } from 'node:http';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomBytes } from 'node:crypto';
@@ -43,14 +43,20 @@ const base = `http://localhost:${server.address().port}`;
 
 // ---- people and settings an academy already has ----
 const people = {};
-for (const [key, role, name] of [['finance', 'finance', 'Fola Finance'], ['admissions', 'administrator', 'Ade Admin'], ['officer', 'exam_officer', 'Eno Officer'], ['other', null, 'Someone Else']]) {
+for (const [key, role, name] of [['finance', 'finance', 'Fola Finance'], ['admissions', 'administrator', 'Ade Admin'], ['officer', 'exam_officer', 'Eno Officer'], ['academic', 'academic', 'Cole Coordinator'], ['registrar', 'registrar', 'Rita Registrar'], ['other', null, 'Someone Else']]) {
   const email = key + '@example.test', u = must(await db.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { full_name: name } }), key).user;
   people[key] = { id: u.id, email, name };
   if (role) must(await db.from('staff').upsert({ id: u.id, full_name: name, email, role, status: 'approved' }), key + ' staff');
 }
 must(await db.from('courses').upsert({ code: 'REAL-1', name: 'Practice Drafting', category: 'Beginner', fee_ngn: 50000, is_active: true, workflow_status: 'published' }), 'course');
 must(await db.from('intakes').update({ is_active: false }).neq('label', 'Practice intake'), 'old intakes');
-const soon = new Date(Date.now() + 40 * 86400e3), intake = must(await db.from('intakes').insert({ label: 'Practice intake', year: soon.getUTCFullYear(), month: soon.getUTCMonth() + 1, opens_at: new Date(Date.now() - 86400e3).toISOString(), closes_at: new Date(Date.now() + 30 * 86400e3).toISOString(), is_active: true }).select().single(), 'intake');
+const soon = new Date(Date.now() + 40 * 86400e3), at = (n) => new Date(Date.now() + n * 86400e3).toISOString();
+// V20.31: nothing academic starts before a calendar is published.
+{ const row = { label: 'Too early', year: soon.getUTCFullYear(), month: 1, opens_at: at(-1), closes_at: at(30), is_active: true }, early = await db.from('intakes').insert(row); check('0 no intake opens before an academic calendar is published', /No academic calendar is published/.test(early.error?.message || ''), JSON.stringify(early)); }
+{ const cal = must(await db.from('academic_calendars').insert({ session_label: 'Practice', title: 'Practice session', starts_on: at(-10).slice(0, 10), ends_on: at(60).slice(0, 10) }).select().single(), 'calendar'); // Every period runs at once here, because the whole session is walked in a few minutes.
+  must(await db.from('academic_calendar_periods').insert(['admissions', 'teaching', 'ca', 'exams', 'results'].map((kind) => ({ calendar_id: cal.id, kind, title: kind, starts_at: at(-5), ends_at: at(50) }))), 'periods'); const c = createClient(API, ANON, { auth: { persistSession: false } }); must(await c.auth.signInWithPassword({ email: people.academic.email, password }), 'coordinator'); must(await c.rpc('academic_calendar_set_status', { p_id: cal.id, p_status: 'published' }), 'publishing the calendar'); }
+must(await db.from('institution_document_identity').update({ postal_address: '1 Practice Street, Bauchi', phone: '+234 800 000 0001, +234 800 000 0002', updated_by: people.admissions.id }).eq('id', true), 'letterhead');
+const intake = must(await db.from('intakes').insert({ label: 'Practice intake', year: soon.getUTCFullYear(), month: soon.getUTCMonth() + 1, opens_at: new Date(Date.now() - 86400e3).toISOString(), closes_at: new Date(Date.now() + 30 * 86400e3).toISOString(), is_active: true }).select().single(), 'intake');
 must(await db.from('payment_providers').update({ is_default: false }).eq('is_default', true), 'old payment methods');
 must(await db.from('payment_providers').insert({ kind: 'manual', label: 'Practice bank', mode: 'test', enabled: true, is_default: true, config: { bank_name: 'Practice Bank', account_name: 'Practice Academy', account_number: '0123456789' } }), 'payment method');
 
@@ -64,6 +70,9 @@ const stop = async (page, what, e) => { await page.screenshot({ path: join(OUT, 
 const part = async (what, page, work) => { try { await work(); return true; } catch (e) { await stop(page, what, e); return false; } };
 const signIn = async (page, who) => { await page.goto(base + '/staff-login'); await page.fill('#em', people[who].email); await page.fill('#pw', password); await page.click('#go'); await Promise.race([page.waitForURL(/admin-dashboard/), page.waitForSelector('#mfaSkip', { state: 'visible' }).then(() => page.click('#mfaSkip'))]); await page.waitForURL(/admin-dashboard/); await page.waitForSelector('[data-v]', { state: 'attached' }); };
 const app = async () => must(await db.from('applications').select('*').eq('user_id', people.student.id).maybeSingle(), 'application');
+// Any small ink-like picture will do for people who sign through the server; finance draws one in the page.
+const ink = await (async () => { const pg = await (await browser.newContext()).newPage(), out = await pg.evaluate(() => { const c = document.createElement('canvas'); c.width = 300; c.height = 90; const g = c.getContext('2d'); g.lineWidth = 4; g.strokeStyle = '#151f28'; g.beginPath(); for (let i = 0; i < 280; i += 4) g.lineTo(10 + i, 45 + Math.sin(i / 14) * 30); g.stroke(); return c.toDataURL('image/png'); }); await pg.context().close(); return out; })();
+const sign = async (client) => must(await client.rpc('my_signature_save', { p_image: ink, p_method: 'drawn' }), 'signature');
 const as = async (who) => { const c = createClient(API, ANON, { auth: { persistSession: false } }); must(await c.auth.signInWithPassword({ email: people[who].email, password }), who + ' sign-in'); return c; };
 
 async function journey() {
@@ -89,13 +98,15 @@ async function journey() {
   check('2 another person cannot see the application or photo', (await other.from('applications').select('id')).data?.length === 0 && !!(await other.storage.from('passports').download(a.passport_path)).error);
 
   // 3. Finance approves the transfer.
-  const f = await open('finance'); if (!(await part('3 finance approves the payment', f.page, async () => { await signIn(f.page, 'finance'); await f.page.goto(base + '/admin-dashboard#payments'); await f.page.click(`[data-pay=approved][data-id="${a.id}"]`); const ok = f.page.locator('.mdl #ok'); await Promise.race([ok.waitFor({ timeout: 4000 }).then(() => ok.click()).catch(() => {}), f.page.waitForTimeout(4500)]); for (let i = 0; i < 20 && !(await app()).paid_at; i++) await f.page.waitForTimeout(500); }))) return;
+  const f = await open('finance'); if (!(await part('3 finance approves the payment', f.page, async () => { await signIn(f.page, 'finance'); await f.page.goto(base + '/admin-dashboard#payments'); const approve = async () => { await f.page.click(`[data-pay=approved][data-id="${a.id}"]`); const ok = f.page.locator('.mdl #ok'); await Promise.race([ok.waitFor({ timeout: 4000 }).then(() => ok.click()).catch(() => {}), f.page.waitForTimeout(4500)]); };
+    await approve(); await f.page.waitForSelector('#sgPad'); check('3 finance cannot approve before signing', !(await app()).paid_at); const b = await f.page.locator('#sgPad').boundingBox(); await f.page.mouse.move(b.x + 40, b.y + 90); await f.page.mouse.down(); for (let i = 1; i < 30; i++) await f.page.mouse.move(b.x + 40 + i * 7, b.y + 90 + Math.sin(i) * 45); await f.page.mouse.up(); await f.page.click('#sgSave'); await f.page.waitForSelector('#sgPad', { state: 'detached' }); await f.page.evaluate(() => document.querySelectorAll('.mdl').forEach((m) => m.remove())); await approve(); for (let i = 0; i < 20 && !(await app()).paid_at; i++) await f.page.waitForTimeout(500); }))) return;
   a = await app(); check('3 the payment is recorded once, in full', !!a.paid_at && must(await db.from('payments').select('*').eq('application_id', a.id), 'payments').filter((x) => x.paid_ngn === 50000).length === 1, JSON.stringify(a));
   const denied = await (await as('finance')).rpc('admin_set_admission', { p_app: a.id, p_decision: 'approved' }); check('3 finance cannot admit students', !!denied.error); await f.ctx.close();
 
   // 4. The applicant's application is submitted, and admissions approves it.
   if (!(await part('4 the application is submitted', p, async () => { await p.click('#awVerify'); await p.waitForSelector('.aw-done'); }))) return;
   a = await app(); check('4 it is submitted with a student ID', a.status !== 'paid' && !!a.student_id, JSON.stringify(a));
+  check('3 the payment carries the signature of finance', must(await db.from('payments').select('approval_signature').eq('application_id', a.id), 'receipt').every((x) => !!x.approval_signature)); await sign(await as('admissions'));
   const d = await open('admissions'); if (!(await part('4 admissions approves', d.page, async () => { await signIn(d.page, 'admissions'); await d.page.goto(base + '/admin-dashboard#apps'); await d.page.locator(`[data-id="${a.id}"]`).first().click(); await d.page.waitForSelector('.mdl'); const go = d.page.locator('.mdl [data-x=adm][data-d=approved]'); if (await go.count()) await go.click(); for (let i = 0; i < 20 && (await app()).admission_decision !== 'approved'; i++) await d.page.waitForTimeout(500); }))) return;
   a = await app(); check('4 the student is admitted', a.admission_decision === 'approved', JSON.stringify(a));
 
@@ -134,8 +145,21 @@ async function journey() {
   await part('6 the Exam Portal shows the exam as marked, without a score', e, async () => { await e.evaluate(() => sessionStorage.clear()); await e.goto(base + '/exams'); await e.fill('#exEmail', people.student.email); await e.fill('#exId', password); await e.click('#exGo'); await e.waitForSelector('.ex-score'); const s = await e.innerText('#exRoot'); check('6 no score on the Exam Portal', /Marked/.test(s) && !/9 \/ 10|90%/.test(s), s.slice(0, 400)); });
   const saved = must(await staff.rpc('results_import', { p_rows: [{ row: 2, student_id: a.student_id, name: 'Ada Okoro', course_code: 'REAL-1', attendance: '35', ca: '24', exams: '', confirmed: true }], p_save: true }), 'attendance and CA'); r = await record(); check('6 attendance and CA are added beside the exam mark', r.attendance === 35 && r.ca === 24 && r.exams === 27, JSON.stringify([saved, r]));
   const refused = await staff.rpc('results_publish', { p_results: [r.id] }); check('6 an administrator cannot publish a result', /Only the Academic Coordinator or an Exam Officer/.test(refused.error?.message || ''), JSON.stringify(refused.data)); const officer = await as('officer');
-  check('6 a result must be approved first', must(await officer.rpc('results_publish', { p_results: [r.id] }), 'early publish by the officer') === 0); must(await officer.rpc('results_approve', { p_results: [r.id] }), 'approving the course'); must(await officer.rpc('results_publish', { p_results: [r.id] }), 'publishing the course'); whole = await full(); check('6 the full result opens with the total', whole.state === 'ready' && whole.courses.length === 1 && Number(whole.courses[0].total) === 86, JSON.stringify(whole));
-  await part('6 the student opens the full result', p, async () => { await p.goto(base + '/portal#results'); await p.reload(); await p.click('[data-frs-open]'); await p.waitForSelector('.ex-slip .hub-word'); const s = await p.innerText('.ex-slip'); check('6 it carries the Student Hub letterhead', /^\s*Student Hub/.test(s) && /86/.test(s) && /Practice Drafting/.test(s), s.slice(0, 300)); });
+  check('6 a result must be approved first', must(await officer.rpc('results_publish', { p_results: [r.id] }), 'early publish by the officer') === 0); check('6 an unsigned officer cannot approve', /Add your signature/.test((await officer.rpc('results_approve', { p_results: [r.id] })).error?.message || '')); await sign(officer); must(await officer.rpc('results_approve', { p_results: [r.id] }), 'approving the course'); must(await officer.rpc('results_publish', { p_results: [r.id] }), 'publishing the course'); whole = await full(); check('6 the full result opens with the total', whole.state === 'ready' && whole.courses.length === 1 && Number(whole.courses[0].total) === 86, JSON.stringify(whole));
+  await part('6 the student opens the full result', p, async () => { await p.goto(base + '/portal#results'); await p.reload(); await p.click('[data-frs-open]'); await p.waitForSelector('.ex-slip .hub-word'); const s = await p.innerText('.ex-slip'); check('6 it carries the letterhead, the reference and who signed', /^\s*AH Student Hub/i.test(s) && /Eno Officer/.test(s) && s.includes(whole.reference) && /86/.test(s) && /Practice Drafting/.test(s), s.slice(0, 300)); });
+
+  // V20.31: anyone can check the printed reference; the certificate is reviewed, approved, issued and made as a real PDF.
+  const anyone = createClient(API, ANON, { auth: { persistSession: false } }), verify = async (code) => must(await anyone.rpc('verify_document_code', { p_code: code }), 'check');
+  let seenBy = await verify(whole.reference); check('6 the printed reference is confirmed to anyone, without private details', seenBy.valid === true && seenBy.courses.length === 1 && !JSON.stringify(seenBy).includes(people.student.email) && !JSON.stringify(seenBy).includes('2000-05-05'), JSON.stringify(seenBy)); check('6 an invented reference is not', (await verify('AHR-0000000000')).valid === false);
+  await part('6 the QR code opens the check page', e, async () => { await e.goto(base + '/verify-document?ref=' + whole.reference); await e.waitForSelector('.vd-card.is-yes'); });
+  const coordinator = await as('academic'), registrar = await as('registrar'), review = { p_application: a.id, p_key: 'certificate', p_note: 'All courses passed' }; await sign(coordinator); await sign(registrar);
+  must(await coordinator.rpc('ahct_review_document_issuance', review), 'coordinator review'); must(await registrar.rpc('ahct_review_document_issuance', review), 'registrar approval'); const issued = must(await registrar.rpc('admin_issue_certificates', { p_applications: [a.id] }), 'issuing'); check('6 the certificate is issued', issued.issued.length === 1, JSON.stringify(issued));
+  const cert = must(await mine.from('student_documents').select('id,title').eq('document_key', 'certificate').single(), 'certificate'); check('6 it is not confirmed before it is made', (await verify(cert.id)).valid === false);
+  const pdf = async (id, name) => { const s = (await mine.auth.getSession()).data.session, z = await fetch(API + '/functions/v1/student-document', { method: 'POST', headers: { 'content-type': 'application/json', apikey: ANON, authorization: 'Bearer ' + s.access_token }, body: JSON.stringify({ document_id: id }) }), b = Buffer.from(await z.arrayBuffer()); writeFileSync(join(OUT, name + '.pdf'), b); return { ok: z.ok && b.subarray(0, 5).toString() === '%PDF-', size: b.length, text: z.ok ? '' : b.toString().slice(0, 300) }; };
+  let made = await pdf(cert.id, 'certificate'); check('6 the student downloads the certificate', made.ok && made.size > 50000, JSON.stringify(made)); check('6 and it is confirmed', (await verify(cert.id)).valid === true);
+  const letter = must(await mine.from('student_documents').select('id,document_key').like('document_key', 'admission_letter%').limit(1), 'letter')[0]; if (letter) { made = await pdf(letter.id, 'admission_letter'); check('6 the student downloads the admission letter', made.ok, JSON.stringify(made)); }
+  // Marks entered on the wrong course are cleared, and the published result is left alone.
+  check('6 a published result cannot be cleared', !!(await staff.rpc('results_clear', { p_application: a.id, p_course: 'REAL-1', p_reason: 'Entered on the wrong course' })).error);
 
   // V20.27: the Student Portal hands over a signed pass; the student list leaves a record.
   const pass = (await mine.functions.invoke('exam-portal', { body: { action: 'pass' } })).data, visitor = createClient(API, ANON, { auth: { persistSession: false } }), login = (x) => visitor.functions.invoke('exam-portal', { body: { action: 'login', pass: x } });

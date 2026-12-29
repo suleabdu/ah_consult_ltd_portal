@@ -14,7 +14,7 @@ assert.deepEqual(visible().map(row=>row[0]),['overview'],'navigation fails close
 assert.deepEqual(build(D,{role:'administrator'},true,NAV2,{apps:'applications',documents:'applications'})().map(row=>row[0]),['overview','apps','documents'],'super administrator retains protected access');
 // V20.30: there is no second list of links inside Website settings; the Settings cards show only what the role may open.
 assert.doesNotMatch(source,/siteSections|data-site-view/);
-assert.match(source,/\['grading','Grading & scores',\(\)=>isAdmin\],\['letterhead','Document letterhead',\(\)=>isAdmin\],\['backups','Backups',\(\)=>isAdmin\]/,'grading, letterhead and backups are for administrators only');
+assert.match(source,/\['grading','Grading & scores',\(\)=>isAdmin\],\['letterhead','Document letterhead',\(\)=>isAdmin\],\['certificate','Certificate',\(\)=>isAdmin\],\['signatures','Signatures & rules',\(\)=>isAdmin\],\['backups','Backups',\(\)=>isAdmin\]/,'grading, letterhead, certificate, signatures and backups are for administrators only');
 for(const v of ['grading','letterhead','backups'])assert.match(source,new RegExp("view==='"+v+"'&&isAdmin"),v+' starts only for an administrator');
 assert.match(source,/me\.role==='operations'&&lvl\('website_settings'\)==='write'/,'website editing requires the operations role and an explicit grant');
 assert.match(source,/id="whatsappSettings"[\s\S]*id="whatsappPanel"/,'WhatsApp provider management is inside the integrations workspace');

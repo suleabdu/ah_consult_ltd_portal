@@ -41,7 +41,7 @@ const $ = (d, s) => d.querySelector(s), $$ = (d, s) => [...d.querySelectorAll(s)
   ok('exactly one <h1>', $$(d, 'h1').length === 1);
   ok('document language set', d.documentElement.lang === 'en');
   ok('all images have alt text', $$(d, 'img').every((i) => i.hasAttribute('alt')));
-  ok('original logo present (data-slot=logo, theme-controllable)', !!$(d, 'header img[data-slot=logo][src$="assets/brand/ah-logo.png"]'));
+  ok('the logo of the brand is in the header (data-slot=logo, theme-controllable)', !!$(d, 'header img[data-slot=logo][src$="assets/brand/hub-logo.svg"]'));
   ok('no student names, marks or grades on the public page', !/Abbass|Bajama|Grade:|\/100|Examination Record/i.test(html));
   const hrefs = $$(d, 'a[href]').map((a) => a.getAttribute('href'));
   for (const h of ['#register', '/apply#signin', '/how-to-apply', '/staff-login']) ok('link to ' + h + ' present', hrefs.includes(h));

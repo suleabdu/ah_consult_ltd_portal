@@ -1,7 +1,7 @@
-/* css/brand.css - one brand orange and one button shape for every page (V20.4.3).
+/* css/brand.css - one brand bronze and one button shape for every page (V20.4.3).
    --btn-bg is the only button colour. A brand colour chosen in Admin Dashboard > Website & Branding replaces it (js/theme.js),
    and so does a personal accent colour on signed-in pages (css/appearance.css). Loaded on every page, just before header-flow.css. */
-:root{--btn-bg:#ae4c1d;--btn-radius:10px}
+:root{--btn-bg:#945f08;--btn-radius:10px}
 html[data-ah-app]:not([data-ah-accent="brand"]){--btn-bg:var(--ah-accent-d)}
 
 /* Shape and lettering: rounded corners, ordinary sentence case. */
@@ -13,13 +13,26 @@ html body.v18 .wrap>.side button:not(.lnk),html body.v18 #reqView button,html bo
 /* Text links that act as directions read as sentences too. */
 html body .link-arrow{text-transform:none!important;letter-spacing:0!important;font-size:.9375rem!important}
 /* Small headings on the dark exam banner stay readable. */
-.ex-page .ex-hero .eyebrow{color:#f0a06a}
+.ex-page .ex-hero .eyebrow{color:#dcae62}
 /* Exam Portal: its own button rules are more specific, so they are answered here. */
 html body.ex-page :is(.ex-main,.mbox,aside,main) :is(.btn,button.btn,.btn.g,.ex-eye){border-radius:var(--btn-radius)!important;text-transform:none!important;letter-spacing:0!important}
 html body.ex-page .ex-main .btn:not(.ex-eye){font-size:.9375rem!important}
 /* On dark bands: the main button stays filled, and large orange lettering is lightened. */
 html body.public-v18 .dark-band .btn-primary{background:var(--btn-bg);border-color:var(--btn-bg);color:#fff}
-html body.public-v18 .dark-band .btn-primary:hover{background:#fff;border-color:#fff;color:#252525}
-html body .hub-teaser-mark span{color:#f0a06a}
+html body.public-v18 .dark-band .btn-primary:hover{background:#fff;border-color:#fff;color:#151f28}
+html body .hub-teaser-mark span{color:#dcae62}
 html body.public-v18 .link-arrow{justify-self:start;align-self:flex-start}
-html:not([data-ah-theme="dark"]) body.ex-page .ex-help a{color:#99420e}
+html:not([data-ah-theme="dark"]) body.ex-page .ex-help a{color:#7f5207}
+
+/* The logo (V20.31). The files in /assets/brand/ are drawn without a background, so they need no plate behind them.
+   A logo uploaded in Website & Branding keeps its plate. In the dark theme the navy lettering changes to white. */
+html body img[src*="/assets/brand/"]:is([data-slot=logo],.ah-loader-logo,.lg,header.top>img,.brand>img,.hbrand>img,.aw-brand>img){background:none!important;padding:0!important;border-radius:0!important}
+html body .site-footer .foot-brand img[src*="/assets/brand/"]{height:64px;margin:0 0 .75rem}
+html body .site-header .brand img[src*="/assets/brand/"]{aspect-ratio:auto}
+html[data-ah-app][data-ah-theme="dark"] body :is(.site-header .brand,.ah-loader,.nf-brand) img[src$="/hub-logo.svg"]{content:url(/assets/brand/hub-logo-light.svg)}
+html[data-ah-app][data-ah-theme="dark"] body :is(.site-header .brand,.ah-loader,.nf-brand) img[src$="/brand/logo.svg"]{content:url(/assets/brand/logo-light.svg)}
+@media(max-width:640px){html body .site-footer .foot-brand{display:block}html body .site-footer .foot-brand img[src*="/assets/brand/"]{height:54px;margin:0 0 8px}}
+/* The letterhead name is set in the lettering of the logo (Crimson Pro): the same in every design, theme and on paper. */
+@font-face{font-family:"Crimson Pro";font-weight:700;font-style:normal;font-display:swap;src:url(/assets/fonts/crimson-pro-700.woff2) format("woff2")}
+@font-face{font-family:"Crimson Pro";font-weight:400;font-style:italic;font-display:swap;src:url(/assets/fonts/crimson-pro-italic.woff2) format("woff2")}
+html body .hub-word,html body .hub-word :is(span,b,em){font-family:"Crimson Pro",Georgia,serif!important;font-weight:700;font-style:normal;text-transform:uppercase;letter-spacing:.07em;color:#945f08!important}html body h2.hub-word{margin:0;font-size:26px;line-height:1.1}

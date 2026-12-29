@@ -20,6 +20,11 @@
     return name === 'Absent' ? 'none' : 'info';
   }
   function key(bands) { return (bands || rules.bands).map(function (b, i, all) { return b.name + ' ' + (i === 0 ? b.min + ' and above' : b.min === 0 ? 'below ' + all[i - 1].min : all[i - 1].min - 1 === b.min ? b.min : b.min + ' to ' + (all[i - 1].min - 1)); }).join(' · '); }
+  // The letter beside a grade: the one the administrator set, otherwise A, B, C ... and F for the lowest fail (as in the database).
+  function letter(name, bands) {
+    bands = bands || rules.bands; var i = bands.map(function (b) { return b.name; }).indexOf(name); if (i < 0) return '';
+    return bands[i].letter || (!bands[i].pass && i === bands.length - 1 ? 'F' : String.fromCharCode(65 + Math.min(i, 25)));
+  }
   function limits(r) { r = r || rules; return 'Attendance ' + r.attendance + ' + CA ' + r.ca + ' + Exams ' + r.exams + ' = 100'; }
-  window.AHGrading = { load: load, use: use, of: of, band: band, tone: tone, key: key, limits: limits, STANDARD: STANDARD };
+  window.AHGrading = { load: load, use: use, of: of, band: band, tone: tone, key: key, letter: letter, limits: limits, STANDARD: STANDARD };
 })();

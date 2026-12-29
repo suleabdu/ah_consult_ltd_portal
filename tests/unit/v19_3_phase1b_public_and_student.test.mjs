@@ -10,10 +10,10 @@ const pages = readdirSync('frontend').filter((f) => f.endsWith('.html'));
 for (const f of ['ah-logo.png', 'favicon-64.png', 'apple-touch-icon.png', 'hero-default.jpg'])
   assert.ok(existsSync('frontend/assets/brand/' + f), f + ' is self-hosted');
 for (const f of pages) assert.doesNotMatch(read('frontend/' + f), /1Qp_nbC6oekgdzjJqGBHwHw125t1ABYUf|1j4e1Rx5igtD7_4GTuVhz7WlQ3lCyrF68/, f + ' uses the local logo');
-assert.match(read('frontend/apply.html'), /<img class="lg" src="\/assets\/brand\/ah-logo.png"/, 'no broken-image box on the application page');
+assert.match(read('frontend/apply.html'), /<img class="lg" src="\/assets\/brand\/[a-z-]+\.svg"/, 'no broken-image box on the application page');
 
 // Readable buttons and headings.
-assert.match(read('frontend/css/home.css'), /\.public-v18 \.btn-primary,\.public-v18 \.hiring-notice-link\{background:var\(--btn-bg,#ae4c1d\);border-color:var\(--btn-bg,#ae4c1d\);color:#fff\}/);
+assert.match(read('frontend/css/home.css'), /\.public-v18 \.btn-primary,\.public-v18 \.hiring-notice-link\{background:var\(--btn-bg,#945f08\);border-color:var\(--btn-bg,#945f08\);color:#fff\}/);
 assert.match(read('frontend/css/components.css'), /\.v18 main \.hero h1,\.v18 \.hero h1\{color:#fff!important\}/, 'staff invitation heading visible');
 assert.match(read('frontend/js/theme.js'), /function readableOnWhite\(hex\)/, 'admin-chosen brand colours stay readable');
 assert.match(read('frontend/css/site-typography.css'), /body\.ahds \.side input\[type=checkbox\]\{width:20px;height:20px/);

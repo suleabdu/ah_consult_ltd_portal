@@ -123,7 +123,7 @@
 
   // A short practice exam to try the screen: made up on this page, never saved or marked by staff.
   function sample() {
-    var plan = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 220"><rect width="360" height="220" fill="#fff"/><g fill="none" stroke="#242424" stroke-width="6"><path d="M30 30h300v160H30zM190 30v70M190 140v50"/></g><g stroke="#ae4c1d" stroke-width="4" fill="none"><path d="M190 140a40 40 0 0 0-40-40h40"/></g><g font-family="Arial" font-size="18" fill="#242424"><text x="80" y="80">Room 1</text><text x="235" y="80">Room 2</text></g></svg>');
+    var plan = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 220"><rect width="360" height="220" fill="#fff"/><g fill="none" stroke="#151f28" stroke-width="6"><path d="M30 30h300v160H30zM190 30v70M190 140v50"/></g><g stroke="#945f08" stroke-width="4" fill="none"><path d="M190 140a40 40 0 0 0-40-40h40"/></g><g font-family="Arial" font-size="18" fill="#151f28"><text x="80" y="80">Room 1</text><text x="235" y="80">Room 2</text></g></svg>');
     return { practice: true, attempt_id: "practice", server_now: new Date().toISOString(), deadline_at: new Date(Date.now() + 600000).toISOString(), candidate_name: "Practice", answers: {}, state: {},
       exam: { id: "practice", title: "Practice exam", layout: "single", instructions: "This is only for practice. Nothing here is saved or marked.\nUse Previous and Next to move, and Mark for review to come back to a question.", duration_minutes: 10 },
       key: { p1: 1, p2: [0, 2], p3: 0, p4: "4" },

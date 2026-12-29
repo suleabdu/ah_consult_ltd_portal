@@ -64,7 +64,7 @@ w.eval(read('frontend/js/document-designs.js'));
 const fields = { organisation_name: $('n'), organisation_tagline: $('t'), postal_address: $('a'), phone: $('p'), email: $('e'), stationery_style: $('s'), accent_color: $('c'), show_watermark: $('w'), header_alignment: $('h') };
 w.AHDocumentDesigns.mount({ root: $('g'), fields, logo: () => '' });
 assert.equal($('g').querySelectorAll('[data-design]').length, 6, 'six designs are offered');
-assert.ok($('g').querySelector('.dd-preview .hub-word').innerHTML === '<span>Student</span> <em>Hub</em>' && !$('g').textContent.includes('AH Consult Ltd') && $('g').textContent.includes('1 Road, Abuja'), 'previews use the saved name and address');
+assert.ok($('g').querySelector('.dd-preview .hub-word').innerHTML === '<span>AH Student</span> <em>Hub</em>' && !$('g').textContent.includes('AH Consult Ltd') && $('g').textContent.includes('1 Road, Abuja'), 'previews use the saved name and address');
 $('g').querySelector('[data-design="modern_band"]').click();
 assert.equal($('s').value, 'modern_band', 'choosing a card sets the design');
 $('g').querySelector('[data-accent="navy"]').click();

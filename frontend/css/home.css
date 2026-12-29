@@ -5,10 +5,10 @@
    are the original AH Consult values. No framework, no build step.
    ============================================================================= */
 :root {
-  --c-orange: rgb(var(--brand-rgb, 174 76 29));               /* brand accent: fills, rules, large display type */
-  --c-orange-ink: #99420e;                                    /* darker tone for small orange TEXT on white (AA contrast) */
-  --c-char: rgb(var(--black-rgb, 26 26 26));                   /* charcoal */
-  --c-ink: #262626;
+  --c-orange: rgb(var(--brand-rgb, 148 95 8));               /* brand accent: fills, rules, large display type */
+  --c-orange-ink: #7f5207;                                    /* darker tone for small orange TEXT on white (AA contrast) */
+  --c-char: rgb(var(--black-rgb, 21 31 40));                   /* charcoal */
+  --c-ink: #151f28;
   --c-mute: #4a4a4a;                                          /* secondary text, 6.9:1 on white */
   --c-line: #dcdcd8;                                          /* hairlines */
   --c-soft: #f4f4f2;                                          /* light grey bands */
@@ -185,7 +185,7 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .gal-grid { --gal-step: clamp(138px, 24vw, 305px); position: relative; display: block; width: 100%; height: clamp(310px, 43vw, 540px); overflow: hidden; isolation: isolate; touch-action: pan-y; outline-offset: 4px; }
 .gal-grid:focus-visible { outline: 2px solid var(--c-orange); }
 .gal-grid[hidden], .gal-controls[hidden], .gal-bar[hidden] { display: none !important; }
-.gal-item { position: absolute; top: 50%; left: 50%; margin: 0; padding: 0; width: min(53%, 560px); height: 84%; border: 0; border-radius: 9px; background: #242424; overflow: hidden; cursor: pointer; transform: translate(-50%,-50%) translateX(calc(var(--gal-offset, 0) * var(--gal-step))) scale(var(--gal-scale, 1)); opacity: var(--gal-opacity, 1); filter: blur(var(--gal-blur, 0px)) brightness(var(--gal-brightness, 1)); transition: transform .58s cubic-bezier(.2,.7,.2,1), opacity .58s ease, filter .58s ease; will-change: transform; }
+.gal-item { position: absolute; top: 50%; left: 50%; margin: 0; padding: 0; width: min(53%, 560px); height: 84%; border: 0; border-radius: 9px; background: #151f28; overflow: hidden; cursor: pointer; transform: translate(-50%,-50%) translateX(calc(var(--gal-offset, 0) * var(--gal-step))) scale(var(--gal-scale, 1)); opacity: var(--gal-opacity, 1); filter: blur(var(--gal-blur, 0px)) brightness(var(--gal-brightness, 1)); transition: transform .58s cubic-bezier(.2,.7,.2,1), opacity .58s ease, filter .58s ease; will-change: transform; }
 .gal-item img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .gal-item[data-offset="0"] { --gal-offset: 0; --gal-scale: 1; --gal-blur: 0px; --gal-brightness: 1; z-index: 5; opacity: 1; cursor: zoom-in; }
 .gal-item[data-offset="-1"],.gal-item[data-offset="1"] { --gal-scale: .82; --gal-blur: 1.6px; --gal-brightness: .72; z-index: 4; opacity: .79; }
@@ -273,9 +273,9 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 
 /* Consolidated homepage refinements (formerly home-v18.css). */
 /* V18 public experience. Complements existing home.css; never imports remote code. */
-.public-v18 { --c-orange: #ae4c1d; --c-orange-ink: #99420e; --c-char: #252525; --c-soft: #F6F5F3; }
-/* Main buttons: white text on a deeper brand orange (5:1 contrast; charcoal on #ae4c1d was 3.7:1). */
-.public-v18 .btn-primary,.public-v18 .hiring-notice-link{background:var(--btn-bg,#ae4c1d);border-color:var(--btn-bg,#ae4c1d);color:#fff}
+.public-v18 { --c-orange: #945f08; --c-orange-ink: #7f5207; --c-char: #151f28; --c-soft: #F6F5F3; }
+/* Main buttons: white text on a deeper brand orange (5:1 contrast; charcoal on #945f08 was 3.7:1). */
+.public-v18 .btn-primary,.public-v18 .hiring-notice-link{background:var(--btn-bg,#945f08);border-color:var(--btn-bg,#945f08);color:#fff}
 .public-v18 .btn-primary:hover,.public-v18 .hiring-notice-link:hover{background:var(--c-char);border-color:var(--c-char);color:#fff}
 .public-v18 .site-header { box-shadow: none; }
 .public-v18 .hero { padding-top: clamp(3.5rem,7vw,6.5rem); }
@@ -286,7 +286,7 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .public-v18 .gate p { color: var(--c-mute); }
 .public-v18 .gate h3 { font-size: 1.25rem; }
 .public-v18 .gate-grid { box-shadow: none; }
-.public-v18 .site-footer { background: #242424; }
+.public-v18 .site-footer { background: #151f28; }
 .public-v18 .site-footer p { color: #e0dfdc; max-width: 32ch; }
 .public-v18 .hero-links { align-items: baseline; }
 .public-v18 .dark-band .gal-state { color: #e0dfdc; }
@@ -323,6 +323,6 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 @media (max-width:720px){
   .hub-jump{display:flex;flex-wrap:wrap;gap:8px;padding:10px 16px;background:#fff;border-top:1px solid #e7e5e4;border-bottom:1px solid #e7e5e4;scrollbar-width:none}
   .hub-jump::-webkit-scrollbar{display:none}
-  .hub-jump span{flex:none;align-self:center;font-size:13px;font-weight:700;color:#57534e}
-  .hub-jump a{flex:none;display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border:1px solid #d6d3d1;border-radius:999px;color:#1c1917;font-size:14px;font-weight:600;text-decoration:none;background:#fafaf9}
+  .hub-jump span{flex:none;align-self:center;font-size:13px;font-weight:700;color:#52514c}
+  .hub-jump a{flex:none;display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border:1px solid #d6d3d1;border-radius:999px;color:#151f28;font-size:14px;font-weight:600;text-decoration:none;background:#fafaf9}
 }

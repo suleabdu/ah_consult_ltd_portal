@@ -167,7 +167,7 @@ function toast(message, isError){ // accessible, self-removing notification
   const t = document.createElement('div');
   t.setAttribute('role', isError ? 'alert' : 'status');
   t.textContent = message;
-  t.style.cssText = 'position:fixed;right:14px;bottom:14px;max-width:min(92vw,380px);z-index:300;padding:11px 16px;border-radius:10px;color:#fff;font:600 14px/1.4 system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.2);background:' + (isError ? '#b42318' : '#111827');
+  t.style.cssText = 'position:fixed;right:14px;bottom:14px;max-width:min(92vw,380px);z-index:300;padding:11px 16px;border-radius:10px;color:#fff;font:600 14px/1.4 system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.2);background:' + (isError ? '#b42318' : '#151f28');
   document.body.appendChild(t);
   setTimeout(() => t.remove(), isError ? 6000 : 3500);
 }

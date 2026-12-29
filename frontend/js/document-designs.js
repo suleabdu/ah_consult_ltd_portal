@@ -17,16 +17,16 @@
     ["minimal_corner", "Minimal corner", "Small corner accents with plenty of white space."],
     ["native", "Clean", "No decoration: masthead and rule only."]
   ];
-  var ACCENTS = { brand_orange: "#c73d0d", navy: "#1e3a8a", royal_blue: "#1d4ed8", emerald: "#047857", burgundy: "#881337", charcoal: "#374151" };
+  var ACCENTS = { brand_orange: "#97630a", navy: "#1e3a8a", royal_blue: "#1d4ed8", emerald: "#047857", burgundy: "#881337", charcoal: "#374151" };
   var state = null;
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
 
-  // The last word is orange and the words before it are charcoal, as on the documents.
-  function word(name) { var w = (String(name || "").trim() || "Student Hub").split(/\s+/), last = w.pop(); return (w.length ? "<span>" + esc(w.join(" ")) + "</span> " : "") + "<em>" + esc(last) + "</em>"; }
+  // In the lettering of the logo, as on the documents.
+  function word(name) { var w = (String(name || "").trim() || "AH Student Hub").split(/\s+/), last = w.pop(); return (w.length ? "<span>" + esc(w.join(" ")) + "</span> " : "") + "<em>" + esc(last) + "</em>"; }
   function page(design, f, logo, small) {
     var accent = ACCENTS[f.accent_color.value] || ACCENTS.brand_orange, center = f.header_alignment.value === "center";
     var contact = [f.phone.value, f.email.value, f.website && f.website.value].filter(Boolean).join(" · ");
-    var src = logo ? esc(logo) : "/assets/brand/student-hub-mark.svg", mark = f.show_watermark.value !== "false" && design !== "native";
+    var src = logo ? esc(logo) : "/assets/brand/mark.svg", mark = f.show_watermark.value !== "false" && design !== "native";
     return '<div class="dd-page dd-' + design + (center ? " is-center" : "") + (small ? " is-small" : "") + '" style="--acc:' + accent + '">' +
       '<div class="dd-head">' + '<img src="' + src + '" alt="">' + '<div><b class="hub-word">' + word(f.letterhead_name && f.letterhead_name.value) + "</b><i>" + esc(f.organisation_tagline.value) + "</i><small>" + esc(f.postal_address.value) + "</small><small>" + esc(contact) + "</small></div></div>" +
       '<div class="dd-rule"></div><div class="dd-title">' + (small ? "" : "LETTER OF ADMISSION") + '</div><div class="dd-lines"><span></span><span></span><span></span><span class="s"></span><span></span><span></span><span class="s"></span></div>' + (mark ? '<img class="dd-wm" src="' + src + '" alt="">' : "") + '</div>';

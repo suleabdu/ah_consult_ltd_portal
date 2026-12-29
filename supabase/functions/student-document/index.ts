@@ -1,35 +1,25 @@
 import { PDFDocument, StandardFonts, degrees, rgb } from "npm:pdf-lib@1.17.1";
 import { admin, corsHeaders, json, safe, userFrom } from "../_shared/lib.ts";
+import { brandFonts, BRONZE_TEXT, drawMark, drawQr, drawSignature, drawSpaced, NAVY, plain, type Signature, SLOGAN, spacedWidth } from "../_shared/brand.ts";
+import { type CertificateSettings, drawCertificate } from "../_shared/certificate.ts";
 
 // Accent colour chosen by the super administrator in Document Designer (migration 077).
 const ACCENT_RGB: Record<string, ReturnType<typeof rgb>> = {
-  brand_orange: rgb(0.78, 0.24, 0.05), navy: rgb(0.12, 0.23, 0.54), emerald: rgb(0.02, 0.47, 0.34),
+  brand_orange: BRONZE_TEXT, navy: rgb(0.12, 0.23, 0.54), emerald: rgb(0.02, 0.47, 0.34),
   burgundy: rgb(0.53, 0.07, 0.22), charcoal: rgb(0.22, 0.25, 0.32), royal_blue: rgb(0.11, 0.31, 0.85),
 };
 let ORANGE = ACCENT_RGB.brand_orange;
-// The letterhead name (Student Hub unless an administrator changes it): the last word in bold orange and the words before it in bold
-// charcoal black, in every design and accent colour.
-const CHARCOAL = rgb(0.13, 0.14, 0.17), HUB_ORANGE = rgb(0.89, 0.36, 0.04);
-const letterheadName = (identity: { letterhead_name?: string }) => textSafe(identity.letterhead_name || "Student Hub").trim().slice(0, 40) || "Student Hub";
-const letterheadWords = (name: string): [string, ReturnType<typeof rgb>][] => {
-  const words = name.split(/\s+/), last = words.pop() || "";
-  return [...words.map((word): [string, ReturnType<typeof rgb>] => [word, CHARCOAL]), [last, HUB_ORANGE]];
-};
-// The A of the logo without the company name under it (assets/brand/student-hub-mark.svg), used unless a logo is uploaded in Document Designer.
-const MARK_SIZE = [207, 220], MARK: [string, ReturnType<typeof rgb>][] = [
-  ["M76 35 L121 146 L95 146 L76.5 99 L26 219 L0 219 Z M79 168 L131 168 L152 219 L127 219 L116 194 L66 194 Z", rgb(0.227, 0.224, 0.247)],
-  ["M88 1 L113 1 L207 219 L181 219 Z", rgb(0.996, 0.565, 0.298)]];
-const drawMark = (target: any, x: number, top: number, height: number, opacity = 1) => {
-  for (const [path, color] of MARK) target.drawSvgPath(path, { x, y: top, scale: height / MARK_SIZE[1], color, opacity });
-};
-const INK = rgb(0.10, 0.12, 0.16);
+// The letterhead name (AH Student Hub unless an administrator changes it), in the lettering and bronze of the logo in every design and accent colour.
+const letterheadName = (identity: { letterhead_name?: string }) => textSafe(identity.letterhead_name || "AH Student Hub").trim().slice(0, 40) || "AH Student Hub";
+type BrandFonts = Awaited<ReturnType<typeof brandFonts>> | null;
+const INK = NAVY;
 // Dark enough to stay clear on an ordinary office printer.
 const MUTED = rgb(0.22, 0.25, 0.32);
 const LINE = rgb(0.88, 0.89, 0.91);
 const PAPER = rgb(0.98, 0.98, 0.98);
 const escFile = (v: unknown) => String(v ?? "document").normalize("NFKD").replace(/[^a-z0-9_-]+/gi, "-").replace(/^-+|-+$/g, "").slice(0, 70) || "document";
 // pdf-lib's standard fonts support WinAnsi. Convert unsupported glyphs rather than failing a document request.
-const textSafe = (v: unknown) => String(v ?? "-").normalize("NFKD").replace(/[^\x20-\x7E]/g, " ").replace(/\s+/g, " ").trim() || "-";
+const textSafe = (v: unknown) => plain(v ?? "-").replace(/[^\x20-\x7E]/g, " ").replace(/\s+/g, " ").trim() || "-";
 const money = (v: unknown) => `NGN ${Number(v || 0).toLocaleString("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const date = (v: unknown) => v ? new Date(String(v)).toLocaleDateString("en-GB", { day: "2-digit", month: "long", year: "numeric" }) : "-";
 const stripDocumentSubject = (value: unknown): string => String(value ?? "")
@@ -53,7 +43,7 @@ type InstitutionIdentity = {
   accent_color?: string; show_watermark?: boolean;
   revision: number; logo_path?: string | null; logo_mime?: string | null;
 };
-function makeDraw(pdf: PDFDocument, regular: any, bold: any, identity: InstitutionIdentity, logo: any = null): Draw {
+function makeDraw(pdf: PDFDocument, regular: any, bold: any, identity: InstitutionIdentity, logo: any = null, brand: BrandFonts = null): Draw {
   const width = 595.28, height = 841.89, margin = 52;
   const contentWidth = width - margin * 2;
   const bottomSafe = 3 * 72 / 25.4; // physical edge only; footer remains above the print-safe zone
@@ -74,8 +64,7 @@ function makeDraw(pdf: PDFDocument, regular: any, bold: any, identity: Instituti
       const w = logo.width * ratio, h = logo.height * ratio;
       target.drawImage(logo, { x: (width - w) / 2, y: (height - h) / 2 - 22, width: w, height: h, opacity: 0.035 });
     } else {
-      const h = 160, w = h * MARK_SIZE[0] / MARK_SIZE[1];
-      drawMark(target, (width - w) / 2, height / 2 + 58, h, 0.05);
+      drawMark(target, (width - 210) / 2, height / 2 + 83, 210, 0.06);
     }
   };
   const drawStationery = (target: any) => {
@@ -119,17 +108,17 @@ function makeDraw(pdf: PDFDocument, regular: any, bold: any, identity: Instituti
     drawStationery(target);
     const centered = identity.header_alignment === "center";
     const top = height - 42;
-    const tagline = textSafe(identity.organisation_tagline || "Academic & Professional Development").slice(0, 130);
+    const tagline = textSafe(identity.organisation_tagline || SLOGAN).slice(0, 130);
     const address = textSafe(identity.postal_address || "").replace(/^-$ /,'').slice(0, 170);
     const contact = [identity.phone,identity.email].filter((v)=>String(v||'').trim()).map(textSafe).join('  |  ').slice(0, 140);
-    const logoSize = 42;
+    const logoSize = 54;
     const drawLogo = (x: number, y0: number) => {
       if (logo) {
         const ratio = Math.min(logoSize / logo.width, logoSize / logo.height);
         const w=logo.width*ratio,h=logo.height*ratio;
         target.drawImage(logo,{x:x+(logoSize-w)/2,y:y0+(logoSize-h)/2,width:w,height:h});
       } else {
-        drawMark(target,x+(logoSize-logoSize*MARK_SIZE[0]/MARK_SIZE[1])/2,y0+logoSize,logoSize);
+        drawMark(target,x,y0+logoSize,logoSize);
       }
     };
     // Wrap official addresses instead of silently cropping them. The native header
@@ -160,31 +149,31 @@ function makeDraw(pdf: PDFDocument, regular: any, bold: any, identity: Instituti
       }
       return baseline;
     };
+    // Capitals spaced as in the logo; a long name is made smaller to fit.
     const wordmark = (baseline:number,size:number,x:number,available:number,center:boolean):number => {
-      const words=letterheadWords(letterheadName(identity));
-      const widthAt=(s:number)=>words.reduce((sum,[word])=>sum+bold.widthOfTextAtSize(word,s),bold.widthOfTextAtSize(" ",s)*(words.length-1));
-      size=Math.max(9,Math.min(size,size*available/widthAt(size)));
-      const gap=bold.widthOfTextAtSize(" ",size),total=widthAt(size);
-      let xx=center?x+(available-total)/2:x;
-      for(const [word,color] of words){target.drawText(word,{x:xx,y:baseline,size,font:bold,color});xx+=bold.widthOfTextAtSize(word,size)+gap;}
-      return baseline-18;
+      const word=letterheadName(identity).toUpperCase(),font=brand?.display||bold;
+      size=Math.max(9,Math.min(size,size*available/spacedWidth(font,word,size,size*0.07)));
+      const total=spacedWidth(font,word,size,size*0.07);
+      drawSpaced(target,word,{x:center?x+(available-total)/2:x,y:baseline,size,font,color:BRONZE_TEXT,gap:size*0.07});
+      return baseline-16;
     };
+    const sloganFont=brand?.slogan||regular,sloganSize=brand?11.5:8.5;
     if(centered){
-      drawLogo((width-logoSize)/2,top-42);
-      let cursor=top-62;
+      drawLogo((width-logoSize)/2,top-44);
+      let cursor=top-63;
       cursor=wordmark(cursor,20,margin,contentWidth,true);
-      cursor=drawGroup(tagline,cursor,8,regular,ORANGE,margin,contentWidth,true,12);
+      cursor=drawGroup(tagline,cursor,sloganSize,sloganFont,INK,margin,contentWidth,true,13);
       cursor=drawGroup(address,cursor,8,regular,MUTED,margin,contentWidth,true,11);
       cursor=drawGroup(contact,cursor,7.5,regular,MUTED,margin,contentWidth,true,11);
       const ruleY=Math.min(top-113,cursor-6);
       target.drawLine({start:{x:margin,y:ruleY},end:{x:width-margin,y:ruleY},thickness:1.7,color:ORANGE});
       return ruleY-20;
     }
-    drawLogo(margin,top-42);
-    const x=margin+56,available=contentWidth-56;
+    drawLogo(margin,top-49);
+    const x=margin+67,available=contentWidth-67;
     let cursor=top-8;
     cursor=wordmark(cursor,21,x,available-60,false); // a long name stays clear of the corner bands
-    cursor=drawGroup(tagline,cursor,8.5,regular,ORANGE,x,available,false,12);
+    cursor=drawGroup(tagline,cursor,sloganSize,sloganFont,INK,x,available,false,13);
     cursor=drawGroup(address,cursor,8,regular,MUTED,x,available,false,11);
     cursor=drawGroup(contact,cursor,7.5,regular,MUTED,x,available,false,10);
     const ruleY=Math.min(top-68,cursor-7);
@@ -263,7 +252,7 @@ function makeDraw(pdf: PDFDocument, regular: any, bold: any, identity: Instituti
       const lineHeight = compact ? 10 : 14, inset = compact ? 8 : 12;
       const labelLines = draw.wrap(textSafe(label), labelSize, bold, 130);
       const valLines = draw.wrap(textSafe(value), valueSize, regular, rightW);
-      const rh = compact ? Math.max(20, Math.max(labelLines.length, valLines.length) * lineHeight + 8)
+      const rh = compact ? Math.max(19, Math.max(labelLines.length, valLines.length) * lineHeight + 7)
         : Math.max(30, Math.max(labelLines.length, valLines.length) * 14 + 14);
       draw.ensure(rh + 2);
       page.drawRectangle({ x: margin, y: y - rh + 6, width: contentWidth, height: rh, color: PAPER });
@@ -316,8 +305,8 @@ function makeDraw(pdf: PDFDocument, regular: any, bold: any, identity: Instituti
             const line = draw.wrap(value, size, regular, leftWidth)[0];
             if (line) target.drawText(line, { x: margin, y: baseline, size, font: regular, color: MUTED });
           };
-          const rightFooter = (value: string, baseline: number, size: number, font: any = regular) => {
-            const line = draw.wrap(value, size, font, rightWidth)[0] || "-";
+          const rightFooter = (value: string, baseline: number, size: number, font: any = regular, room = rightWidth) => {
+            const line = draw.wrap(value, size, font, room)[0] || "-";
             target.drawText(line, { x: width - margin - font.widthOfTextAtSize(line, size), y: baseline, size, font, color: MUTED });
           };
           if (address) leftText(address, footerBaseline + 43, 6.8);
@@ -325,7 +314,7 @@ function makeDraw(pdf: PDFDocument, regular: any, bold: any, identity: Instituti
           const customLine = String(custom || "").trim();
           if (customLine) rightFooter(customLine, footerBaseline + 43, 7.2);
           rightFooter(web, footerBaseline + 30, 7.5);
-          rightFooter(`${docName}  |  Document ID: ${footId}`, footerBaseline + 18, 7);
+          rightFooter(`${docName}  |  Document ID: ${footId}`, footerBaseline + 18, 7, regular, contentWidth); // the whole ID: it is needed to check the document
           continue;
         }
         if (custom.trim()) {
@@ -343,6 +332,100 @@ function makeDraw(pdf: PDFDocument, regular: any, bold: any, identity: Instituti
     }
   };
   return draw;
+}
+
+// "Revit Beginner": the course with its level, unless the name already says it.
+const courseTitle = (c: any): string => { const n = String(c.name || c.course_code || ""), l = String(c.category || ""); return l && !n.toLowerCase().includes(l.toLowerCase()) ? `${n} ${l}` : n; };
+type Band = { name: string; min: number; pass: boolean; letter?: string };
+const STANDARD_BANDS: Band[] = [{ name: "Distinction", min: 70, pass: true }, { name: "Credit", min: 60, pass: true }, { name: "Pass", min: 50, pass: true }, { name: "Fail", min: 0, pass: false }];
+const bandsOf = (r: any): Band[] => Array.isArray(r.grading_schemes?.bands) && r.grading_schemes.bands.length ? r.grading_schemes.bands : STANDARD_BANDS;
+// The same letters as grading_letter in the database.
+const letterOf = (r: any): string => { const all = bandsOf(r), i = all.findIndex((b) => b.name === r.band); return i < 0 ? "-" : all[i].letter || (!all[i].pass && i === all.length - 1 ? "F" : String.fromCharCode(65 + Math.min(i, 25))); };
+const birthDate = (v: unknown) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v || "")); return m ? `${m[3]}/${m[2]}/${m[1]}` : textSafe(v || "-"); };
+const score = (v: unknown) => v == null || v === "" ? "-" : String(Math.round(Number(v) * 100) / 100);
+
+async function passportBytes(db: ReturnType<typeof admin>, path: string): Promise<Uint8Array | null> {
+  try { const { data } = await db.storage.from("passports").download(path); return data ? new Uint8Array(await data.arrayBuffer()) : null; } catch { return null; }
+}
+// Who the result belongs to: two columns of details beside the passport photograph.
+async function identityBlock(d: Draw, pdf: PDFDocument, fields: [string, string][], photo: Uint8Array | null) {
+  const left = 52, top = d.y + 8, w = 82, h = 98, x = d.width - left - w, column = (x - left - 16) / 2;
+  d.page.drawRectangle({ x, y: top - h, width: w, height: h, color: PAPER, borderColor: LINE, borderWidth: 1 });
+  let picture: any = null;
+  try { if (photo) picture = photo[0] === 0x89 ? await pdf.embedPng(photo) : photo[0] === 0xff ? await pdf.embedJpg(photo) : null; } catch { picture = null; }
+  if (picture) { const k = Math.min((w - 4) / picture.width, (h - 4) / picture.height); d.page.drawImage(picture, { x: x + (w - picture.width * k) / 2, y: top - h + (h - picture.height * k) / 2, width: picture.width * k, height: picture.height * k }); }
+  else ["Passport", "photograph"].forEach((t, i) => d.page.drawText(t, { x: x + (w - d.regular.widthOfTextAtSize(t, 8)) / 2, y: top - h / 2 + 4 - i * 11, size: 8, font: d.regular, color: MUTED }));
+  fields.forEach(([label, value], i) => {
+    const fx = left + (i % 2) * column, fy = top - 9 - Math.floor(i / 2) * 34;
+    d.page.drawText(label.toUpperCase(), { x: fx, y: fy, size: 7, font: d.bold, color: MUTED });
+    let size = 10.5; while (size > 7 && d.bold.widthOfTextAtSize(value, size) > column - 10) size -= 0.5;
+    d.page.drawText(d.wrap(value, size, d.bold, column - 10)[0] || "-", { x: fx, y: fy - 13, size, font: d.bold, color: INK });
+  });
+  d.y = top - h - 26;
+}
+type ResultRow = { course: string; level: string; code: string; parts: [unknown, unknown][]; total: number; grade: string; remark: string };
+// SN, Course, Code, the three scores, Score, Grade and Remarks, with the total and how the average is reached.
+function resultsTable(d: Draw, rows: ResultRow[]) {
+  const left = 52, widths = [24, 118, 56, 60, 44, 44, 46, 38, 61.28], names = ["Attendance", "Test", "Exam"];
+  const shared = names.map((_, i) => rows.length && rows[0].parts[i][1] != null && rows.every((r) => r.parts[i][1] === rows[0].parts[i][1]) ? rows[0].parts[i][1] : null);
+  const heads = ["SN", "Course", "Code", ...names.map((n, i) => shared[i] != null ? `${n}|/${shared[i]}` : n), "Score|/100", "Grade", "Remarks"];
+  const cell = (i: number) => left + widths.slice(0, i).reduce((a, b) => a + b, 0), middle = (i: number) => i === 0 || (i > 2 && i < 8);
+  const put = (text: string, i: number, y: number, size: number, font: any, color: any) => {
+    let fit = size; while (fit > 5.5 && font.widthOfTextAtSize(text, fit) > widths[i] - 6) fit -= 0.25;
+    d.page.drawText(text, { x: middle(i) ? cell(i) + (widths[i] - font.widthOfTextAtSize(text, fit)) / 2 : cell(i) + 5, y, size: fit, font, color });
+  };
+  const total = widths.reduce((a, b) => a + b, 0), white = rgb(1, 1, 1);
+  const grid = (y: number, h: number) => {
+    d.page.drawRectangle({ x: left, y: y - h, width: total, height: h, borderColor: LINE, borderWidth: 0.7 });
+    for (let i = 1; i < widths.length; i++) d.page.drawLine({ start: { x: cell(i), y }, end: { x: cell(i), y: y - h }, thickness: 0.5, color: LINE });
+  };
+  const header = () => {
+    d.page.drawRectangle({ x: left, y: d.y - 28, width: total, height: 28, color: ORANGE });
+    heads.forEach((t, i) => { const [a, b] = t.split("|"); put(a, i, d.y - (b ? 12 : 17), 8.25, d.bold, white); if (b) put(b, i, d.y - 22, 7.5, d.regular, white); });
+    d.y -= 28;
+  };
+  header();
+  rows.forEach((r, n) => {
+    const lines = d.wrap(r.course, 8.75, d.bold, widths[1] - 10), h = Math.max(24, lines.length * 10.5 + (r.level ? 10 : 0) + 9), before = d.page;
+    d.ensure(h); if (d.page !== before) header();
+    const y = d.y, base = y - h / 2 - 3;
+    grid(y, h);
+    put(String(n + 1), 0, base, 9, d.regular, INK);
+    const block = lines.length * 10.5 + (r.level ? 10 : 0);
+    lines.forEach((l, i) => d.page.drawText(l, { x: cell(1) + 5, y: y - (h - block) / 2 - 8 - i * 10.5, size: 8.75, font: d.bold, color: INK }));
+    if (r.level) d.page.drawText(r.level, { x: cell(1) + 5, y: y - (h - block) / 2 - 8 - lines.length * 10.5 + 0.5, size: 7.5, font: d.regular, color: MUTED });
+    put(r.code, 2, base, 8.5, d.regular, INK);
+    r.parts.forEach(([v, max], i) => put(score(v) + (v != null && shared[i] == null && max != null ? `/${max}` : ""), 3 + i, base, 9, d.regular, INK));
+    put(score(r.total), 6, base, 9.5, d.bold, INK); put(r.grade, 7, base, 9.5, d.bold, INK); put(r.remark, 8, base, 8.75, d.regular, INK);
+    d.y = y - h;
+  });
+  d.ensure(56);
+  const sum = rows.reduce((n, r) => n + r.total, 0), end = cell(6), y = d.y;
+  d.page.drawRectangle({ x: left, y: y - 22, width: total, height: 22, color: PAPER, borderColor: LINE, borderWidth: 0.7 });
+  d.page.drawText("Total score", { x: end - 8 - d.bold.widthOfTextAtSize("Total score", 9), y: y - 14, size: 9, font: d.bold, color: INK });
+  put(score(sum), 6, y - 14, 9.5, d.bold, INK);
+  d.y = y - 38;
+  d.write(`Score = Attendance + Test + Exam. Average = ${score(sum)} / ${rows.length} ${rows.length === 1 ? "course" : "courses"} = ${(Math.round(sum / Math.max(1, rows.length) * 10) / 10)}%.`, 9, { color: MUTED });
+}
+// The end of a document: who signed it, and the code that opens its public check.
+async function closing(d: Draw, pdf: PDFDocument, signatures: Signature[], verifyUrl: string, note: string) {
+  const height = 82, size = 66, left = 52, right = d.width - 52;
+  d.ensure(height + 4);
+  const floor = d.y - height;
+  drawQr(d.page, verifyUrl, right - size, floor + 13, size);
+  const caption = "Scan to check"; d.page.drawText(caption, { x: right - size / 2 - d.regular.widthOfTextAtSize(caption, 7) / 2, y: floor + 5, size: 7, font: d.regular, color: MUTED });
+  if (note) d.wrap(note, 9, d.regular, right - left - size - 30).forEach((line, i) => d.page.drawText(line, { x: left, y: floor + 62 - i * 13, size: 9, font: d.regular, color: MUTED }));
+  let x = left;
+  for (const s of signatures.filter(Boolean).slice(0, 2)) {
+    const width = 178, lineY = floor + 35;
+    await drawSignature(pdf, d.page, s, x, lineY, width, 44);
+    d.page.drawLine({ start: { x, y: lineY }, end: { x: x + width, y: lineY }, thickness: 0.8, color: INK });
+    let size = 10; const name = textSafe(s!.name); while (size > 7 && d.bold.widthOfTextAtSize(name, size) > width) size -= 0.5;
+    d.page.drawText(name, { x, y: lineY - 12, size, font: d.bold, color: INK });
+    d.page.drawText(d.wrap([s!.title, s!.signed_at ? `signed ${date(s!.signed_at)}` : ""].filter(Boolean).join(", ") || " ", 8, d.regular, width)[0] || "", { x, y: lineY - 23, size: 8, font: d.regular, color: MUTED });
+    x += width + 22;
+  }
+  d.y = floor;
 }
 
 // The published logo rarely changes, and each upload has its own path: keep the last one in memory between requests.
@@ -527,27 +610,35 @@ async function prepare(req: Request, receipt: { test: boolean }): Promise<Respon
   const name = textSafe(profile?.full_name || [form.firstName, form.otherNames, form.surname].filter(Boolean).join(" ") || user?.email || "Student");
   const studentId = textSafe(app.student_id || (key==='payment_receipt'?'Application '+String(app.id).slice(0,8).toUpperCase():'Pending assignment'));
   const intakeLabel = textSafe(intake?.label || "Training intake");
-  const program = textSafe(selectedCourses.filter((c: any) => !c.deferred).map((c: any) => c.name).filter(Boolean).join(", ") || (app.package_code ? "Full Package" : "Training programme"));
+  const program = textSafe(selectedCourses.filter((c: any) => !c.deferred).map(courseTitle).filter(Boolean).join(", ") || (app.package_code ? "Full Package" : "Training programme"));
 
   let payments: any[] = [];
   let results: any[] = [];
   if (key === "payment_receipt") {
-    let receiptPayments=db.from("payments").select("id,reference,expected_ngn,paid_ngn,paid_at,verified_at,provider,source,provider_transaction_id,raw_event").eq("application_id", app.id).not("verified_at", "is", null);
+    let receiptPayments=db.from("payments").select("id,reference,expected_ngn,paid_ngn,paid_at,verified_at,provider,source,provider_transaction_id,raw_event,approval_signature").eq("application_id", app.id).not("verified_at", "is", null);
     if(isQueuedReceipt)receiptPayments=receiptPayments.eq("id",doc.metadata?.payment_id||"");
     const { data, error } = preview&&!realPreview ? {data:[{id:'sample-payment',reference:'SAMPLE-PAYMENT-NOT-VALID',expected_ngn:150000,paid_ngn:150000,paid_at:new Date().toISOString(),verified_at:new Date().toISOString(),provider:'Sample provider'}],error:null} : await receiptPayments.order("verified_at", { ascending: false });
     if (error) return json({ error: "Payment verification could not be checked. Please try again." }, 503);
     payments = (data || []).filter((p: any) => Number(p.expected_ngn) > 0 && Number(p.paid_ngn) >= Number(p.expected_ngn));
     if (!payments.length) return json({ error: "A receipt is available only after a payment has been verified for the full amount." }, 403);
   }
-  if (key === "academic_transcript" || key === "result_statement") {
+  if (key === "academic_transcript" || key === "result_statement" || key === "certificate") {
     const { data, error } = preview&&!realPreview ? {data:[{course_code:'SAMPLE101',attendance:30,ca:25,exams:28,total:83,band:'Distinction',grading_schemes:{attendance_max:40,ca_max:30,exams_max:30,bands:[]},scheme_id:1,grading_model:'attendance_ca_exams_40_30_30',published_at:new Date().toISOString()}],error:null} : await db.from("exam_results").select("course_code,attendance,ca,exams,total,band,published_at,scheme_id,grading_model,grading_schemes(attendance_max,ca_max,exams_max,bands)").eq("application_id", app.id).not("published_at", "is", null).neq("grading_model", "needs_review").order("course_code");
     if (error) return json({ error: "Published results could not be checked. Please try again." }, 503);
     results = data || [];
-    if (!results.length) return json({ error: "A transcript is available only after results have been published." }, 403);
+    if (!results.length) return json({ error: "This document is available only after results have been published." }, 403);
   }
-  if(!preview && (key==='academic_transcript'||key==='result_statement')){
+  // Who approved the document signs it: the signature saved with the approval, or the name alone while signatures are switched off.
+  const signer=async(id:unknown,when:unknown,staffId:unknown,title:string):Promise<Signature>=>{
+    if(id){const {data}=await db.rpc('signature_json',{p_id:id,p_when:when||null});if(data?.image)return data as Signature;}
+    if(!staffId)return null;
+    const {data}=await db.from('staff').select('full_name').eq('id',staffId).maybeSingle();
+    return data?.full_name?{name:data.full_name,title,image:'',signed_at:when?String(when):null}:null;
+  };
+  let signatures:Signature[]=[];
+  if(!preview && (key==='academic_transcript'||key==='result_statement'||key==='certificate')){
     const {data:review,error:reviewError}=await db.from('document_issuance_reviews')
-      .select('academic_review_by,registrar_approval_by,registrar_approval_at')
+      .select('academic_review_by,academic_review_at,academic_signature,registrar_approval_by,registrar_approval_at,registrar_signature')
       .eq('application_id',app.id).eq('document_key',key).maybeSingle();
     if(reviewError||!review?.academic_review_by||!review?.registrar_approval_at||!review?.registrar_approval_by)
       return json({error:'Academic review and independent registrar approval are required before first issuance.'},403);
@@ -555,9 +646,15 @@ async function prepare(req: Request, receipt: { test: boolean }): Promise<Respon
     const published=new Set(results.map((r:any)=>String(r.course_code)));
     if(!required.size||[...required].some(code=>!published.has(code)))
       return json({error:'This document requires published reviewed results for every non-deferred enrolled course.'},403);
+    if(key==='certificate'&&results.some((r:any)=>required.has(String(r.course_code))&&bandsOf(r).find(b=>b.name===r.band)?.pass===false))
+      return json({error:'A certificate is available only after every enrolled course is passed.'},403);
+    signatures=await Promise.all([signer(review.academic_signature,review.academic_review_at,review.academic_review_by,'Academic Coordinator'),signer(review.registrar_signature,review.registrar_approval_at,review.registrar_approval_by,'Registrar')]);
   }
-  if(!preview && key==='certificate')return json({error:'Certificate issuance remains blocked pending the approved programme-completion and award policy.'},403);
-  if ((!preview||realPreview) && key === "deferment_letter") { const { data: approved } = await db.from("deferments").select("reason,status").eq("application_id",app.id).eq("status","approved").limit(1); if (!approved?.length) return json({error:"No approved deferment exists."},403); }
+  if((!preview||realPreview)&&key==='admission_letter'){
+    const {data:signed}=await db.from('applications').select('admission_signature,reviewed_by,reviewed_at').eq('id',app.id).maybeSingle();
+    if(signed?.admission_signature)signatures=[await signer(signed.admission_signature,signed.reviewed_at,signed.reviewed_by,'Academic Coordinator')];
+  }
+  if ((!preview||realPreview) && key === "deferment_letter") { const { data: approved } = await db.from("deferments").select("reason,status,decision_signature,decided_by,decided_at").eq("application_id",app.id).eq("status","approved").order("decided_at",{ascending:false}).limit(1); if (!approved?.length) return json({error:"No approved deferment exists."},403); if (approved[0].decision_signature) signatures=[await signer(approved[0].decision_signature,approved[0].decided_at,approved[0].decided_by,"Academic Coordinator")]; }
   if (realPreview && key === "certificate") return json({error:"Certificate previews require a verified completion record."},409);
   if (!preview && key === "certificate" && !(doc.document_key === "certificate" && doc.status === "available")) return json({ error: "A certificate must be formally issued before download." }, 403);
 
@@ -580,7 +677,9 @@ async function prepare(req: Request, receipt: { test: boolean }): Promise<Respon
       logo=identity.logo_mime==='image/png'?await pdf.embedPng(raw):await pdf.embedJpg(raw);
     }catch{return json({error:'The institutional logo is unreadable. Contact the administrator.'},503)}
   }
-  const d=makeDraw(pdf,regular,bold,identity as InstitutionIdentity,logo);
+  // The certificate has its own page design; every other document uses the letterhead.
+  const brand=key==='certificate'?null:await brandFonts(pdf);
+  const d=key==='certificate'?null as unknown as Draw:makeDraw(pdf,regular,bold,identity as InstitutionIdentity,logo,brand);
   const reference = `AHCT-${key.toUpperCase().replace(/[^A-Z0-9]/g, "-")}-${String(doc.id).slice(0, 8).toUpperCase()}`;
   const issuedDate = date(doc.issued_at || new Date().toISOString());
   // Only these documented, server-owned data fields may be interpolated in the
@@ -618,6 +717,38 @@ async function prepare(req: Request, receipt: { test: boolean }): Promise<Respon
     certificate: "Certificate of Completion"
   };
   const documentName = presentation[key];
+  // Only use an institution-controlled setting or an explicitly configured
+  // deployment URL; never trust the HTTP Origin header as an official website.
+  const { data: websiteSetting } = await db.from("site_settings")
+    .select("value").eq("key", "official_website").maybeSingle();
+  const siteValue: unknown = websiteSetting?.value;
+  const configuredSite = String(identity.website||'') || Deno.env.get("AHCT_PUBLIC_WEBSITE_URL")
+    || (typeof siteValue === "string" ? siteValue
+      : siteValue && typeof siteValue === "object" && "url" in siteValue ? String(siteValue.url) : "");
+  const officialWebsite = (() => {
+    try {
+      const url = new URL(configuredSite.trim());
+      if (url.protocol !== "https:" && url.protocol !== "http:") return "Website: Not configured";
+      return `Website: ${url.origin}`;
+    } catch { return "Website: Not configured"; }
+  })();
+  // The QR code opens the public check of this document on the portal itself.
+  const portalUrl=(Deno.env.get("ALLOWED_ORIGINS")||Deno.env.get("ALLOWED_ORIGIN")||"").split(",").map(x=>x.trim().replace(/\/$/,"")).find(x=>/^https:\/\/[^*]+$/.test(x))||(officialWebsite.startsWith("Website: http")?officialWebsite.slice(9):"https://ahconsultportal.vercel.app");
+  const verifyUrl=`${portalUrl}/verify-document?id=${doc.id}`;
+  if(manualReceipt&&receiptPayment.approval_signature)signatures=[await signer(receiptPayment.approval_signature,receiptPayment.verified_at,null,'Finance Officer')];
+  // Names stay on the documents while a picture is missing: the published wording names the office.
+  const office:Signature={name:textSafe(template?.signatory_name||({admission_letter:"Admissions Office",deferment_letter:"Training Office"} as Record<string,string>)[key]||letterheadName(identity)),title:template?.signatory_title?textSafe(template.signatory_title):"",image:""};
+
+  if(key==='certificate'){
+    const {data:stored,error:settingsError}=await db.from('certificate_settings').select('*').eq('id',true).maybeSingle();
+    if(settingsError||!stored)return json({error:'The certificate settings are unavailable. Apply migration 116.'},503);
+    const settings={...stored,...(preview&&body.certificate&&typeof body.certificate==='object'?Object.fromEntries(['display_name','heading','intro','body_text','signatory_title','show_seal','show_partner','seal_image','partner_image'].filter(k=>k in body.certificate).map(k=>[k,body.certificate[k]])):{})} as CertificateSettings;
+    const studied=selectedCourses.filter((c:any)=>!c.deferred).map(courseTitle);
+    const fields:Record<string,string>={...templateFields,courses:studied.length>1?`${studied.slice(0,-1).join(', ')} and ${studied[studied.length-1]}`:studied[0]||program,course_word:studied.length>1?'courses':'course'};
+    const average=results.reduce((n:number,r:any)=>n+Number(r.total||0),0)/Math.max(1,results.length);
+    await drawCertificate(pdf,settings,{name,body:String(settings.body_text).replace(/\{\{\s*([a-z_]+)\s*\}\}/gi,(_m,f:string)=>fields[f.toLowerCase()]??''),grade:bandsOf(results[0]||{}).find(b=>Math.round(average*10)/10>=b.min)?.name||'',
+      slogan:identity.organisation_tagline||SLOGAN,signature:signatures[0]||null,verifyUrl,sample:preview,logo:identity.logo_path&&logo?{bytes:(await logoLookup)!,mime:identity.logo_mime||'image/png'}:null,title:`Certificate of Completion - ${name}`});
+  }else{
   // Date is the first line below the native institutional masthead, right-aligned above
   // the centered title for all six document families (including receipts).
   d.write(`Date: ${issuedDate}`, 9, { align: "right", color: MUTED });
@@ -638,16 +769,10 @@ async function prepare(req: Request, receipt: { test: boolean }): Promise<Respon
     }
     d.y -= 16;
     if(!template?.body_text)d.paragraph("Please follow the instructions provided by the training office regarding orientation, class schedules and any outstanding enrolment requirements.");
-    d.y -= 14;
-    d.write(textSafe(template?.signatory_name || "Admissions Office"), 11, { bold: true });
-    d.write(textSafe(template?.signatory_title || letterheadName(identity)), 10, { color: MUTED });
   } else if (key === "deferment_letter") {
     d.row("Applicant", name); d.row("Student ID", studentId); d.row("Training intake", intakeLabel);
     d.y -= 14;
     d.paragraph(stripDocumentSubject(interpolate(template?.body_text)) || "The training office confirms approval of the student's deferment request.");
-    d.y -= 12;
-    d.write(textSafe(template?.signatory_name || "Training Office"), 11, { bold: true });
-    if (template?.signatory_title) d.write(textSafe(template.signatory_title), 10, { color: MUTED });
   } else if (key === "payment_receipt") {
     const payment = payments[0];
     const receiptRow = (label: string, value: unknown) => d.row(label, value, true);
@@ -672,20 +797,17 @@ async function prepare(req: Request, receipt: { test: boolean }): Promise<Respon
       if(providerCurrency) receiptRow("Provider currency", providerCurrency);
     }
     receiptRow("Intake", intakeLabel); receiptRow("Purpose", program);
-    d.y -= 14;
-    d.paragraph(manualReceipt
-      ? "Institutional manual-payment acknowledgement only; this is not a bank-issued receipt. Quote the verified payment reference for enquiries."
-      : "Institutional acknowledgement of the provider-verified transaction, not an independent provider-issued PDF. Quote the payment reference for enquiries.",9.5);
-  } else if (key === "academic_transcript" || key === "result_statement") {
-    d.row("Student name", name); d.row("Student ID", studentId); d.row("Training intake", intakeLabel); d.row("Programme", program);
-    d.y -= 14; d.write("PUBLISHED COURSE RESULTS", 10, { bold: true, color: ORANGE }); d.y -= 10;
-    for (const r of results) {
-      const course: any = courseByCode.get(r.course_code);
-      // A mark with its limit, under the rules this result was published with.
-      const rules: any = r.grading_model === "attendance_ca_exams_40_30_30" ? r.grading_schemes : null;
-      const outOf = (v: unknown, k: string) => v == null ? "-" : rules ? `${v}/${rules[k]}` : String(v);
-      d.row(`${textSafe(course?.name || r.course_code)} (${textSafe(course?.category || "Course")})`, `Attendance ${outOf(r.attendance, "attendance_max")} | CA ${outOf(r.ca, "ca_max")} | Exam ${outOf(r.exams, "exams_max")} | Total ${r.total ?? "-"} | Grade ${textSafe(r.band || "-")}`);
+    if(manualReceipt){
+      d.y -= 14;
+      d.paragraph("Institutional manual-payment acknowledgement only; this is not a bank-issued receipt. Quote the verified payment reference for enquiries.",9.5);
     }
+  } else if (key === "academic_transcript" || key === "result_statement") {
+    await identityBlock(d,pdf,[["Name",name],["Student ID",studentId],["Gender",textSafe(form.gender||"-")],["Date of birth",birthDate(form.dob)],["Intake",intakeLabel],["Courses",String(results.length)]],
+      app.passport_path?await passportBytes(db,app.passport_path):null);
+    resultsTable(d,results.map((r:any)=>{
+      const course:any=courseByCode.get(r.course_code),rules:any=r.grading_model==="attendance_ca_exams_40_30_30"?r.grading_schemes:null;
+      return {course:textSafe(course?.name||r.course_code),level:textSafe(course?.category||""),code:textSafe(r.course_code),parts:[[r.attendance,rules?.attendance_max],[r.ca,rules?.ca_max],[r.exams,rules?.exams_max]] as [unknown,unknown][],total:Number(r.total||0),grade:letterOf(r),remark:textSafe(r.band||"-")};
+    }));
     d.y -= 10;
     const requiredCodes=new Set((appCourses||[]).filter((c:any)=>!c.deferred).map((c:any)=>String(c.course_code)));
     const publishedCodes=new Set(results.map((r:any)=>String(r.course_code)));
@@ -693,44 +815,15 @@ async function prepare(req: Request, receipt: { test: boolean }): Promise<Respon
     d.paragraph(stripDocumentSubject(interpolate(template?.body_text)) || (key === "result_statement"
       ? "This statement reflects only results officially published in the student system as of the issue date."
       : "This final transcript contains the reviewed published results for all non-deferred enrolled courses."));
-  } else if (key === "certificate") {
-    // Certificate body stays within the calculated native content area.
-    d.paragraph(stripDocumentSubject(interpolate(template?.body_text)) || "This is to certify that the learner named below has successfully completed the approved training programme at " + letterheadName(identity) + ".");
-    d.y -= 14;
-    d.write(name, 20, { bold: true, align: "center", leading: 27 });
-    d.write(program, 11, { align: "center", leading: 17, color: MUTED });
-    d.y -= 22;
-    d.row("Student ID", studentId); d.row("Training intake", intakeLabel);
-    d.y -= 18;
-    d.paragraph("This certificate has been issued by the authorized training office as confirmation of the learner's completion record.");
-    d.y -= 18;
-    d.write(textSafe(template?.signatory_name || "Authorized by " + letterheadName(identity)), 10.5, { bold: true });
-    if (template?.signatory_title) d.write(textSafe(template.signatory_title), 10, { color: MUTED });
   }
 
   // Published template body appears in its intended narrative position above, not as a duplicated appendix.
-  if (template?.signatory_name && !["admission_letter", "deferment_letter", "certificate"].includes(key)) {
-    d.y -= 12; d.write(textSafe(template.signatory_name + " | " + (template.signatory_title || "")), 10, { bold: true });
-  }
-
-  // Only use an institution-controlled setting or an explicitly configured
-  // deployment URL; never trust the HTTP Origin header as an official website.
-  const { data: websiteSetting } = await db.from("site_settings")
-    .select("value").eq("key", "official_website").maybeSingle();
-  const siteValue: unknown = websiteSetting?.value;
-  const configuredSite = String(identity.website||'') || Deno.env.get("AHCT_PUBLIC_WEBSITE_URL")
-    || (typeof siteValue === "string" ? siteValue
-      : siteValue && typeof siteValue === "object" && "url" in siteValue ? String(siteValue.url) : "");
-  const officialWebsite = (() => {
-    try {
-      const url = new URL(configuredSite.trim());
-      if (url.protocol !== "https:" && url.protocol !== "http:") return "Website: Not configured";
-      return `Website: ${url.origin}`;
-    } catch { return "Website: Not configured"; }
-  })();
+  await closing(d,pdf,signatures.length?signatures:manualReceipt||key!=="payment_receipt"?[office]:[],verifyUrl,
+    key==="payment_receipt"&&!manualReceipt?`Confirmed electronically by ${safeProviderField(receiptPayment?.provider)||"the payment provider"}. This receipt is issued automatically and needs no signature. It acknowledges the provider-verified transaction and is not a provider-issued PDF. Quote the payment reference for enquiries.`:"");
   const copyNotice=currentStyle?'UPDATED-STYLE REPRINT - archived original retained':'';
   d.footer(documentName, preview ? "SAMPLE - NOT ISSUED" : String(doc.id), officialWebsite,
     [copyNotice,interpolate(template?.footer_text)].filter(Boolean).join(' | '));
+  }
   if(key === "payment_receipt" && pdf.getPageCount() !== 1)
     return json({error:"Receipt exceeds one A4 page. Shorten the additional receipt template wording."},422);
   if(preview){

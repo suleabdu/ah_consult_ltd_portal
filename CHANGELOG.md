@@ -1,3 +1,16 @@
+## V20.31 — New brand, signed documents, certificates, and a calendar that runs the academy (29 December 2026)
+
+- **Brand.** Bronze, navy and charcoal from the brand guide, the new logo and the slogan "A center for expert-driven solutions." on every page and document. The Student Hub is named AH Student Hub.
+- **Result slip.** Name, student ID, gender, date of birth and passport photograph; one table with a column for each mark and its limit; the total and how it is worked out; the coordinator's signature and a QR code.
+- **Certificate of completion** in the new design. It is issued after every course is passed and published, the coordinator reviews it and the registrar approves it. Its wording, seal and partner logo are in Settings.
+- **Signatures.** Staff draw or upload their own signature. Approving an admission, a result, a deferral, a certificate or a manual payment places it on the document. Online payments give an automatic receipt.
+- **The academic calendar decides** when intakes open, lectures and assignments are set, exams run, marks are entered and results are published. A standard session can be filled in with one click, and dated work that does not fit is listed. Settings has a switch for this rule and for signatures.
+- **Clear or move marks.** Marks entered on the wrong course can be cleared, or moved to the right course of the same student, with a reason. The old marks stay in the activity log.
+- **QR check.** Verify document opens from the QR code and shows what was issued; a reference can also be typed.
+- **Up to three telephone numbers** on the letterhead. Each grade has its own letter.
+- Document IDs are printed in full in the footer of PDFs. Calendar notes and table headings are readable in the dark theme.
+- Database: migrations 116 to 118. Edge Functions: see the release commit. Page cache `ah-pages-v63`.
+
 ## V20.30 — Cleaner student records, Full Package everywhere, clearer Settings (28 December 2026)
 
 - **Uploaded and typed details are tidied first.** Dates such as 21st September 2001 (day first), phone numbers, emails, extra spaces and start dates such as "Sept 2026" are stored one way. Every change in a spreadsheet is listed before anything is created. A start date that could mean two intakes is never guessed.

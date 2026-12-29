@@ -156,7 +156,7 @@ Deno.serve(safe(async req=>{
     if(error||!conversation||conversation.status!=="handoff") return json({error:"This support conversation is no longer awaiting handoff."},409);
     const inbound=conversation.last_inbound_at?new Date(conversation.last_inbound_at).getTime():0;
     if(!Number.isFinite(inbound)||Date.now()-inbound>24*60*60*1000) return json({error:"The 24-hour customer-service window has closed. Send an approved template campaign instead."},409);
-    const {error:queueError}=await context.db.from("communication_outbox").insert({user_id:conversation.user_id,channel:"whatsapp",recipient:conversation.phone_e164,subject:"AH Consult Student Hub",message,metadata:{message_mode:"text",conversation_id:conversation.id,recipient_kind:"student",handoff_reply:true,initiated_by:context.staff.id}});
+    const {error:queueError}=await context.db.from("communication_outbox").insert({user_id:conversation.user_id,channel:"whatsapp",recipient:conversation.phone_e164,subject:"AH Student Hub",message,metadata:{message_mode:"text",conversation_id:conversation.id,recipient_kind:"student",handoff_reply:true,initiated_by:context.staff.id}});
     if(queueError) return json({error:"Could not queue the support reply."},500);
     await context.db.from("whatsapp_conversations").update({updated_at:new Date().toISOString()}).eq("id",id);
     await context.db.from("audit_log").insert({actor:context.staff.id,actor_name:context.staff.full_name,action:"whatsapp.handoff_reply_queued",target:id,note:"Customer-service reply queued"});

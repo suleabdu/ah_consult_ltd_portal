@@ -25,7 +25,7 @@
     contrast: [["normal", "Standard"], ["high", "High contrast"]],
     motion: [["full", "Standard"], ["reduced", "Reduce motion"]],
     density: [["comfortable", "Comfortable"], ["compact", "Compact"]],
-    accent: [["brand", "AH orange"], ["blue", "Blue"], ["green", "Green"], ["purple", "Purple"], ["teal", "Teal"], ["rose", "Rose"]],
+    accent: [["brand", "AH bronze"], ["blue", "Blue"], ["green", "Green"], ["purple", "Purple"], ["teal", "Teal"], ["rose", "Rose"]],
     font: [["default", "Site font"], ["readable", "Highly readable"], ["lexend", "Easy reading (Lexend)"]]
   };
   var LABELS = { theme: "Theme", text: "Text size", contrast: "Contrast", motion: "Motion", density: "Layout density", accent: "Accent colour", font: "Reading font" };

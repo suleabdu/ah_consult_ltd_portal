@@ -40,7 +40,7 @@ t.set('#fs', 'Admitted'); assert.deepEqual(t.ids(), ['a2']); t.set('#fs', ''); t
 t.q('#fq').value = 'ADA@'; t.q('#fq').oninput({ target: t.q('#fq') }); await wait(230); assert.deepEqual(t.ids(), ['a1']); assert.equal(t.w.document.activeElement.id, 'fq', 'typing can continue');
 t.page.filterBy('Submitted'); assert.match(t.page.view(), /<option selected>Submitted/);
 t = setup({ role: 'viewer' }); assert.equal(t.q('[data-perm-del]'), null); assert.deepEqual([...t.q('#bulkAction').options].map(o => o.value), ['']);
-assert.deepEqual([...setup({ role: 'registrar' }).q('#bulkAction').options].map(o => o.value), ['', 'approved', 'rejected', 'letter', 'results', 'transcript'], 'a registrar cannot bulk delete');
+assert.deepEqual([...setup({ role: 'registrar' }).q('#bulkAction').options].map(o => o.value), ['', 'approved', 'rejected', 'letter', 'results', 'transcript', 'certificate'], 'a registrar cannot bulk delete');
 assert.equal(setup({ role: 'finance' }).q('#csv,#slOpen'), null, 'V20.27: the list leaves only through the recorded download');
 
 // ---------- details window ----------

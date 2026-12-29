@@ -34,7 +34,7 @@
     panel.innerHTML = '<div class="ta-who"><span class="ta-av ta-av-lg" aria-hidden="true"></span><span><b class="ta-name"></b><small class="ta-role"></small></span></div><div class="ta-items"></div>';
     var items = panel.querySelector(".ta-items");
     so.parentNode.insertBefore(btn, so);
-    [].forEach.call(top.querySelectorAll('a[href="/"], [data-ah-appearance]'), function (el) { items.appendChild(el); });
+    [].forEach.call(top.querySelectorAll('a[href="/"], [data-ah-appearance], [data-my-signature]'), function (el) { items.appendChild(el); });
     items.appendChild(so);
     top.appendChild(panel);
 

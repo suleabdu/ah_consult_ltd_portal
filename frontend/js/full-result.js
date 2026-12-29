@@ -14,38 +14,46 @@
   var MODE = { online: "Online exam", paper: "Paper exam", practical: "Practical exam" };
   var tone = function (d, name) { return window.AHGrading.tone(name, d.bands); };
 
-  // How each course mark was reached, in one line.
-  function basis(c) {
-    if (c.source === "course") {
-      var p = [["Attendance", c.attendance, "attendance"], ["CA", c.ca, "ca"], ["Exams", c.exams, "exams"]].filter(function (x) { return x[1] != null; });
-      if (c.objective != null || c.practical != null) p = [["CA", c.ca], ["Objective", c.objective], ["Practical", c.practical]].filter(function (x) { return x[1] != null; });
-      return p.map(function (x) { return x[0] + " " + num(x[1]) + (c.limits && x[2] ? "/" + c.limits[x[2]] : ""); }).join(" + ") || "Course assessment";
-    }
-    return (c.items || []).map(function (i) { return (MODE[i.mode] || "Exam") + ": " + (i.absent ? "absent" : num(i.score) + " / " + num(i.max)); }).join("; ");
+  var PARTS = [["attendance", "Attendance"], ["ca", "Test"], ["exams", "Exam"]];
+  var birth = function (x) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(x || ""); return m ? m[3] + "/" + m[2] + "/" + m[1] : x || "—"; };
+  // The score of one part. An exam taken only on the Exam Portal has no attendance or test.
+  function part(c, k) {
+    if (c.source === "course") return c[k];
+    if (k !== "exams") return null;
+    return c.absent ? 0 : c.total;
+  }
+  // "Attendance /10" in the heading when every course has the same limit; otherwise the limit stands beside each score.
+  function shared(d, k) {
+    var all = (d.courses || []).map(function (c) { return c.limits ? c.limits[k] : null; });
+    return all.length && all[0] != null && all.every(function (x) { return x === all[0]; }) ? all[0] : null;
   }
   function html(d) {
-    var i = d.institution || {}, s = d.student || {};
-    return '<article class="ex-slip frs design-' + esc(i.stationery_style || "ah_consult_diagonal") + " accent-" + esc(i.accent_color || "brand_orange") + (i.show_watermark === false ? "" : " has-watermark") + '" aria-label="Statement of results">' +
-      '<header class="ex-slip-head">' + window.AHExamSlip.logo(i) +
-      '<div>' + window.AHExamSlip.letterhead(i) + (i.organisation_tagline ? '<p class="ex-slip-tag">' + esc(i.organisation_tagline) + "</p>" : "") +
-      '<p class="ex-slip-contact">' + esc([i.postal_address, i.phone, i.email, i.website].filter(function (v) { return v && String(v).trim(); }).join(" · ")) + "</p></div></header>" +
+    var i = d.institution || {}, s = d.student || {}, sign = d.signatory, G = window.AHGrading, list = d.courses || [], S = window.AHExamSlip;
+    var sum = list.reduce(function (n, c) { return n + (c.absent ? 0 : Number(c.total) || 0); }, 0), limit = PARTS.map(function (p) { return shared(d, p[0]); });
+    var field = function (l, v) { return "<div><dt>" + l + "</dt><dd>" + esc(v || "—") + "</dd></div>"; };
+    return '<article class="ex-slip frs design-' + esc(i.stationery_style || "ah_consult_diagonal") + " accent-" + esc(i.accent_color || "brand_orange") + (i.show_watermark === false ? "" : " has-watermark") + '" aria-label="Statement of results">' + S.head(i) +
       '<h1 class="ex-slip-title">Student Result</h1>' +
-      '<dl class="ex-slip-grid"><div><dt>Student</dt><dd>' + esc(s.name) + "</dd></div><div><dt>Student ID</dt><dd>" + esc(s.student_id || "—") + "</dd></div>" +
-      "<div><dt>Intake</dt><dd>" + esc(s.intake || "—") + "</dd></div><div><dt>Result reference</dt><dd>" + esc(d.reference) + "</dd></div></dl>" +
-      '<table class="ex-slip-table frs-table"><thead><tr><th scope="col">Course</th><th scope="col">How it was assessed</th><th scope="col">Mark (%)</th><th scope="col">Grade</th></tr></thead><tbody>' +
-      (d.courses || []).map(function (c) {
-        return '<tr><td data-l="Course"><b>' + esc(c.name) + "</b><small>" + esc([c.code, c.category].filter(Boolean).join(" · ")) + '</small></td><td data-l="Assessed">' + esc(basis(c)) + '</td><td data-l="Mark"><b>' + esc(c.absent ? "0" : num(c.total)) + '</b></td><td data-l="Grade"><b class="frs-g is-' + tone(d, c.grade) + '">' + esc(c.grade) + "</b></td></tr>";
-      }).join("") + "</tbody></table>" +
-      '<div class="ex-slip-summary"><div><span>Courses</span><b>' + esc(d.total) + "</b></div><div><span>Average</span><b>" + esc(num(d.average)) + '%</b></div><div><span>Overall grade</span><b class="frs-g is-' + tone(d, d.grade) + '">' + esc(d.grade) + "</b></div></div>" +
-      '<p class="frs-key"><b>Grades:</b> ' + esc(window.AHGrading.key(d.bands)) + '. An absent candidate scores 0.</p>' +
-      '<footer class="ex-slip-foot"><div><span>Published</span><b>' + esc(day(d.published_at)) + "</b></div><div><span>Printed</span><b>" + esc(day(new Date().toISOString())) + "</b></div><div><span>Status</span><b>All courses published</b></div>" +
-      "<p>This is the student's own copy of their published results. The signed transcript and certificate are issued separately by the registrar. To confirm this result, contact the institution and quote the reference.</p></footer></article>";
+      '<div class="frs-who"><dl class="ex-slip-grid">' + field("Name", s.name) + field("Student ID", s.student_id) + field("Gender", s.gender) + field("Date of birth", birth(s.dob)) + field("Intake", s.intake) + field("Result reference", d.reference) + "</dl>" +
+      '<div class="frs-photo" data-frs-photo>' + (s.photo_url ? '<img src="' + esc(s.photo_url) + '" alt="Passport photograph of ' + esc(s.name) + '">' : "<span>Passport photograph</span>") + "</div></div>" +
+      '<table class="ex-slip-table frs-table"><thead><tr><th scope="col">SN</th><th scope="col">Course</th><th scope="col">Code</th>' + PARTS.map(function (p, n) { return '<th scope="col">' + p[1] + (limit[n] != null ? " <small>/" + esc(limit[n]) + "</small>" : "") + "</th>"; }).join("") + '<th scope="col">Score <small>/100</small></th><th scope="col">Grade</th><th scope="col">Remarks</th></tr></thead><tbody>' +
+      list.map(function (c, n) {
+        return '<tr><td data-l="SN">' + (n + 1) + '</td><td data-l="Course"><b>' + esc(c.name) + "</b>" + (c.category ? "<small>" + esc(c.category) + "</small>" : "") + '</td><td data-l="Code">' + esc(c.code) + "</td>" +
+          PARTS.map(function (p, x) { var v = part(c, p[0]); return '<td data-l="' + p[1] + (limit[x] != null ? " /" + esc(limit[x]) : "") + '">' + esc(num(v)) + (v != null && limit[x] == null && c.limits && c.limits[p[0]] != null ? "<small>/" + esc(c.limits[p[0]]) + "</small>" : "") + "</td>"; }).join("") +
+          '<td data-l="Score"><b>' + esc(c.absent ? "0" : num(c.total)) + '</b></td><td data-l="Grade"><b class="frs-g is-' + tone(d, c.grade) + '">' + esc(G.letter(c.grade, d.bands) || "—") + '</b></td><td data-l="Remarks">' + esc(c.grade) + "</td></tr>";
+      }).join("") + '</tbody><tfoot><tr><th colspan="6" scope="row">Total score</th><td data-l="Total score"><b>' + esc(num(sum)) + '</b></td><td colspan="2"></td></tr></tfoot></table>' +
+      '<p class="frs-how"><b>How the score is worked out:</b> Attendance + Test + Exam = Score out of 100. Average = total score ' + esc(num(sum)) + " ÷ " + esc(list.length) + (list.length === 1 ? " course" : " courses") + " = " + esc(num(d.average)) + "%.</p>" +
+      '<div class="ex-slip-summary"><div><span>Courses</span><b>' + esc(d.total) + "</b></div><div><span>Average</span><b>" + esc(num(d.average)) + '%</b></div><div><span>Overall grade</span><b class="frs-g is-' + tone(d, d.grade) + '">' + esc(G.letter(d.grade, d.bands)) + " · " + esc(d.grade) + "</b></div></div>" +
+      '<p class="frs-key"><b>Grades:</b> ' + esc((d.bands || []).map(function (b, n, all) { return G.letter(b.name, all) + " " + b.name + " " + b.min + "–" + (n ? all[n - 1].min - 1 : 100); }).join(" · ")) + ".</p>" +
+      '<footer class="ex-slip-foot frs-foot"><div class="frs-sign">' + (sign && sign.image ? '<img src="' + esc(sign.image) + '" alt="Signature of ' + esc(sign.name) + '">' : "") + "<b>" + esc(sign ? sign.name : "") + "</b><span>" + esc(sign ? sign.title : "Academic Coordinator") + "</span>" + (sign && sign.signed_at ? "<span>Signed " + esc(day(sign.signed_at)) + "</span>" : "") + "</div>" +
+      '<div class="frs-dates"><div><span>Published</span><b>' + esc(day(d.published_at)) + "</b></div><div><span>Printed</span><b>" + esc(day(new Date().toISOString())) + '</b></div></div><div class="frs-qr"><div data-frs-qr></div><span>Scan to check this result</span></div>' +
+      "<p>This is the student's own copy. Anyone can confirm it by scanning the code, or at " + esc(location.host) + "/verify-document with the result reference.</p></footer></article>";
   }
   function open(d) {
     var from = document.activeElement, host = document.createElement("div");
     host.className = "slip-host"; host.setAttribute("role", "dialog"); host.setAttribute("aria-modal", "true"); host.setAttribute("aria-label", "Your full result");
     host.innerHTML = '<div class="ex-slip-tools"><button class="btn g s" type="button" data-frs-close>← Back to results</button><button class="btn" type="button" data-slip-print>Print or save as PDF</button></div>' + html(d);
     document.body.appendChild(host); document.body.classList.add("slip-open");
+    window.AHExamSlip.qr(host.querySelector("[data-frs-qr]"), location.origin + "/verify-document?ref=" + encodeURIComponent(d.reference));
     var close = function () { host.remove(); document.body.classList.remove("slip-open"); document.removeEventListener("keydown", key); if (from && from.focus) from.focus(); };
     var key = function (e) { if (e.key === "Escape") close(); };
     host.querySelector("[data-frs-close]").onclick = close;
@@ -76,6 +84,8 @@
     if (r.error) { host.innerHTML = '<div class="notice e">Your full result could not be loaded. Refresh the page to try again.</div>'; return; }
     if (!d || !d.state || d.state === "none") { host.innerHTML = ""; return; }
     if (d.institution) window.AHExamSlip.withLogo(sb, d.institution);
+    // The passport photograph is private: only its owner gets a short-lived link to it.
+    if (d.state === "ready" && d.student && d.student.passport_path) sb.storage.from("passports").createSignedUrl(d.student.passport_path, 3600).then(function (p) { if (p.data && p.data.signedUrl) d.student.photo_url = p.data.signedUrl; }).catch(function () {});
     host.innerHTML = summary(d);
     var b = host.querySelector("[data-frs-open]"); if (b) b.onclick = function () { open(d); };
   }

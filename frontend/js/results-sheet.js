@@ -142,5 +142,28 @@
     var words = function (t) { return String(t || '').toLowerCase().replace(/['’`.]/g, '').split(/[^\p{L}\p{N}]+/u).filter(Boolean); }, x = words(a), y = words(b), inside = function (p, q) { return p.every(function (w) { return q.indexOf(w) >= 0; }); };
     return !x.length || !y.length || inside(x, y) || inside(y, x);
   }
-  window.AHResultsSheet = { download: download, table: download, build: build, read: read, checkLimits: checkLimits, sameName: sameName, downloadExam: download, readExam: readExam };
+  // Marks entered by mistake: clear them, or move them to the right course of the same student (results_clear and results_move, migration 118).
+  // o: { sb, esc, toast, modal, done }; r: { application_id, course_code, name, course, attendance, ca, exams, exams_source, approved }.
+  async function putRight(o, r) {
+    var esc = o.esc, now = [['Attendance', r.attendance], ['CA', r.ca], ['Exams', r.exams]].map(function (x) { return x[0] + ' <b>' + (x[1] == null ? '-' : x[1]) + '</b>'; }).join(' · ');
+    var m = o.modal('<h3>Clear or move marks</h3><p class="sub"><b>' + esc(r.name) + '</b> · ' + esc(r.course) + '<br>' + now + '</p><label for="prWhat">What should happen to these marks?</label><select class="in" id="prWhat"><option value="">Clear them: go back to no marks</option></select><p class="sub" id="prHelp" role="status"></p>' +
+      '<label for="prWhy">Reason</label><input class="in" id="prWhy" maxlength="250" placeholder="For example: entered on the wrong course"><p class="cr-err" role="alert"></p><div class="row"><button type="button" class="btn r" id="prGo">Clear marks</button><button type="button" class="btn g" id="prNo">Cancel</button></div>');
+    var q = function (id) { return m.querySelector('#' + id); }, err = m.querySelector('.cr-err'), portal = r.exams != null && r.exams_source === 'exam_portal';
+    function say() {
+      var to = q('prWhat'), move = !!to.value; q('prGo').textContent = move ? 'Move marks' : 'Clear marks'; q('prGo').classList.toggle('r', !move);
+      q('prHelp').textContent = (move ? 'The marks leave this course and are saved under ' + to.selectedOptions[0].textContent.replace(/^Move them to /, '') + '.' : 'The three boxes become empty. You can enter marks again at any time.') + (portal ? ' The Exams mark came from the Exam Portal, so it stays with this course.' : '') + (r.approved ? ' The approval is withdrawn.' : '') + ' The old marks stay in the activity log.';
+    }
+    say(); q('prWhat').onchange = say; q('prNo').onclick = function () { m.remove(); }; q('prWhat').focus();
+    q('prGo').onclick = async function (e) {
+      var b = e.currentTarget, why = q('prWhy').value.trim(), to = q('prWhat').value;
+      if (why.length < 5) { err.textContent = 'Write a short reason, at least 5 characters.'; q('prWhy').focus(); return; }
+      err.textContent = ''; b.disabled = true;
+      var x = to ? await o.sb.rpc('results_move', { p_application: r.application_id, p_from: r.course_code, p_to: to, p_reason: why }) : await o.sb.rpc('results_clear', { p_application: r.application_id, p_course: r.course_code, p_reason: why });
+      if (x.error) { b.disabled = false; err.textContent = x.error.message; return; }
+      m.remove(); o.toast(to ? 'Marks moved to ' + to + '.' : 'Marks cleared for ' + r.name + '.'); o.done();
+    };
+    var t = await o.sb.rpc('results_move_targets', { p_application: r.application_id, p_course: r.course_code });
+    if (m.isConnected && !t.error) (t.data || []).forEach(function (c) { q('prWhat').add(new Option('Move them to ' + c.name + (c.level ? ' (' + c.level + ')' : '') + ', ' + c.code, c.code)); });
+  }
+  window.AHResultsSheet = { download: download, table: download, build: build, read: read, checkLimits: checkLimits, sameName: sameName, putRight: putRight, downloadExam: download, readExam: readExam };
 })();

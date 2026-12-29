@@ -55,7 +55,7 @@ function botReply(body:string,handoff:string){
   if(/^(1|course|courses|training|class|programme|program)$/i.test(text)) return {kind:"courses",message:`For courses and current-intake additions, sign in to ${portal}. Reply 2 for applications, 3 for payment guidance, or 4 for support.`};
   if(/^(2|application|apply|admission|intake)$/i.test(text)) return {kind:"application",message:`For open intakes and your application progress, visit ${apply}. Reply 1 for courses, 3 for payment guidance, or 4 for support.`};
   if(/^(3|payment|pay|receipt|invoice)$/i.test(text)) return {kind:"payment",message:`For payment status and official receipts, sign in to ${portal} or use the secure application page. Never send card details or bank PINs in this chat. Reply 4 for support.`};
-  return {kind:"menu",message:"Welcome to AH Consult Student Hub. Reply 1 for courses, 2 for applications, 3 for payment guidance, or 4 to speak with support. Do not send passwords, bank PINs or identity documents here."};
+  return {kind:"menu",message:"Welcome to AH Student Hub. Reply 1 for courses, 2 for applications, 3 for payment guidance, or 4 to speak with support. Do not send passwords, bank PINs or identity documents here."};
 }
 async function inbound(value:any,message:any,config:any){
   const messageId=clean(message?.id,180);const from=clean(message?.from,30);const phone=normalizeWhatsAppE164(from?"+"+from:"");
@@ -84,7 +84,7 @@ async function inbound(value:any,message:any,config:any){
       }
     }
     if(reply.kind==="handoff") await db.from("whatsapp_conversations").update({status:"handoff",handoff_requested_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq("id",conversation.id);
-    const outbox=await db.from("communication_outbox").insert({user_id:profile?.id||null,channel:"whatsapp",recipient:phone,subject:"AH Consult Student Hub",message:reply.message,metadata:{message_mode:"text",conversation_id:conversation.id,chatbot:true,inbound_message_id:messageId,reply_kind:reply.kind,allow_after_opt_out:reply.kind==="optout"}});
+    const outbox=await db.from("communication_outbox").insert({user_id:profile?.id||null,channel:"whatsapp",recipient:phone,subject:"AH Student Hub",message:reply.message,metadata:{message_mode:"text",conversation_id:conversation.id,chatbot:true,inbound_message_id:messageId,reply_kind:reply.kind,allow_after_opt_out:reply.kind==="optout"}});
     if(outbox.error&&outbox.error.code!=="23505") throw new Error("Chatbot reply could not be queued");
   }
   await markEventHandled(eventId,"inbound_message",{message_id:messageId,phone_e164:phone,type:clean(message?.type,40)});

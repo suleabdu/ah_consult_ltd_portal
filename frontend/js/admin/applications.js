@@ -18,7 +18,7 @@
    <select id="fc" aria-label="Filter by course"><option value="">All ${L.courses.toLowerCase()}</option>${D.courses.map(c=>`<option value="${c.code}" ${F.course===c.code?'selected':''}>${esc(c.name)} (${esc(c.category)})</option>`).join('')}</select></div></div>
    <div class="panel bulk-panel ${selectedApps.size?'has-sel':''}" aria-label="Bulk application actions"><div class="row" style="align-items:center;margin:0">
    <label><input type="checkbox" id="allApps" aria-label="Select all visible applications"> Select all visible</label><b id="selectedCount">${selectedApps.size} selected</b>
-   <select class="sel bulk-do" id="bulkAction" aria-label="Bulk action"><option value="">Choose action…</option>${can('adm')?'<option value="approved">Admit</option><option value="rejected">Reject</option><option value="letter">Issue admission letters</option>':''}${me.role==='registrar'?'<option value="results">Issue registrar-approved results</option><option value="transcript">Issue registrar-approved final transcripts</option>':''}${isAdmin?'<option value="delete">Permanently delete non-admitted</option>':''}</select>
+   <select class="sel bulk-do" id="bulkAction" aria-label="Bulk action"><option value="">Choose action…</option>${can('adm')?'<option value="approved">Admit</option><option value="rejected">Reject</option><option value="letter">Issue admission letters</option>':''}${me.role==='registrar'?'<option value="results">Issue registrar-approved results</option><option value="transcript">Issue registrar-approved final transcripts</option><option value="certificate">Issue registrar-approved certificates</option>':''}${isAdmin?'<option value="delete">Permanently delete non-admitted</option>':''}</select>
    <button type="button" class="btn bulk-do" id="runBulk" ${selectedApps.size?'':'disabled'}>Apply to selected</button></div>
    <p class="sub bulk-do" style="margin:8px 0 0">Up to 25 records per action. Admission and grades are checked by the database. Deletions keep financial transactions and are blocked for admitted/issued records.</p></div>
    <p class="sub" id="cnt">${filtered().length} shown</p>${tbl(H,rows,'short-cards sc-apps')}`};
@@ -63,8 +63,8 @@
    }
    if(action==='delete'&&prompt('To confirm irreversible bulk deletion, type DELETE '+batch.length) !== 'DELETE '+batch.length)return toast('Confirmation cancelled.',1);
    const button=M.querySelector('#runBulk');button.disabled=true;button.textContent='Processing…';let ok=0;const failures=[];
-   if(action==='transcript'||action==='results'){
-    const rr=await sb.rpc(action==='results'?'admin_issue_result_statements':'admin_issue_academic_records',{p_applications:ids});
+   if(action==='transcript'||action==='results'||action==='certificate'){
+    const rr=await sb.rpc(action==='results'?'admin_issue_result_statements':action==='certificate'?'admin_issue_certificates':'admin_issue_academic_records',{p_applications:ids});
     if(rr.error)failures.push(rr.error.message);else{ok=(rr.data?.issued||[]).length;(rr.data?.skipped||[]).forEach(x=>failures.push(String(x.id).slice(0,8)+': '+x.reason))}
    }else for(const a of batch){try{
      if(action==='delete')await api('admin-delete',{kind:'application',id:a.id,confirm:a.student_id||a.pay_reference||String(a.id).slice(0,8).toUpperCase(),reason:note});

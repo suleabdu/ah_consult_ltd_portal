@@ -18,7 +18,9 @@ declare
     -- The published application questions (wording and choices only; no drafts, staff names or answers):
     || array['application_form_get']
     -- Yes or no for the outside watch: are the checks running, does anything urgent need attention:
-    || array['system_watch_status'];
+    || array['system_watch_status']
+    -- Checks the code printed on a result or document. The code is unguessable and the reply shortens the name:
+    || array['verify_document_code'];
   -- Reviewed, intentionally public read-only tables (row-level security still applies):
   allowed_anon_tables    text[] := array['courses', 'intakes', 'packages', 'site_settings', 'gallery_items', 'public_pages'];
   problems text[] := '{}';

@@ -19,7 +19,7 @@ export function session(u) {
   const token = b64({ alg: 'HS256', typ: 'JWT' }) + '.' + b64({ sub: u.id, role: 'authenticated', aud: 'authenticated', email: u.email, aal: 'aal1', amr: [{ method: 'password', timestamp: now }], session_id: 's1', exp: now + 86400, iat: now }) + '.sig';
   return { user, value: JSON.stringify({ access_token: token, token_type: 'bearer', expires_in: 86400, expires_at: now + 86400, refresh_token: 'r', user }) };
 }
-const FACE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 150"><rect width="120" height="150" fill="#f1e4db"/><circle cx="60" cy="58" r="25" fill="#ae4c1d"/><path d="M12 150c4-38 24-54 48-54s44 16 48 54z" fill="#ae4c1d"/></svg>`;
+const FACE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 150"><rect width="120" height="150" fill="#efe5d5"/><circle cx="60" cy="58" r="25" fill="#945f08"/><path d="M12 150c4-38 24-54 48-54s44 16 48 54z" fill="#945f08"/></svg>`;
 export const launch = async () => { for (const channel of ['msedge', 'chrome']) { try { return await chromium.launch({ channel }); } catch { /* next */ } } return chromium.launch(); };
 
 /** Opens a page as one role ('student', 'admin', …), as the applicant ('applicant') or signed out (null). */

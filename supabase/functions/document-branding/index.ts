@@ -12,7 +12,7 @@ const textField=(v:unknown,max:number):string=>{
  return str;
 };
 const visible=(p:any)=>({id:p.id,label:p.label,status:p.status,is_default:p.is_default,revision:p.revision,
- letterhead_name:p.letterhead_name||'Student Hub',organisation_name:p.organisation_name,organisation_tagline:p.organisation_tagline,postal_address:p.postal_address,
+ letterhead_name:p.letterhead_name||'AH Student Hub',organisation_name:p.organisation_name,organisation_tagline:p.organisation_tagline,postal_address:p.postal_address,
  phone:p.phone,email:p.email,website:p.website,header_alignment:p.header_alignment,
  stationery_style:p.stationery_style||'ah_consult_diagonal',accent_color:p.accent_color||'brand_orange',show_watermark:p.show_watermark!==false,has_logo:!!p.logo_path,
  updated_at:p.updated_at});
@@ -91,7 +91,7 @@ Deno.serve(safe(async(req)=>{
  const profileId=parseId(input.profile_id);
  if(action==='save'){
   const raw:any={};
-  for(const f of allowedFields)raw[f]=textField(f==='stationery_style'?(input[f]??'ah_consult_diagonal'):f==='letterhead_name'?String(input[f]??'Student Hub').replace(/\s+/g,' '):input[f],({letterhead_name:40,organisation_name:130,organisation_tagline:150,
+  for(const f of allowedFields)raw[f]=textField(f==='stationery_style'?(input[f]??'ah_consult_diagonal'):f==='letterhead_name'?String(input[f]??'AH Student Hub').replace(/\s+/g,' '):input[f],({letterhead_name:40,organisation_name:130,organisation_tagline:150,
    postal_address:300,phone:80,email:150,website:250,header_alignment:12,stationery_style:32} as any)[f]);
   raw.label=textField(input.label||'Document identity',100);
   if(raw.label.length<2||raw.organisation_name.length<3)return failure('Enter an identity label and official institution name.');
@@ -148,7 +148,7 @@ Deno.serve(safe(async(req)=>{
    if(error)return failure('Unable to remove draft logo.',503);
   }
   await removeOrphanedLogo(profile.logo_path);
-  return json({ok:true,message:profile.is_default?'Published logo removed. New documents use the Student Hub symbol.':'Draft logo removed.'});
+  return json({ok:true,message:profile.is_default?'Published logo removed. New documents use the AH logo.':'Draft logo removed.'});
  }
  return failure('Unsupported identity operation.',400);
 }));

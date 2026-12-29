@@ -15,7 +15,7 @@ const css = readFileSync('frontend/css/staff-ui.css', 'utf8');
 const groups = admin.match(/const NAV_GROUPS=\[([\s\S]*?)\n \];/)[1];
 const labels = [...groups.matchAll(/label:'([^']+)'/g)].map((m) => m[1]);
 assert.deepEqual(labels, ['Home', 'Admissions', 'Students', 'Teaching', 'Finance', 'Reports', 'Settings']);
-assert.match(groups, /key:'settings',label:'Settings',ids:\['team','perms','grading','letterhead','docTemplates','integrations','site','media','health','backups','release','records','recruitmentDeletion','danger'\]/);
+assert.match(groups, /key:'settings',label:'Settings',ids:\['team','perms','signatures','grading','letterhead','certificate','docTemplates','integrations','site','media','health','backups','release','records','recruitmentDeletion','danger'\]/);
 assert.match(groups, /key:'students',label:'Students',ids:\['documents','enrolment','archives'\]/);
 assert.match(groups, /key:'reports',label:'Reports',ids:\['intelligence','audit'\]/, 'activity log lives in Reports');
 // Settings cards are grouped under headings, and every Settings page has exactly one card.

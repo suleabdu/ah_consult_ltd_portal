@@ -27,7 +27,9 @@ const application = {
 };
 
 // V20.14: one online and one paper exam that count towards two complete courses, and the full result made from those.
-const INSTITUTION = { letterhead_name: 'Student Hub', organisation_name: 'AH Consult Ltd', organisation_tagline: 'Training & Consultancy', postal_address: '1 Sample Street', phone: '08000000000', email: 'office@example.test', website: 'example.test', stationery_style: 'ah_consult_diagonal', accent_color: 'brand_orange' };
+// A signature-sized picture, enough to test that it is shown.
+const SIGN = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+const INSTITUTION = { letterhead_name: 'AH Student Hub', organisation_name: 'AH Consult Ltd', organisation_tagline: 'A center for expert-driven solutions.', postal_address: '1 Sample Street', phone: '08000000000', email: 'office@example.test', website: 'example.test', stationery_style: 'ah_consult_diagonal', accent_color: 'brand_orange' };
 const examResult = (score, max, extra) => ({ score, max_score: max, percent: Math.round(score / max * 100), pass_mark: max / 2, passed: score >= max / 2, slip_ref: 'EXS-2027-0001', marked_by: 'Tunde Tutor', published_at: day(1), feedback: 'Neat work. Check your line weights.', sections: [], ...extra });
 const EXAM_RESULTS = { institution: INSTITUTION, sets: [{ name: 'Ada Student', candidate_ref: 'AHS-2027-001', exams: [
   { title: 'AutoCAD final', course_name: 'AutoCAD Essentials', state: 'published', submitted_at: day(6), exam_mode: 'online', result: examResult(42, 60, { sections: [{ kind: 'single', questions: 10, marks: 20, score: 16 }, { kind: 'essay', questions: 2, marks: 40, score: 26 }] }) },
@@ -38,9 +40,9 @@ const STANDARD_RULES = { id: 1, attendance: 40, ca: 30, exams: 30, bands: [{ nam
 export const grading = { now: null, log: [] };
 export const resetGrading = () => { grading.log.length = 0; grading.now = { ...STANDARD_RULES, older: {} }; }; resetGrading();
 export const gradingRpc = { grading_rules: () => grading.now, grading_save: ({ p_rules, p_save }) => { grading.log.push(p_save); if (p_save) grading.now = { ...p_rules, id: 2, older: { 1: STANDARD_RULES } }; return { changed: true, limits_changed: true, drafts: 3, marks_converted: 2, published_kept: 5, saved: p_save, rules: grading.now }; } };
-export const FULL_RESULT = { state: 'ready', total: 2, published: 2, average: 70, grade: 'Distinction', reference: 'AHR-2027-7F3A21', published_at: day(1), institution: INSTITUTION, student: { name: 'Ada <b>Student</b>', student_id: 'AHS-2027-001', intake: 'January 2027' }, courses: [
-  { code: 'CAD-B', name: 'AutoCAD Essentials', category: 'Beginner', total: 73, grade: 'Distinction', source: 'course', attendance: 32, ca: 20, exams: 21, ready: true },
-  { code: 'REV-B', name: 'Revit Basics', category: 'Beginner', total: 67, grade: 'Credit', source: 'course', attendance: 27, ca: 20, exams: 20, ready: true }] };
+export const FULL_RESULT = { state: 'ready', total: 2, published: 2, average: 70, grade: 'Distinction', reference: 'AHR-2027-7F3A21', published_at: day(1), institution: INSTITUTION, student: { name: 'Ada <b>Student</b>', student_id: 'AHS-2027-001', intake: 'January 2027', gender: 'Female', dob: '2001-04-09' }, bands: [{ name: 'Distinction', min: 70, pass: true }, { name: 'Credit', min: 60, pass: true }, { name: 'Pass', min: 50, pass: true }, { name: 'Fail', min: 0, pass: false }], signatory: { name: 'Cole Coordinator', title: 'Academic Coordinator', image: SIGN, signed_at: day(2) }, courses: [
+  { code: 'CAD-B', name: 'AutoCAD Essentials', category: 'Beginner', total: 73, grade: 'Distinction', source: 'course', attendance: 32, ca: 20, exams: 21, limits: { attendance: 40, ca: 30, exams: 30 }, ready: true },
+  { code: 'REV-B', name: 'Revit Basics', category: 'Beginner', total: 67, grade: 'Credit', source: 'course', attendance: 27, ca: 20, exams: 20, limits: { attendance: 40, ca: 30, exams: 30 }, ready: true }] };
 export const HELD_RESULT = { state: 'held', enrolled: true, total: 2, published: 1, courses: [{ code: 'CAD-B', name: 'AutoCAD Essentials', ready: true, progress: { attendance: true, ca: true, exams: true, published: true } }, { code: 'REV-B', name: 'Revit Basics', ready: false, progress: { attendance: true, ca: false, exams: true, published: false } }] };
 
 export const studentRpc = {
@@ -70,7 +72,7 @@ export const studentRpc = {
   student_course_addition_options: [{ code: 'LUM-B', name: 'Lumion Animation', category: 'Beginner', fee: 60000 }], student_course_addition_eligibility: { eligible: true, reason: 'You can add another course to this programme.' },
   student_payment_account: { bank: 'Test Bank', account_name: 'AH Test Ltd', account_number: '0123456789' },
   published_student_results: [], my_exam_results: EXAM_RESULTS,
-  academic_calendar_published: { calendar: { title: '2027 session' }, periods: [{ id: 'p1', kind: 'teaching', title: 'Teaching', starts_on: day(30).slice(0, 10), ends_on: day(-60).slice(0, 10), audience: 'public' }] },
+  academic_calendar_published: { required: true, calendar: { title: '2027 session', session_label: '2027', starts_on: day(30).slice(0, 10), ends_on: day(-120).slice(0, 10) }, periods: [{ id: 'p1', kind: 'teaching', title: 'Teaching', starts_at: day(30), ends_at: day(-60), is_public: true }] },
   my_learning: {
     attendance: [{ course_code: 'CAD-B', course_name: 'AutoCAD Essentials', course_category: 'Beginner', lectures_held: 6, present: 4, late: 1, absent: 1, excused: 0, percent: 83, recent: [{ title: 'Layers and blocks', held_at: day(2), status: 'present' }, { title: 'Dimensions', held_at: day(6), status: 'absent' }] }],
     materials: [{ id: 'm1', course_code: 'CAD-B', course_name: 'AutoCAD Essentials', title: 'Week 1 slides', description: 'Interface and drawing tools', file_path: 'x/a.pdf', file_name: 'week1.pdf', file_size: 2400000, created_at: day(3), uploaded_by_name: 'Tunde Tutor' }]
@@ -177,7 +179,22 @@ const moneyRows = () => [
 let MONEY = moneyRows();
 export const resetMoney = () => { MONEY = moneyRows(); };
 const kindSum = (k) => ({ count: MONEY.filter((p) => p.kind === k).length, ngn: MONEY.filter((p) => p.kind === k).reduce((s, p) => s + p.paid_ngn, 0) });
+// V20.31: signatures, the two rules, the certificate, and putting wrong marks right.
+export const v31 = { log: [], signed: true, rules: { signatures_required: true, calendar_required: true } };
+export const resetV31 = () => { v31.log.length = 0; v31.calendar = null; v31.signed = true; v31.rules = { signatures_required: true, calendar_required: true }; };
+const mySign = () => ({ required: v31.rules.signatures_required, name: 'Grace <b>Admin</b>', title: 'Administrator', signature: v31.signed ? { image: SIGN, method: 'drawn', created_at: day(3) } : null });
+export const v31Rpc = {
+  my_signature: mySign, my_signature_save: (b) => { v31.log.push(['save', b.p_method, /^data:image\/png;base64,/.test(b.p_image) && b.p_image.length > 200]); v31.signed = true; return mySign(); }, my_signature_remove: () => { v31.signed = false; return mySign(); },
+  portal_rules_get: () => v31.rules, portal_rule_save: (b) => { v31.log.push(['rule', b.p_rule, b.p_on, b.p_reason]); v31.rules = { ...v31.rules, [b.p_rule]: b.p_on }; return v31.rules; },
+  signature_register: [{ name: 'Cole <i>Coordinator</i>', role: 'Academic Coordinator', code: 'academic', signed: day(4) }, { name: 'Fola Finance', role: 'Finance Officer', code: 'finance', signed: null }],
+  certificate_settings_get: { display_name: "AH Student's Hub.", heading: 'Certificate of Completion', intro: 'this is to certify that', body_text: '{{student_id}} has successfully completed the {{courses}} {{course_word}}.', signatory_title: 'Academy Coordinator', show_seal: true, show_partner: false, seal_image: SIGN, partner_image: null },
+  certificate_settings_save: (b) => { v31.log.push(['certificate', b.p.heading, b.p.show_seal]); return b.p; },
+  results_move_targets: [{ code: 'REV-B', name: 'Revit Basics', level: 'Beginner' }], results_clear: (b) => { v31.log.push(['clear', b.p_course, b.p_reason]); return true; }, results_move: (b) => { v31.log.push(['move', b.p_from, b.p_to, b.p_reason]); return true; },
+  academic_calendar_conflicts: [{ kind: 'Exam', title: 'Final <b>paper</b>', course: 'CAD-B', at: day(-90), until: day(-91) }]
+};
+Object.assign(tutorRpc, { results_move_targets: v31Rpc.results_move_targets, results_clear: v31Rpc.results_clear, results_move: v31Rpc.results_move });
 export const adminRpc = {
+  ...v31Rpc,
   fees_owed: [{ application_id: 'app1', student_id: 'AHS-2027-001', name: 'Ada <b>Student</b>', email: 'ada.student@example.test', intake: 'January 2027', courses: 'AutoCAD Essentials', due: 165000, paid: 65000, waived: 0, owed: 100000, has_test: true }],
   backup_schedule_get: { enabled: true, emails: ['admin@example.test', 'a.very.long.address.for.the.office@academy-example.test'], weekday: 1, due: true, sender_works: false, not_admins: ['a.very.long.address.for.the.office@academy-example.test'], last: { made_at: day(9), by: 'Grace Admin', files: 21, bytes: 28e6 } }, backup_schedule_set: { enabled: true, emails: ['admin@example.test'], weekday: 1, due: false, sender_works: true, not_admins: [], last: null },
   communication_waiting: { total: 3, held: 3, groups: [{ subject: 'Payment <b>verified</b>', held: true, n: 2, oldest: day(60), newest: day(50) }, { subject: 'Additional-course payment confirmed and activated', held: true, n: 1, oldest: day(20), newest: day(20) }] }, communication_decide_held: 3,
@@ -193,7 +210,7 @@ export const adminRpc = {
   ...appForm,
   portal_exam_analytics: examFigures, admin_action_center: { applications_review: 0, payments_review: 0, deferments_review: 1, students: 1 },
   attendance_report: tutorRpc.attendance_report,
-  academic_calendar_published: studentRpc.academic_calendar_published,
+  academic_calendar_published: () => v31.calendar || studentRpc.academic_calendar_published,
   staff_two_factor_status: [{ staff_id: AID, full_name: 'Grace Admin', email: 'grace.admin@example.test', role: 'administrator', has_authenticator: true, authenticator_added: day(10) }]
 };
 
@@ -258,7 +275,7 @@ export const bulkImport = (b) => b.action === 'add_student' ? (added.push(b), /^
 // V20.14: the document letterhead behaves like the document-branding function: a copy is saved, then published.
 let letterheads;
 export const branding = { log: [] };
-export const resetBranding = () => { branding.log.length = 0; letterheads = [{ id: 'lh1', label: 'Official', status: 'published', is_default: true, revision: 3, letterhead_name: 'Student Hub', organisation_name: 'AH Consult Ltd', organisation_tagline: 'RC 0000000 · Training', postal_address: 'Office 1, Sample Plaza, Bauchi', phone: '08000000000', email: 'office@example.test', website: '', header_alignment: 'left', stationery_style: 'ah_consult_diagonal', accent_color: 'brand_orange', show_watermark: true, has_logo: false }]; };
+export const resetBranding = () => { branding.log.length = 0; letterheads = [{ id: 'lh1', label: 'Official', status: 'published', is_default: true, revision: 3, letterhead_name: 'AH Student Hub', organisation_name: 'AH Consult Ltd', organisation_tagline: 'RC 0000000 · Training', postal_address: 'Office 1, Sample Plaza, Bauchi', phone: '+234 803 000 0000, +234 806 000 0000', email: 'office@example.test', website: '', header_alignment: 'left', stationery_style: 'ah_consult_diagonal', accent_color: 'brand_orange', show_watermark: true, has_logo: false }]; };
 resetBranding();
 export function brandingReply(method, type, body) {
   const live = () => letterheads.find((x) => x.is_default); if (method === 'GET') return { identity: { ...live(), id: true }, profiles: letterheads };
