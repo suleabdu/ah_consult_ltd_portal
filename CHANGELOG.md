@@ -9,7 +9,8 @@
 - **QR check.** Verify document opens from the QR code and shows what was issued; a reference can also be typed.
 - **Up to three telephone numbers** on the letterhead. Each grade has its own letter.
 - Document IDs are printed in full in the footer of PDFs. Calendar notes and table headings are readable in the dark theme.
-- Database: migrations 116 to 118. Edge Functions: see the release commit. Page cache `ah-pages-v63`.
+- **Website settings.** Visitors who are not signed in see the saved website settings again, such as the office location.
+- Database: migrations 116 to 119. Edge Functions: see the release commit. Page cache `ah-pages-v63`.
 
 ## V20.30 — Cleaner student records, Full Package everywhere, clearer Settings (28 December 2026)
 
