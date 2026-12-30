@@ -60,20 +60,21 @@ insert into r select 'the download is in the activity log', exists (select 1 fro
 set local role anon; insert into r select 'visitors cannot download anything', pg_temp.try('select public.my_data_export()') like '42501%'; reset role;
 
 -- Record keeping
-insert into r select 'every rule starts switched off', not exists (select 1 from public.retention_rules where enabled);
+insert into r select 'every rule starts switched off, except the one for people not admitted (V20.35)', (select array_agg(key) from public.retention_rules where enabled) = array['not_admitted'];
+update public.retention_rules set enabled = false;
 select public.retention_run();
 insert into r select 'nothing is cleared while rules are off', exists (select 1 from public.applications where id = '00000000-0000-0000-0000-0000000006c2');
 select pg_temp.be('00000000-0000-0000-0000-0000000006a4'); set local role authenticated;
 insert into r select 'other staff cannot see or change the rules', pg_temp.try('select public.retention_overview()') like '42501%' and pg_temp.try($q$select public.retention_save('messages',12,true)$q$) like '42501%' and pg_temp.try($q$select public.retention_apply('messages',12,true)$q$) like '42501%' and pg_temp.try('select public.retention_run()') like '42501%'; reset role;
 select pg_temp.be('00000000-0000-0000-0000-0000000006a1'); set local role authenticated;
-insert into r select 'the count shows what a period would clear', public.retention_count('unpaid_applications',12) = 1 and public.retention_count('unpaid_applications',24) = 0;
-insert into r select 'too short a period is refused', pg_temp.try($q$select public.retention_save('unpaid_applications',2,true)$q$) like '22023%';
-select public.retention_save('unpaid_applications',12,true); reset role;
+insert into r select 'the count shows what a period would clear', public.retention_count('not_admitted',12) = 1 and public.retention_count('not_admitted',365) = 1;
+insert into r select 'too short a period is refused', pg_temp.try($q$select public.retention_save('messages',2,true)$q$) like '22023%';
+select public.retention_save('not_admitted',12,true); reset role;
 insert into public.payments(application_id, reference, expected_ngn, paid_ngn) values ('00000000-0000-0000-0000-0000000006c2','V206-OLD',1000,1000); select public.retention_run();
 insert into r select 'an application with any payment is kept', exists (select 1 from public.applications where id = '00000000-0000-0000-0000-0000000006c2');
 delete from public.payments where reference = 'V206-OLD'; select public.retention_run();
 insert into r select 'an old unpaid application is cleared, with a register entry and its photo queued', not exists (select 1 from public.applications where id = '00000000-0000-0000-0000-0000000006c2') and exists (select 1 from public.application_erasure_register where application_id = '00000000-0000-0000-0000-0000000006c2') and exists (select 1 from public.file_cleanup_queue where path = 'other/p.jpg');
-insert into r select 'the current application is untouched and the run is logged', exists (select 1 from public.applications where id = '00000000-0000-0000-0000-0000000006c1') and exists (select 1 from public.audit_log where action = 'retention.applied' and target = 'unpaid_applications');
+insert into r select 'the current application is untouched and the run is logged', exists (select 1 from public.applications where id = '00000000-0000-0000-0000-0000000006c1') and exists (select 1 from public.audit_log where action = 'retention.applied' and target = 'not_admitted');
 
 select case when ok then 'PASS ' else 'FAIL ' end || name from r order by ok, name;
 do $$ begin if exists (select 1 from r where ok is distinct from true) then raise exception 'V20.6 regression failures'; end if; end $$;

@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import AxeBuilder from '@axe-core/playwright';
 import { layoutProblems, faintText } from './layout-check.mjs';
-import { users, studentRpc, branding, brandingReply, resetBranding, grading, resetGrading, tutorTables, tutorRpc, adminTables, adminRpc, hrTables, hrRpc, resetOperations, resetMoney, resetResults, lookAsOfficer, officerTables, resetMarks, resetHall, HELD_RESULT, PART_RESULT, resetPackage, bulkImport, added, v31, resetV31 } from './portal-fixtures.mjs';
+import { users, studentRpc, branding, brandingReply, resetBranding, grading, resetGrading, tutorTables, tutorRpc, adminTables, adminRpc, hrTables, hrRpc, resetOperations, resetMoney, resetResults, lookAsOfficer, officerTables, resetMarks, resetHall, HELD_RESULT, PART_RESULT, resetPackage, bulkImport, added, v31, resetV31, fiveAssessments } from './portal-fixtures.mjs';
 
 import { FRONT } from './site.mjs';
 const HERE = fileURLToPath(new URL('.', import.meta.url)), OUT = join(HERE, 'out', 'portals');
@@ -146,12 +146,28 @@ async function systemAlerts(page, label) {
   await page.click('[data-al-go=payments]'); await page.waitForTimeout(300); check(`${L}: opens the page that fixes it`, (await page.evaluate(() => location.hash)) === '#payments'); await page.goBack(); await page.waitForTimeout(400); resetOperations(); await page.waitForTimeout(3600);
 }
 
+// V20.35: an intake with five assessments shows a place for each one, on a phone too.
+async function fiveMarks(page, label, key) {
+  const L = `${label} five assessments`, room = async (n, box = '#main') => { const bad = await page.evaluate(layoutProblems); check(`${L}: ${n} fits the screen`, !bad.length, bad.slice(0, 5).join(' | ')); await readable(page, box, `${L} ${n}`); await axeClean(page, box, `${L} ${n}`); if (want.shots) await page.screenshot({ path: join(OUT, `${L}_${n}.png`.replace(/ /g, '_')), fullPage: !box.startsWith('.') }); };
+  fiveAssessments(true); await page.reload();
+  if (key === 'admin') {
+    await page.waitForSelector('#crList tbody tr'); check(`${L}: the list has each mark`, /Take-home assignment/.test(await page.innerText('#crRoot')) && /Project/.test(await page.innerText('#crRoot'))); await room('list');
+    await page.click('#crList [data-cr-marks]'); await page.waitForSelector('.mdl input'); check(`${L}: the marks window has five boxes`, (await page.$$('.mdl input[type=number], .mdl input[inputmode=numeric]')).length === 5, String((await page.$$('.mdl input')).length)); await room('window', '.mdl');
+  } else if (key === 'tutor') {
+    await page.waitForSelector('.sc'); check(`${L}: the marking row has five boxes, and waits for the project`, (await page.$$('main tr:has(.sc) .sc')).length === 5 && /Project/.test(await page.innerText('main'))); await page.fill('.sc[data-k=project]', '16'); check(`${L}: the total follows`, /77/.test(await page.innerText('main tr:has(.sc)')), await page.innerText('main tr:has(.sc)')); await room('marking');
+  } else {
+    await page.waitForSelector('[data-frs-open]'); await page.click('[data-frs-open]'); await page.waitForSelector('.slip-host'); const t = await page.innerText('.slip-host'); check(`${L}: the slip lists every assessment and the whole grade`, /assignment/i.test(t) && /project/i.test(t) && /Distinction/i.test(t) && !/Date published|Printed|Status/i.test(t), t.slice(0, 600)); await room('slip', '.slip-host');
+    const cut = await page.$$eval('.ex-slip td, .ex-slip th', (c) => c.filter((x) => x.scrollWidth > x.clientWidth + 1).map((x) => x.textContent)); check(`${L}: nothing on the slip is cut off`, !cut.length, cut.join()); await page.keyboard.press('Escape');
+  }
+  fiveAssessments(false); await page.reload(); await page.waitForTimeout(700);
+}
+
 // V20.6: record-keeping rules start off, show a count, and need a confirmation.
 async function recordKeeping(page, label) {
-  const L = `${label} record keeping`, card = '[data-rk=unpaid_applications]', text = () => page.innerText(card); resetOperations(); await page.waitForSelector(card);
-  check(`${L}: every rule starts switched off`, (await page.$$eval('.rk .pill', (p) => p.map((x) => x.textContent).join())) === 'Off,Off,Off,Off,Off'); check(`${L}: buttons are easy to tap`, !(await smallButtons(page, '#rkRoot'))); await axeClean(page, '#rkRoot', L);
+  const L = `${label} record keeping`, card = '[data-rk=messages]', text = () => page.innerText(card); resetOperations(); await page.waitForSelector(card);
+  check(`${L}: only the rule for people not admitted starts switched on`, (await page.$$eval('.rk .pill', (p) => p.map((x) => x.textContent).join())) === 'On,Off,Off,Off,Off' && /Keep for \(days\)/.test(await page.innerText('[data-rk=not_admitted]'))); check(`${L}: buttons are easy to tap`, !(await smallButtons(page, '#rkRoot'))); await axeClean(page, '#rkRoot', L);
   await page.fill(card + ' input', '24'); await page.click(card + ' [data-rk-count]'); await page.waitForFunction((c) => /0 records are older than 24 months/.test(document.querySelector(c).innerText), card); check(`${L}: counts before saving`, true);
-  let asked = ''; page.once('dialog', (d) => { asked = d.message(); d.dismiss(); }); await page.fill(card + ' input', '12'); await page.click(card + ' [data-on]'); await page.waitForTimeout(300); check(`${L}: asks first, and Cancel changes nothing`, /1 record will be cleared tonight. This cannot be undone/.test(asked) && /Off/.test(await text()), asked);
+  let asked = ''; page.once('dialog', (d) => { asked = d.message(); d.dismiss(); }); await page.fill(card + ' input', '12'); await page.click(card + ' [data-on]'); await page.waitForTimeout(300); check(`${L}: asks first, and Cancel changes nothing`, /340 records will be cleared tonight. This cannot be undone/.test(asked) && /Off/.test(await text()), asked);
   page.once('dialog', (d) => d.accept()); await page.click(card + ' [data-on]'); await page.waitForSelector(card + ' [data-rk-off]'); check(`${L}: can be switched on`, /On/.test(await text())); await page.click(card + ' [data-rk-off]'); await page.waitForFunction((c) => !document.querySelector(c + ' [data-rk-off]'), card); check(`${L}: and off again`, /Off/.test(await text()));
   resetOperations(); await page.waitForTimeout(3600);
 }
@@ -218,7 +234,7 @@ async function courseResults(page, label) {
 // V20.20: the administrator changes the score limits and grades in Settings.
 async function gradingRules(page, label) {
   const L = `${label} grading rules`, li = (n, k) => `#grBands li:nth-child(${n}) [data-k=${k}]`; resetGrading(); await page.reload(); await page.waitForSelector('#grForm:not([hidden])');
-  await page.fill('[name=attendance]', '20'); await page.click('#grSave'); check(`${L}: limits must add up to 100`, /add up to 80/.test(await page.innerText('#grErr')) && !grading.log.length); await page.fill('[name=exams]', '50');
+  const max = (n) => `#grParts li:nth-child(${n}) [data-k=max]`; await page.fill(max(1), '20'); await page.click('#grSave'); check(`${L}: limits must add up to 100`, /add up to 80/.test(await page.innerText('#grErr')) && !grading.log.length); await page.click('#grMore'); await page.fill('#grParts li:nth-child(3) [data-k=label]', 'Project'); await page.fill(max(3), '20'); check(`${L}: an assessment can be added`, /Project 20 \+ Exams 30 = 100/.test(await page.innerText('#grKey')), await page.innerText('#grKey'));
   await page.click('#grAdd'); await page.fill(li(4, 'name'), 'Referred for another attempt'); await page.fill(li(4, 'min'), '40'); await page.uncheck(li(4, 'pass')); check(`${L}: shows how results will read`, /Pass 50 to 59 · Referred for another attempt 40 to 49 · Fail below 40/.test(await page.innerText('#grKey')), await page.innerText('#grKey'));
   await page.locator('#gradingPanel').scrollIntoViewIfNeeded(); await axeClean(page, '#gradingPanel', L); await readable(page, '#gradingPanel', L); { const bad = await page.evaluate(layoutProblems); check(`${L}: fits the screen`, !bad.length, bad.slice(0, 5).join(' | ')); } check(`${L}: buttons are easy to tap`, !(await smallButtons(page, '#gradingPanel')));
   if (want.shots) await page.locator('#gradingPanel').screenshot({ path: join(OUT, L.replace(/ /g, '_') + '.png') });
@@ -252,7 +268,11 @@ async function studentLists(page, label, v) {
   if (v === 'students') {
     await page.waitForFunction(() => /1 of 3 passed|Single courses/.test(document.querySelector('.sc-students').innerText) && /Owes/.test(document.querySelector('.sc-students').innerText)); const t = await page.innerText('.sc-students'); check(`${L}: shows the fee owed`, /Owes ₦100,000/.test(t), t.slice(0, 300)); check(`${L}: holds admitted people only`, (await names()).includes('app1') && !/Awaiting payment|Under review/.test(t));
     await page.click('tr.cl[data-id=app1]'); await page.waitForSelector('#openRecord'); check(`${L}: a student opens with their record one click away`, true); const bad = await page.evaluate(layoutProblems); check(`${L}: the window fits the screen`, !bad.length, bad.slice(0, 4).join(' | ')); await page.click('.mdl #cl');
-  } else check(`${L}: holds nobody who is admitted`, !(await names()).includes('app1') && !(await page.$('#fs option:text-is("Admitted")')));
+  } else {
+    check(`${L}: holds nobody who is admitted`, !(await names()).includes('app1') && !(await page.$('#fs option:text-is("Admitted")')));
+    await page.waitForFunction(() => /deleted after 6 days/.test(document.querySelector('#clearNote').innerText)); const b = page.locator('[data-perm-del]').first(); check(`${L}: Delete stays in sight on a laptop`, !/laptop/.test(label) || (await page.$$eval('[data-perm-del]', (l) => l.every((x) => { const r = x.getBoundingClientRect(), t = x.closest('table').parentElement.getBoundingClientRect(); return r.right <= t.right + 1; })))); check(`${L}: says when a record goes, or why it stays`, !(await b.count()) || /Deleted in 4 days|says they paid/.test(await page.innerText('.sc-apps')) || /phone/.test(label));
+    if (await b.isVisible().catch(() => false)) await b.click(); else { await page.click('tr.cl'); await page.click('.mdl #dx'); } await page.waitForSelector('#dgo'); check(`${L}: Delete needs one confirmation and no typing`, !(await page.$('#dc')) && (await page.isEnabled('#dgo')) && /cannot be undone/.test(await page.innerText('.mdl'))); { const bad = await page.evaluate(layoutProblems); check(`${L}: the delete window fits the screen`, !bad.length, bad.slice(0, 4).join(' | ')); } await axeClean(page, '.mdl', L + ' delete'); await page.click('#dno');
+  }
   if (!(await page.isVisible('#fs'))) await page.click('#fToggle'); await page.selectOption('#fs', 'Archived'); await page.waitForTimeout(150); check(`${L}: archived records are a filter`, /Restore brings a record back/.test(await page.innerText('#main')) && !(await page.$('#runBulk'))); if (!(await page.isVisible('#fs'))) await page.click('#fToggle'); await page.selectOption('#fs', ''); await page.waitForTimeout(150); await page.click('#fToggle').catch(() => {});
 }
 
@@ -583,7 +603,7 @@ for (const key of want.portals) {
       if (key === 'admin' && v === 'payments') { await feesOwed(page, label); await testMoney(page, label); }
       if (key === 'admin' && v === 'addStudent') await addStudent(page, label);
       if (key === 'student' && v === 'assignments') { const t = await page.innerText('main'); check(`${label} assignments: past due work is closed unless late work is allowed`, /Site survey[\s\S]*Past due[\s\S]*Ask your tutor if late work can be accepted/.test(t) && /Submitted late/.test(t) && !(await page.$('[data-open=as2]')) && !!(await page.$('[data-open=as3]')), t.slice(0, 300)); }
-      if (key === 'admin' && v === 'results') { await packageMarks(page, label); await courseResults(page, label); resetResults(); await page.waitForTimeout(300); if (await page.$('[data-cr-fix]')) await wrongMarks(page, `${label} results`, '[data-cr-fix]'); else check(`${label} results: Clear or move is offered`, false); }
+      if (key === 'admin' && v === 'results') { await packageMarks(page, label); await courseResults(page, label); resetResults(); await fiveMarks(page, label, key); await page.waitForTimeout(300); if (await page.$('[data-cr-fix]')) await wrongMarks(page, `${label} results`, '[data-cr-fix]'); else check(`${label} results: Clear or move is offered`, false); }
       if (key === 'officer' && v === 'results') { lookAsOfficer(true); await page.evaluate(() => document.querySelector('#crCourse').dispatchEvent(new Event('change'))); await page.waitForSelector('#crApprove'); check(`${label} results: approving is offered, teaching pages are not`, !(await page.$('.as-bar')) && !!(await page.$('[data-cr-back]'))); lookAsOfficer(false); }
       if (key === 'admin' && v === 'attendance') { await page.click('[data-reg]'); await page.waitForSelector('[data-save]'); const bad = await page.evaluate(layoutProblems); check(`${label} attendance: an administrator takes a register, and it has room`, /Ada Student/.test(await page.innerText('#attRoot')) && !bad.length, bad.slice(0, 4).join(' | ')); await page.click('[data-st] [data-v="late"]'); await page.click('[data-save]'); await page.waitForSelector('.toast'); check(`${label} attendance: the register is saved`, /Register saved for 1 student/.test(await page.innerText('.toast'))); await page.click('[data-back]'); }
       if (key === 'admin' && v === 'docTemplates') await documentsPage(page, label);
@@ -591,6 +611,8 @@ for (const key of want.portals) {
       if (key === 'admin' && v === 'calendar') await calendarFirst(page, label);
       if (key === 'admin' && v === 'signatures') await signing(page, label, v);
       if (key === 'tutor' && v === 'grades' && (await page.$('[data-fix]'))) await wrongMarks(page, `${label} grades`, '[data-fix]');
+      if (key === 'tutor' && v === 'grades') await fiveMarks(page, label, key);
+      if (key === 'student' && v === 'results') { await fiveMarks(page, label, key); pdfAsked.length = 0; }
       if (key === 'admin' && v === 'grading') await gradingRules(page, label);
       if (key === 'admin' && v === 'bulkImport') await registerMany(page, label);
       if (key === 'student' && v === 'profile') await ownData(page, label);

@@ -269,13 +269,14 @@ export const hrRpc = { can_read: true, can_write: true, governance_can_assign_ro
 const alertStart = () => [
   { key: 'payment_not_applied', severity: 'urgent', title: 'Payment received but the application did not move on', detail: '1 application(s) have a recorded payment but still show as unpaid. Open Payments and verify them.', first_seen: '2026-12-22T09:00:00Z', seen_name: null, seen_at: null },
   { key: 'messages_waiting', severity: 'warning', title: 'Messages are not being sent <b>x</b>', detail: '42 message(s) have waited more than a day, the oldest since 26 Oct 2026.', first_seen: '2026-12-20T09:00:00Z', seen_name: null, seen_at: null }];
-const ruleStart = () => [['exam_devices', 12, 7], ['messages', 12, 340], ['notifications', 24, 0], ['unpaid_applications', 12, 1], ['whatsapp', 12, 0]].map(([key, months, would_remove]) => ({ key, months, would_remove, enabled: false, updated_at: '2026-12-23T08:00:00Z', updated_by_name: null, last_run: null, last_removed: 0 }));
+const ruleStart = () => [['exam_devices', 12, 7], ['messages', 12, 340], ['notifications', 24, 0], ['not_admitted', 6, 1], ['whatsapp', 12, 0]].map(([key, months, would_remove]) => ({ key, months, would_remove, enabled: key === 'not_admitted', updated_at: '2026-12-23T08:00:00Z', updated_by_name: null, last_run: null, last_removed: 0 }));
 let alertRows = alertStart(), ruleRows = ruleStart();
 export const resetOperations = () => { alertRows = alertStart(); ruleRows = ruleStart(); };
 Object.assign(adminRpc, {
   system_alerts_list: () => ({ last_scan: new Date().toISOString(), last_backup: { made_at: new Date().toISOString(), files: 17, bytes: 9e6, tested_at: new Date().toISOString() }, open: alertRows, resolved: [{ title: 'Payments are failing', first_seen: '2026-12-19T09:00:00Z', resolved_at: '2026-12-19T10:00:00Z' }] }),
   system_alert_seen: (b) => { const a = alertRows.find((x) => x.key === b.p_key); if (!a || a.seen_at) return false; a.seen_at = new Date().toISOString(); a.seen_name = 'Admin User'; return true; },
   retention_overview: () => ({ rules: ruleRows, photos_waiting: 0 }),
+  applicants_clearing: { on: true, days: 6, files: 0, rows: { app2: { left: 4 }, app3: { kept: 'Says they paid' } } },
   retention_count: (b) => (b.p_months >= 24 ? 0 : (ruleRows.find((x) => x.key === b.p_key) || {}).would_remove || 0),
   retention_save: (b) => { Object.assign(ruleRows.find((x) => x.key === b.p_key), { months: b.p_months, enabled: b.p_enabled, updated_by_name: 'Admin User' }); return null; }
 });
@@ -308,3 +309,14 @@ export function brandingReply(method, type, body) {
 // V20.22: the same dashboard signed in as an exam officer, with only what that role is given.
 export const officerTables = { ...adminTables, staff: [...adminTables.staff, { ...users.officer, full_name: users.officer.name, role: 'exam_officer', status: 'approved', created_at: day(5) }], role_permissions: [['results', 'write'], ['courses', 'read'], ['intakes', 'read']].map(([module, level]) => ({ role: 'exam_officer', module, level })),
   staff_roles: [{ code: 'exam_officer', name: 'Exam Officer', description: 'Checks, approves and publishes course results.', duties: ['Check marks', 'Approve results', 'Publish results'], dashboard_modules: ['results', 'courses', 'intakes'], is_system: true }], role_dashboard_hidden_tabs: [] };
+
+// V20.35: an intake with five assessments: the same people, marked under its own rules, on every screen that shows marks.
+const FIVE = { ...STANDARD_RULES, id: 5, attendance: 10, ca: 20, exams: 40, parts: [{ key: 'attendance', label: 'Attendance', max: 10 }, { key: 'assignment', label: 'Take-home assignment', max: 10 }, { key: 'ca', label: 'CA', max: 20 }, { key: 'project', label: 'Project', max: 20 }, { key: 'exams', label: 'Exams', max: 40 }] };
+const usual = { overview: adminRpc.results_overview, roster: tutorRpc.tutor_roster, full: studentRpc.my_full_result };
+export function fiveAssessments(on) {
+  resetGrading(); if (on) grading.now = { ...STANDARD_RULES, older: { 5: FIVE }, intakes: { i1: 5 }, scored: ['i1'] };
+  const five = (r, i) => ({ ...r, rules: 5, scheme_id: r.attendance == null ? null : 5, attendance: r.attendance && 8, ca: r.ca && 15, exams: r.exams && 31, extra: r.attendance == null ? {} : { assignment: 7, project: i ? 16 : null } });
+  adminRpc.results_overview = on ? () => { const o = usual.overview(); return { ...o, rows: o.rows.map(five) }; } : usual.overview;
+  tutorRpc.tutor_roster = on ? usual.roster.map((r) => ({ ...r, rules: 5, result: { ...r.result, scheme_id: 5, attendance: 8, ca: 15, exams: 31, extra: { assignment: 7, project: null } } })) : usual.roster;
+  studentRpc.my_full_result = on ? { ...usual.full, courses: usual.full.courses.map((c) => ({ ...c, parts: FIVE.parts, extra: { assignment: 7, project: 16 }, attendance: 8, ca: 15, exams: 31, total: 77, grade: 'Distinction' })) } : usual.full;
+}

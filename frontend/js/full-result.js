@@ -14,34 +14,43 @@
   var MODE = { online: "Online exam", paper: "Paper exam", practical: "Practical exam" };
   var tone = function (d, name) { return window.AHGrading.tone(name, d.bands); };
 
-  var PARTS = [["attendance", "Attendance"], ["ca", "Test"], ["exams", "Exam"]];
+  // The columns: every assessment of the courses on the slip, exams last (V20.35). The usual names read Test and Exam here.
+  function partsOf(c) { return window.AHGrading.parts(c.parts ? { parts: c.parts } : c.limits || window.AHGrading.STANDARD); }
+  function columns(d) {
+    var seen = {}, list = [], all = d.courses || [];
+    all.forEach(function (c) { partsOf(c).forEach(function (p) { var n = p.label.toLowerCase(); if (!seen[n]) { seen[n] = 1; list.push({ id: n, exam: p.key === "exams", name: n === "ca" ? "Test" : n === "exams" ? "Exam" : p.label }); } }); });
+    if (seen.test) list.forEach(function (p) { if (p.id === "ca") p.name = "CA"; });
+    list = list.filter(function (p) { return !p.exam; }).concat(list.filter(function (p) { return p.exam; }));
+    // "Attendance /10" in the heading when every course has the same limit; otherwise the limit stands beside each score.
+    list.forEach(function (p) { var tops = all.map(function (c) { var x = c.limits && its(c, p); return x ? x.max : null; }); p.limit = tops[0] != null && tops.every(function (t) { return t === tops[0]; }) ? tops[0] : null; });
+    return list;
+  }
+  function its(c, col) { return partsOf(c).filter(function (p) { return p.label.toLowerCase() === col.id; })[0]; }
   var birth = function (x) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(x || ""); return m ? m[3] + "/" + m[2] + "/" + m[1] : x || "—"; };
   // The score of one part. An exam taken only on the Exam Portal has no attendance or test.
-  function part(c, k) {
-    if (c.source === "course") return c[k];
-    if (k !== "exams") return null;
+  function part(c, col) {
+    var p = its(c, col); if (!p) return null;
+    if (c.source === "course") return window.AHGrading.mark(c, p.key);
+    if (!col.exam) return null;
     return c.absent ? 0 : c.total;
-  }
-  // "Attendance /10" in the heading when every course has the same limit; otherwise the limit stands beside each score.
-  function shared(d, k) {
-    var all = (d.courses || []).map(function (c) { return c.limits ? c.limits[k] : null; });
-    return all.length && all[0] != null && all.every(function (x) { return x === all[0]; }) ? all[0] : null;
   }
   function html(d) {
     var i = d.institution || {}, s = d.student || {}, sign = d.signatory, G = window.AHGrading, list = d.courses || [], S = window.AHExamSlip;
-    var sum = list.reduce(function (n, c) { return n + (c.absent ? 0 : Number(c.total) || 0); }, 0), limit = PARTS.map(function (p) { return shared(d, p[0]); });
+    var sum = list.reduce(function (n, c) { return n + (c.absent ? 0 : Number(c.total) || 0); }, 0), cols = columns(d), many = cols.length > 3;
+    // With many assessments each column is as wide as its longest word needs.
+    var words = cols.map(function (p) { return Math.max.apply(null, [6].concat(String(p.name).split(/[\s-]+/).map(function (w) { return w.length; }))); }), all = words.reduce(function (n, x) { return n + x; }, 0), room = words.map(function (x) { return 41 * x / all; }), at = 0;
     var field = function (l, v) { return "<div><dt>" + l + "</dt><dd>" + esc(v || "—") + "</dd></div>"; };
     return '<article class="ex-slip frs design-' + esc(i.stationery_style || "ah_consult_diagonal") + " accent-" + esc(i.accent_color || "brand_orange") + (i.show_watermark === false ? "" : " has-watermark") + '" aria-label="Statement of results">' + S.head(i) +
       '<h1 class="ex-slip-title">Student Result</h1>' +
       '<div class="frs-who"><dl class="ex-slip-grid">' + field("Name", s.name) + field("Student ID", s.student_id) + field("Gender", s.gender) + field("Date of birth", birth(s.dob)) + field("Intake", s.intake) + field("Result reference", d.reference) + "</dl>" +
       '<div class="frs-photo" data-frs-photo>' + (s.photo_url ? '<img src="' + esc(s.photo_url) + '" alt="Passport photograph of ' + esc(s.name) + '">' : "<span>Passport photograph</span>") + "</div></div>" +
-      '<table class="ex-slip-table frs-table"><colgroup>' + ['sn', 'course', 'code', 'part', 'part', 'part', 'score', 'grade', 'remark'].map(function (k) { return '<col class="c-' + k + '">'; }).join('') + '</colgroup><thead><tr><th scope="col">SN</th><th scope="col">Course</th><th scope="col">Code</th>' + PARTS.map(function (p, n) { return '<th scope="col">' + p[1] + (limit[n] != null ? " <small>/" + esc(limit[n]) + "</small>" : "") + "</th>"; }).join("") + '<th scope="col">Score <small>/100</small></th><th scope="col">Grade</th><th scope="col">Remarks</th></tr></thead><tbody>' +
+      '<table class="ex-slip-table frs-table' + (many ? " frs-many" : "") + (cols.length > 4 ? " frs-most" : "") + '"><colgroup>' + ['sn', 'course', 'code'].concat(cols.map(function () { return 'part'; }), ['score', 'grade', 'remark']).map(function (k) { return '<col class="c-' + k + '"' + (many && k === 'part' ? ' style="width:' + (room[at++] || 0).toFixed(2) + '%"' : '') + '>'; }).join('') + '</colgroup><thead><tr><th scope="col">SN</th><th scope="col">Course</th><th scope="col">Code</th>' + cols.map(function (p) { return '<th scope="col">' + esc(p.name) + (p.limit != null ? " <small>/" + esc(p.limit) + "</small>" : "") + "</th>"; }).join("") + '<th scope="col">Score <small>/100</small></th><th scope="col">Grade</th><th scope="col">Remarks</th></tr></thead><tbody>' +
       list.map(function (c, n) {
         return '<tr><td data-l="SN">' + (n + 1) + '</td><td data-l="Course"><b>' + esc(c.name) + "</b>" + (c.category ? "<small>" + esc(c.category) + "</small>" : "") + '</td><td data-l="Code">' + esc(c.code) + "</td>" +
-          PARTS.map(function (p, x) { var v = part(c, p[0]); return '<td data-l="' + p[1] + (limit[x] != null ? " /" + esc(limit[x]) : "") + '">' + esc(num(v)) + (v != null && limit[x] == null && c.limits && c.limits[p[0]] != null ? "<small>/" + esc(c.limits[p[0]]) + "</small>" : "") + "</td>"; }).join("") +
+          cols.map(function (p) { var v = part(c, p), own = its(c, p); return '<td data-l="' + esc(p.name) + (p.limit != null ? " /" + esc(p.limit) : "") + '">' + esc(num(v)) + (v != null && p.limit == null && c.limits && own ? "<small>/" + esc(own.max) + "</small>" : "") + "</td>"; }).join("") +
           '<td data-l="Score"><b>' + esc(c.absent ? "0" : num(c.total)) + '</b></td><td data-l="Grade"><b class="frs-g is-' + tone(d, c.grade) + '">' + esc(G.letter(c.grade, d.bands) || "—") + '</b></td><td data-l="Remarks">' + esc(c.grade) + "</td></tr>";
-      }).join("") + '</tbody><tfoot><tr><th colspan="6" scope="row">Total score</th><td data-l="Total score"><b>' + esc(num(sum)) + '</b></td><td colspan="2"></td></tr></tfoot></table>' +
-      '<p class="frs-how"><b>How the score is worked out:</b> Attendance + Test + Exam = Score out of 100. Average = total score ' + esc(num(sum)) + " ÷ " + esc(list.length) + (list.length === 1 ? " course" : " courses") + " = " + esc(num(d.average)) + "%.</p>" +
+      }).join("") + '</tbody><tfoot><tr><th colspan="' + (3 + cols.length) + '" scope="row">Total score</th><td data-l="Total score"><b>' + esc(num(sum)) + '</b></td><td colspan="2"></td></tr></tfoot></table>' +
+      '<p class="frs-how"><b>How the score is worked out:</b> ' + esc(cols.map(function (p) { return p.name; }).join(" + ")) + ' = Score out of 100. Average = total score ' + esc(num(sum)) + " ÷ " + esc(list.length) + (list.length === 1 ? " course" : " courses") + " = " + esc(num(d.average)) + "%.</p>" +
       '<div class="ex-slip-summary"><div><span>' + (d.complete === false ? "Completed" : "Courses") + "</span><b>" + (d.complete === false ? esc(list.length) + " of " + esc(d.total) : esc(list.length)) + "</b></div><div><span>Average</span><b>" + esc(num(d.average)) + '%</b></div><div><span>Overall grade</span><b class="frs-g is-' + tone(d, d.grade) + '">' + esc(G.letter(d.grade, d.bands)) + " · " + esc(d.grade) + "</b></div></div>" +
       (d.complete === false ? '<p class="frs-left"><b>' + esc(d.package || "Courses") + ": " + esc(d.published) + " of " + esc(d.total) + " completed.</b> Still to complete: " + esc((d.left || []).map(function (c) { return c.name + (c.category ? " (" + c.category + ")" : ""); }).join(", ")) + ".</p>" : "") +
       '<p class="frs-key"><b>Grades:</b> ' + esc((d.bands || []).map(function (b, n, all) { return G.letter(b.name, all) + " " + b.name + " " + b.min + "–" + (n ? all[n - 1].min - 1 : 100); }).join(" · ")) + ".</p>" +
@@ -64,9 +73,9 @@
   // What is recorded so far for each course that is left: ticks and waits, never a mark.
   function checklist(d) {
     return '<ul class="frs-list frs-check">' + (d.left || d.courses || []).filter(function (c) { return !c.ready; }).map(function (c) {
-      var p = c.progress || {}, parts = [["Attendance", p.attendance], ["CA", p.ca], ["Exam", p.exams]], later = c.when === "later";
+      var p = c.progress || {}, parts = p.parts ? p.parts.map(function (x) { return [x.label === "Exams" ? "Exam" : x.label, x.done]; }) : [["Attendance", p.attendance], ["CA", p.ca], ["Exam", p.exams]], later = c.when === "later";
       return "<li><div><b>" + esc(c.name) + (c.category ? " (" + esc(c.category) + ")" : "") + "</b>" + (later ? '<span class="frs-parts">' + (c.waits_for ? "Opens after " + esc(c.waits_for) + " is passed" : c.intake ? "Planned for " + esc(c.intake) : "Ready to add from My courses, with your package reference") + "</span>" :
-        '<span class="frs-parts">' + parts.map(function (x) { return '<span class="' + (x[1] ? "is-in" : "is-wait") + '">' + x[0] + ": " + (x[1] ? "recorded" : "waiting") + "</span>"; }).join("") + "</span>") + "</div>" +
+        '<span class="frs-parts">' + parts.map(function (x) { return '<span class="' + (x[1] ? "is-in" : "is-wait") + '">' + esc(x[0]) + ": " + (x[1] ? "recorded" : "waiting") + "</span>"; }).join("") + "</span>") + "</div>" +
         '<span class="pill ' + (later ? "none" : "wait") + '">' + (later ? "Later" : parts.every(function (x) { return x[1]; }) ? "Being checked" : "In progress") + "</span></li>";
     }).join("") + "</ul>";
   }
@@ -80,7 +89,7 @@
         (part ? '<h4 class="frs-rest">What is left</h4>' + checklist(d) : "") + "</div>";
     }
     if (d.enrolled === false) return '<div class="frs-card is-held"><h3>Your result is not ready yet</h3><p class="sub">Your exams are recorded. Your result opens after you are admitted and enrolled on ' + (d.total === 1 ? "the course" : "the courses") + ", and your tutors complete your marks.</p></div>";
-    return '<div class="frs-card is-held"><h3>Your result is not ready yet</h3><p class="sub">Each course opens here as soon as its attendance, CA and exam are complete and published.</p>' + checklist(d) + "</div>";
+    return '<div class="frs-card is-held"><h3>Your result is not ready yet</h3><p class="sub">Each course opens here as soon as all its marks are complete and published.</p>' + checklist(d) + "</div>";
   }
   async function mount(host, sb) {
     if (!host || !sb) return;

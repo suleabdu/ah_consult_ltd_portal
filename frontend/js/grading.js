@@ -3,7 +3,11 @@
  *   AHGrading.of(id)            the rules a result was marked under; today's rules without an id
  *   AHGrading.band(total, r)    the grade for a total          AHGrading.key(bands)     "Distinction 70 and above · …"
  *   AHGrading.tone(name, bands) the pill colour of a grade     AHGrading.limits(r)      "Attendance 40 + CA 30 + Exams 30 = 100"
- * The database works out every saved grade (migration 109); this file only displays and previews. */
+ * V20.35: the assessments are a list the administrator sets, and an intake can have its own.
+ *   AHGrading.parts(r)          [{ key, label, max }] in order   AHGrading.intake(id)       the rules of one intake
+ *   AHGrading.row(x, intakeRules) the rules of one result, or those of its intake before it has marks
+ *   AHGrading.mark(x, key)      one mark of a result              AHGrading.args(r, val)     the marks as the database takes them
+ * The database works out every saved grade (migrations 109 and 124); this file only displays and previews. */
 (function () {
   'use strict';
   var STANDARD = { id: null, attendance: 40, ca: 30, exams: 30, older: {}, bands: [{ name: 'Distinction', min: 70, pass: true }, { name: 'Credit', min: 60, pass: true }, { name: 'Pass', min: 50, pass: true }, { name: 'Fail', min: 0, pass: false }] };
@@ -25,6 +29,16 @@
     bands = bands || rules.bands; var i = bands.map(function (b) { return b.name; }).indexOf(name); if (i < 0) return '';
     return bands[i].letter || (!bands[i].pass && i === bands.length - 1 ? 'F' : String.fromCharCode(65 + Math.min(i, 25)));
   }
-  function limits(r) { r = r || rules; return 'Attendance ' + r.attendance + ' + CA ' + r.ca + ' + Exams ' + r.exams + ' = 100'; }
-  window.AHGrading = { load: load, use: use, of: of, band: band, tone: tone, key: key, letter: letter, limits: limits, STANDARD: STANDARD };
+  function parts(r) { r = r || rules; return r.parts || [{ key: 'attendance', label: 'Attendance', max: r.attendance }, { key: 'ca', label: 'CA', max: r.ca }, { key: 'exams', label: 'Exams', max: r.exams }]; }
+  function limits(r) { return parts(r).map(function (p) { return p.label + ' ' + p.max; }).join(' + ') + ' = 100'; }
+  // "Attendance 40, CA 30 and Exams 30", for sentences.
+  function list(r, say) { var all = parts(r).map(say || function (p) { return p.label + ' ' + p.max; }); return all.length > 1 ? all.slice(0, -1).join(', ') + ' and ' + all[all.length - 1] : all[0]; }
+  function intake(id) { return of((rules.intakes || {})[id]); }
+  function row(x, now) { return of(x && x.grading_model === 'attendance_ca_exams_40_30_30' && x.scheme_id != null ? x.scheme_id : now); }
+  var CORE = { attendance: 1, ca: 1, exams: 1 };
+  function mark(x, key) { return !x ? null : CORE[key] ? x[key] : (x.extra || {})[key]; }
+  function args(r, val) { var o = { p_attendance: null, p_ca: null, p_exams: null, p_extra: {} }; parts(r).forEach(function (p) { if (CORE[p.key]) o['p_' + p.key] = val(p.key); else o.p_extra[p.key] = val(p.key); }); return o; }
+  // Every set of rules in use now: the standard one, then those of single intakes.
+  function inUse() { var seen = {}; return [rules].concat(Object.keys(rules.intakes || {}).map(intake)).filter(function (r) { return seen[r.id] ? false : (seen[r.id] = 1); }); }
+  window.AHGrading = { load: load, use: use, of: of, band: band, tone: tone, key: key, letter: letter, limits: limits, parts: parts, list: list, intake: intake, row: row, mark: mark, args: args, inUse: inUse, STANDARD: STANDARD };
 })();

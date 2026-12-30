@@ -1,3 +1,12 @@
+## V20.35 — Choose the assessments, and clear people who were not admitted (30 December 2026)
+
+- **Settings > Grading & scores**: an administrator can add, rename and delete assessments, for example Assignment or Project, up to six worth 100 together. The Exams assessment always stays, because Exam Portal marks go there.
+- **For every intake or for one.** An intake can have its own assessments. They can be added or deleted until the first mark is entered in that intake; names and limits can still change.
+- Marking, the results template and upload, Course results, the student's results, the result slip and the printed statement all follow the assessments of the intake. Published results keep the ones they were marked with.
+- **People not admitted** can be deleted with one confirmation, one or several at a time, also after they were given student access. Payments and the activity log stay.
+- **Automatic deletion** after 6 days without activity. The Applicants page shows the days left. Anyone who paid, says they paid, has a fee waiver, is archived or is waiting for a decision is always kept. The number of days can be changed, or the rule switched off, in Settings > Record keeping. It replaces the older rule for unpaid applications.
+- Database: migrations 124 and 125. Edge Functions: student-document, admin-delete. Page cache `ah-pages-v67`.
+
 ## V20.34 — One Documents page and one Students area (30 December 2026)
 
 - **Settings > Documents** holds the design, letterhead, logo, the wording of each document and the certificate. One button, Save and use everywhere, puts a change in use at once.

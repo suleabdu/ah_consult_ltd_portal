@@ -363,15 +363,29 @@ async function identityBlock(d: Draw, pdf: PDFDocument, fields: [string, string]
   });
   d.y = top - h - 26;
 }
-type ResultRow = { course: string; level: string; code: string; parts: [unknown, unknown][]; total: number; grade: string; remark: string };
-// SN, Course, Code, the three scores, Score, Grade and Remarks, with the total and how the average is reached.
+type ResultPart = { name: string; exam: boolean; mark: unknown; max: unknown };
+type ResultRow = { course: string; level: string; code: string; parts: ResultPart[]; total: number; grade: string; remark: string };
+// The assessments of one result, named as on the result slip. Results marked before V20.35 have the three usual ones.
+const resultParts = (r: any): ResultPart[] => {
+  const rules = r.grading_model === "attendance_ca_exams_40_30_30" ? r.grading_schemes : null;
+  const list: any[] = Array.isArray(rules?.parts) && rules.parts.length ? rules.parts : [{ key: "attendance", label: "Attendance", max: rules?.attendance_max }, { key: "ca", label: "CA", max: rules?.ca_max }, { key: "exams", label: "Exams", max: rules?.exams_max }];
+  const test = list.some((p) => String(p.label).toLowerCase() === "test");
+  return list.map((p) => ({ name: p.label === "CA" && !test ? "Test" : p.label === "Exams" ? "Exam" : textSafe(p.label), exam: p.key === "exams", mark: ["attendance", "ca", "exams"].includes(p.key) ? r[p.key] : r.extra?.[p.key], max: p.max }));
+};
+// SN, Course, Code, a column for each assessment, Score, Grade and Remarks, with the total and how the average is reached.
 function resultsTable(d: Draw, rows: ResultRow[]) {
-  const left = 52, widths = [24, 112, 52, 58, 42, 42, 44, 38, 79.28], names = ["Attendance", "Test", "Exam"];
-  const shared = names.map((_, i) => rows.length && rows[0].parts[i][1] != null && rows.every((r) => r.parts[i][1] === rows[0].parts[i][1]) ? rows[0].parts[i][1] : null);
-  const heads = ["SN", "Course", "Code", ...names.map((n, i) => shared[i] != null ? `${n}|/${shared[i]}` : n), "Score|/100", "Grade", "Remarks"];
-  const cell = (i: number) => left + widths.slice(0, i).reduce((a, b) => a + b, 0), middle = (i: number) => i === 0 || (i > 2 && i < 8);
+  const all = new Map<string, ResultPart>(); rows.forEach((r) => r.parts.forEach((p) => { if (!all.has(p.name.toLowerCase())) all.set(p.name.toLowerCase(), p); }));
+  const names = [...all.values()].sort((a, b) => Number(a.exam) - Number(b.exam)).map((p) => p.name), k = names.length, at = 3 + k;
+  // Each column gets the room its longest word needs.
+  const words = names.map((n) => Math.max(6, ...n.split(" ").map((w) => w.length))), share = (room: number) => words.map((w) => room * w / words.reduce((a, b) => a + b, 0));
+  const left = 52, widths = k === 3 ? [24, 112, 52, 58, 42, 42, 44, 38, 79.28] : [22, 104 - (k > 4 ? 14 : 0), 48, ...share(k < 3 ? 142 : k > 4 ? 200 : 172), 40, 36, 491.28 - 250 - (k < 3 ? 142 : k > 4 ? 186 : 172)];
+  const own = (r: ResultRow, i: number) => r.parts.find((p) => p.name.toLowerCase() === names[i].toLowerCase());
+  const shared = names.map((_, i) => rows.length && own(rows[0], i)?.max != null && rows.every((r) => own(r, i)?.max === own(rows[0], i)?.max) ? own(rows[0], i)?.max : null);
+  const heads = ["SN", "Course", "Code", ...names.map((n, i) => shared[i] != null ? `${n}|/${shared[i]}` : `${n}|`), "Score|/100", "Grade", "Remarks"];
+  const cell = (i: number) => left + widths.slice(0, i).reduce((a, b) => a + b, 0), middle = (i: number) => i === 0 || (i > 2 && i < at + 2);
   const put = (text: string, i: number, y: number, size: number, font: any, color: any) => {
     let fit = size; while (fit > 5.5 && font.widthOfTextAtSize(text, fit) > widths[i] - 6) fit -= 0.25;
+    while (text.length > 3 && font.widthOfTextAtSize(text, fit) > widths[i] - 2) text = text.slice(0, -2) + ".";
     d.page.drawText(text, { x: middle(i) ? cell(i) + (widths[i] - font.widthOfTextAtSize(text, fit)) / 2 : cell(i) + 5, y, size: fit, font, color });
   };
   const total = widths.reduce((a, b) => a + b, 0), white = rgb(1, 1, 1);
@@ -379,10 +393,13 @@ function resultsTable(d: Draw, rows: ResultRow[]) {
     d.page.drawRectangle({ x: left, y: y - h, width: total, height: h, borderColor: LINE, borderWidth: 0.7 });
     for (let i = 1; i < widths.length; i++) d.page.drawLine({ start: { x: cell(i), y }, end: { x: cell(i), y: y - h }, thickness: 0.5, color: LINE });
   };
+  // A long name takes two lines of the heading.
+  const split = (name: string, i: number) => { const w = name.split(" "); if (w.length < 2 || d.bold.widthOfTextAtSize(name, 8.25) <= widths[i] - 6) return [name]; const cut = Math.ceil(w.length / 2); return [w.slice(0, cut).join(" "), w.slice(cut).join(" ")]; };
+  const titles = heads.map((t, i) => { const [a, b] = t.split("|"); return { lines: i > 2 && i < at ? split(a, i) : [a], b }; }), tall = titles.some((x) => x.lines.length > 1) ? 38 : 28;
   const header = () => {
-    d.page.drawRectangle({ x: left, y: d.y - 28, width: total, height: 28, color: ORANGE });
-    heads.forEach((t, i) => { const [a, b] = t.split("|"); put(a, i, d.y - (b ? 12 : 17), 8.25, d.bold, white); if (b) put(b, i, d.y - 22, 7.5, d.regular, white); });
-    d.y -= 28;
+    d.page.drawRectangle({ x: left, y: d.y - tall, width: total, height: tall, color: ORANGE });
+    titles.forEach(({ lines, b }, i) => { const n = lines.length + (b ? 1 : 0), top = d.y - (tall - n * 10) / 2 - 7.6; lines.forEach((l, j) => put(l, i, top - j * 10, 8.25, d.bold, white)); if (b) put(b, i, top - lines.length * 10, 7.5, d.regular, white); });
+    d.y -= tall;
   };
   header();
   rows.forEach((r, n) => {
@@ -395,17 +412,17 @@ function resultsTable(d: Draw, rows: ResultRow[]) {
     lines.forEach((l, i) => d.page.drawText(l, { x: cell(1) + 5, y: y - (h - block) / 2 - 8 - i * 10.5, size: 8.75, font: d.bold, color: INK }));
     if (r.level) d.page.drawText(r.level, { x: cell(1) + 5, y: y - (h - block) / 2 - 8 - lines.length * 10.5 + 0.5, size: 7.5, font: d.regular, color: MUTED });
     put(r.code, 2, base, 8.5, d.regular, INK);
-    r.parts.forEach(([v, max], i) => put(score(v) + (v != null && shared[i] == null && max != null ? `/${max}` : ""), 3 + i, base, 9, d.regular, INK));
-    put(score(r.total), 6, base, 9.5, d.bold, INK); put(r.grade, 7, base, 9.5, d.bold, INK); put(r.remark, 8, base, 8.75, d.regular, INK);
+    names.forEach((_, i) => { const p = own(r, i); put(score(p?.mark) + (p?.mark != null && shared[i] == null && p.max != null ? `/${p.max}` : ""), 3 + i, base, 9, d.regular, INK); });
+    put(score(r.total), at, base, 9.5, d.bold, INK); put(r.grade, at + 1, base, 9.5, d.bold, INK); put(r.remark, at + 2, base, 8.75, d.regular, INK);
     d.y = y - h;
   });
   d.ensure(56);
-  const sum = rows.reduce((n, r) => n + r.total, 0), end = cell(6), y = d.y;
+  const sum = rows.reduce((n, r) => n + r.total, 0), end = cell(at), y = d.y;
   d.page.drawRectangle({ x: left, y: y - 22, width: total, height: 22, color: PAPER, borderColor: LINE, borderWidth: 0.7 });
   d.page.drawText("Total score", { x: end - 8 - d.bold.widthOfTextAtSize("Total score", 9), y: y - 14, size: 9, font: d.bold, color: INK });
-  put(score(sum), 6, y - 14, 9.5, d.bold, INK);
+  put(score(sum), at, y - 14, 9.5, d.bold, INK);
   d.y = y - 38;
-  d.write(`Score = Attendance + Test + Exam. Average = ${score(sum)} / ${rows.length} ${rows.length === 1 ? "course" : "courses"} = ${(Math.round(sum / Math.max(1, rows.length) * 10) / 10)}%.`, 9, { color: MUTED });
+  d.write(`Score = ${names.join(" + ")}. Average = ${score(sum)} / ${rows.length} ${rows.length === 1 ? "course" : "courses"} = ${(Math.round(sum / Math.max(1, rows.length) * 10) / 10)}%.`, 9, { color: MUTED });
 }
 // The end of a document: who signed it, and the code that opens its public check.
 async function closing(d: Draw, pdf: PDFDocument, signatures: Signature[], verifyUrl: string, note: string) {
@@ -629,7 +646,7 @@ async function prepare(req: Request, receipt: Ask): Promise<Response> {
     if (!payments.length) return json({ error: "A receipt is available only after a payment has been verified for the full amount." }, 403);
   }
   if (!facts && (key === "academic_transcript" || key === "result_statement" || key === "certificate")) {
-    const { data, error } = preview&&!realPreview ? {data:[{course_code:'SAMPLE101',attendance:30,ca:25,exams:28,total:83,band:'Distinction',grading_schemes:{attendance_max:40,ca_max:30,exams_max:30,bands:[]},scheme_id:1,grading_model:'attendance_ca_exams_40_30_30',published_at:new Date().toISOString()}],error:null} : await db.from("exam_results").select("course_code,attendance,ca,exams,total,band,published_at,scheme_id,grading_model,grading_schemes(attendance_max,ca_max,exams_max,bands)").eq("application_id", app.id).not("published_at", "is", null).neq("grading_model", "needs_review").order("course_code");
+    const { data, error } = preview&&!realPreview ? {data:[{course_code:'SAMPLE101',attendance:30,ca:25,exams:28,total:83,band:'Distinction',grading_schemes:{attendance_max:40,ca_max:30,exams_max:30,bands:[]},scheme_id:1,grading_model:'attendance_ca_exams_40_30_30',published_at:new Date().toISOString()}],error:null} : await db.from("exam_results").select("course_code,attendance,ca,exams,total,band,published_at,scheme_id,grading_model,extra,grading_schemes(attendance_max,ca_max,exams_max,parts,bands)").eq("application_id", app.id).not("published_at", "is", null).neq("grading_model", "needs_review").order("course_code");
     if (error) return json({ error: "Published results could not be checked. Please try again." }, 503);
     results = data || [];
     if (!results.length) return json({ error: "This document is available only after results have been published." }, 403);
@@ -818,8 +835,8 @@ async function prepare(req: Request, receipt: Ask): Promise<Response> {
     await identityBlock(d,pdf,[["Name",name],["Student ID",studentId],["Gender",textSafe(form.gender||"-")],["Date of birth",birthDate(form.dob)],["Intake",intakeLabel],["Courses",String(results.length)]],
       app.passport_path?await passportBytes(db,app.passport_path):null);
     resultsTable(d,results.map((r:any)=>{
-      const course:any=courseByCode.get(r.course_code),rules:any=r.grading_model==="attendance_ca_exams_40_30_30"?r.grading_schemes:null;
-      return {course:textSafe(course?.name||r.course_code),level:textSafe(course?.category||""),code:textSafe(r.course_code),parts:[[r.attendance,rules?.attendance_max],[r.ca,rules?.ca_max],[r.exams,rules?.exams_max]] as [unknown,unknown][],total:Number(r.total||0),grade:letterOf(r),remark:textSafe(r.band||"-")};
+      const course:any=courseByCode.get(r.course_code);
+      return {course:textSafe(course?.name||r.course_code),level:textSafe(course?.category||""),code:textSafe(r.course_code),parts:resultParts(r),total:Number(r.total||0),grade:letterOf(r),remark:textSafe(r.band||"-")};
     }));
     d.y -= 10;
     if (key === "academic_transcript") d.paragraph(stripDocumentSubject(interpolate(template?.body_text)) || "This final transcript contains the reviewed published results for all non-deferred enrolled courses.");

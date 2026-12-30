@@ -34,7 +34,7 @@ insert into r select 'the change is in the activity log', exists (select 1 from 
 
 -- Only a complete result can be published.
 select pg_temp.be(1); set local role authenticated;
-select pg_temp.be(6); insert into r select 'an incomplete result cannot be published', pg_temp.try($q$select public.publish_result((pg_temp.res(3,'V2014A')).id)$q$) like '22023 Attendance, CA and Exams%' and public.results_publish(array[(pg_temp.res(3,'V2014A')).id]) = 0 and public.results_approve(array[(pg_temp.res(3,'V2014A')).id]) = 0; reset role;
+select pg_temp.be(6); insert into r select 'an incomplete result cannot be published', pg_temp.try($q$select public.publish_result((pg_temp.res(3,'V2014A')).id)$q$) like '22023 These marks must be entered%' and public.results_publish(array[(pg_temp.res(3,'V2014A')).id]) = 0 and public.results_approve(array[(pg_temp.res(3,'V2014A')).id]) = 0; reset role;
 insert into r select 'not even by a direct change', pg_temp.try($q$update public.exam_results set published_at = now() where id = (pg_temp.res(3,'V2014A')).id$q$) like '23514%';
 
 -- A tutor saves what is ready.
@@ -51,7 +51,7 @@ insert into r select 'a mark a tutor typed is never overwritten', (pg_temp.res(4
 
 -- The student: nothing before, everything after. A deferred course does not hold it.
 select pg_temp.be(3); set local role authenticated; select public.student_portal_enter(); insert into s select 'before', jsonb_build_object('full', public.my_full_result(), 'portal', public.portal_data(), 'record', public.student_academic_record(null), 'exams', public.my_exam_results(), 'list', public.student_portal_exams()); reset role;
-insert into r select 'before publishing no page has a mark', (select v->'full'->>'state' = 'held' and v->'full'->>'total' = '1' and v->'full'->'courses'->0->'progress' = '{"attendance":true,"ca":true,"exams":true,"published":false}' and not jsonb_path_exists(v, '$.portal.**.total ? (@ == 79)') and not jsonb_path_exists(v, '$.record.**.total ? (@ == 79)')
+insert into r select 'before publishing no page has a mark', (select v->'full'->>'state' = 'held' and v->'full'->>'total' = '1' and (v->'full'->'courses'->0->'progress') - 'parts' = '{"attendance":true,"ca":true,"exams":true,"published":false}' and not jsonb_path_exists(v, '$.portal.**.total ? (@ == 79)') and not jsonb_path_exists(v, '$.record.**.total ? (@ == 79)')
   and not jsonb_path_exists(v, '$.exams.sets[*].exams[*].result.score') and not jsonb_path_exists(v, '$.list[*].score ? (@ != null)') from s where k = 'before');
 select pg_temp.be(6); set local role authenticated; select public.results_approve(array[(pg_temp.res(3,'V2014A')).id]); select public.publish_result((pg_temp.res(3,'V2014A')).id); reset role;
 select pg_temp.be(3); set local role authenticated; insert into s select 'after', jsonb_build_object('full', public.my_full_result(), 'portal', public.portal_data(), 'exams', public.my_exam_results(), 'list', public.student_portal_exams()); reset role;

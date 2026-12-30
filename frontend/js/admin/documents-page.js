@@ -46,7 +46,7 @@
     function show(k, ask) {
       if (ask && dirty && !confirm('Leave without saving your changes?')) return false;
       tab = k; dirty = false; tell(''); var mine = ++turn, on = function () { return mine === turn && room.isConnected; };
-      tabs.forEach(function (b) { var x = b.dataset.docTab === k; b.setAttribute('aria-selected', String(x)); b.tabIndex = x ? 0 : -1; if (x && b.parentElement.scrollWidth > b.parentElement.clientWidth) b.parentElement.scrollLeft = b.offsetLeft - 40; });
+      tabs.forEach(function (b) { var x = b.dataset.docTab === k; b.setAttribute('aria-selected', String(x)); b.tabIndex = x ? 0 : -1; if (x && b.parentElement.scrollWidth > b.parentElement.clientWidth) b.parentElement.scrollLeft += b.getBoundingClientRect().left - b.parentElement.getBoundingClientRect().left - 40; });
       room.setAttribute('aria-labelledby', 'dt-' + k); room.innerHTML = '<div class="panel"><p class="sub">Loading…</p></div>';
       if (k === 'design') design(on);
       else if (k === 'certificate') window.AHLater('certificate').then(function () { if (on()) window.AHAdminCertificate.mount({ root: room, sb: sb, C: C, esc: esc, toast: o.toast, modal: o.modal, askNote: o.askNote, fnUrl: o.fnUrl }); }).catch(function () { if (on()) room.innerHTML = '<div class="warnbox">The certificate settings could not load. Check your connection and refresh the page.</div>'; });

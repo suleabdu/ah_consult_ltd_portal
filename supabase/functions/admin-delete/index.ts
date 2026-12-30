@@ -51,9 +51,7 @@ Deno.serve(safe(async (req) => {
     });
     if (error) {
       console.warn("Non-admitted deletion rejected", error.code, error.message);
-      if (error.code === "23514") return json({ error: error.message?.includes("PORTAL_TRANSITION_RETAINED")
-        ? "This person permanently entered the student portal. Keep the institutional enrolment record and use a formal revocation/retention workflow."
-        : "This application is currently admitted. Change the admission decision through an authorized review before attempting deletion." }, 409);
+      if (error.code === "23514") return json({ error: "This application is currently admitted. Change the admission decision through an authorized review before attempting deletion." }, 409);
       if (error.code === "23503") return json({ error: "A retained dependent record still references this application. Deletion was rolled back; review the constraint name in Edge Function logs." }, 409);
       if (["22023", "42501"].includes(error.code))
         return json({ error: error.message }, 422);

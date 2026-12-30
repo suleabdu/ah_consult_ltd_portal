@@ -171,7 +171,7 @@ html[data-ah-theme="dark"] .card.good{background:linear-gradient(135deg,#132a1c 
 .st-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:0 0 16px}
 .st-tile{display:grid;gap:4px;text-align:left;padding:14px;border:1px solid var(--ui-line);border-radius:12px;background:#fff;cursor:pointer;font:inherit;color:#151f28;transition:border-color .15s,box-shadow .15s}
 .st-tile:hover{border-color:var(--orange,#945f08);box-shadow:0 4px 14px rgba(0,0,0,.06)}.st-tile small{color:#52514c}
-.st-more{margin-top:10px}.linkish{background:none;border:0;padding:0;font:inherit;color:var(--orange-d,#945f08);font-weight:700;cursor:pointer;text-decoration:underline}
+.st-more{margin-top:10px}.linkish{background:none;border:0;padding:0;font:inherit;color:var(--orange-d,#945f08);font-weight:700;cursor:pointer;text-decoration:underline}html[data-ah-theme="dark"] body .linkish{color:#f4c06a!important}.del-h{color:#991b1b}html[data-ah-theme="dark"] body .del-h{color:#fca5a5!important}
 .st-results,.intake-list{list-style:none;margin:0;padding:0}
 .st-results li,.intake-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--ui-line)}
 .st-results li:last-child,.intake-row:last-child{border-bottom:0}
@@ -360,3 +360,5 @@ html body .top input::placeholder{color:#c9ced8;opacity:1}
 html body nav.st-tiles{background:none!important;border:0!important;padding:0!important;box-shadow:none!important}
 html[data-ah-theme="dark"] .kv div{border-bottom-color:#2d3b47}
 html[data-ah-theme] body nav.crumbs{background:none!important;border:0!important;box-shadow:none!important;padding:0!important}
+/* V20.35: the days left stand under the date, so Delete keeps its place. */
+[data-clear]{display:block;max-width:9.5rem;margin-top:.2rem;color:var(--muted);line-height:1.35}[data-clear]:empty{display:none}

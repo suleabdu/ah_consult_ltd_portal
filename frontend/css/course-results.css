@@ -40,3 +40,6 @@ html[data-ah-theme="dark"] body .cr-why,html[data-ah-theme="dark"] body p.cr-err
 @media(max-width:760px){.as-bar b{flex:1 0 100%}.as-bar .btn{flex:1 1 140px}.cr-acts .btn{flex:1 1 120px;width:auto!important}}
 .cr-filters label.cr-tick{display:flex;align-self:end;align-items:center;margin:0}.cr-box label[for]{display:block;margin:12px 0 6px;font-weight:700}
 @media(max-width:760px){#crList .cr-later .rt tbody td:nth-child(n){grid-column:1/5;grid-row:auto}#crList .cr-later .rt tbody td:nth-child(n)::before{content:none!important}#crList .cr-later .rt td:nth-child(4) .btn{width:100%;margin:6px 0 0}}
+/* V20.35: one column for all the marks when an intake does not have exactly three assessments. */
+@media(max-width:760px){#crList .rt.cr-wide tbody tr{grid-template-columns:minmax(0,1fr) auto}#crList .rt.cr-wide tbody td:nth-child(n){grid-column:1/3;grid-row:auto;text-align:left!important;padding:0!important}#crList .rt.cr-wide tbody td:nth-child(1){grid-column:1;grid-row:1}#crList .rt.cr-wide tbody td:nth-child(5){grid-column:2;grid-row:1}
+#crList .rt.cr-wide tbody td:nth-child(n)::before{content:none!important}#crList .rt.cr-wide tbody td:nth-child(4)::before{content:'Total: '!important;display:inline;font-size:inherit}#crList .rt.cr-wide tbody td:nth-child(6) .btn{width:100%;margin:3px 0}}
