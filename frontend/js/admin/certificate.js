@@ -68,6 +68,12 @@
     o.root.innerHTML = rulesView(); var box = o.root.querySelector('#ruleList'), list = o.root.querySelector('#signList'), esc = o.esc, sb = o.sb; if (!box) return;
     function draw(r) {
       box.innerHTML = RULES.map(function (x) { return '<div class="rule-row"><div><b>' + x[1] + '</b><p class="sub">' + x[2] + '</p></div><div class="rule-act"><span class="pill ' + (r[x[0]] ? 'ok' : 'bad') + '">' + (r[x[0]] ? 'On' : 'Off') + '</span><button type="button" class="btn s ' + (r[x[0]] ? 'g' : '') + '" data-rule="' + x[0] + '" data-on="' + !r[x[0]] + '" aria-label="' + (r[x[0]] ? 'Turn off' : 'Turn on') + ': ' + x[1] + '">' + (r[x[0]] ? 'Turn off' : 'Turn on') + '</button></div></div>'; }).join('');
+      box.insertAdjacentHTML('beforeend', '<div class="rule-row"><div><b>How long a Full Package stays valid</b><p class="sub">A student can add the next course of the package with their package reference, without paying again, for this long after admission.</p></div><div class="rule-act"><label class="sr-only" for="pkMonths">Months</label><input class="in" id="pkMonths" type="number" inputmode="numeric" min="3" max="60" step="1" value="' + (r.package_months || 24) + '"><span>months</span><button type="button" class="btn s g" id="pkMonthsSave">Save</button></div></div>');
+      var pm = box.querySelector('#pkMonths'); box.querySelector('#pkMonthsSave').onclick = async function (e) {
+        var n = Number(pm.value), b = e.currentTarget; if (!(n >= 3 && n <= 60 && n === Math.round(n))) { pm.focus(); return o.toast('Choose from 3 to 60 months.', 1); }
+        b.disabled = true; var x = await sb.rpc('package_months_save', { p_months: n }); b.disabled = false; if (x.error) return o.toast(x.error.message, 1);
+        r.package_months = n; o.toast('A Full Package is now valid for ' + n + ' months.');
+      };
       box.querySelectorAll('[data-rule]').forEach(function (b) {
         b.onclick = async function () {
           var on = b.dataset.on === 'true', why = '';

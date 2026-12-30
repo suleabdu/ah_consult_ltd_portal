@@ -7,7 +7,7 @@
   const {sb,D,me,isAdmin,can,esc,naira,tbl,trow,toast,askNote}=ctx;
   const additionPerson=x=>x.applications?.profiles?.full_name||x.applications?.form_data?.firstName||'Student';
   const additionIdentifier=x=>x.applications?.student_id||x.applications?.pay_reference||'';
-  const additionRow=(H,x,status,action)=>trow(H,[`<b>${esc(additionPerson(x))}</b><br><small>${esc(additionIdentifier(x))}</small>`,esc(x.courses?.name||x.course_code),naira(x.fee_ngn),`<span class="pill ${status[0]}">${status[1]}</span>`,action]);
+  const additionRow=(H,x,status,action)=>trow(H,[`<b>${esc(additionPerson(x))}</b><br><small>${esc(additionIdentifier(x))}</small>`,esc(x.courses?.name||x.course_code)+(x.repeat?'<br><small>Repeat of a course not passed</small>':''),naira(x.fee_ngn),`<span class="pill ${status[0]}">${status[1]}</span>`,action]);
   const view=()=>{
    const H=['Student','Course','Fee','Status','Action'];
    const claimed=D.adds.filter(x=>x.status==='payment_claimed').map(x=>additionRow(H,x,['wait','Payment claimed'],can('pay')?`<button class="btn s" data-add-fin="confirmed" data-id="${x.id}">Confirm payment</button> <button class="btn s g" data-add-fin="query" data-id="${x.id}">Query</button> <button class="btn s r" data-add-fin="rejected" data-id="${x.id}">Decline</button>`:'<small>Finance review required</small>'));

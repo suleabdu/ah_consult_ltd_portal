@@ -65,7 +65,7 @@ select public.reopen_result_for_correction((pg_temp.res(3,'V2014A')).id, 'Paper 
 insert into r select 'reopening takes the new exam mark', (pg_temp.res(3,'V2014A')).exams = 27 and (pg_temp.res(3,'V2014A')).published_at is null;
 select pg_temp.be(6); select public.results_approve(array[(pg_temp.res(3,'V2014A')).id]); select public.publish_result((pg_temp.res(3,'V2014A')).id); reset role;
 update public.application_courses set deferred = false where application_id = pg_temp.id('c',3) and course_code = 'V2014B';
-select pg_temp.be(3); set local role authenticated; insert into r select 'one more course holds the full result again', public.my_full_result()->>'state' = 'held' and not jsonb_path_exists(public.portal_data(), '$.**.total ? (@ == 82)'); reset role;
+select pg_temp.be(3); set local role authenticated; insert into r select 'one more course does not hold back the published one', public.my_full_result()->>'state' = 'ready' and public.my_full_result()->>'complete' = 'false' and jsonb_path_exists(public.portal_data(), '$.**.total ? (@ == 82)'); reset role;
 
 -- The letterhead.
 insert into public.institution_document_identity_profiles(id, label, organisation_name, letterhead_name, postal_address, phone, logo_path, logo_mime) values (pg_temp.id('d',1),'New letterhead','AH Consult Ltd','AH Student Hub','2 New Road, Bauchi','080','logos/new.png','image/png');

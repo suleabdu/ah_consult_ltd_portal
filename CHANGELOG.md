@@ -1,3 +1,13 @@
+## V20.33 — Results course by course, and the Full Package plan (30 December 2026)
+
+- **A result opens course by course.** As soon as a course has its attendance, CA and exam published, the student sees it and can print the slip. The slip and the Results page say how many courses are completed and what is left.
+- **A Full Package is planned by itself.** Levels of the same software are taken one at a time, lowest first, over up to three intakes. Different software is taken together in one intake. The application window and Add a student say which it will be.
+- **Package plan while marking.** Tutors, the coordinator and administrators open the plan from the marks and set a course to now, the next intake or a chosen intake. A course kept for later leaves the marking list, the template, uploads and averages; Course results lists it under Taken later.
+- **The next level needs no new payment.** When a level is passed and published, the student adds the next one from My courses with their package reference. A level not passed can be repeated at its own fee. A coordinator or administrator can let a student go on with a reason, which is kept in the activity log.
+- **How long a package stays valid** is set in Settings (24 months at first).
+- **Certificates** wait for every course of the package. A result statement holds the courses published so far.
+- Database: migration 122. Edge Functions: student-document. Page cache `ah-pages-v65`.
+
 ## V20.32 — A calendar for each intake, and clearer result slips (30 December 2026)
 
 - **The academic calendar is private.** It no longer appears on the Student Hub or the Exam Portal sign-in page. Students see the calendar of their own intake; tutors, the coordinator, exam officers, registrars and administrators see every published one.

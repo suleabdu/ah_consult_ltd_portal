@@ -95,7 +95,7 @@ update public.student_documents set metadata = metadata || '{"pdf_path":"x.pdf"}
 set local role anon;
 insert into r select 'a produced certificate is confirmed', v->>'valid' = 'true' and v->>'kind' = 'Certificate of Completion' and v->>'overall' is not null from (select public.verify_document_code(cert::text) v from ref) x; reset role;
 update public.exam_results set published_at = null where application_id = pg_temp.id('c',1) and course_code = 'V2031A';
-set local role anon; insert into r select 'a result taken back is no longer confirmed', public.verify_document_code(code) = '{"valid":false}' from ref; reset role;
+set local role anon; insert into r select 'a result taken back is no longer confirmed', not jsonb_path_exists(public.verify_document_code(code), '$.courses[*] ? (@.code == "V2031A")') from ref; reset role;
 
 -- ---------- the calendar ----------
 select pg_temp.be(1); set local role authenticated;

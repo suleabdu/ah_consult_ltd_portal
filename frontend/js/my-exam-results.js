@@ -1,6 +1,6 @@
 /* =============================================================================
    js/my-exam-results.js  -  a signed-in student's Exam Portal exams and results (V19.3).
-   A mark and its slip open together with the full result (V20.14); before that only the status shows.
+   A mark and its slip open when the result of its course is published (V20.33); before that only the status shows.
    AHMyResults.mount(host, sb)  renders the list into host and wires the result slips
    (js/exam-slip.js, css/exam-slip.css).
    ============================================================================= */
@@ -18,7 +18,7 @@
         (x.absent ? '<span class="pill none">Absent</span>' : r.passed != null ? '<span class="pill ' + (r.passed ? 'ok' : 'bad') + '">' + (r.passed ? 'Pass' : 'Below pass mark') + '</span>' : '') + '</div>' +
         '<button class="btn s" type="button" data-mxr-slip="' + si + ':' + ei + '">View and print result slip</button>'
       : x.state === "being_marked" ? '<p class="sub">Submitted ' + esc(day(x.submitted_at)) + '. Your tutor is marking it.</p>'
-      : x.state === "marked" ? '<p class="sub">' + (x.absent ? "You are recorded as absent from this exam." : "This exam is marked.") + ' The mark opens with your full result.</p>'
+      : x.state === "marked" ? '<p class="sub">' + (x.absent ? "You are recorded as absent from this exam." : "This exam is marked.") + ' The mark opens when the result of this course is published.</p>'
       : x.state === "in_progress" ? '<p class="sub">You started this exam. Continue it on the <a href="/exams">Exam Portal</a> before time runs out.</p>'
       : x.exam_mode && x.exam_mode !== "online" ? '<p class="sub">This is a ' + (x.exam_mode === "paper" ? "paper" : "practical") + ' exam. Your tutor marks it after you take it.</p>'
       : '<p class="sub">Not taken yet. Online exams are sat on the <a href="/exams">Exam Portal</a>.</p>';

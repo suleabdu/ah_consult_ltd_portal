@@ -586,7 +586,7 @@ async function prepare(req: Request, receipt: { test: boolean }): Promise<Respon
     : await Promise.all([
       db.from("profiles").select("full_name,email,phone").eq("id", app.user_id).maybeSingle(),
       db.from("intakes").select("label").eq("id", app.intake_id).maybeSingle(),
-      db.from("application_courses").select("course_code,fee_ngn,deferred").eq("application_id", app.id)
+      db.from("application_courses").select("course_code,fee_ngn,deferred,taking").eq("application_id", app.id)
     ]);
   const codes = (appCourses || []).map((c: any) => c.course_code).filter(Boolean);
   const { data: courses } = preview&&!realPreview ? {data:[{code:'SAMPLE101',name:'Sample Professional Course',category:'Professional'}]} : codes.length ? await db.from("courses").select("code,name,category").in("code", codes) : { data: [] };
@@ -610,7 +610,7 @@ async function prepare(req: Request, receipt: { test: boolean }): Promise<Respon
   const name = textSafe(profile?.full_name || [form.firstName, form.otherNames, form.surname].filter(Boolean).join(" ") || user?.email || "Student");
   const studentId = textSafe(app.student_id || (key==='payment_receipt'?'Application '+String(app.id).slice(0,8).toUpperCase():'Pending assignment'));
   const intakeLabel = textSafe(intake?.label || "Training intake");
-  const program = textSafe(selectedCourses.filter((c: any) => !c.deferred).map(courseTitle).filter(Boolean).join(", ") || (app.package_code ? "Full Package" : "Training programme"));
+  const program = textSafe(selectedCourses.filter((c: any) => !c.deferred || c.taking === "later").map(courseTitle).filter(Boolean).join(", ") || (app.package_code ? "Full Package" : "Training programme"));
 
   let payments: any[] = [];
   let results: any[] = [];
@@ -642,9 +642,10 @@ async function prepare(req: Request, receipt: { test: boolean }): Promise<Respon
       .eq('application_id',app.id).eq('document_key',key).maybeSingle();
     if(reviewError||!review?.academic_review_by||!review?.registrar_approval_at||!review?.registrar_approval_by)
       return json({error:'Academic review and independent registrar approval are required before first issuance.'},403);
-    const required=new Set((appCourses||[]).filter((c:any)=>!c.deferred).map((c:any)=>String(c.course_code)));
+    // A certificate needs every course of the package, also those kept for a later intake; a statement holds what is published.
+    const required=new Set((appCourses||[]).filter((c:any)=>!c.deferred||(key==='certificate'&&c.taking==='later')).map((c:any)=>String(c.course_code)));
     const published=new Set(results.map((r:any)=>String(r.course_code)));
-    if(!required.size||[...required].some(code=>!published.has(code)))
+    if(!published.size||(key!=='result_statement'&&(!required.size||[...required].some(code=>!published.has(code)))))
       return json({error:'This document requires published reviewed results for every non-deferred enrolled course.'},403);
     if(key==='certificate'&&results.some((r:any)=>required.has(String(r.course_code))&&bandsOf(r).find(b=>b.name===r.band)?.pass===false))
       return json({error:'A certificate is available only after every enrolled course is passed.'},403);
@@ -743,7 +744,7 @@ async function prepare(req: Request, receipt: { test: boolean }): Promise<Respon
     const {data:stored,error:settingsError}=await db.from('certificate_settings').select('*').eq('id',true).maybeSingle();
     if(settingsError||!stored)return json({error:'The certificate settings are unavailable. Apply migration 116.'},503);
     const settings={...stored,...(preview&&body.certificate&&typeof body.certificate==='object'?Object.fromEntries(['display_name','heading','intro','body_text','signatory_title','show_seal','show_partner','seal_image','partner_image'].filter(k=>k in body.certificate).map(k=>[k,body.certificate[k]])):{})} as CertificateSettings;
-    const studied=selectedCourses.filter((c:any)=>!c.deferred).map(courseTitle);
+    const studied=selectedCourses.filter((c:any)=>!c.deferred||c.taking==='later').map(courseTitle);
     const fields:Record<string,string>={...templateFields,courses:studied.length>1?`${studied.slice(0,-1).join(', ')} and ${studied[studied.length-1]}`:studied[0]||program,course_word:studied.length>1?'courses':'course'};
     const average=results.reduce((n:number,r:any)=>n+Number(r.total||0),0)/Math.max(1,results.length);
     await drawCertificate(pdf,settings,{name,body:String(settings.body_text).replace(/\{\{\s*([a-z_]+)\s*\}\}/gi,(_m,f:string)=>fields[f.toLowerCase()]??''),grade:bandsOf(results[0]||{}).find(b=>Math.round(average*10)/10>=b.min)?.name||'',

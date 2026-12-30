@@ -1019,7 +1019,7 @@
       return a.auto_submit_reason && !/time ran out/i.test(a.auto_submit_reason) ? '<span class="pill bad">Auto-submitted: supervision</span>' : a.auto_submitted ? '<span class="pill none">Time ran out</span>' : '<span class="pill none">Submitted by the candidate</span>';
     }
     function markState(a) { return a.status === "in_progress" ? "" : a.status === "graded" && !a.needs_marking ? '<span class="pill ok">Marked</span>' : '<span class="pill wait">To mark</span>'; }
-    var GOES = "Each mark goes into the Exams part of Course results by itself (out of " + (window.AHGrading ? window.AHGrading.of().exams : 30) + "). Students see it with their full result.";
+    var GOES = "Each mark goes into the Exams part of Course results by itself (out of " + (window.AHGrading ? window.AHGrading.of().exams : 30) + "). Students see it when that course result is published.";
     function submissions(body) {
       var byId = {}; CAND.forEach(function (c) { byId[c.id] = c; });
       var R = records(), maxW = Number(current.max_warnings == null ? 2 : current.max_warnings);
@@ -1066,11 +1066,11 @@
       var pm = body.querySelector("[data-paper]"); if (pm) pm.onclick = function () { paperMarks(); };
       var pub = body.querySelector("[data-publish]"); if (pub) pub.onclick = async function () {
         var on = pub.dataset.publish === "1", waiting = withResult.length - markedRecs.length;
-        // Anyone without a mark keeps their full result on hold, so they are named first.
+        // Anyone without a mark keeps their course result on hold, so they are named first.
         var missing = on ? CAND.filter(function (c) { return !R.some(function (x) { return x.cid === c.id && x.counted; }); }) : [];
         var names = missing.slice(0, 8).map(function (c) { return "• " + c.full_name; }).join("\n") + (missing.length > 8 ? "\n• and " + (missing.length - 8) + " more" : "");
         if (missing.length && !window.confirm(missing.length + " candidate" + (missing.length === 1 ? " has" : "s have") + " no mark yet:\n\n" + names + "\n\nTheir course results stay on hold. If someone did not take the exam, mark them Absent under Enter marks.\n\nFinish anyway?")) return;
-        if (!window.confirm(on ? "Finish marking “" + current.title + "”? Candidates will see this exam as Marked. Their marks show with their full result, when all their courses are published." + (waiting ? " " + waiting + " submission" + (waiting > 1 ? "s are" : " is") + " still being marked; those show as Marked once you mark them." : "") : "Reopen marking? Candidates will see “Being marked” until you finish again. Marks already in Course results stay there.")) return;
+        if (!window.confirm(on ? "Finish marking “" + current.title + "”? Candidates will see this exam as Marked. Their marks show when the result of this course is published." + (waiting ? " " + waiting + " submission" + (waiting > 1 ? "s are" : " is") + " still being marked; those show as Marked once you mark them." : "") : "Reopen marking? Candidates will see “Being marked” until you finish again. Marks already in Course results stay there.")) return;
         var r = await sb.rpc("portal_exam_publish_results", { p_exam: current.id, p_publish: on }); if (fail(r)) return;
         toast(on ? "Marking finished." : "Marking reopened."); open(current.id, "submissions");
       };

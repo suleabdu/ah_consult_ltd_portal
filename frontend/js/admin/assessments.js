@@ -20,14 +20,19 @@
     async function marks(row, courseName, done) {
       var std = row.grading_model === STD, g = G.of(std ? row.scheme_id : null), keys = [['attendance', 'Attendance'], ['ca', 'CA'], ['exams', 'Exams']];
       var m = ctx.modal('<h3>Marks for ' + esc(row.name) + '</h3><p class="sub">' + esc(row.student_id) + ' · ' + esc(courseName) + '. Leave a mark empty until you have it.' + (row.approved_at ? ' <b>Changing a mark withdraws the approval.</b>' : '') + '</p><div class="as-marks">' +
-        keys.map(function (k) { var v = std && row[k[0]] != null ? row[k[0]] : ''; return '<label>' + k[1] + ' <small>out of ' + g[k[0]] + '</small><input class="in" type="number" inputmode="numeric" min="0" max="' + g[k[0]] + '" step="1" data-as="' + k[0] + '" value="' + v + '"></label>'; }).join('') + '</div><p class="as-total" role="status"></p><div data-as-hint></div>' +
+        keys.map(function (k) { var v = std && row[k[0]] != null ? row[k[0]] : ''; return '<label>' + k[1] + ' <small>out of ' + g[k[0]] + '</small><input class="in" type="number" inputmode="numeric" min="0" max="' + g[k[0]] + '" step="1" data-as="' + k[0] + '" value="' + v + '"></label>'; }).join('') + '</div><p class="as-total" role="status"></p><div data-as-hint></div>' + (row.package ? '<details class="as-pack"><summary>Full Package: which courses are taken now or later</summary><div data-as-pack></div></details>' : '') +
         (std && row.exams != null && row.exams_source === 'exam_portal' ? '<p class="sub">The Exams mark came from the Exam Portal.</p>' : '') +
         '<label for="asNote">Note for staff (optional)</label><textarea class="in" id="asNote" rows="2" maxlength="500" placeholder="For example: CA script re-marked">' + esc(row.staff_note || '') + '</textarea><p class="sub">Students never see this note.</p><p class="cr-err" role="alert"></p><div class="row"><button type="button" class="btn" id="asSave">Save marks</button>' + (row.result_id ? '<button type="button" class="btn g" id="asFix">Clear or move marks</button>' : '') + '<button type="button" class="btn g" id="asNo">Cancel</button></div>');
       m.querySelector('.mbox').classList.add('cr-box');
       var at = function (k) { return m.querySelector('[data-as="' + k + '"]'); }, err = m.querySelector('.cr-err');
       function total() { var v = keys.map(function (k) { return at(k[0]).value.trim(); }), t = v.reduce(function (n, x) { return n + Number(x || 0); }, 0), full = v.every(function (x) { return x !== ''; }); m.querySelector('.as-total').innerHTML = full ? 'Total <b>' + t + '</b> · ' + esc(G.band(t, g) || '') : 'The total shows when all three marks are in.'; }
       keys.forEach(function (k) { at(k[0]).oninput = total; }); total(); at('attendance').focus();
-      m.querySelector('#asNo').onclick = function () { m.remove(); };
+      var pack = m.querySelector('.as-pack'), moved = false;
+      if (pack) pack.ontoggle = function () {
+        if (!pack.open || pack.dataset.on) return; pack.dataset.on = 1; var room = pack.querySelector('[data-as-pack]');
+        window.AHLater('package').then(function () { window.AHPackage.staff(room, { sb: sb, toast: toast, application_id: row.application_id, course: row.course_code, changed: function (code, when) { moved = true; if (code === row.course_code && when !== 'now') { m.remove(); done(); } } }); }).catch(function () { room.innerHTML = '<div class="notice e">The package plan could not load. Close this and try again.</div>'; delete pack.dataset.on; });
+      };
+      m.querySelector('#asNo').onclick = function () { m.remove(); if (moved) done(); };
       if (m.querySelector('#asFix')) m.querySelector('#asFix').onclick = function () { m.remove(); window.AHResultsSheet.putRight({ sb: sb, esc: esc, toast: toast, modal: ctx.modal, done: done }, { application_id: row.application_id, course_code: row.course_code, name: row.name, course: courseName, attendance: row.attendance, ca: row.ca, exams: row.exams, exams_source: row.exams_source, approved: !!row.approved_at }); };
       m.querySelector('#asSave').onclick = async function (e) {
         var b = e.currentTarget, bad = keys.find(function (k) { var i = at(k[0]), v = i.value.trim(); return i.validity.badInput || (v !== '' && !(/^\d+$/.test(v) && Number(v) <= g[k[0]])); }), val = function (k) { var v = at(k).value.trim(); return v === '' ? null : Number(v); };

@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import AxeBuilder from '@axe-core/playwright';
 import { layoutProblems, faintText } from './layout-check.mjs';
-import { users, studentRpc, branding, brandingReply, resetBranding, grading, resetGrading, tutorTables, tutorRpc, adminTables, adminRpc, hrTables, hrRpc, resetOperations, resetMoney, resetResults, lookAsOfficer, officerTables, resetMarks, resetHall, HELD_RESULT, bulkImport, added, v31, resetV31 } from './portal-fixtures.mjs';
+import { users, studentRpc, branding, brandingReply, resetBranding, grading, resetGrading, tutorTables, tutorRpc, adminTables, adminRpc, hrTables, hrRpc, resetOperations, resetMoney, resetResults, lookAsOfficer, officerTables, resetMarks, resetHall, HELD_RESULT, PART_RESULT, resetPackage, bulkImport, added, v31, resetV31 } from './portal-fixtures.mjs';
 
 import { FRONT } from './site.mjs';
 const HERE = fileURLToPath(new URL('.', import.meta.url)), OUT = join(HERE, 'out', 'portals');
@@ -78,7 +78,8 @@ function mockSupabase(route, portal, s, seen) {
   if (p.startsWith('/auth/v1/')) return reply({});
   if (p.startsWith('/rest/v1/rpc/')) {
     const name = p.slice('/rest/v1/rpc/'.length); seen.add('rpc:' + name);
-    return reply(Object.prototype.hasOwnProperty.call(portal.rpc, name) ? (typeof portal.rpc[name] === 'function' ? portal.rpc[name](req.postDataJSON() || {}) : portal.rpc[name]) : null);
+    const out = Object.prototype.hasOwnProperty.call(portal.rpc, name) ? (typeof portal.rpc[name] === 'function' ? portal.rpc[name](req.postDataJSON() || {}) : portal.rpc[name]) : null;
+    return out && out.__error ? reply({ code: '22023', message: out.__error }, 400) : reply(out);
   }
   if (p.startsWith('/rest/v1/')) {
     const table = p.slice('/rest/v1/'.length); seen.add('table:' + table);
@@ -195,7 +196,7 @@ async function approval(page, L, text) {
   await page.click('[data-cr-back=res2]'); await page.click('#crDo'); check(`${L}: sending back needs a reason`, /at least 10/.test(await page.innerText('.mdl .cr-err'))); await axeClean(page, '.mbox', L + ' send back'); await page.fill('#crWhy', 'CA does not match the script'); await page.click('#crDo'); await has('Sent back (1)'); check(`${L}: a result sent back says what to correct`, /Correct this:\s*CA does not match the script/.test(await text()));
   let asked = ''; page.once('dialog', (d) => { asked = d.message(); d.dismiss(); }); await page.click('#crApprove'); await page.waitForTimeout(200); check(`${L}: approving asks first, and Cancel changes nothing`, /Approve 2 results\?/.test(asked) && /To approve \(2\)/.test(await text()), asked);
   page.once('dialog', (d) => d.accept()); await page.click('#crApprove'); await has('Approved (2)'); check(`${L}: approved results are not published yet`, /Published \(1\)/.test(await text()) && /Approved by Eno Officer/.test(await text()));
-  page.once('dialog', (d) => { asked = d.message(); d.accept(); }); await page.click('#crPublish'); await has('Published (3)'); check(`${L}: publishing asks first`, /Publish 2 results\?/.test(asked) && /all their courses are published/.test(asked), asked);
+  page.once('dialog', (d) => { asked = d.message(); d.accept(); }); await page.click('#crPublish'); await has('Published (3)'); check(`${L}: publishing asks first`, /Publish 2 results\?/.test(asked) && /sees the marks at once/.test(asked), asked);
   await page.click('#crList tbody tr:has-text("Musa Ali") [data-cr-open]'); await page.fill('#crWhy', 'Marks were added up wrongly'); await page.click('#crDo'); await has('Published (2)'); check(`${L}: a reopened result needs approval again`, /To approve \(1\)/.test(await text())); lookAsOfficer(false);
 }
 async function courseResults(page, label) {
@@ -355,10 +356,40 @@ async function studentHome(page, label) {
   studentRpc.my_full_result = HELD_RESULT; courses.forEach((c) => { c.result = null; }); studentRpc.portal_data.performance = null; studentRpc.my_exam_results = { ...examsFull, sets: examsFull.sets.map((x) => ({ ...x, exams: x.exams.map(({ result, ...e }) => (result ? { ...e, state: 'marked' } : e)) })) };
   try {
     await page.reload(); await page.waitForSelector('.frs-check'); await page.waitForTimeout(400); t = await read();
-    check(`${label} home: until then it shows what is recorded, without marks`, /Results 1 of 2 published/.test(t) && /Attendance: recorded CA: waiting Exam: recorded/.test(t) && !/\b73\b|\b67\b|Distinction/.test(t), t.slice(-700)); const bad = await page.evaluate(layoutProblems); check(`${label} home: the checklist has room`, !bad.length, bad.slice(0, 5).join(' | ')); await readable(page, '.frs-check', `${label} home checklist`); if (want.shots) await page.screenshot({ path: join(OUT, `home_held_${label.replace(/ /g, '_')}.png`), fullPage: true });
-    await page.evaluate(() => window.PCgo('results')); await page.waitForSelector('.frs-card.is-held'); t = await read(); check(`${label} results: held with the same checklist and no marks`, /not ready yet/.test(t) && /1 of 2 published so far/.test(t) && !(await page.$('[data-frs-open]')) && !/\b73\b|42|33\.5/.test(t) && /The mark opens with your full result/.test(t), t.slice(0, 500)); if (want.shots) await page.screenshot({ path: join(OUT, `results_held_${label.replace(/ /g, '_')}.png`), fullPage: true });
+    check(`${label} home: until then it shows what is recorded, without marks`, /Results 0 of 2 published/.test(t) && /Attendance: recorded CA: waiting Exam: recorded/.test(t) && !/\b73\b|\b67\b|Distinction/.test(t), t.slice(-700)); const bad = await page.evaluate(layoutProblems); check(`${label} home: the checklist has room`, !bad.length, bad.slice(0, 5).join(' | ')); await readable(page, '.frs-check', `${label} home checklist`); if (want.shots) await page.screenshot({ path: join(OUT, `home_held_${label.replace(/ /g, '_')}.png`), fullPage: true });
+    await page.evaluate(() => window.PCgo('results')); await page.waitForSelector('.frs-card.is-held'); t = await read(); check(`${label} results: held with the same checklist and no marks`, /not ready yet/.test(t) && /Each course opens here as soon as/.test(t) && !(await page.$('[data-frs-open]')) && !/\b73\b|42|33\.5/.test(t) && /The mark opens when the result of this course is published/.test(t), t.slice(0, 500)); if (want.shots) await page.screenshot({ path: join(OUT, `results_held_${label.replace(/ /g, '_')}.png`), fullPage: true });
   } finally { pdfAsked.length = 0; studentRpc.my_full_result = full; studentRpc.portal_data.performance = place; studentRpc.my_exam_results = examsFull; courses.forEach((c, i) => { c.result = marks[i]; }); }
   await page.reload(); await page.waitForFunction(() => typeof window.PCgo === 'function' && document.querySelector('#main h1')); await page.evaluate(() => window.PCgo('home')); await page.waitForTimeout(350);
+}
+// V20.33: a Full Package taken one level at a time: the slip opens after the first, and the next is added with the reference.
+async function packageStudent(page, label) {
+  const L = `${label} package`, app = studentRpc.portal_data.applications[0], full = studentRpc.my_full_result, shot = async (n) => { if (want.shots) await page.screenshot({ path: join(OUT, `package_${n}_${label.replace(/ /g, '_')}.png`), fullPage: true }); };
+  const room = async (n) => { const bad = await page.evaluate(layoutProblems); check(`${L} ${n}: has room`, !bad.length, bad.slice(0, 5).join(' | ')); };
+  resetPackage(); app.package_code = 'FULL'; studentRpc.my_full_result = PART_RESULT;
+  try {
+    await page.reload(); await page.waitForFunction(() => typeof window.PCgo === 'function' && document.querySelector('#main h1')); await page.evaluate(() => window.PCgo('courses')); await page.waitForSelector('.pk.is-mine'); let t = await page.innerText('.pk');
+    check(`${L}: shows the progress, the reference and each level`, /1 of 3 passed/.test(t) && /PKG-7F3K-92QD/.test(t) && /Ready to add now/.test(t) && /Opens after Revit \(Intermediate\) is passed/.test(t) && (await page.$$('[data-pk-add]')).length === 1, t.slice(0, 500));
+    await page.click('[data-pk-add]'); await page.fill('.pk-form [name=ref]', 'PKG-0000-0000'); await page.click('.pk-form button'); await page.waitForFunction(() => /not your package reference/.test(document.querySelector('.pk-form .cr-err').textContent)); await room('card'); await readable(page, '.pk', `${L} card`); await shot('card');
+    check(`${L}: buttons are easy to press`, !(await smallButtons(page, '.pk')), String(await smallButtons(page, '.pk')));
+    await page.fill('.pk-form [name=ref]', 'pkg 7f3k 92qd'); await page.click('.pk-form button'); await page.waitForFunction(() => !document.querySelector('[data-pk-add]') && /Taking now/i.test(document.querySelector('.pk')?.innerText || '')); check(`${L}: the right reference adds the next course`, true);
+    await page.evaluate(() => window.PCgo('results')); await page.waitForSelector('.frs-card.is-ready'); t = await page.innerText('.frs-card'); check(`${L}: the result opens after one course and says what is left`, /1 of 3 courses of your Full Package completed/.test(t) && /What is left/.test(t) && /Opens after Revit \(Intermediate\)/.test(t), t.slice(0, 500)); await room('result'); await readable(page, '.frs-card', `${L} result`); await shot('result');
+    await page.click('[data-frs-open]'); await page.waitForSelector('.slip-host'); t = await page.innerText('.slip-host'); check(`${L}: the slip carries the completed line`, /Full Package: 1 of 3 completed\. Still to complete: Revit \(Intermediate\), Revit \(Professional\)\./.test(t) && /1 of 3/.test(t), t.slice(0, 900)); await room('slip'); await shot('slip'); await page.keyboard.press('Escape');
+  } finally { app.package_code = null; studentRpc.my_full_result = full; resetPackage(); }
+  await page.reload(); await page.waitForFunction(() => typeof window.PCgo === 'function' && document.querySelector('#main h1')); await page.evaluate(() => window.PCgo('courses')); await page.waitForTimeout(2500); pdfAsked.length = 0;
+}
+// The same plan for staff, from the marks: which course is taken now, and which in a later intake.
+async function packageStaff(page, label, open) {
+  const L = `${label} package plan`, shot = async (n) => { if (want.shots) await page.screenshot({ path: join(OUT, `plan_${n}_${label.replace(/ /g, '_')}.png`) }); }; resetPackage();
+  await page.click(open); await page.waitForSelector('.pk [data-pk]'); const bad = await page.evaluate(layoutProblems); check(`${L}: has room`, !bad.length, bad.slice(0, 5).join(' | ')); await readable(page, '.pk', L);
+  const t = await page.innerText('.pk'); check(`${L}: shows every course of the package`, /1 of 3 passed/.test(t) && /Passed/i.test(t) && (await page.$$('[data-pk]')).length === 2, t.slice(0, 400));
+  await page.selectOption('[data-pk="2"]', 'now'); await page.click('[data-pk-go]'); check(`${L}: skipping a level needs a reason`, /at least 5 characters/.test(await page.innerText('.pk .cr-err'))); await shot('reason'); await page.click('[data-pk-no]');
+  await page.selectOption('[data-pk="1"]', 'i2'); await page.click('[data-pk-go]'); await page.waitForFunction(() => /For April 2027/.test(document.querySelector('.pk').innerText)); check(`${L}: a course is planned for a chosen intake`, true); check(`${L}: controls are easy to press`, !(await smallButtons(page, '.pk'))); await shot('saved'); resetPackage();
+}
+async function packageMarks(page, label) {
+  const L = `${label} results`; await packageStaff(page, label, '[data-cr-pack]'); await page.click('[data-pk-close]'); await page.waitForTimeout(400);
+  await page.click('[data-cr-state="later"]'); await page.waitForSelector('[data-cr-plan]'); const t = await page.innerText('#crList'), bad = await page.evaluate(layoutProblems); check(`${L}: courses taken later have their own list`, /After [^\n]* is passed/.test(t) && !bad.length, t.slice(120, 420) + bad.join(' | ')); await page.click('[data-cr-state=""]');
+  await page.click('[data-cr-marks="0"]'); await page.click('.as-pack summary'); await page.waitForSelector('.as-pack .pk'); const tight = await page.evaluate(layoutProblems); check(`${L}: the marks window holds the package plan`, !tight.length, tight.join(' | '));
+  if (want.shots) await page.screenshot({ path: join(OUT, `plan_marks_${label.replace(/ /g, '_')}.png`) }); await page.click('#asNo'); await page.waitForTimeout(300);
 }
 // Browsers differ in whether they can show a PDF (plain Chromium on GitHub cannot), so the test sets it and tries both.
 async function studentDocuments(page, label) {
@@ -535,7 +566,7 @@ for (const key of want.portals) {
       if (key === 'admin' && v === 'payments') { await feesOwed(page, label); await testMoney(page, label); }
       if (key === 'admin' && v === 'addStudent') await addStudent(page, label);
       if (key === 'student' && v === 'assignments') { const t = await page.innerText('main'); check(`${label} assignments: past due work is closed unless late work is allowed`, /Site survey[\s\S]*Past due[\s\S]*Ask your tutor if late work can be accepted/.test(t) && /Submitted late/.test(t) && !(await page.$('[data-open=as2]')) && !!(await page.$('[data-open=as3]')), t.slice(0, 300)); }
-      if (key === 'admin' && v === 'results') { await courseResults(page, label); resetResults(); await page.waitForTimeout(300); if (await page.$('[data-cr-fix]')) await wrongMarks(page, `${label} results`, '[data-cr-fix]'); else check(`${label} results: Clear or move is offered`, false); }
+      if (key === 'admin' && v === 'results') { await packageMarks(page, label); await courseResults(page, label); resetResults(); await page.waitForTimeout(300); if (await page.$('[data-cr-fix]')) await wrongMarks(page, `${label} results`, '[data-cr-fix]'); else check(`${label} results: Clear or move is offered`, false); }
       if (key === 'officer' && v === 'results') { lookAsOfficer(true); await page.evaluate(() => document.querySelector('#crCourse').dispatchEvent(new Event('change'))); await page.waitForSelector('#crApprove'); check(`${label} results: approving is offered, teaching pages are not`, !(await page.$('.as-bar')) && !!(await page.$('[data-cr-back]'))); lookAsOfficer(false); }
       if (key === 'admin' && v === 'attendance') { await page.click('[data-reg]'); await page.waitForSelector('[data-save]'); const bad = await page.evaluate(layoutProblems); check(`${label} attendance: an administrator takes a register, and it has room`, /Ada Student/.test(await page.innerText('#attRoot')) && !bad.length, bad.slice(0, 4).join(' | ')); await page.click('[data-st] [data-v="late"]'); await page.click('[data-save]'); await page.waitForSelector('.toast'); check(`${label} attendance: the register is saved`, /Register saved for 1 student/.test(await page.innerText('.toast'))); await page.click('[data-back]'); }
       if (key === 'admin' && v === 'letterhead') await letterhead(page, label);
@@ -549,6 +580,8 @@ for (const key of want.portals) {
       if (key === 'student' && v === 'documents') await studentDocuments(page, label);
       if (key === 'student' && v === 'apps') await studentApps(page, label);
       if (key === 'student' && v === 'results') await fullResult(page, label);
+      if (key === 'student' && v === 'courses') await packageStudent(page, label);
+      if (key === 'tutor' && v === 'grades') { await packageStaff(page, label, '[data-pack]'); await page.click('[data-pk-close]'); await page.waitForTimeout(300); }
       if (key === 'tutor' && v === 'xportal') { await paperMarks(page, label); await examHall(page, label); await questionBank(page, label); }
       await readable(page, 'body', `${label} ${v}`, theme === 'dark' ? 7 : 6);
       check(`${label} ${v}: no empty calendar strip`, !(await page.evaluate(() => /No period is running/.test((document.querySelector('.cal-bar:not([hidden])') || {}).innerText || ''))));
@@ -621,7 +654,7 @@ if (want.portals.includes('student')) for (const [what, enter, end] of [['a new 
   const page = await ctx.newPage(); page.on('framenavigated', (f) => { if (f === page.mainFrame()) visits.push(new URL(f.url()).pathname); });
   await page.goto(base + '/portal#results'); await page.waitForTimeout(5000); const at = new URL(page.url()).pathname, loads = visits.length; await page.waitForTimeout(1500);
   check(`first sign-in, ${what}: settles on one page`, at === end && visits.length === loads && new Set(visits.filter((x, i) => x !== visits[i - 1])).size === visits.filter((x, i) => x !== visits[i - 1]).length, visits.join(' > '));
-  check(`first sign-in, ${what}: the loading screen goes and the result state shows`, !(await page.$('.ah-loader')) && /1 of 2/.test(await page.innerText('body')), (await page.innerText("body")).slice(0, 200)); if (want.shots) await page.screenshot({ path: join(OUT, 'first_' + (enter ? 'student' : 'waiting') + '.png') }); await ctx.close();
+  check(`first sign-in, ${what}: the loading screen goes and the result state shows`, !(await page.$('.ah-loader')) && /not ready yet/.test(await page.innerText('body')), (await page.innerText("body")).slice(0, 200)); if (want.shots) await page.screenshot({ path: join(OUT, 'first_' + (enter ? 'student' : 'waiting') + '.png') }); await ctx.close();
 }
 for (const [id, f] of findings) check(`accessibility ${id}`, false, `${f.help} (${[...f.views].join(', ')}) e.g. ${f.sample}`);
 await browser.close(); server.close();

@@ -33,7 +33,7 @@
     if (!list.length) return toast(online.length ? "Every candidate took this exam online. Mark their submissions instead." : "Add the candidates first.", 1);
     var kind = exam.exam_mode === "practical" ? "practical" : "paper", ref = function (c) { return esc(c.candidate_ref || ""); };
 
-    var m = dialog('<h3>Enter marks</h3><p class="sub">' + esc(exam.title) + " · out of " + num(max) + ". Marks go into Course results; students see them with their full result.</p>" +
+    var m = dialog('<h3>Enter marks</h3><p class="sub">' + esc(exam.title) + " · out of " + num(max) + ". Marks go into Course results; students see them when the course result is published.</p>" +
       '<div class="pm-top"><label class="f">Taken as<select class="in" data-pm-mode><option value="paper"' + (kind === "paper" ? " selected" : "") + '>Paper exam</option><option value="practical"' + (kind === "practical" ? " selected" : "") + ">Practical exam</option></select></label>" +
       '<label class="f">Date taken (optional)<input class="in" type="date" data-pm-date max="' + new Date().toISOString().slice(0, 10) + '"></label></div>' +
       '<div class="row pm-file"><button class="btn g" type="button" data-pm-template>Download template</button><button class="btn g" type="button" data-pm-upload>Upload marks</button><input type="file" accept=".xlsx,.csv" hidden data-pm-input aria-label="Marks file"></div>' +

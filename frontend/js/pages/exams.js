@@ -99,7 +99,7 @@
   function me(o) { return Object.assign(o, creds.pass ? { pass: creds.pass } : { email: creds.email, id: secret || creds.id }); }
   function loadBoth() { return call(me({ action: "login" })).then(function (d) { if (creds && d.pass) { creds = { email: creds.email, id: d.candidate_ref || creds.id, pass: d.pass }; store(CREDS, creds); } return d; }); }
   // Why a registered student cannot start, in words addressed to them.
-  function barred(x) { var w = { "not registered as a student": "you are not registered as a student", "not admitted yet": "you are not admitted yet", "student record is archived": "your student record is archived", "has deferred this course": "you have deferred this course", "not on this course": "you are not on this course" }; return "You cannot start this exam, because " + (w[x.not_eligible] || "your student record has changed") + ". Please contact the training office."; }
+  function barred(x) { var w = { "not registered as a student": "you are not registered as a student", "not admitted yet": "you are not admitted yet", "student record is archived": "your student record is archived", "has deferred this course": "you have deferred this course", "takes this course in a later intake": "this course is planned for a later intake. Add it from My courses with your package reference", "not on this course": "you are not on this course" }; return "You cannot start this exam, because " + (w[x.not_eligible] || "your student record has changed") + ". Please contact the training office."; }
   function store(k, v) { try { if (v == null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* private mode */ } }
   function load(k) { try { return JSON.parse(sessionStorage.getItem(k) || "null"); } catch (e) { return null; } }
   function toast(m, bad) { var t = document.createElement("div"); t.className = "toast" + (bad ? " e" : ""); t.setAttribute("role", bad ? "alert" : "status"); t.textContent = m; document.body.appendChild(t); setTimeout(function () { t.remove(); }, bad ? 7000 : 3500); }
@@ -146,7 +146,7 @@
       '<ol class="ex-steps"><li><b>Sign in</b><span>Use your email address and Student Portal password.</span></li>' +
       "<li><b>Start the open exam</b><span>Your exams are listed with their opening and closing times.</span></li>" +
       "<li><b>Answer and submit</b><span>Your answers save as you go. Press Submit when you finish.</span></li>" +
-      "<li><b>See your result</b><span>One press opens your full result in your Student Portal, once all your courses are complete.</span></li></ol>" +
+      "<li><b>See your result</b><span>One press opens your full result in your Student Portal, as soon as a course is complete.</span></li></ol>" +
       '<div class="ex-placeholder" aria-hidden="true">Your exam questions appear here after you sign in and start an exam.</div>' +
       '<p class="ex-help">Already a student? <a href="/portal#exams">Open Exams in your Student Portal</a> and press <b>Start this exam</b>: no need to sign in again.</p>';
     var sched = RULES + '<div id="exSchedule" class="ex-schedule" aria-live="polite" aria-labelledby="exSchedTitle">' + (schedData ? scheduleHtml(schedData) : '<h2 id="exSchedTitle" class="ex-box-title">Current and upcoming exams</h2><p class="sub">Checking which exams are open…</p>') + "</div>";
@@ -219,7 +219,7 @@
   // A marked exam shows no score here: it counts towards the full result in the Student Portal.
   function markedHtml(x) {
     if (x.absent) return '<p class="ex-score"><b>Absent</b><span>You are recorded as absent from this exam. Contact your tutor if this is wrong.</span></p>';
-    return '<p class="ex-score"><b>' + (x.full_result_ready ? "Result ready" : "Marked") + "</b><span>" + (x.full_result_ready ? "Your full result is ready to view." : "Your full result opens when attendance, CA and exams are complete for all your courses.") + "</span></p>";
+    return '<p class="ex-score"><b>' + (x.full_result_ready ? "Result ready" : "Marked") + "</b><span>" + (x.full_result_ready ? "Your result is ready to view." : "Your result opens when attendance, CA and the exam of this course are complete.") + "</span></p>";
   }
   function stateOf(x) {
     var t = now(), opens = x.opens_at ? Date.parse(x.opens_at) : null, closes = x.closes_at ? Date.parse(x.closes_at) : null;
@@ -633,7 +633,7 @@
     var e = paper.exam; store(PAPER, null); paper = null; endSupervision(); var w = document.querySelector(".px-warn"); if (w) w.remove();
     root.innerHTML = '<section class="ex-done panel"><div class="ex-done-icon" aria-hidden="true">✓</div><h1>Exam submitted</h1><p><b>' + esc(e.title) + "</b> was submitted " + esc(when(r.submitted_at)) + (r.reason ? " automatically " + esc(r.reason) : auto || r.auto_submitted ? " automatically when time ran out" : "") + ".</p>" +
       (r.late_kept ? '<p class="notice i">Your connection dropped before the end, so your last answers arrived late. They were kept, and your tutor is told.</p>' : "") +
-      '<p class="sub">Your mark goes into your full result, which opens in your Student Portal when all your courses are complete. You do not need to do anything else.</p>' +
+      '<p class="sub">Your mark goes into the result of this course, which opens in your Student Portal when it is complete. You do not need to do anything else.</p>' +
       '<div class="row"><button class="btn" id="exBack" type="button">Back to my exams</button><button class="btn g" id="exOut" type="button">Log out</button></div></section>';
     document.getElementById("exBack").onclick = backToList; document.getElementById("exOut").onclick = signOut;
   }

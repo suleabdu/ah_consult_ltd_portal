@@ -194,12 +194,14 @@
     if (S.mode === "package") return html + '<div class="aw-pick"><h4>2. Choose one course in each category</h4><div class="aw-grid">' + pkgCats().map(function (cat) {
       var cur = picked().filter(function (c) { return c.category === cat; })[0];
       return field(pkgKey(cat), esc(cat) + " course", '<select id="aw_' + pkgKey(cat) + '" data-aw-pkgcat="' + esc(cat) + '"><option value="">Choose a course</option>' + S.courses.filter(function (c) { return c.category === cat && c.in_full_package; }).map(function (c) { return '<option value="' + esc(c.code) + '"' + (cur && cur.code === c.code ? " selected" : "") + ">" + esc(c.name) + "</option>"; }).join("") + "</select>");
-    }).join("") + '</div><div id="awExtra">' + extraHtml() + "</div></div>";
+    }).join("") + '</div><p class="aw-help" id="awHow" role="status">' + packHint() + '</p><div id="awExtra">' + extraHtml() + "</div></div>";
     if (!S.cat) return html;
     return html + '<div class="aw-pick"><div role="radiogroup" id="aw_course" tabindex="-1" aria-labelledby="awCourseT"><h4 id="awCourseT">2. Choose your ' + esc(S.cat) + ' course</h4><div class="aw-opts">' + S.courses.filter(function (c) { return c.category === S.cat; }).map(function (c, i) {
       return radio("aw_pickcourse", "aw_pickcourse" + i, c.code, S.picked[0] === c.code, c.name, "", naira(c.fee_ngn), courseIcon(c.name));
     }).join("") + '</div></div><p class="aw-err" id="awe_course"></p></div>';
   }
+  // Says how the chosen package courses are taken: one level per intake, or all together.
+  var packHint = function () { return window.AHPackage ? esc(window.AHPackage.hint(picked())) : ""; };
   var pkgKey = function (cat) { return "pkg_" + cat.replace(/\W/g, ""); };
   // Optional: more courses with the package, at their own fees.
   function extraHtml() {
@@ -305,7 +307,7 @@
     b.querySelectorAll("[name=aw_pickcourse]").forEach(function (r) { r.onchange = function () {
       S.picked = [r.value]; showSum(true); b.querySelectorAll("[name=aw_pickcourse]").forEach(function (x) { x.closest(".aw-opt").classList.toggle("on", x.checked); });
     }; });
-    b.querySelectorAll("[data-aw-pkgcat]").forEach(function (sel) { sel.onchange = function () { var catName = sel.dataset.awPkgcat; S.picked = picked().filter(function (c) { return c.category !== catName; }).map(function (c) { return c.code; }).concat(sel.value ? [sel.value] : []); S.extra = S.extra.filter(function (c) { return c !== sel.value; }); b.querySelector("#awExtra").innerHTML = extraHtml(); wireExtra(); showSum(true); }; });
+    b.querySelectorAll("[data-aw-pkgcat]").forEach(function (sel) { sel.onchange = function () { var catName = sel.dataset.awPkgcat; S.picked = picked().filter(function (c) { return c.category !== catName; }).map(function (c) { return c.code; }).concat(sel.value ? [sel.value] : []); S.extra = S.extra.filter(function (c) { return c !== sel.value; }); b.querySelector("#awExtra").innerHTML = extraHtml(); b.querySelector("#awHow").innerHTML = packHint(); wireExtra(); showSum(true); }; });
     wireExtra();
   }
   function wireDetails() {
