@@ -10,33 +10,33 @@
  const displayTitle=doc=>isAdmissionUpdate(doc)?'Revised Admission Letter':title(normalKey(doc));
  // Keep only a few already verified PDFs in memory, scoped to the signed-in user.
  // A cached copy is never persisted to browser storage; SHA-256 revision identifies the bytes.
- async function pdf(sb,config,record,currentStyle=false){
+ async function pdf(sb,config,record){
   const {data:{session}}=await sb.auth.getSession();if(!session)throw Error('Your session expired. Please sign in again.');
-  // An issued PDF never changes, so its record id is enough to find the copy already open on this page.
+  // The copy already open on this page is used again; the server gives the latest design and wording.
   const key=session.user?.id+':'+record.id;
-  if(!currentStyle&&cache.has(key))return cache.get(key);
+  if(cache.has(key))return cache.get(key);
   const response=await fetch(config.SUPABASE_URL.replace(/\/$/,'')+'/functions/v1/student-document',{
    method:'POST',headers:{'Content-Type':'application/json',apikey:config.SUPABASE_ANON_KEY,Authorization:'Bearer '+session.access_token},
-   body:JSON.stringify({document_id:record.id,document_key:normalKey(record),current_style:currentStyle})
+   body:JSON.stringify({document_id:record.id,document_key:normalKey(record)})
   });
   if(!response.ok){const message=await response.json().catch(()=>({}));throw Error(message.error||'Official PDF could not be prepared. Please contact the records office.');}
   const blob=await response.blob();if(blob.type!=='application/pdf'&&!blob.type.startsWith('application/pdf;'))throw Error('Unexpected document format.');
-  if(!currentStyle&&blob.size<=MAX_CACHE_BYTES){cache.set(key,blob);while(cache.size>MAX_PDF_CACHE)cache.delete(cache.keys().next().value);}
+  if(blob.size<=MAX_CACHE_BYTES){cache.set(key,blob);while(cache.size>MAX_PDF_CACHE)cache.delete(cache.keys().next().value);}
   return blob;
  }
  const forget=()=>cache.clear(); // a receipt changes when its payment is marked as test
  const pending=new Map();
- async function getPdf(sb,config,record,currentStyle=false){
+ async function getPdf(sb,config,record){
   // Deduplicate pointer-hover prefetch and immediate print clicks.
   const {data:{session}}=await sb.auth.getSession();if(!session)throw Error('Please sign in again.');
-  const key=session.user?.id+':'+record.id+':'+(currentStyle?'style':'original');
-  if(!pending.has(key))pending.set(key,pdf(sb,config,record,currentStyle).finally(()=>pending.delete(key)));
+  const key=session.user?.id+':'+record.id;
+  if(!pending.has(key))pending.set(key,pdf(sb,config,record).finally(()=>pending.delete(key)));
   return pending.get(key);
  }
  function warmOnIntent(button,sb,config,record){
   if(!button||!(record?.metadata?.sha256||record?.metadata?.pdf_path))return;
   // Set handlers, not repeated listeners, as the receipts view refreshes.
-  const warm=()=>{getPdf(sb,config,record,oldLetterhead(record)).catch(()=>{});};
+  const warm=()=>{getPdf(sb,config,record).catch(()=>{});};
   button.onpointerenter=warm;
   button.onfocus=warm;
  }
@@ -45,7 +45,7 @@
  function prepare(sb,config,records){
   const list=(records||[]).filter(r=>r.status!=='pending'&&r.status!=='replaced').slice(0,3);if(!list.length)return Promise.resolve();
   if(g.navigator?.connection?.saveData)return Promise.resolve();
-  return list.reduce((before,r)=>before.then(()=>getPdf(sb,config,r,oldLetterhead(r))).catch(()=>{}),Promise.resolve());
+  return list.reduce((before,r)=>before.then(()=>getPdf(sb,config,r)).catch(()=>{}),Promise.resolve());
  }
  function open(blob,record,mode){
   // Phones without a built-in PDF viewer show an empty frame: give them the file instead.
@@ -73,12 +73,10 @@
   return saved?'saved':true;
  }
  // Preview, Download and Print use the same issued PDF, so Print is immediate after a preview.
- // mode 'restyle' prints a separate copy in the institution's current design (made on the server, so slower).
- // A PDF stored before the Student Hub letterhead (V20.14) is given in the new letterhead; its first version stays in the archive.
- const oldLetterhead=r=>!!r?.metadata?.pdf_path&&r.metadata.letterhead!=='student_hub';
+ // Every document, old or new, comes in the latest design and wording (V20.34); the PDF first issued stays in the archive.
  async function action(sb,config,record,mode,button){
   const previous=button?.textContent;if(button){button.disabled=true;button.textContent='Preparing secure PDF…';}
-  try{return open(await getPdf(sb,config,record,mode==='restyle'||oldLetterhead(record)),record,mode==='restyle'?'print':mode);}
+  try{return open(await getPdf(sb,config,record),record,mode);}
   finally{if(button){button.disabled=false;button.textContent=previous;}}
  }
  async function fetchRecords(sb,applicationId,options={}){

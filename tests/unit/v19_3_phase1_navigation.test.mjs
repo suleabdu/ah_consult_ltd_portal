@@ -11,19 +11,19 @@ const hr = readFileSync('frontend/js/pages/hr-dashboard.js', 'utf8');
 const perms = readFileSync('frontend/js/role-permission-editor.js', 'utf8');
 const css = readFileSync('frontend/css/staff-ui.css', 'utf8');
 
-// Menu order: daily work first; system tools together in Settings. V20.3: 7 areas, each opening a hub of cards.
+// Menu order: daily work first; system tools together in Settings. V20.34: 6 areas, each opening a hub of cards.
 const groups = admin.match(/const NAV_GROUPS=\[([\s\S]*?)\n \];/)[1];
 const labels = [...groups.matchAll(/label:'([^']+)'/g)].map((m) => m[1]);
-assert.deepEqual(labels, ['Home', 'Admissions', 'Students', 'Teaching', 'Finance', 'Reports', 'Settings']);
-assert.match(groups, /key:'settings',label:'Settings',ids:\['team','perms','signatures','grading','letterhead','certificate','docTemplates','integrations','site','media','health','backups','release','records','recruitmentDeletion','danger'\]/);
-assert.match(groups, /key:'students',label:'Students',ids:\['documents','enrolment','archives'\]/);
+assert.deepEqual(labels, ['Home', 'Students', 'Teaching', 'Finance', 'Reports', 'Settings']);
+assert.match(groups, /key:'settings',label:'Settings',ids:\['team','perms','signatures','grading','docTemplates','integrations','site','media','health','backups','release','records','recruitmentDeletion','danger'\]/);
+assert.match(groups, /key:'students',label:'Students',ids:\['apps','students','addStudent','bulkImport','enrolment','deferments','documents','intakes','appQuestions'\]/);
 assert.match(groups, /key:'reports',label:'Reports',ids:\['intelligence','audit'\]/, 'activity log lives in Reports');
 // Settings cards are grouped under headings, and every Settings page has exactly one card.
 const settingsIds = groups.match(/key:'settings'[^\n]*ids:\[([^\]]*)\]/)[1].split(',').map(s => s.replace(/'/g, ''));
 const sectionIds = [...groups.match(/sections:\[([\s\S]*?)\]\]\}/)[1].matchAll(/\['[^']+',\[([^\]]*)\]/g)].flatMap(m => m[1].split(',').map(s => s.replace(/'/g, '')));
 assert.deepEqual([...sectionIds].sort(), [...settingsIds].sort(), 'each Settings page appears under exactly one heading');
-assert.match(admin, /const hubAreas=\(\)=>NAV_GROUPS\.filter\(g=>g\.key!=='overview'&&areaPages\(g\)\.length>1\)/, 'an area opens a hub only when it holds two or more pages for this person');
-assert.match(admin, /target=g\.key==='overview'\?'overview':pages\.length===1\?pages\[0\]:areaId\(g\.key\)/, 'an area with one page links straight to it');
+assert.match(admin, /const hubAreas=\(\)=>NAV_GROUPS\.filter\(g=>g\.key!=='overview'&&cardPages\(g\)\.length>1\)/, 'an area opens a hub only when it holds two or more pages for this person');
+assert.match(admin, /target=g\.key==='overview'\?'overview':cards\.length===1\?cards\[0\]:areaId\(g\.key\)/, 'an area with one page links straight to it');
 assert.doesNotMatch(admin, /hasWebsiteWorkspace&&siteSectionIds\.includes\(x\[0\]\)/, 'areas are no longer hidden from the menu for website editors');
 
 // Every NAV2 page sits in exactly one group.
@@ -32,7 +32,7 @@ const grouped = [...groups.matchAll(/ids:\[([^\]]*)\]/g)].flatMap((m) => m[1].sp
 for (const id of nav2) assert.equal(grouped.filter((g) => g === id).length, 1, id + ' is in exactly one menu group');
 
 // Plain words; menu label and page heading agree.
-for (const [id, label] of [['overview', 'Home'], ['bulkImport', 'Register many students'], ['intakes', 'Start dates (intakes)'], ['courses', 'Courses'], ['lecturers', 'Tutors'], ['deferments', 'Deferral requests'], ['audit', 'Activity log'], ['archives', 'Application archives']])
+for (const [id, label] of [['overview', 'Home'], ['bulkImport', 'Register many students'], ['intakes', 'Start dates (intakes)'], ['courses', 'Courses'], ['lecturers', 'Tutors'], ['deferments', 'Deferral requests'], ['audit', 'Activity log'], ['apps', 'Applicants'], ['students', 'Students'], ['docTemplates', 'Documents']])
   assert.ok(admin.includes(`['${id}','${label}'`), id + ' is labelled "' + label + '"');
 for (const old of ['Institutional Intelligence', 'Release Readiness', 'Audit Centre', 'Deferment Requests', 'Google Sheets Reconciliation', 'Website &amp; Branding', 'Data &amp; Deletion', 'Roles &amp; Permissions'])
   assert.ok(!admin.includes('<h1>' + old + '</h1>'), 'old heading "' + old + '" is gone');

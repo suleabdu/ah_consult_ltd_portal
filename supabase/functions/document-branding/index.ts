@@ -15,7 +15,7 @@ const visible=(p:any)=>({id:p.id,label:p.label,status:p.status,is_default:p.is_d
  letterhead_name:p.letterhead_name||'AH Student Hub',organisation_name:p.organisation_name,organisation_tagline:p.organisation_tagline,postal_address:p.postal_address,
  phone:p.phone,email:p.email,website:p.website,header_alignment:p.header_alignment,
  stationery_style:p.stationery_style||'ah_consult_diagonal',accent_color:p.accent_color||'brand_orange',show_watermark:p.show_watermark!==false,has_logo:!!p.logo_path,
- updated_at:p.updated_at});
+ updated_at:p.updated_at,deleted_at:p.deleted_at||null});
 const failure=(message:string,status=422)=>json({error:message},status);
 const parseId=(v:unknown)=>typeof v==='string'&&UUID.test(v)?v:null;
 
@@ -55,7 +55,7 @@ Deno.serve(safe(async(req)=>{
   const {data:list,error}=await profiles.select('*').order('updated_at',{ascending:false}).limit(100);
   if(error)return failure('Identity profiles unavailable. Apply migration 041 and redeploy document-branding.',503);
   return json({identity:visible({...active,is_default:true}),profiles:(list||[]).map(visible),
-    message:'Publishing changes the institutional branding used by new documents. Previously issued PDFs remain archived and unchanged.'});
+    message:'The design in use is on every document, old and new.'});
  }
  let input:any={};const ct=req.headers.get('content-type')||'';
  if(ct.includes('multipart/form-data')){
@@ -124,18 +124,30 @@ Deno.serve(safe(async(req)=>{
  if(!profileId)return failure('Select a valid identity profile.');
  const {data:profile,error:lookupErr}=await profiles.select('*').eq('id',profileId).maybeSingle();
  if(lookupErr||!profile)return failure('Identity profile not found.',404);
+ if(profile.deleted_at&&action!=='restore'&&action!=='delete')return failure('This design was deleted. Put it back first.',409);
  if(action==='publish'||action==='set_default'){
   const {data:revision,error}=await db.rpc('ahct_publish_document_identity',{p_profile:profileId,p_actor:user.id});
   if(error)return failure('Unable to publish identity. '+error.message,503);
-  return json({ok:true,revision,profile_id:profileId,message:'Identity is now the default for new PDFs across every portal. Existing archived PDFs remain authentic and unchanged.'});
+  return json({ok:true,revision,profile_id:profileId,message:'Every document, old and new, now opens in this design.'});
  }
  if(action==='delete'){
-  if(profile.is_default)return failure('Cannot delete the active default. Publish another identity first.',409);
-  const {data:deleted,error}=await profiles.delete().eq('id',profileId).eq('is_default',false).select('id').maybeSingle();
-  if(error||!deleted)return failure('Identity became default or could not be deleted. Refresh the list.',409);
-  await db.from('audit_log').insert({actor:user.id,action:'document_identity_draft_deleted',target:profileId,note:'Default identity and issued PDFs preserved'});
-  if(profile.logo_path)await removeOrphanedLogo(profile.logo_path);
-  return json({ok:true,message:'Non-default identity deleted.'});
+  const {data:done,error}=await db.rpc('ahct_delete_document_identity',{p_profile:profileId,p_actor:user.id});
+  if(error)return failure(error.message,409);
+  // A design can be put back for 30 days; after that it goes for good, with its logo if nothing else uses it.
+  const {data:old}=await profiles.delete().lt('deleted_at',new Date(Date.now()-30*864e5).toISOString()).eq('is_default',false).select('logo_path');
+  for(const x of old||[])if(x.logo_path)await removeOrphanedLogo(x.logo_path);
+  return json({ok:true,...done});
+ }
+ if(action==='restore'){
+  const {data:done,error}=await db.rpc('ahct_restore_document_identity',{p_profile:profileId,p_actor:user.id});
+  if(error)return failure(error.message,409);
+  return json({ok:true,...done});
+ }
+ // A copy that failed half-way is removed at once: it was never used.
+ if(action==='discard'){
+  const {data:gone}=await profiles.delete().eq('id',profileId).eq('is_default',false).eq('status','draft').select('id').maybeSingle();
+  if(gone&&profile.logo_path)await removeOrphanedLogo(profile.logo_path);
+  return json({ok:true});
  }
  if(action==='remove_logo'||action==='delete_published_logo'){
   if(!profile.logo_path)return json({ok:true,message:'This identity has no logo.'});

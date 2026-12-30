@@ -1,3 +1,12 @@
+## V20.34 — One Documents page and one Students area (30 December 2026)
+
+- **Settings > Documents** holds the design, letterhead, logo, the wording of each document and the certificate. One button, Save and use everywhere, puts a change in use at once.
+- **Old and new documents look the same.** Every document opens in the latest design and wording. Names, marks, amounts, dates, signatures and Document IDs stay as issued. The PDF first issued is kept in the private archive, and older printed copies are still confirmed by the check page.
+- **Deleting is one click, with Undo.** The design in use can be deleted too: documents then use the AH default design with the same address and telephone numbers.
+- **One Students area** replaces Admissions and Students. Applicants are people not admitted yet; Students are everyone admitted, with package progress, fees and documents. Adding students, and requests, are one card each. Archived records are a filter in both lists.
+- Old page addresses and the permissions of each role keep working.
+- Database: migration 123. Edge Functions: student-document, document-branding. Page cache `ah-pages-v66`.
+
 ## V20.33 — Results course by course, and the Full Package plan (30 December 2026)
 
 - **A result opens course by course.** As soon as a course has its attendance, CA and exam published, the student sees it and can print the slip. The slip and the Results page say how many courses are completed and what is left.

@@ -1,5 +1,7 @@
 # AHCT V18.7 Native Document Studio
 
+> Since V20.34 the design, letterhead and wording are on one page, and a save is used on old and new documents. See [Documents](DOCUMENT_TEMPLATE_MANAGEMENT.md). The text below describes how the drawing was first built.
+
 ## What changed
 The old full-page stationery upload and 59.6 mm image-overlap calibration UI are removed. New PDFs are generated with **pdf-lib** using a native A4 text/vector masthead and a compact optional privately stored corporate logo. Two alignment modes, left and centered, are available. The renderer repeats the masthead and verification footer on each continuation page, aligns dates to the right above centered titles and justifies body paragraphs. The original full-page stationery files and previous issued PDF bytes are not deleted; old images are no longer accessible through the active admin UI or PDF engine.
 

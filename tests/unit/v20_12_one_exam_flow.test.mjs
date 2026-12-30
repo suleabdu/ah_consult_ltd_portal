@@ -25,7 +25,7 @@ for (const f of readdirSync('frontend/css')) assert.doesNotMatch(read('frontend/
 assert.match(read('frontend/js/appearance.js'), /beforeprint/); assert.match(read('frontend/css/exam-slip.css'), /ex-slip-foot\{display:grid!important\}/);
 
 // Documents: Print after Preview uses the copy already on screen.
-assert.match(read('frontend/js/official-documents.js'), /restyle/); assert.match(read('supabase/functions/_shared/documents.ts'), /prepareIssuedDocuments/);
+assert.match(read('supabase/functions/_shared/documents.ts'), /prepareIssuedDocuments/);
 
 // Enter marks: nothing can be saved above the total, and only changed marks are sent.
 {

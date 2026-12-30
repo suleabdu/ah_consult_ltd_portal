@@ -10,7 +10,7 @@ for (const f of ['pages/tutor', 'exam-manager', 'academic-calendar', 'attendance
 assert.match(read('supabase/functions/admin-bulk-import/index.ts'), /from\('intakes'\)\.select\('id,label,[a-z_,]+'\)\.is\('archived_at', null\)/);
 
 const pdf = read('supabase/functions/student-document/index.ts');
-assert.match(pdf, /return receipt\.test \? await stampTest\(response\) : response/, 'the stamp is added to what is handed over, not to the archive');
+assert.match(pdf, /return ask\.test \? await stampTest\(response\) : response/, 'the stamp is added to what is handed over, not to the archive');
 assert.match(pdf, /key === "payment_receipt" && !preview && doc\.metadata\?\.payment_id/); assert.match(pdf, /if \(moneyError\) return json/, 'an unchecked receipt is not handed over');
 assert.ok(pdf.indexOf('receipt.test = money') < pdf.indexOf('Previously issued bytes are the legal record'), 'checked before any archived copy is returned');
 

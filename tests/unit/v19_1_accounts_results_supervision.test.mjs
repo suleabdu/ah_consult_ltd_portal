@@ -58,18 +58,11 @@ assert.match(read('frontend/exams.html'), /js\/exam-proctor\.js/);
 console.log('PASS exam supervision is wired and the camera is limited to the exam page');
 
 // ---------- document design gallery ----------
-const dom = new JSDOM('<!DOCTYPE html><body><div id="g"></div><input id="n" value="AH Consult Ltd"><input id="t" value="Training"><input id="a" value="1 Road, Abuja"><input id="p" value="080"><input id="e" value="info@example.test"><select id="s"><option>ah_consult_diagonal</option><option>modern_band</option></select><select id="c"><option>brand_orange</option><option>navy</option></select><select id="w"><option>true</option><option>false</option></select><select id="h"><option>left</option></select></body>', { runScripts: 'outside-only' });
-const w = dom.window, $ = (id) => w.document.getElementById(id);
-w.eval(read('frontend/js/document-designs.js'));
-const fields = { organisation_name: $('n'), organisation_tagline: $('t'), postal_address: $('a'), phone: $('p'), email: $('e'), stationery_style: $('s'), accent_color: $('c'), show_watermark: $('w'), header_alignment: $('h') };
-w.AHDocumentDesigns.mount({ root: $('g'), fields, logo: () => '' });
-assert.equal($('g').querySelectorAll('[data-design]').length, 6, 'six designs are offered');
-assert.ok($('g').querySelector('.dd-preview .hub-word').innerHTML === '<span>AH Student</span> <em>Hub</em>' && !$('g').textContent.includes('AH Consult Ltd') && $('g').textContent.includes('1 Road, Abuja'), 'previews use the saved name and address');
-$('g').querySelector('[data-design="modern_band"]').click();
-assert.equal($('s').value, 'modern_band', 'choosing a card sets the design');
-$('g').querySelector('[data-accent="navy"]').click();
-assert.equal($('c').value, 'navy', 'choosing a swatch sets the accent');
-fields.organisation_tagline.value = '<img src=x onerror=alert(1)>'; $('t').dispatchEvent(new w.Event('input'));
-assert.equal($('g').querySelector('img[onerror]'), null, 'names are escaped');
-for (const d of ['classic_frame', 'modern_band', 'executive_sidebar', 'minimal_corner']) assert.ok(read('supabase/functions/student-document/index.ts').includes(d), 'PDFs draw ' + d);
-console.log('PASS document design gallery selects designs and previews the institution details');
+const w = new JSDOM('<!DOCTYPE html><body><div id="g"></div></body>', { runScripts: 'outside-only' }).window; w.eval(read('frontend/js/document-designs.js'));
+const G = w.AHDocumentDesigns, box = w.document.getElementById('g'), field = (o) => Object.fromEntries(Object.entries({ letterhead_name: 'AH Student Hub', organisation_tagline: 'Training', postal_address: '1 Road, Abuja', phone: '080', email: 'info@example.test', website: '', accent_color: 'navy', header_alignment: 'left', show_watermark: 'true', ...o }).map(([k, v]) => [k, { value: v }]));
+assert.equal(G.designs.length, 6, 'six designs are offered');
+box.innerHTML = G.page('modern_band', field({ organisation_tagline: '<img src=x onerror=alert(1)>' }), '', false);
+assert.equal(box.querySelector('.hub-word').innerHTML, '<span>AH Student</span> <em>Hub</em>'); assert.ok(box.textContent.includes('1 Road, Abuja'), 'previews use the saved name and address');
+assert.equal(box.querySelector('img[onerror]'), null, 'typed text cannot inject markup into the preview');
+for (const d of G.designs.map((x) => x[0]).filter((x) => x !== 'ah_consult_diagonal')) assert.ok(read('supabase/functions/student-document/index.ts').includes(d), 'PDFs draw ' + d);
+console.log('PASS document design gallery');

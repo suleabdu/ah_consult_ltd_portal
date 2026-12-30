@@ -728,7 +728,7 @@
       return grid.slice(1).map(function (a) { var r = {}; keys.forEach(function (k, i) { r[k] = a[i] == null ? "" : String(a[i]).trim(); }); return r; });
     }
     // Register a person as a student from the exam manager: category, then courses, then intake.
-    // The application goes to Applications for admission review; approval issues the student ID,
+    // The application goes to Applicants for admission review; approval issues the student ID,
     // the admission letter and the sign-in for the Exam Portal and the Student Portal (migration 087).
     // Staff who may add students directly (admin dashboard) go to that page instead, with the details filled in (V20.27).
     var REGOPT = null, regLabel = o.addStudent ? "Add student" : "Register student";
@@ -739,7 +739,7 @@
       var examCourse = REGOPT.courses.filter(function (c) { return c.code === current.course_code; })[0], cat = examCourse ? examCourse.category : cats[0] || "";
       var m = document.createElement("div"); m.className = "mdl";
       m.innerHTML = '<form class="mbox xm-reg" role="dialog" aria-modal="true" aria-labelledby="xmRegTitle" novalidate><h3 id="xmRegTitle">Register student</h3>' +
-        '<p class="sub">The registration goes to <b>Applications</b> for a coordinator, registrar or administrator to approve. On approval the student receives their student ID and admission letter; the ID is then their password for both the Exam Portal and the Student Portal.</p>' +
+        '<p class="sub">The registration goes to <b>Applicants</b> for a coordinator, registrar or administrator to approve. On approval the student receives their student ID and admission letter; the ID is then their password for both the Exam Portal and the Student Portal.</p>' +
         '<ol class="xm-steps"><li><b>1</b> Category</li><li><b>2</b> Courses</li><li><b>3</b> Intake and details</li></ol>' +
         '<fieldset class="xm-step"><legend>1. Category</legend><div class="xm-chips" data-cats>' + cats.map(function (c) { return '<button type="button" class="xm-chip' + (c === cat ? " is-on" : "") + '" data-cat="' + esc(c) + '" aria-pressed="' + (c === cat) + '">' + esc(c) + "</button>"; }).join("") + "</div></fieldset>" +
         '<fieldset class="xm-step"><legend>2. Courses</legend><div class="xm-reg-courses" data-courses></div></fieldset>' +
@@ -771,7 +771,7 @@
         var r = await sb.functions.invoke("exam-portal", { body: { action: "register_student", exam_id: current.id, name: f.elements.name.value, email: f.elements.email.value, phone: f.elements.phone.value, category: cat, courses: courses, intake_id: f.elements.intake.value } });
         var msg = r.error ? ((r.data && r.data.error) || (r.error.context && await r.error.context.json().then(function (j) { return j.error; }).catch(function () { return ""; })) || r.error.message) : "";
         if (msg) { btn.disabled = false; btn.textContent = "Register and send for approval"; return say(msg); }
-        m.remove(); toast("Registered. The application is now in Applications. When admission is approved, the student signs in with their email address and their new student ID as the password.");
+        m.remove(); toast("Registered. The application is now under Applicants. When admission is approved, the student signs in with their email address and their new student ID as the password.");
         open(current.id, "candidates");
       };
     }

@@ -10,7 +10,9 @@ psql() { command psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q "$@"; }
 wipe() { psql -c "drop schema if exists public cascade; drop schema if exists auth cascade; drop schema if exists storage cascade; drop schema if exists extensions cascade; drop schema if exists cron cascade; drop schema if exists net cascade; create schema public;" 2>/dev/null || true; }
 wipe
 psql -f tests/sql/supabase_stub.sql 2>&1 | grep -v "wal_level\|HINT" || true
-for f in $(ls supabase/migrations/*.sql | sort); do echo "migrate  $(basename "$f")"; psql -f "$f"; done
+# All in one session, as a new installation does it: a temporary helper of one migration must not get in the way of the next.
+steps=(); for f in $(ls supabase/migrations/*.sql | sort); do steps+=(-c "\echo migrate  $(basename "$f")" -f "$f"); done
+psql "${steps[@]}"
 # The older tests are about their own subject, so the calendar and signature rules are off for them; v20_31 turns both on and tests them.
 psql -c "update public.portal_rules set calendar_required = false, signatures_required = false"
 for f in tests/sql/phase2_smoke.sql tests/sql/phase11_release_smoke.sql tests/sql/phase12_preflight.sql; do echo "smoke    $(basename "$f")"; psql -o /dev/null -f "$f"; done
@@ -45,6 +47,7 @@ echo "v20.30   v20_30_package_everywhere_regression.sql"; psql -At -f tests/sql/
 echo "v20.31   v20_31_signatures_certificate_calendar_regression.sql"; psql -At -f tests/sql/v20_31_signatures_certificate_calendar_regression.sql | grep -E "^(PASS|FAIL)"
 echo "v20.32   v20_32_intake_calendars_regression.sql"; psql -At -f tests/sql/v20_32_intake_calendars_regression.sql | grep -E "^(PASS|FAIL)"
 echo "v20.33   v20_33_full_package_regression.sql"; psql -At -f tests/sql/v20_33_full_package_regression.sql | grep -E "^(PASS|FAIL)"
+echo "v20.34   v20_34_documents_everywhere_regression.sql"; psql -At -f tests/sql/v20_34_documents_everywhere_regression.sql | grep -E "^(PASS|FAIL)"
 echo "native   native_identity_profiles_posture.sql"; psql -f tests/sql/native_identity_profiles_posture.sql
 # While the complete database is still here: back it up, restore the copy and compare the two.
 bash scripts/backup-drill.sh

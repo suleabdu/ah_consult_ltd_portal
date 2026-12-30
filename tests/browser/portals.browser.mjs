@@ -62,7 +62,7 @@ const PORTALS = {
   hr: { path: '/hr-dashboard', user: users.hr, rpc: hrRpc, tables: hrTables }
 };
 // V20.3: pages only an administrator may open; none may appear for finance staff.
-const ADMIN_ONLY = ['team', 'perms', 'certificate', 'signatures', 'site', 'docTemplates', 'integrations', 'payset', 'archives', 'recruitmentDeletion', 'records', 'danger'];
+const ADMIN_ONLY = ['team', 'perms', 'signatures', 'site', 'docTemplates', 'integrations', 'payset', 'recruitmentDeletion', 'records', 'danger'];
 
 const pdfAsked = [], PNG = readFileSync(new URL('../../frontend/assets/brand/favicon-64.png', import.meta.url));
 function mockSupabase(route, portal, s, seen) {
@@ -225,18 +225,35 @@ async function gradingRules(page, label) {
   let asked = ''; page.once('dialog', (d) => { asked = d.message(); d.accept(); }); await page.click('#grSave'); await page.waitForFunction(() => /Grading rules saved/.test(document.body.innerText)); check(`${L}: says what changes before saving`, /2 unpublished results already have marks/.test(asked) && /5 published results stay as published/.test(asked) && grading.log.join() === 'false,true', asked);
   resetGrading(); await page.waitForTimeout(3600);
 }
-// V20.14: name, logo and address of the document letterhead, in Settings.
-async function letterhead(page, label) {
-  const L = `${label} letterhead`, f = (n) => `#lhForm [name=${n}]`; resetBranding(); await page.reload(); await page.waitForSelector('#lhForm:not([hidden])'); const word = () => page.$eval('#lhPreview .hub-word', (e) => e.innerHTML);
-  check(`${L}: shows what is in use`, (await word()) === '<span>AH Student</span> <em>Hub</em>' && (await page.inputValue(f('phone2'))) === '+234 806 000 0000' && (await page.inputValue(f('postal_address'))) === 'Office 1, Sample Plaza, Bauchi' && /Office 1/.test(await page.innerText('#lhPreview')));
-  await page.fill(f('letterhead_name'), 'AH Student <i>Hub'); await page.fill(f('postal_address'), ''); check(`${L}: the preview follows, as plain text`, (await word()) === '<span>AH Student</span> <em>&lt;i&gt;Hub</em>', await word()); await page.click('#lhSave'); check(`${L}: an address is needed, and nothing is sent`, /Enter the address/.test(await page.innerText('#lhErr')) && !branding.log.length);
+// V20.34: one Documents page. Saving is one step, old and new documents follow, and deleting is one click with Undo.
+async function documentsPage(page, label) {
+  const L = `${label} documents page`, f = (n) => `#lhForm [name=${n}]`, said = () => page.innerText('#docSaid'), log = () => branding.log.splice(0).join(), word = () => page.$eval('#lhPreview .hub-word', (e) => e.innerHTML);
+  const room = async (n) => { const bad = await page.evaluate(layoutProblems); check(`${L}: ${n} fits the screen`, !bad.length, bad.slice(0, 5).join(' | ')); const s = await smallButtons(page, '#docRoot'); check(`${L}: ${n} is easy to tap`, !s, s); await axeClean(page, '#main', `${L} ${n}`); await readable(page, '#main', `${L} ${n}`); if (want.shots) await page.screenshot({ path: join(OUT, `${L}_${n}.png`.replace(/ /g, '_')), fullPage: true }); };
+  resetBranding(); await page.reload(); await page.waitForSelector('#lhForm:not([hidden])'); await room('design');
+  check(`${L}: shows what is in use`, (await word()) === '<span>AH Student</span> <em>Hub</em>' && (await page.inputValue(f('phone2'))) === '+234 806 000 0000' && /Office 1/.test(await page.innerText('#lhPreview')) && (await page.$$('#ddCards [aria-checked=true]')).length === 1);
+  await page.fill(f('letterhead_name'), 'AH Student <i>Hub'); await page.fill(f('postal_address'), ''); check(`${L}: the preview follows, as plain text`, (await word()) === '<span>AH Student</span> <em>&lt;i&gt;Hub</em>', await word()); await page.click('#lhSave'); check(`${L}: an address is needed, and nothing is sent`, /Enter the address/.test(await page.innerText('#lhErr')) && !log());
   await page.setInputFiles('#lhLogo', { name: 'x.gif', mimeType: 'image/gif', buffer: Buffer.from('GIF89a') }); check(`${L}: only PNG or JPEG logos`, /PNG or JPEG/.test(await page.innerText('#lhErr')));
-  await page.fill(f('letterhead_name'), 'AH Student Hub'); await page.fill(f('postal_address'), '2 New Road, Bauchi'); await page.setInputFiles('#lhLogo', { name: 'l.png', mimeType: 'image/png', buffer: PNG }); await page.waitForFunction(() => /^blob:/.test(document.querySelector('#lhPreview img').src)); check(`${L}: a chosen logo shows before saving`, !branding.log.length);
-  { const bad = await page.evaluate(layoutProblems); check(`${L}: fits the screen`, !bad.length, bad.slice(0, 5).join(' | ')); } check(`${L}: buttons are easy to tap`, !(await smallButtons(page, '#letterheadPanel'))); await axeClean(page, '#letterheadPanel', L); await readable(page, '#letterheadPanel', L); if (want.shots) await page.locator('#letterheadPanel').screenshot({ path: join(OUT, L.replace(/ /g, '_') + '.png') });
-  let asked = ''; page.once('dialog', (d) => { asked = d.message(); d.dismiss(); }); await page.click('#lhSave'); await page.waitForTimeout(150); check(`${L}: asks first, and Cancel sends nothing`, /all new student documents/.test(asked) && !branding.log.length, asked);
-  page.once('dialog', (d) => d.accept()); await page.click('#lhSave'); await page.waitForFunction(() => /Letterhead saved/.test(document.body.innerText)); await page.waitForTimeout(300); check(`${L}: saved with its logo, then published`, branding.log.join() === 'save,logo,publish' && (await page.inputValue(f('letterhead_name'))) === 'AH Student Hub' && !(await page.isDisabled('#lhNoLogo')), branding.log.join());
-  await page.click('#lhNoLogo'); page.once('dialog', (d) => d.accept()); await page.click('#lhSave'); await page.waitForFunction(() => document.querySelector('#lhPreview img').src.endsWith('brand/mark.svg') && document.querySelector('#lhNoLogo').disabled && !document.querySelector('#lhSave').disabled); check(`${L}: the symbol can be used again`, branding.log.slice(3).join() === 'save,remove_logo,publish', branding.log.join());
-  resetBranding(); await page.waitForTimeout(3600);
+  await page.fill(f('letterhead_name'), 'AH Student Hub'); await page.fill(f('postal_address'), '2 New Road, Bauchi'); await page.click('[data-design=modern_band]'); await page.click('[data-accent=emerald]'); await page.setInputFiles('#lhLogo', { name: 'l.png', mimeType: 'image/png', buffer: PNG }); await page.waitForFunction(() => /^blob:/.test(document.querySelector('#lhPreview img').src));
+  check(`${L}: the preview takes the design, colour and logo before saving`, !!(await page.$('#lhPreview .dd-modern_band')) && !log());
+  await page.click('#lhSave'); await page.waitForFunction(() => /Every document, old and new/.test(document.querySelector('#docSaid').innerText)); check(`${L}: one step saves it and puts it in use`, log() === 'save,logo,publish' && (await page.inputValue(f('postal_address'))) === '2 New Road, Bauchi' && (await page.$$('#ddSaved li')).length === 3 && !(await page.$('#ddSaved b b')));
+  await page.click('#docSaid button'); await page.waitForFunction(() => /in use again/.test(document.querySelector('#docSaid').innerText)); check(`${L}: Undo brings the design before it back`, log() === 'publish' && (await page.inputValue(f('postal_address'))) === 'Office 1, Sample Plaza, Bauchi');
+  const n = (await page.$$('#ddSaved li')).length; await page.click('#ddSaved li:last-child [data-gone]'); await page.waitForFunction((x) => document.querySelectorAll('#ddSaved li').length === x - 1, n); check(`${L}: a design is deleted with one click`, log() === 'delete' && /Design deleted/.test(await said()));
+  await room('after deleting'); await page.click('#docSaid button'); await page.waitForFunction((x) => document.querySelectorAll('#ddSaved li').length === x, n); check(`${L}: and put back with Undo`, log() === 'restore' && /is back/.test(await said()));
+  await page.fill(f('email'), 'new@example.test'); page.once('dialog', (d) => d.dismiss()); await page.click('[data-doc-tab=admission_letter]'); check(`${L}: unsaved changes are not lost by accident`, (await page.inputValue(f('email'))) === 'new@example.test'); page.once('dialog', (d) => d.accept()); await page.click('[data-doc-tab=payment_receipt]'); await page.waitForSelector('#dwForm:not([hidden])'); check(`${L}: receipts can be made up by hand if one is stuck`, !!(await page.$('#dwQueue')));
+  await page.click('[data-doc-tab=admission_letter]'); await page.waitForSelector('#dwForm:not([hidden])'); await room('wording'); check(`${L}: earlier wording is shown as plain text`, /Old words for \[Student name\] <i>/.test(await page.innerText('#dwOld')));
+  await page.fill('#dwForm [name=body_text]', 'Dear '); await page.click('[data-mark=student_name]'); check(`${L}: a detail is added where the cursor is`, (await page.inputValue('#dwForm [name=body_text]')) === 'Dear {{student_name}}'); await page.click('#dwSample'); await page.waitForSelector('.mdl iframe'); await page.click('#dwClose');
+  await page.click('#dwSave'); await page.waitForFunction(() => /Every admission letter, old and new/.test(document.querySelector('#docSaid').innerText)); check(`${L}: the wording is in use at once`, log() === 'words admission_letter'); await page.click('#dwOld [data-gone] >> nth=0'); await page.waitForFunction(() => /Earlier wording deleted/.test(document.querySelector('#docSaid').innerText)); await page.click('#docSaid button'); await page.waitForFunction(() => /is back/.test(document.querySelector('#docSaid').innerText)); check(`${L}: earlier wording is deleted and put back`, log() === 'words gone,words back');
+  await page.focus('[data-doc-tab=admission_letter]'); await page.keyboard.press('End'); check(`${L}: the arrow keys move between documents`, (await page.getAttribute('[data-doc-tab=certificate]', 'aria-selected')) === 'true'); await signing(page, label, 'certificate');
+  await page.evaluate(() => { location.hash = '#letterhead'; }); await page.waitForSelector('#lhForm'); check(`${L}: the old address opens the same page`, (await page.innerText('#main h1')) === 'Documents'); resetBranding(); await page.evaluate(() => history.replaceState({}, '', '#docTemplates')); await page.waitForTimeout(3600);
+}
+// V20.34: admitted people are under Students, the rest under Applicants, and archived records are a filter in both.
+async function studentLists(page, label, v) {
+  const L = `${label} ${v} list`, names = () => page.$$eval('#main tr.cl', (r) => r.map((x) => x.dataset.id));
+  if (v === 'students') {
+    await page.waitForFunction(() => /1 of 3 passed|Single courses/.test(document.querySelector('.sc-students').innerText) && /Owes/.test(document.querySelector('.sc-students').innerText)); const t = await page.innerText('.sc-students'); check(`${L}: shows the fee owed`, /Owes ₦100,000/.test(t), t.slice(0, 300)); check(`${L}: holds admitted people only`, (await names()).includes('app1') && !/Awaiting payment|Under review/.test(t));
+    await page.click('tr.cl[data-id=app1]'); await page.waitForSelector('#openRecord'); check(`${L}: a student opens with their record one click away`, true); const bad = await page.evaluate(layoutProblems); check(`${L}: the window fits the screen`, !bad.length, bad.slice(0, 4).join(' | ')); await page.click('.mdl #cl');
+  } else check(`${L}: holds nobody who is admitted`, !(await names()).includes('app1') && !(await page.$('#fs option:text-is("Admitted")')));
+  if (!(await page.isVisible('#fs'))) await page.click('#fToggle'); await page.selectOption('#fs', 'Archived'); await page.waitForTimeout(150); check(`${L}: archived records are a filter`, /Restore brings a record back/.test(await page.innerText('#main')) && !(await page.$('#runBulk'))); if (!(await page.isVisible('#fs'))) await page.click('#fToggle'); await page.selectOption('#fs', ''); await page.waitForTimeout(150); await page.click('#fToggle').catch(() => {});
 }
 
 // V20.9: repeated students are refused, and a possible duplicate needs its own tick.
@@ -244,7 +261,7 @@ async function letterhead(page, label) {
 // V20.30: Settings cards sit in full rows, everyday work first, and permanent deletion looks different.
 async function settingsCards(page, label) {
   const L = `${label} settings`, g = await page.evaluate(() => [...document.querySelectorAll('#main .hub-grid')].map((u) => { const r = u.getBoundingClientRect(), rows = {}; [...u.children].forEach((c) => { const b = c.getBoundingClientRect(); (rows[Math.round(b.top)] = rows[Math.round(b.top)] || []).push(b); }); const last = Object.values(rows).at(-1); return { n: u.children.length, gap: Math.round(r.right - Math.max(...last.map((b) => b.right))) }; }));
-  check(`${L}: five groups, and none leaves an empty place`, g.map((x) => x.n).join() === '3,4,2,4,3' && (/tablet/.test(label) || g.every((x) => x.gap <= 1)), JSON.stringify(g)); const d = await page.$$eval('.hub-card.is-danger', (e) => e.map((x) => x.innerText)); check(`${L}: permanent deletion stands apart`, d.length === 1 && /delet/i.test(d[0]), d.join());
+  check(`${L}: five groups, and none leaves an empty place`, g.map((x) => x.n).join() === '3,2,2,4,3' && (/tablet/.test(label) || g.every((x) => x.gap <= 1)), JSON.stringify(g)); const d = await page.$$eval('.hub-card.is-danger', (e) => e.map((x) => x.innerText)); check(`${L}: permanent deletion stands apart`, d.length === 1 && /delet/i.test(d[0]), d.join());
   await axeClean(page, '#main', L); await readable(page, '#main', L, 6); if (want.shots) await page.screenshot({ path: join(OUT, `${L}.png`.replace(/ /g, '_')), fullPage: true });
 }
 // V20.31: the certificate, the two rules, and the signature window from the account menu.
@@ -255,7 +272,7 @@ async function signing(page, label, v) {
     await page.waitForSelector('#certForm:not([hidden])'); await room('page', '#main');
     await page.fill('[name=heading]', ''); await page.click('#certSave'); check(`${L}: every line is needed`, /Heading/.test(await page.innerText('#certErr')) && !v31.log.length);
     await page.fill('[name=heading]', 'Certificate of Merit'); await page.check('[name=show_partner]'); await page.click('#certSave'); check(`${L}: a logo is needed to print one`, /Partner logo/.test(await page.innerText('#certErr')) && !v31.log.length); await page.uncheck('[name=show_partner]');
-    page.once('dialog', (d) => d.accept()); await page.click('#certSave'); await page.waitForFunction(() => /Certificate saved/.test(document.body.innerText)); check(`${L}: is saved`, JSON.stringify(v31.log) === '[["certificate","Certificate of Merit",true]]', JSON.stringify(v31.log)); return;
+    await page.click('#certSave'); await page.waitForFunction(() => /Every certificate, old and new/.test(document.body.innerText)); check(`${L}: is saved`, JSON.stringify(v31.log) === '[["certificate","Certificate of Merit",true]]', JSON.stringify(v31.log)); return;
   }
   await page.waitForSelector('.sign-list'); await page.waitForSelector('[data-rule]'); await room('page', '#main'); check(`${L}: says who has not signed, as plain text`, /Cole <i>Coordinator/.test(await page.innerText('.sign-list')) && /Not added yet/.test(await page.innerText('.sign-list')));
   await page.click('[data-rule=calendar_required]'); await page.fill('#nt', 'short'); await page.click('#ok'); check(`${L}: turning a rule off needs a reason`, !v31.log.length); await page.click('[data-rule=calendar_required]'); await page.fill('#nt', 'Between two sessions'); await page.click('#ok'); await page.waitForFunction(() => /Off/.test(document.querySelector('#ruleList').innerText)); check(`${L}: a rule can be turned off`, v31.log[0]?.join() === 'rule,calendar_required,false,Between two sessions', JSON.stringify(v31.log));
@@ -424,7 +441,7 @@ async function homeCards(page, key, label, errors) {
     await courseList(page, label, back);
     seen('Drafts', 'lists the drafts', (x) => x.on === 'Draft'); seen('To mark', 'lists exams with work to mark', (x) => x.on === 'To mark'); seen('Average score', 'opens the statistics', (x) => x.stats && x.on === 'All'); seen('Supervision flags', 'lists exams with warnings', (x) => x.on === 'With warnings'); seen('Active now', 'lists the open exams', (x) => x.on === 'Open now');
   }
-  if (key === 'admin') { seen('Admission approved', 'filters the applications', (x) => /Admitted/.test(x.selects)); seen('Applications', 'lists every application', (x) => /All statuses/.test(x.selects)); seen('Awaiting marking', 'lists exams with work to mark', (x) => x.on === 'To mark'); }
+  if (key === 'admin') { seen('Students', 'lists everyone admitted', (x) => /All students/.test(x.selects)); seen('Applicants', 'lists everyone not admitted yet', (x) => /All applicants/.test(x.selects)); seen('Awaiting marking', 'lists exams with work to mark', (x) => x.on === 'To mark'); }
   if (key === 'hr') { seen('To review', 'lists the new applications', (x) => x.on === 'New'); seen('Shortlisted', 'lists the shortlisted', (x) => x.on === 'Shortlisted'); seen('Open vacancies', 'lists the open vacancies', (x) => x.on === 'Open'); }
 }
 // V20.21: one row per course with a single button; the counts are on the page it opens, and each one leads to that course.
@@ -569,9 +586,10 @@ for (const key of want.portals) {
       if (key === 'admin' && v === 'results') { await packageMarks(page, label); await courseResults(page, label); resetResults(); await page.waitForTimeout(300); if (await page.$('[data-cr-fix]')) await wrongMarks(page, `${label} results`, '[data-cr-fix]'); else check(`${label} results: Clear or move is offered`, false); }
       if (key === 'officer' && v === 'results') { lookAsOfficer(true); await page.evaluate(() => document.querySelector('#crCourse').dispatchEvent(new Event('change'))); await page.waitForSelector('#crApprove'); check(`${label} results: approving is offered, teaching pages are not`, !(await page.$('.as-bar')) && !!(await page.$('[data-cr-back]'))); lookAsOfficer(false); }
       if (key === 'admin' && v === 'attendance') { await page.click('[data-reg]'); await page.waitForSelector('[data-save]'); const bad = await page.evaluate(layoutProblems); check(`${label} attendance: an administrator takes a register, and it has room`, /Ada Student/.test(await page.innerText('#attRoot')) && !bad.length, bad.slice(0, 4).join(' | ')); await page.click('[data-st] [data-v="late"]'); await page.click('[data-save]'); await page.waitForSelector('.toast'); check(`${label} attendance: the register is saved`, /Register saved for 1 student/.test(await page.innerText('.toast'))); await page.click('[data-back]'); }
-      if (key === 'admin' && v === 'letterhead') await letterhead(page, label);
+      if (key === 'admin' && v === 'docTemplates') await documentsPage(page, label);
+      if (key === 'admin' && (v === 'apps' || v === 'students')) await studentLists(page, label, v);
       if (key === 'admin' && v === 'calendar') await calendarFirst(page, label);
-      if (key === 'admin' && (v === 'certificate' || v === 'signatures')) await signing(page, label, v);
+      if (key === 'admin' && v === 'signatures') await signing(page, label, v);
       if (key === 'tutor' && v === 'grades' && (await page.$('[data-fix]'))) await wrongMarks(page, `${label} grades`, '[data-fix]');
       if (key === 'admin' && v === 'grading') await gradingRules(page, label);
       if (key === 'admin' && v === 'bulkImport') await registerMany(page, label);
@@ -600,7 +618,7 @@ for (const key of want.portals) {
       const hash = await page.evaluate(() => location.hash);
       check(`${label} ${v}: opens at its own address`, hash === '#' + v, hash);
       const cards = await page.evaluate(() => [...document.querySelectorAll('#main [data-hub-go]')].map((a) => [a.dataset.hubGo, a.querySelector('.hub-card-title').firstChild.textContent]));
-      for (const [c] of cards) if (!views.includes(c)) views.push(c);
+      for (const c of [...cards.map((x) => x[0]), ...(await page.$$eval('nav.doc-tabs [data-crumb]', (l) => l.map((a) => a.dataset.crumb)))]) if (!views.includes(c)) views.push(c);
       if (cards.length && !tried && wname === want.widths[0]) { // a real click on a card, then the trail link back
         tried = true;
         await page.click(`#main [data-hub-go="${cards[0][0]}"]`); await page.waitForTimeout(300);
@@ -623,7 +641,7 @@ for (const key of want.portals) {
     }
     if (theme === want.themes[0]) await homeCards(page, key, label, errors);
     const pages = views.filter((v) => !v.startsWith('area-'));
-    if (key === 'admin') check(`${label}: every admin page is reachable from the menu and cards`, pages.length === 37, pages.length + ' pages');
+    if (key === 'admin') check(`${label}: every admin page is reachable from the menu and cards`, pages.length === 35, pages.length + ' pages');
     if (key === 'hr') check(`${label}: every HR page is reachable from the menu`, pages.length === 10, pages.length + " pages: " + pages.join());
     if (key === 'tutor') check(`${label}: every tutor page is reachable from the menu and cards`, pages.length === 11, pages.length + ' pages');
     if (key === 'student') check(`${label}: every student page is reachable from the menu and cards`, pages.length === 16, pages.length + ' pages');

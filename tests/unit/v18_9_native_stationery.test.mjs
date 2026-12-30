@@ -5,7 +5,7 @@ const read=path=>readFileSync(path,'utf8');
 const migration=read('supabase/migrations/046_ah_consult_native_stationery.sql');
 const branding=read('supabase/functions/document-branding/index.ts');
 const renderer=read('supabase/functions/student-document/index.ts');
-const admin=read('frontend/js/admin/document-designer.js');
+const admin=read('frontend/js/document-designs.js');
 const officialDocuments=read('frontend/js/official-documents.js');
 const guide=read('docs/NATIVE_DOCUMENT_STUDIO.md');
 
@@ -18,8 +18,7 @@ assert.ok(!migration.includes('institution-letterheads'),'native stationery must
 assert.match(branding,/STATIONERY_STYLES/);
 assert.match(branding,/stationery_style:p\.stationery_style\|\|'ah_consult_diagonal'/);
 assert.match(branding,/Choose one of the available document designs/);
-assert.match(admin,/id="nativeStationery"/);
-assert.match(admin,/AH Consult diagonal stationery/);
+for(const style of [...branding.match(/STATIONERY_STYLES[^\[]*\[([^\]]*)\]/)[1].matchAll(/'([a-z_]+)'/g)].map(m=>m[1]))assert.ok(admin.includes('"'+style+'"'),style+' can be chosen');
 
 assert.match(renderer,/const design = identity\.stationery_style \|\| "ah_consult_diagonal"/);
 assert.match(renderer,/const useAhConsultStationery = design === "ah_consult_diagonal"/);

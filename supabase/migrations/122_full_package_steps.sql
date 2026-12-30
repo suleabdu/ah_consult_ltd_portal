@@ -2,7 +2,7 @@
 -- Courses of one name at rising levels (Revit Beginner, Intermediate, Professional) are taken one level per intake;
 -- different courses are all taken in the same intake. A course kept for later leaves class lists, marking and averages.
 -- A result opens as soon as one course is published, and says what is left.
-create or replace function pg_temp.patch(p_fn text, p_was text, p_now text, p_times int default 1) returns void language plpgsql as $$
+create or replace function pg_temp.patch_times(p_fn text, p_was text, p_now text, p_times int default 1) returns void language plpgsql as $$
 declare d text := replace(pg_get_functiondef(p_fn::regprocedure), chr(13), '');
 begin
   p_was := replace(p_was, chr(13), ''); p_now := replace(p_now, chr(13), '');
@@ -222,7 +222,7 @@ begin
   update public.portal_rules set package_months = p_months, updated_by = auth.uid(), updated_at = now();
   insert into public.audit_log(actor, actor_name, action, target, note) values (auth.uid(), public.staff_name_or(), 'package_months_changed', 'package_months', p_months || ' months');
 end $$;
-select pg_temp.patch('public.portal_rules_get()', $a$'calendar_required', calendar_required)$a$, $b$'calendar_required', calendar_required, 'package_months', package_months)$b$);
+select pg_temp.patch_times('public.portal_rules_get()', $a$'calendar_required', calendar_required)$a$, $b$'calendar_required', calendar_required, 'package_months', package_months)$b$);
 
 -- ---------- 4. repeating a course that was not passed ----------
 create function public.package_can_repeat(p_application uuid, p_course text) returns boolean language sql stable security definer set search_path = public, pg_temp as $$
@@ -236,64 +236,64 @@ begin
   update public.applications set total_ngn = coalesce(total_ngn, 0) + p_fee where id = p_application;
 end $$;
 -- Exams from before the repeat no longer fill the Exams mark.
-select pg_temp.patch('public.course_exam_mark(uuid,text)', 'where a.id = p_application)', 'where a.id = p_application
+select pg_temp.patch_times('public.course_exam_mark(uuid,text)', 'where a.id = p_application)', 'where a.id = p_application
       and not exists (select 1 from public.application_courses ac where ac.application_id = p_application and ac.course_code = p_course and ac.repeat_from > coalesce(e.opens_at, e.created_at)))');
-select pg_temp.patch('public.request_course_addition(uuid,text)', 'if public.course_addition_block(a.id) is not null then', 'if public.course_addition_block(a.id) is not null and not public.package_can_repeat(a.id, p_course) then');
-select pg_temp.patch('public.request_course_addition(uuid,text)', 'where application_id=a.id and course_code=p_course) then
+select pg_temp.patch_times('public.request_course_addition(uuid,text)', 'if public.course_addition_block(a.id) is not null then', 'if public.course_addition_block(a.id) is not null and not public.package_can_repeat(a.id, p_course) then');
+select pg_temp.patch_times('public.request_course_addition(uuid,text)', 'where application_id=a.id and course_code=p_course) then
     raise exception', 'where application_id=a.id and course_code=p_course) and not public.package_can_repeat(a.id, p_course) then
     raise exception');
-select pg_temp.patch('public.request_course_addition(uuid,text)', 'if a.package_code is not null and c.in_full_package then', 'if a.package_code is not null and c.in_full_package and not public.package_can_repeat(a.id, p_course) then');
-select pg_temp.patch('public.request_course_addition(uuid,text)', 'insert into public.course_additions(application_id,course_code,fee_ngn,status,note)
+select pg_temp.patch_times('public.request_course_addition(uuid,text)', 'if a.package_code is not null and c.in_full_package then', 'if a.package_code is not null and c.in_full_package and not public.package_can_repeat(a.id, p_course) then');
+select pg_temp.patch_times('public.request_course_addition(uuid,text)', 'insert into public.course_additions(application_id,course_code,fee_ngn,status,note)
   values(a.id,c.code,fee,', 'insert into public.course_additions(repeat,application_id,course_code,fee_ngn,status,note)
   values(public.package_can_repeat(a.id, p_course),a.id,c.code,fee,');
-select pg_temp.patch('public.admin_review_addition(uuid,text,text)', 'insert into public.application_courses(application_id,course_code,fee_ngn)', 'if r.repeat then perform public.package_repeat(a.id, r.course_code, r.fee_ngn); end if;
+select pg_temp.patch_times('public.admin_review_addition(uuid,text,text)', 'insert into public.application_courses(application_id,course_code,fee_ngn)', 'if r.repeat then perform public.package_repeat(a.id, r.course_code, r.fee_ngn); end if;
     insert into public.application_courses(application_id,course_code,fee_ngn)');
 -- A course kept for later still uses its place in the package.
-select pg_temp.patch('public.request_course_addition(uuid,text)', 'where application_id=a.id and coalesce(deferred,false)=false;', $b$where application_id=a.id and (not deferred or taking='later');$b$);
-select pg_temp.patch('public.request_course_addition(uuid,text)', 'and coalesce(ac.deferred,false)=false', $b$and (not ac.deferred or ac.taking='later')$b$);
-select pg_temp.patch('public.admin_add_course(uuid,text,jsonb,boolean)', 'where application_id = a.id and not coalesce(deferred, false);', $b$where application_id = a.id and (not deferred or taking = 'later');$b$);
-select pg_temp.patch('public.admin_add_course(uuid,text,jsonb,boolean)', 'and not coalesce(ac.deferred, false))', $b$and (not ac.deferred or ac.taking = 'later'))$b$);
-select pg_temp.patch('public.student_course_addition_options(uuid)', 'and coalesce(acn.deferred,false)=false', $b$and (not acn.deferred or acn.taking='later')$b$);
-select pg_temp.patch('public.student_course_addition_options(uuid)', 'and coalesce(ace.deferred,false)=false', $b$and (not ace.deferred or ace.taking='later')$b$);
+select pg_temp.patch_times('public.request_course_addition(uuid,text)', 'where application_id=a.id and coalesce(deferred,false)=false;', $b$where application_id=a.id and (not deferred or taking='later');$b$);
+select pg_temp.patch_times('public.request_course_addition(uuid,text)', 'and coalesce(ac.deferred,false)=false', $b$and (not ac.deferred or ac.taking='later')$b$);
+select pg_temp.patch_times('public.admin_add_course(uuid,text,jsonb,boolean)', 'where application_id = a.id and not coalesce(deferred, false);', $b$where application_id = a.id and (not deferred or taking = 'later');$b$);
+select pg_temp.patch_times('public.admin_add_course(uuid,text,jsonb,boolean)', 'and not coalesce(ac.deferred, false))', $b$and (not ac.deferred or ac.taking = 'later'))$b$);
+select pg_temp.patch_times('public.student_course_addition_options(uuid)', 'and coalesce(acn.deferred,false)=false', $b$and (not acn.deferred or acn.taking='later')$b$);
+select pg_temp.patch_times('public.student_course_addition_options(uuid)', 'and coalesce(ace.deferred,false)=false', $b$and (not ace.deferred or ace.taking='later')$b$);
 
 -- ---------- 5. each course follows its own intake ----------
-select pg_temp.patch('public.attendance_report(text,uuid)', 'join public.intakes i on i.id = ap.intake_id', 'join public.intakes i on i.id = coalesce(ac.intake_id, ap.intake_id)');
-select pg_temp.patch('public.attendance_report(text,uuid)', 'lt.intake_id = ap.intake_id', 'lt.intake_id = i.id');
-select pg_temp.patch('public.attendance_report(text,uuid)', 'or ap.intake_id = p_intake', 'or i.id = p_intake');
-select pg_temp.patch('public.can_read_course_material(text)', 'lt.intake_id=ap.intake_id', 'lt.intake_id=coalesce(ac.intake_id,ap.intake_id)');
-select pg_temp.patch('public.can_read_course_material(text)', 'm.intake_id=ap.intake_id', 'm.intake_id=coalesce(ac.intake_id,ap.intake_id)');
-select pg_temp.patch('public.can_write_submission_file(text)', 's.intake_id = a.intake_id', 's.intake_id = coalesce(ac.intake_id, a.intake_id)');
-select pg_temp.patch('public.lecture_student_ids(uuid)', 'lt.intake_id = ap.intake_id', 'lt.intake_id = coalesce(ac.intake_id, ap.intake_id)');
-select pg_temp.patch('public.my_learning()', 'lt.intake_id = ap.intake_id', 'lt.intake_id = coalesce(ac.intake_id, ap.intake_id)');
-select pg_temp.patch('public.my_learning()', 'm.intake_id = ap.intake_id', 'm.intake_id = coalesce(ac.intake_id, ap.intake_id)');
-select pg_temp.patch('public.portal_data()', 's.intake_id = ap.intake_id', 's.intake_id = coalesce(ac.intake_id, ap.intake_id)');
-select pg_temp.patch('public.portal_data()', 'lt.intake_id = ap.intake_id', 'lt.intake_id = coalesce(ac.intake_id, ap.intake_id)');
-select pg_temp.patch('public.portal_data()', 'e.intake_id = ap.intake_id', 'e.intake_id = coalesce(ac.intake_id, ap.intake_id)');
-select pg_temp.patch('public.portal_data()', '            ac.deferred,
+select pg_temp.patch_times('public.attendance_report(text,uuid)', 'join public.intakes i on i.id = ap.intake_id', 'join public.intakes i on i.id = coalesce(ac.intake_id, ap.intake_id)');
+select pg_temp.patch_times('public.attendance_report(text,uuid)', 'lt.intake_id = ap.intake_id', 'lt.intake_id = i.id');
+select pg_temp.patch_times('public.attendance_report(text,uuid)', 'or ap.intake_id = p_intake', 'or i.id = p_intake');
+select pg_temp.patch_times('public.can_read_course_material(text)', 'lt.intake_id=ap.intake_id', 'lt.intake_id=coalesce(ac.intake_id,ap.intake_id)');
+select pg_temp.patch_times('public.can_read_course_material(text)', 'm.intake_id=ap.intake_id', 'm.intake_id=coalesce(ac.intake_id,ap.intake_id)');
+select pg_temp.patch_times('public.can_write_submission_file(text)', 's.intake_id = a.intake_id', 's.intake_id = coalesce(ac.intake_id, a.intake_id)');
+select pg_temp.patch_times('public.lecture_student_ids(uuid)', 'lt.intake_id = ap.intake_id', 'lt.intake_id = coalesce(ac.intake_id, ap.intake_id)');
+select pg_temp.patch_times('public.my_learning()', 'lt.intake_id = ap.intake_id', 'lt.intake_id = coalesce(ac.intake_id, ap.intake_id)');
+select pg_temp.patch_times('public.my_learning()', 'm.intake_id = ap.intake_id', 'm.intake_id = coalesce(ac.intake_id, ap.intake_id)');
+select pg_temp.patch_times('public.portal_data()', 's.intake_id = ap.intake_id', 's.intake_id = coalesce(ac.intake_id, ap.intake_id)');
+select pg_temp.patch_times('public.portal_data()', 'lt.intake_id = ap.intake_id', 'lt.intake_id = coalesce(ac.intake_id, ap.intake_id)');
+select pg_temp.patch_times('public.portal_data()', 'e.intake_id = ap.intake_id', 'e.intake_id = coalesce(ac.intake_id, ap.intake_id)');
+select pg_temp.patch_times('public.portal_data()', '            ac.deferred,
 ', '            ac.deferred, ac.taking, ac.in_package, (select ci.label from public.intakes ci where ci.id = ac.intake_id) as intake_label,
 ');
-select pg_temp.patch('public.submit_assignment(uuid,uuid,text,text)', 's.intake_id <> a.intake_id', 's.intake_id <> coalesce((select ac.intake_id from public.application_courses ac where ac.application_id=a.id and ac.course_code=s.course_code), a.intake_id)');
-select pg_temp.patch('public.tutor_roster()', 'ap.intake_id, i.label', $b$i.id intake_id, ac.in_package package, i.label$b$);
-select pg_temp.patch('public.tutor_roster()', 'join public.intakes i on i.id=ap.intake_id', 'join public.intakes i on i.id=coalesce(ac.intake_id,ap.intake_id)');
-select pg_temp.patch('public.portal_exam_course_roster(text)', 'on i.id = ap.intake_id', 'on i.id = coalesce(ac.intake_id, ap.intake_id)');
-select pg_temp.patch('public.academic_calendar_guard_marks()', 'select intake_id into v_intake from public.applications where id = new.application_id;', 'select coalesce((select ac.intake_id from public.application_courses ac where ac.application_id = a.id and ac.course_code = new.course_code), a.intake_id) into v_intake from public.applications a where a.id = new.application_id;');
-select pg_temp.patch('public.academic_calendar_published()', 'select a.intake_id into v_intake', 'select coalesce((select ac.intake_id from public.application_courses ac join public.intakes ci on ci.id = ac.intake_id where ac.application_id = a.id and not ac.deferred order by ci.year desc, ci.month desc limit 1), a.intake_id) into v_intake');
-select pg_temp.patch('public.intake_use(uuid)', $a$union all select 'lectures'$a$, $b$union all select 'package courses', count(*) from public.application_courses where intake_id = p_id
+select pg_temp.patch_times('public.submit_assignment(uuid,uuid,text,text)', 's.intake_id <> a.intake_id', 's.intake_id <> coalesce((select ac.intake_id from public.application_courses ac where ac.application_id=a.id and ac.course_code=s.course_code), a.intake_id)');
+select pg_temp.patch_times('public.tutor_roster()', 'ap.intake_id, i.label', $b$i.id intake_id, ac.in_package package, i.label$b$);
+select pg_temp.patch_times('public.tutor_roster()', 'join public.intakes i on i.id=ap.intake_id', 'join public.intakes i on i.id=coalesce(ac.intake_id,ap.intake_id)');
+select pg_temp.patch_times('public.portal_exam_course_roster(text)', 'on i.id = ap.intake_id', 'on i.id = coalesce(ac.intake_id, ap.intake_id)');
+select pg_temp.patch_times('public.academic_calendar_guard_marks()', 'select intake_id into v_intake from public.applications where id = new.application_id;', 'select coalesce((select ac.intake_id from public.application_courses ac where ac.application_id = a.id and ac.course_code = new.course_code), a.intake_id) into v_intake from public.applications a where a.id = new.application_id;');
+select pg_temp.patch_times('public.academic_calendar_published()', 'select a.intake_id into v_intake', 'select coalesce((select ac.intake_id from public.application_courses ac join public.intakes ci on ci.id = ac.intake_id where ac.application_id = a.id and not ac.deferred order by ci.year desc, ci.month desc limit 1), a.intake_id) into v_intake');
+select pg_temp.patch_times('public.intake_use(uuid)', $a$union all select 'lectures'$a$, $b$union all select 'package courses', count(*) from public.application_courses where intake_id = p_id
     union all select 'lectures'$b$);
-select pg_temp.patch('public.admin_student_360_detail(uuid)', $a$'deferred',ac.deferred)$a$, $b$'deferred',ac.deferred,'taking',ac.taking,'in_package',ac.in_package)$b$);
-select pg_temp.patch('public.student_academic_record(uuid)', $a$'deferred',ac.deferred,$a$, $b$'deferred',ac.deferred,'taking',ac.taking,$b$);
-select pg_temp.patch('public.results_import(jsonb,boolean)', $a$then 'This student is not active on this course.'$a$, $b$then case when exists (select 1 from public.applications a join public.application_courses c on c.application_id = a.id where upper(a.student_id) = sid and upper(c.course_code) = course and c.taking = 'later') then 'This student takes this course in a later intake. Set it to Taking now in their package first.' else 'This student is not active on this course.' end$b$);
-select pg_temp.patch('public.portal_exam_problem(uuid,text)', 'select coalesce(ac.deferred, false) deferred from', 'select coalesce(ac.deferred, false) deferred, ac.taking from');
-select pg_temp.patch('public.portal_exam_problem(uuid,text)', 'coalesce(k.deferred, false) def', $b$coalesce(k.deferred, false) def, coalesce(k.taking = 'later', false) later$b$);
-select pg_temp.patch('public.portal_exam_problem(uuid,text)', 'when exists (select 1 from apps where ok and not arch and on_course) then', $b$when exists (select 1 from apps where ok and not arch and later) then 'later'
+select pg_temp.patch_times('public.admin_student_360_detail(uuid)', $a$'deferred',ac.deferred)$a$, $b$'deferred',ac.deferred,'taking',ac.taking,'in_package',ac.in_package)$b$);
+select pg_temp.patch_times('public.student_academic_record(uuid)', $a$'deferred',ac.deferred,$a$, $b$'deferred',ac.deferred,'taking',ac.taking,$b$);
+select pg_temp.patch_times('public.results_import(jsonb,boolean)', $a$then 'This student is not active on this course.'$a$, $b$then case when exists (select 1 from public.applications a join public.application_courses c on c.application_id = a.id where upper(a.student_id) = sid and upper(c.course_code) = course and c.taking = 'later') then 'This student takes this course in a later intake. Set it to Taking now in their package first.' else 'This student is not active on this course.' end$b$);
+select pg_temp.patch_times('public.portal_exam_problem(uuid,text)', 'select coalesce(ac.deferred, false) deferred from', 'select coalesce(ac.deferred, false) deferred, ac.taking from');
+select pg_temp.patch_times('public.portal_exam_problem(uuid,text)', 'coalesce(k.deferred, false) def', $b$coalesce(k.deferred, false) def, coalesce(k.taking = 'later', false) later$b$);
+select pg_temp.patch_times('public.portal_exam_problem(uuid,text)', 'when exists (select 1 from apps where ok and not arch and on_course) then', $b$when exists (select 1 from apps where ok and not arch and later) then 'later'
     when exists (select 1 from apps where ok and not arch and on_course) then$b$);
-select pg_temp.patch('public.portal_exam_problem_text(text)', $a$when 'not_on_course'$a$, $b$when 'later' then 'takes this course in a later intake' when 'not_on_course'$b$);
+select pg_temp.patch_times('public.portal_exam_problem_text(text)', $a$when 'not_on_course'$a$, $b$when 'later' then 'takes this course in a later intake' when 'not_on_course'$b$);
 
 -- Course results: the intake of each course, who is on a package, and what is kept for later.
-select pg_temp.patch('public.results_overview(uuid,text)', 'i.label intake_label, ac.course_code,', 'i.label intake_label, ac.course_code, ac.in_package package,');
-select pg_temp.patch('public.results_overview(uuid,text)', 'left join public.intakes i on i.id = a.intake_id', 'left join public.intakes i on i.id = coalesce(ac.intake_id, a.intake_id)');
-select pg_temp.patch('public.results_overview(uuid,text)', 'or a.intake_id = p_intake', 'or i.id = p_intake');
-select pg_temp.patch('public.results_overview(uuid,text)', $a$    'rows', coalesce($a$, $b$    'later', coalesce((select jsonb_agg(to_jsonb(y) order by y.name, y.course_code) from (
+select pg_temp.patch_times('public.results_overview(uuid,text)', 'i.label intake_label, ac.course_code,', 'i.label intake_label, ac.course_code, ac.in_package package,');
+select pg_temp.patch_times('public.results_overview(uuid,text)', 'left join public.intakes i on i.id = a.intake_id', 'left join public.intakes i on i.id = coalesce(ac.intake_id, a.intake_id)');
+select pg_temp.patch_times('public.results_overview(uuid,text)', 'or a.intake_id = p_intake', 'or i.id = p_intake');
+select pg_temp.patch_times('public.results_overview(uuid,text)', $a$    'rows', coalesce($a$, $b$    'later', coalesce((select jsonb_agg(to_jsonb(y) order by y.name, y.course_code) from (
       select a.id application_id, a.student_id, ac.course_code, coalesce(nullif(trim(coalesce(a.form_data->>'surname', '') || ' ' || coalesce(a.form_data->>'firstName', '')), ''), pr.full_name, 'Student') name,
         (select label from public.intakes where id = ac.intake_id) planned, public.package_waits_for(a.id, ac.course_code) waits_for
       from public.applications a join public.application_courses ac on ac.application_id = a.id and ac.taking = 'later' left join public.profiles pr on pr.id = a.user_id
@@ -309,8 +309,8 @@ create function public.application_results_complete(p_application uuid) returns 
 create or replace function public.application_results_ready(p_application uuid) returns boolean language sql stable security definer set search_path = public, pg_temp as $$
   select exists (select 1 from public.application_courses ac join public.exam_results r on r.application_id = ac.application_id and r.course_code = ac.course_code and r.published_at is not null and r.grading_model <> 'needs_review'
     where ac.application_id = p_application and not ac.deferred) $$;
-select pg_temp.patch('public.portal_data()', 'having public.application_results_ready(a.id)', 'having public.application_results_complete(a.id)');
-select pg_temp.patch('public.portal_exam_result_open(uuid)', 'and public.application_results_ready(a.id)', $b$and exists (select 1 from public.exam_results r where r.application_id = a.id and r.course_code = e.course_code and r.published_at is not null and r.grading_model <> 'needs_review')$b$);
+select pg_temp.patch_times('public.portal_data()', 'having public.application_results_ready(a.id)', 'having public.application_results_complete(a.id)');
+select pg_temp.patch_times('public.portal_exam_result_open(uuid)', 'and public.application_results_ready(a.id)', $b$and exists (select 1 from public.exam_results r where r.application_id = a.id and r.course_code = e.course_code and r.published_at is not null and r.grading_model <> 'needs_review')$b$);
 update public.notification_templates set title = 'Your result is ready', body = 'A course result is published. Open Results in your Student Portal to see and print it.' where key = 'result_published';
 
 create or replace function public.my_full_result() returns jsonb language plpgsql stable security definer set search_path = public, pg_temp as $function$
@@ -362,10 +362,10 @@ begin
 end $function$;
 
 -- A result statement may hold the courses published so far. A certificate needs every course of the package, passed.
-select pg_temp.patch('public.ahct_academic_document_eligibility(uuid,text)', ' where ac.application_id=p_application and coalesce(ac.deferred,false)=false;
+select pg_temp.patch_times('public.ahct_academic_document_eligibility(uuid,text)', ' where ac.application_id=p_application and coalesce(ac.deferred,false)=false;
  select count(distinct r.course_code)', $b$ where ac.application_id=p_application and (not ac.deferred or (p_key='certificate' and ac.taking='later'));
  select count(distinct r.course_code)$b$);
-select pg_temp.patch('public.ahct_academic_document_eligibility(uuid,text)', $a$if (total_courses=0 or reviewed_courses<total_courses) then$a$, $b$if p_key='academic_transcript' and (total_courses=0 or reviewed_courses<total_courses) then$b$);
+select pg_temp.patch_times('public.ahct_academic_document_eligibility(uuid,text)', $a$if (total_courses=0 or reviewed_courses<total_courses) then$a$, $b$if p_key='academic_transcript' and (total_courses=0 or reviewed_courses<total_courses) then$b$);
 
 -- ---------- 7. who may call what ----------
 revoke all on function public.course_level(text), public.course_name_key(text), public.course_passed(uuid, text), public.package_waits_for(uuid, text), public.package_plan_auto(uuid), public.package_plan_courses(), public.package_plan_application(), public.package_view(uuid),

@@ -40,10 +40,10 @@
  ];
  // These control dashboard navigation only. They do not grant data or task access.
  const TABS=[
-  ['Admin · admissions & finance', [['admin.apps','Applications'],['admin.addStudent','Add a student'],['admin.bulkImport','Register many students'],['admin.payments','Payments'],['admin.enrolment','Course enrolment'],['admin.deferments','Deferral requests'],['admin.intakes','Start dates (intakes)'],['admin.appQuestions','Application questions']]],
+  ['Admin · students & finance', [['admin.apps','Applicants and students'],['admin.addStudent','Add one student'],['admin.bulkImport','Register many students'],['admin.payments','Payments'],['admin.enrolment','Extra course requests'],['admin.deferments','Deferral requests'],['admin.intakes','Start dates (intakes)'],['admin.appQuestions','Application questions']]],
   ['Admin · academic delivery', [['admin.courses','Courses'],['admin.lecturers','Tutors'],['admin.results','Course results']]],
-  ['Admin · documents & engagement', [['admin.documents','Student documents'],['admin.docTemplates','Document designer'],['admin.media','Homepage gallery'],['admin.whatsapp','WhatsApp communications']]],
-  ['Admin · governance & system', [['admin.intelligence','Reports & analytics'],['admin.payset','Payment methods'],['admin.team','Users & accounts'],['admin.perms','Role permissions'],['admin.site','Website settings'],['admin.audit','Activity log'],['admin.health','System health'],['admin.release','Release checks'],['admin.archives','Application archives'],['admin.recruitmentDeletion','Career application deletion requests'],['admin.records','Record keeping'],['admin.danger','Restricted deletion']]],
+  ['Admin · documents & engagement', [['admin.documents','Student documents'],['admin.docTemplates','Documents (design and wording)'],['admin.media','Homepage gallery'],['admin.whatsapp','WhatsApp communications']]],
+  ['Admin · governance & system', [['admin.intelligence','Reports & analytics'],['admin.payset','Payment methods'],['admin.team','Users & accounts'],['admin.perms','Role permissions'],['admin.site','Website settings'],['admin.audit','Activity log'],['admin.health','System health'],['admin.release','Release checks'],['admin.recruitmentDeletion','Career application deletion requests'],['admin.records','Record keeping'],['admin.danger','Restricted deletion']]],
   ['HR · careers', [['hr.vacancies','Vacancies'],['hr.applications','Applications']]],
   ['HR · people & development', [['hr.activities','Activities & refresher courses'],['hr.email','Email the team']]],
   ['HR · governance & system', [['hr.team','Team access'],['hr.roles','Roles & permissions'],['hr.invite','Invite staff'],['hr.audit','Activity log'],['hr.health','System health']]]

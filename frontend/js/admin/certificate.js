@@ -1,4 +1,4 @@
-/* Admin dashboard: Settings > Certificate, and Settings > Signatures & rules (V20.31).
+/* Admin dashboard: the Certificate tab of Settings > Documents, and Settings > Signatures & rules (V20.31).
    The certificate keeps its approved design; the administrator changes its words, the seal and the partner logo.
    The database checks everything again (certificate_settings_save, portal_rule_save, migration 116). */
 (function () {
@@ -10,8 +10,8 @@
     return '<div class="panel" id="certPanel"><p class="sub" id="certState" role="status">Loading the certificate…</p><form id="certForm" class="cert-form" novalidate hidden>' +
       TEXT.map(function (f) { return '<label>' + f[1] + (f[0] === 'body_text' ? '<textarea class="in" rows="4" name="body_text" maxlength="400"></textarea>' : '<input class="in" name="' + f[0] + '" maxlength="' + f[2] + '">') + '</label>' + (f[0] === 'body_text' ? '<div class="row cert-marks" role="group" aria-label="Add a detail that is filled in for each student">' + MARKS.map(function (x) { return '<button type="button" class="btn s g" data-mark="' + x[0] + '">+ ' + x[1] + '</button>'; }).join('') + '</div>' : ''); }).join('') +
       '<div class="cert-pics">' + PICTURES.map(function (p) { return '<fieldset data-pic="' + p[0] + '"><legend>' + p[1] + '</legend><label class="cert-on"><input type="checkbox" name="show_' + p[0] + '"> Print it</label><div class="cert-shot"></div><div class="row"><label class="btn s g sg-file">Choose a picture<input type="file" accept="image/png,image/jpeg"></label><button type="button" class="btn s g" data-drop>Remove</button></div><small>' + p[2] + '</small></fieldset>'; }).join('') + '</div>' +
-      '<p class="lh-err" id="certErr" role="alert"></p><div class="row"><button class="btn" type="submit" id="certSave">Save certificate</button><button class="btn g" type="button" id="certSample">See a sample</button><button class="btn g" type="button" id="certUndo">Undo changes</button></div>' +
-      '<small>The student’s name, grade, coordinator’s signature and QR code are added by the portal. A certificate is issued only after every course is passed and published, the coordinator reviews it and the registrar approves it. Certificates already issued do not change.</small></form></div>';
+      '<p class="lh-err" id="certErr" role="alert"></p><div class="row"><button class="btn" type="submit" id="certSave">Save and use everywhere</button><button class="btn g" type="button" id="certSample">See a sample</button><button class="btn g" type="button" id="certUndo">Undo changes</button></div>' +
+      '<small>The student’s name, grade, coordinator’s signature and QR code are added by the portal. A certificate is issued only after every course is passed and published, the coordinator reviews it and the registrar approves it. Certificates already issued take the new wording and pictures too; the name, grade, date, signature and Document ID stay as issued.</small></form></div>';
   }
   // A picture of any size becomes a small PNG with its clear background kept: about 300 x 300, sharp in print and quick to put on a PDF.
   async function png(file) {
@@ -51,10 +51,9 @@
       e.preventDefault(); err.textContent = ''; var d = read(), gap = TEXT.filter(function (f) { return d[f[0]].length < 2; })[0], none = PICTURES.filter(function (p) { return d['show_' + p[0]] && !d[p[0] + '_image']; })[0];
       if (gap) { err.textContent = 'Fill in “' + gap[1] + '”.'; form.elements[gap[0]].focus(); return; }
       if (none) { err.textContent = 'Choose a picture for “' + none[1] + '”, or untick “Print it”.'; return; }
-      if (!confirm('Use this on certificates issued from now on?\n\nCertificates already issued stay as they are.')) return;
       var b = panel.querySelector('#certSave'); b.disabled = true; var r = await sb.rpc('certificate_settings_save', { p: d }); b.disabled = false;
       if (r.error) { err.textContent = r.error.message; return; }
-      live = r.data; fill(); o.toast('Certificate saved. New certificates use it.');
+      live = r.data; fill(); o.toast('Saved. Every certificate, old and new, now uses it.');
     };
   }
 

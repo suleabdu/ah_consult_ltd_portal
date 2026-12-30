@@ -19,7 +19,7 @@ const aw = read('frontend/js/apply-window.js'), page = read('frontend/js/pages/a
 for (const f of [aw, page]) { assert.match(f, /extraCodes:/); assert.match(f, /officeChoice/); } assert.match(add, /extra:pack\(\)\?extra\(\):\[\]/);
 const dash = read('frontend/js/pages/admin-dashboard.js'), groups = dash.match(/sections:\[\['People & access'[\s\S]*?\]\]\]\}/)[0];
 assert.deepEqual([...groups.matchAll(/\['([^']+)',\[/g)].map((m) => m[1]), ['People & access', 'Results & documents', 'Public website', 'Messages & system care', 'Old records & deletion']); assert.match(groups, /'danger'\]\]\]\}$/, 'permanent deletion comes last');
-for (const id of ['grading', 'letterhead', 'backups']) assert.match(dash, new RegExp(' V\\.' + id + '='), id + ' is a page of its own');
+for (const id of ['grading', 'docTemplates', 'backups']) assert.match(dash, new RegExp(' V\\.' + id + '='), id + ' is a page of its own');
 assert.doesNotMatch(read('frontend/js/admin/website.js') + read('frontend/js/admin/health.js'), /AHAdminLetterhead|AHAdminGrading|AHBackup/);
 assert.match(read('supabase/migrations/114_backup_download.sql'), /admin-dashboard#backups/);
 console.log('PASS tidied student details, package in every form, Settings cards');

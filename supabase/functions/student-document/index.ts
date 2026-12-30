@@ -430,6 +430,7 @@ async function closing(d: Draw, pdf: PDFDocument, signatures: Signature[], verif
 
 // The published logo rarely changes, and each upload has its own path: keep the last one in memory between requests.
 let lastLogo:{path:string;bytes:ArrayBuffer}|null=null;
+async function sha256(bytes:BufferSource):Promise<string>{return [...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(x=>x.toString(16).padStart(2,'0')).join('');}
 async function logoBytes(db:ReturnType<typeof admin>,path:string):Promise<ArrayBuffer|null>{
   if(lastLogo?.path===path)return lastLogo.bytes;
   const {data,error}=await db.storage.from('institution-document-logos').download(path);
@@ -453,9 +454,18 @@ async function stampTest(response: Response): Promise<Response> {
   return new Response(await pdf.save() as unknown as BodyInit, { headers });
 }
 
-Deno.serve(safe(async (req) => { const receipt = { test: false }, response = await prepare(req, receipt); return receipt.test ? await stampTest(response) : response; }));
+// Raise this when the drawing itself changes, so that documents already issued are drawn again.
+const DRAWING = "34";
+type Ask = { test: boolean; original?: () => Promise<Response | null> };
+// An issued document opens in the latest design and wording. If that copy cannot be made, the PDF first issued is given instead.
+Deno.serve(safe(async (req) => {
+  const ask: Ask = { test: false }; let response: Response;
+  try { response = await prepare(req, ask); if (response.status >= 400 && ask.original) { console.warn("Latest look not made:", (await response.clone().json().catch(() => ({})))?.error || response.status); response = (await ask.original()) || response; } }
+  catch (e) { const first = ask.original ? await ask.original() : null; if (!first) throw e; console.warn("Latest look not made:", (e as Error)?.message); response = first; }
+  return ask.test ? await stampTest(response) : response;
+}));
 
-async function prepare(req: Request, receipt: { test: boolean }): Promise<Response> {
+async function prepare(req: Request, receipt: Ask): Promise<Response> {
   if (req.method !== "POST") return json({ error: "POST required" }, 405);
   const serviceKey=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")||"";
   const token=(req.headers.get("authorization")||"").replace(/^Bearer\s+/i,"");
@@ -515,7 +525,7 @@ async function prepare(req: Request, receipt: { test: boolean }): Promise<Respon
   // Previously issued bytes are the legal record, even when application data is
   // later detached under the institution's retention/erasure policy.
   const savedPath=doc.metadata?.pdf_path;
-  const currentStyle=body?.current_style===true && !preview && !!savedPath;
+  const restyle=!preview && !!savedPath;
   const savedFilename=`AHCT-${escFile(key)}-${escFile(doc.metadata?.payment_reference||doc.id)}.pdf`;
   const readArchived=async ():Promise<Response|null>=>{
    if(!savedPath)return null;
@@ -529,38 +539,29 @@ async function prepare(req: Request, receipt: { test: boolean }): Promise<Respon
     return new Response(bin,{headers:{...corsHeaders(req),'Content-Type':'application/pdf','Content-Disposition':`attachment; filename="${savedFilename}"`,'Cache-Control':'private, no-store','X-Document-SHA256':actual,'X-Content-Type-Options':'nosniff'}});
   }
   };
-  if(savedPath && !currentStyle)return (await readArchived())!;
-  let restyleIdentityRevision=0;
-  if(currentStyle){
-    // First authenticate the immutable ORIGINAL; never restyle a corrupt or missing archive.
-    const original=await readArchived();if(!original||original.status!==200)return original!;
-    const {data:published,error:publishedError}=await db.from('institution_document_identity')
-      .select('revision').eq('id',true).maybeSingle();
-    if(publishedError||!published)return json({error:'Published identity unavailable.'},503);
-    restyleIdentityRevision=Number(published.revision);
-    if(restyleIdentityRevision===Number(doc.metadata?.identity_revision))return original;
-    // A style-only copy must retain the approved template wording, not silently
-    // substitute a later document template revision on a historic document.
-    if(!doc.metadata?.template_snapshot)
-      return json({error:'Historic document has no frozen template snapshot. Print the archived original or request a formally authorized reissue.'},409);
-    // Certificates require formal registrar-approved reissuance, not an automatic new award.
-    if(key==='certificate')return original;
-    const {data:copy,error:copyError}=await db.from('document_style_reprints')
-      .select('pdf_path,sha256,original_sha256').eq('document_id',doc.id)
-      .eq('identity_revision',restyleIdentityRevision).maybeSingle();
-    if(copyError)return json({error:'Updated-style PDF registry unavailable. Apply migration 041.'},503);
-    if(copy){
-      if(copy.original_sha256!==doc.metadata?.sha256)return json({error:'Original document fingerprint changed; contact records office.'},409);
-      const {data:blob,error:blobError}=await db.storage.from('issued-documents').download(copy.pdf_path);
-      if(blobError||!blob)return json({error:'Updated-style archived copy is unavailable.'},503);
-      const bytes=await blob.arrayBuffer();
-      const hash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(x=>x.toString(16).padStart(2,'0')).join('');
-      if(hash!==copy.sha256)return json({error:'Updated-style copy failed its integrity check.'},409);
-      return new Response(bytes,{headers:{...corsHeaders(req),'Content-Type':'application/pdf',
-        'Content-Disposition':`attachment; filename="AHCT-updated-style-${escFile(key)}.pdf"`,
-        'Cache-Control':'private,no-store','X-Document-SHA256':hash,'X-Identity-Revision':String(restyleIdentityRevision)}});
+  // Staff may ask for the PDF exactly as it was first issued.
+  if(savedPath && (body?.original===true&&(staffCanView||internal) || !doc.application_id))return (await readArchived())!;
+  let look='';
+  if(restyle){
+    const [{data:published},{data:wording},{data:award}]=await Promise.all([
+      db.from('institution_document_identity').select('revision').eq('id',true).maybeSingle(),
+      db.from('document_templates').select('version').eq('key',key).eq('active',true).maybeSingle(),
+      key==='certificate'?db.from('certificate_settings').select('revision').eq('id',true).maybeSingle():Promise.resolve({data:null})
+    ]);
+    if(!published||!wording)return (await readArchived())!;
+    look=[DRAWING,published.revision,wording.version,award?.revision||0].join('.');
+    if(doc.metadata?.look===look)return (await readArchived())!;
+    const {data:copy}=await db.from('document_style_reprints').select('pdf_path,sha256,original_sha256').eq('document_id',doc.id).eq('look',look).maybeSingle();
+    if(copy&&copy.original_sha256===doc.metadata?.sha256){
+      const {data:blob}=await db.storage.from('issued-documents').download(copy.pdf_path);
+      const bytes=blob?await blob.arrayBuffer():null;
+      if(bytes&&await sha256(bytes)===copy.sha256)return new Response(bytes,{headers:{...corsHeaders(req),'Content-Type':'application/pdf',
+        'Content-Disposition':`attachment; filename="${savedFilename}"`,'Cache-Control':'private, no-store','X-Document-SHA256':copy.sha256,'X-Content-Type-Options':'nosniff'}});
     }
+    receipt.original=readArchived;
   }
+  // What the document says was written down when it was issued. A document from before this was kept takes it from the records once.
+  const facts:any=restyle&&doc.metadata?.facts||null;
   if(!doc.application_id){
     if(key!=="payment_receipt")return json({error:'Only archived financial documents may be retained without an application.'},409);
     return (await readArchived())||json({error:'This historic receipt has no archived PDF; contact the records office.'},409);
@@ -603,18 +604,23 @@ async function prepare(req: Request, receipt: { test: boolean }): Promise<Respon
     signatory_name:String(drafts.signatory_name??storedTemplate?.signatory_name??'').slice(0,150),
     signatory_title:String(drafts.signatory_title??storedTemplate?.signatory_title??'').slice(0,150),
     footer_text:String(drafts.footer_text??storedTemplate?.footer_text??'').slice(0,500)
-  }:(currentStyle&&doc.metadata?.template_snapshot ? {
-      ...storedTemplate,...doc.metadata.template_snapshot
-    }:storedTemplate);
-  const form = app.form_data || {};
-  const name = textSafe(profile?.full_name || [form.firstName, form.otherNames, form.surname].filter(Boolean).join(" ") || user?.email || "Student");
-  const studentId = textSafe(app.student_id || (key==='payment_receipt'?'Application '+String(app.id).slice(0,8).toUpperCase():'Pending assignment'));
-  const intakeLabel = textSafe(intake?.label || "Training intake");
-  const program = textSafe(selectedCourses.filter((c: any) => !c.deferred || c.taking === "later").map(courseTitle).filter(Boolean).join(", ") || (app.package_code ? "Full Package" : "Training programme"));
+  }:storedTemplate;
+  const form = facts?.form || app.form_data || {};
+  // A letter issued before a course was added keeps the courses it was issued with.
+  const addedLater=new Set<string>();
+  if(restyle&&!facts&&key==='admission_letter'&&!isAdmissionUpdate&&doc.issued_at){
+    const {data:later}=await db.from('course_additions').select('course_code').eq('application_id',app.id).eq('repeat',false).gt('approved_at',doc.issued_at);
+    for(const x of later||[])addedLater.add(String(x.course_code));
+  }
+  const name = textSafe(facts?.name || profile?.full_name || [form.firstName, form.otherNames, form.surname].filter(Boolean).join(" ") || user?.email || "Student");
+  const studentId = textSafe(facts?.student_id || app.student_id || (key==='payment_receipt'?'Application '+String(app.id).slice(0,8).toUpperCase():'Pending assignment'));
+  const intakeLabel = textSafe(facts?.intake || intake?.label || "Training intake");
+  const program = textSafe(facts?.program || selectedCourses.filter((c: any) => (!c.deferred || c.taking === "later") && !addedLater.has(String(c.course_code))).map(courseTitle).filter(Boolean).join(", ") || (app.package_code ? "Full Package" : "Training programme"));
 
   let payments: any[] = [];
   let results: any[] = [];
-  if (key === "payment_receipt") {
+  if (facts) { payments = facts.payments || []; results = facts.results || []; for (const c of facts.courses || []) courseByCode.set(String(c.code), c); }
+  else if (key === "payment_receipt") {
     let receiptPayments=db.from("payments").select("id,reference,expected_ngn,paid_ngn,paid_at,verified_at,provider,source,provider_transaction_id,raw_event,approval_signature").eq("application_id", app.id).not("verified_at", "is", null);
     if(isQueuedReceipt)receiptPayments=receiptPayments.eq("id",doc.metadata?.payment_id||"");
     const { data, error } = preview&&!realPreview ? {data:[{id:'sample-payment',reference:'SAMPLE-PAYMENT-NOT-VALID',expected_ngn:150000,paid_ngn:150000,paid_at:new Date().toISOString(),verified_at:new Date().toISOString(),provider:'Sample provider'}],error:null} : await receiptPayments.order("verified_at", { ascending: false });
@@ -622,21 +628,24 @@ async function prepare(req: Request, receipt: { test: boolean }): Promise<Respon
     payments = (data || []).filter((p: any) => Number(p.expected_ngn) > 0 && Number(p.paid_ngn) >= Number(p.expected_ngn));
     if (!payments.length) return json({ error: "A receipt is available only after a payment has been verified for the full amount." }, 403);
   }
-  if (key === "academic_transcript" || key === "result_statement" || key === "certificate") {
+  if (!facts && (key === "academic_transcript" || key === "result_statement" || key === "certificate")) {
     const { data, error } = preview&&!realPreview ? {data:[{course_code:'SAMPLE101',attendance:30,ca:25,exams:28,total:83,band:'Distinction',grading_schemes:{attendance_max:40,ca_max:30,exams_max:30,bands:[]},scheme_id:1,grading_model:'attendance_ca_exams_40_30_30',published_at:new Date().toISOString()}],error:null} : await db.from("exam_results").select("course_code,attendance,ca,exams,total,band,published_at,scheme_id,grading_model,grading_schemes(attendance_max,ca_max,exams_max,bands)").eq("application_id", app.id).not("published_at", "is", null).neq("grading_model", "needs_review").order("course_code");
     if (error) return json({ error: "Published results could not be checked. Please try again." }, 503);
     results = data || [];
     if (!results.length) return json({ error: "This document is available only after results have been published." }, 403);
   }
   // Who approved the document signs it: the signature saved with the approval, or the name alone while signatures are switched off.
+  const signedBy:unknown[][]=[];
   const signer=async(id:unknown,when:unknown,staffId:unknown,title:string):Promise<Signature>=>{
+    signedBy.push([id||null,when||null,staffId||null,title]);
     if(id){const {data}=await db.rpc('signature_json',{p_id:id,p_when:when||null});if(data?.image)return data as Signature;}
     if(!staffId)return null;
     const {data}=await db.from('staff').select('full_name').eq('id',staffId).maybeSingle();
     return data?.full_name?{name:data.full_name,title,image:'',signed_at:when?String(when):null}:null;
   };
   let signatures:Signature[]=[];
-  if(!preview && (key==='academic_transcript'||key==='result_statement'||key==='certificate')){
+  if(facts)signatures=await Promise.all((facts.signed_by||[]).map((x:unknown[])=>signer(x[0],x[1],x[2],String(x[3]||''))));
+  else if(!preview && (key==='academic_transcript'||key==='result_statement'||key==='certificate')){
     const {data:review,error:reviewError}=await db.from('document_issuance_reviews')
       .select('academic_review_by,academic_review_at,academic_signature,registrar_approval_by,registrar_approval_at,registrar_signature')
       .eq('application_id',app.id).eq('document_key',key).maybeSingle();
@@ -651,11 +660,11 @@ async function prepare(req: Request, receipt: { test: boolean }): Promise<Respon
       return json({error:'A certificate is available only after every enrolled course is passed.'},403);
     signatures=await Promise.all([signer(review.academic_signature,review.academic_review_at,review.academic_review_by,'Academic Coordinator'),signer(review.registrar_signature,review.registrar_approval_at,review.registrar_approval_by,'Registrar')]);
   }
-  if((!preview||realPreview)&&key==='admission_letter'){
+  if(!facts&&(!preview||realPreview)&&key==='admission_letter'){
     const {data:signed}=await db.from('applications').select('admission_signature,reviewed_by,reviewed_at').eq('id',app.id).maybeSingle();
     if(signed?.admission_signature)signatures=[await signer(signed.admission_signature,signed.reviewed_at,signed.reviewed_by,'Academic Coordinator')];
   }
-  if ((!preview||realPreview) && key === "deferment_letter") { const { data: approved } = await db.from("deferments").select("reason,status,decision_signature,decided_by,decided_at").eq("application_id",app.id).eq("status","approved").order("decided_at",{ascending:false}).limit(1); if (!approved?.length) return json({error:"No approved deferment exists."},403); if (approved[0].decision_signature) signatures=[await signer(approved[0].decision_signature,approved[0].decided_at,approved[0].decided_by,"Academic Coordinator")]; }
+  if (!facts && (!preview||realPreview) && key === "deferment_letter") { const { data: approved } = await db.from("deferments").select("reason,status,decision_signature,decided_by,decided_at").eq("application_id",app.id).eq("status","approved").order("decided_at",{ascending:false}).limit(1); if (!approved?.length) return json({error:"No approved deferment exists."},403); if (approved[0].decision_signature) signatures=[await signer(approved[0].decision_signature,approved[0].decided_at,approved[0].decided_by,"Academic Coordinator")]; }
   if (realPreview && key === "certificate") return json({error:"Certificate previews require a verified completion record."},409);
   if (!preview && key === "certificate" && !(doc.document_key === "certificate" && doc.status === "available")) return json({ error: "A certificate must be formally issued before download." }, 403);
 
@@ -736,15 +745,17 @@ async function prepare(req: Request, receipt: { test: boolean }): Promise<Respon
   // The QR code opens the public check of this document on the portal itself.
   const portalUrl=(Deno.env.get("ALLOWED_ORIGINS")||Deno.env.get("ALLOWED_ORIGIN")||"").split(",").map(x=>x.trim().replace(/\/$/,"")).find(x=>/^https:\/\/[^*]+$/.test(x))||(officialWebsite.startsWith("Website: http")?officialWebsite.slice(9):"https://ahconsultportal.vercel.app");
   const verifyUrl=`${portalUrl}/verify-document?id=${doc.id}`;
-  if(manualReceipt&&receiptPayment.approval_signature)signatures=[await signer(receiptPayment.approval_signature,receiptPayment.verified_at,null,'Finance Officer')];
+  if(!facts&&manualReceipt&&receiptPayment.approval_signature)signatures=[await signer(receiptPayment.approval_signature,receiptPayment.verified_at,null,'Finance Officer')];
   // Names stay on the documents while a picture is missing: the published wording names the office.
   const office:Signature={name:textSafe(template?.signatory_name||({admission_letter:"Admissions Office",deferment_letter:"Training Office"} as Record<string,string>)[key]||letterheadName(identity)),title:template?.signatory_title?textSafe(template.signatory_title):"",image:""};
 
+  let certificateRevision=0;
   if(key==='certificate'){
     const {data:stored,error:settingsError}=await db.from('certificate_settings').select('*').eq('id',true).maybeSingle();
     if(settingsError||!stored)return json({error:'The certificate settings are unavailable. Apply migration 116.'},503);
+    certificateRevision=Number(stored.revision)||0;
     const settings={...stored,...(preview&&body.certificate&&typeof body.certificate==='object'?Object.fromEntries(['display_name','heading','intro','body_text','signatory_title','show_seal','show_partner','seal_image','partner_image'].filter(k=>k in body.certificate).map(k=>[k,body.certificate[k]])):{})} as CertificateSettings;
-    const studied=selectedCourses.filter((c:any)=>!c.deferred||c.taking==='later').map(courseTitle);
+    const studied:string[]=facts?.studied||selectedCourses.filter((c:any)=>!c.deferred||c.taking==='later').map(courseTitle);
     const fields:Record<string,string>={...templateFields,courses:studied.length>1?`${studied.slice(0,-1).join(', ')} and ${studied[studied.length-1]}`:studied[0]||program,course_word:studied.length>1?'courses':'course'};
     const average=results.reduce((n:number,r:any)=>n+Number(r.total||0),0)/Math.max(1,results.length);
     await drawCertificate(pdf,settings,{name,body:String(settings.body_text).replace(/\{\{\s*([a-z_]+)\s*\}\}/gi,(_m,f:string)=>fields[f.toLowerCase()]??''),grade:bandsOf(results[0]||{}).find(b=>Math.round(average*10)/10>=b.min)?.name||'',
@@ -818,9 +829,8 @@ async function prepare(req: Request, receipt: { test: boolean }): Promise<Respon
   const signers=key==='result_statement'?signatures.map(s=>s&&({...s,signed_at:null})):signatures;
   await closing(d,pdf,signers.length?signers:manualReceipt||key!=="payment_receipt"?[office]:[],verifyUrl,
     key==="payment_receipt"&&!manualReceipt?`Confirmed electronically by ${safeProviderField(receiptPayment?.provider)||"the payment provider"}. This receipt is issued automatically and needs no signature. It acknowledges the provider-verified transaction and is not a provider-issued PDF. Quote the payment reference for enquiries.`:"");
-  const copyNotice=currentStyle?'UPDATED-STYLE REPRINT - archived original retained':'';
   d.footer(documentName, preview ? "SAMPLE - NOT ISSUED" : String(doc.id), officialWebsite,
-    [copyNotice,interpolate(template?.footer_text)].filter(Boolean).join(' | '));
+    interpolate(template?.footer_text));
   }
   if(key === "payment_receipt" && pdf.getPageCount() !== 1)
     return json({error:"Receipt exceeds one A4 page. Shorten the additional receipt template wording."},422);
@@ -842,27 +852,26 @@ async function prepare(req: Request, receipt: { test: boolean }): Promise<Respon
   // Cache the exact issued bytes in PRIVATE storage; do not regenerate on every download.
   const h=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes as unknown as BufferSource));
   const fingerprint=[...h].map(x=>x.toString(16).padStart(2,'0')).join('');
-  if(currentStyle){
-    // Never mutate metadata.pdf_path, metadata.sha256, issue date or the original PDF.
-    const copyPath=`${doc.user_id}/style-copies/${doc.id}/${restyleIdentityRevision}.pdf`;
-    const {error:storeError}=await db.storage.from('issued-documents')
-      .upload(copyPath,bytes,{contentType:'application/pdf',upsert:false});
-    if(storeError){
-      // Another request may have created this revision concurrently; retry on next click.
-      return json({error:'A refreshed document is being prepared. Please retry shortly.'},409);
+  // Kept with the document, so that a later design never changes what it says.
+  const kept=facts||{name,student_id:studentId,intake:intakeLabel,program,form:{gender:form.gender||null,dob:form.dob||null},signed_by:signedBy,
+    courses:[...courseByCode.values()].map((c:any)=>({code:c.code,name:c.name,category:c.category})),
+    ...(key==='certificate'?{studied:selectedCourses.filter((c:any)=>!c.deferred||c.taking==='later').map(courseTitle)}:{}),
+    ...(payments[0]?{payments:[{...payments[0],raw_event:payments[0].raw_event?{provider_evidence:Object.fromEntries(Object.entries({paymentMethod:providerChannel,transactionReference:providerReference,payment_date:providerPaymentDate,currency:providerCurrency}).filter(([,v])=>v))}:null}]}:{}),
+    ...(results.length?{results}:{})};
+  if(restyle){
+    // The PDF first issued, its fingerprint and its date are never touched: this is one more copy, in the latest look.
+    const copyPath=`${doc.user_id}/style-copies/${doc.id}/${look}.pdf`;
+    const {error:storeError}=await db.storage.from('issued-documents').upload(copyPath,bytes,{contentType:'application/pdf',upsert:true});
+    if(!storeError){
+      const {error:registryError}=await db.from('document_style_reprints').upsert({document_id:doc.id,look,identity_revision:Number(identity.revision),pdf_path:copyPath,
+        sha256:fingerprint,original_sha256:String(doc.metadata.sha256)},{onConflict:'document_id,look'});
+      if(registryError)console.warn('Copy not registered:',registryError.message);
+      if(!facts)await db.from('student_documents').update({metadata:{...doc.metadata,facts:kept}}).eq('id',doc.id);
     }
-    const {error:registryError}=await db.from('document_style_reprints').insert({
-      document_id:doc.id,identity_revision:restyleIdentityRevision,pdf_path:copyPath,
-      sha256:fingerprint,original_sha256:String(doc.metadata.sha256)
-    });
-    if(registryError)return json({error:'Updated-style PDF saved but registration failed; contact the records office.'},503);
-    await db.from('audit_log').insert({actor:internal?null:user?.id,action:'official_document_style_copy_issued',
-      target:String(doc.id),note:`Identity revision ${restyleIdentityRevision}; original hash ${String(doc.metadata.sha256).slice(0,16)}`});
-    return new Response(bytes as unknown as BodyInit,{headers:{...corsHeaders(req),'Content-Type':'application/pdf',
-      'Content-Disposition':`attachment; filename="AHCT-updated-style-${escFile(key)}.pdf"`,
-      'Cache-Control':'private,no-store','X-Document-SHA256':fingerprint,
-      'X-Identity-Revision':String(restyleIdentityRevision)}});
+    return new Response(bytes as unknown as BodyInit,{headers:{...corsHeaders(req),'Content-Type':'application/pdf','Content-Disposition':`attachment; filename="${savedFilename}"`,
+      'Cache-Control':'private, no-store','X-Document-SHA256':fingerprint,'X-Content-Type-Options':'nosniff'}});
   }
+  look=[DRAWING,identity.revision,template?.version||0,certificateRevision].join('.');
   const storagePath=`${doc.user_id}/${doc.id}.pdf`;
   const {error:storeError}=await db.storage.from('issued-documents').upload(storagePath,bytes,{contentType:'application/pdf',upsert:false});
   if(storeError){
@@ -871,13 +880,13 @@ async function prepare(req: Request, receipt: { test: boolean }): Promise<Respon
     if(winnerError||!winner)return json({error:'Official document archiving failed. Please retry later.'},503);
     const archived=await winner.arrayBuffer();const hashBytes=new Uint8Array(await crypto.subtle.digest('SHA-256',archived));
     const hash=[...hashBytes].map(x=>x.toString(16).padStart(2,'0')).join('');
-    const metadata={...(doc.metadata||{}),pdf_path:storagePath,sha256:hash,archived_at:new Date().toISOString(),template_version:template?.version||null,identity_revision:identity.revision||null,letterhead:'student_hub'};
+    const metadata={...(doc.metadata||{}),pdf_path:storagePath,sha256:hash,archived_at:new Date().toISOString(),template_version:template?.version||null,identity_revision:identity.revision||null,letterhead:'student_hub',look,facts:kept};
     const {error:registryError}=await db.from('student_documents').update({metadata,status:'available',issued_at:doc.issued_at||new Date().toISOString()}).eq('id',doc.id).eq('user_id',doc.user_id);
     if(registryError)return json({error:'Archived PDF found but registry reconciliation failed. Contact records office.'},503);
     await auditOfficial(internal&&key==='payment_receipt'?'receipt_pdf_issued':'document_pdf_issued');
     return new Response(archived,{headers:{...corsHeaders(req),'Content-Type':'application/pdf','Content-Disposition':`attachment; filename="AHCT-${escFile(key)}-${escFile(app.student_id||app.id)}.pdf"`,'Cache-Control':'private, no-store','X-Document-SHA256':hash}});
   }
-  const metadata={...(doc.metadata||{}),pdf_path:storagePath,sha256:fingerprint,archived_at:new Date().toISOString(),template_version:template?.version||null,template_snapshot:{body_text:template?.body_text||'',signatory_name:template?.signatory_name||'',signatory_title:template?.signatory_title||'',footer_text:template?.footer_text||''},identity_revision:identity.revision||null,identity_logo_path:identity.logo_path||null,letterhead:'student_hub'};
+  const metadata={...(doc.metadata||{}),pdf_path:storagePath,sha256:fingerprint,archived_at:new Date().toISOString(),template_version:template?.version||null,template_snapshot:{body_text:template?.body_text||'',signatory_name:template?.signatory_name||'',signatory_title:template?.signatory_title||'',footer_text:template?.footer_text||''},identity_revision:identity.revision||null,identity_logo_path:identity.logo_path||null,letterhead:'student_hub',look,facts:kept};
   const {error:markError}=await db.from('student_documents').update({metadata,status:'available',issued_at:doc.issued_at||new Date().toISOString()}).eq('id',doc.id).eq('user_id',doc.user_id).in('status',['pending','available']);
   if(markError){console.error('PDF stored but metadata update failed',doc.id,markError.message);return json({error:'Official PDF saved but issuance registry update failed; contact administrator before retrying'},503)}
   await auditOfficial(internal&&key==='payment_receipt'?'receipt_pdf_issued':'document_pdf_issued');
