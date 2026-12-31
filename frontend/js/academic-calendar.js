@@ -1,6 +1,6 @@
 /* js/academic-calendar.js  -  the published academic calendars, for signed-in students and the staff who work by them.
    The public website never shows them.
-     AHCalendar.banner({ sb, role, before | into, href })  slim "where we are now" strip
+     AHCalendar.notice({ sb, role, into, onOpen })          the dates that concern this role, inside the Coming up card on Home
      AHCalendar.view({ root, sb, toast, role, canEdit })    full calendar; editor when canEdit
      AHCalendar.guard({ sb, role, toast })                  offers to extend a period, or go on with a reason,
                                                             when the calendar stops an administrator or coordinator
@@ -11,7 +11,7 @@
   var KINDS = {
     orientation: ["Orientation", "#0e7490"], admissions: ["Admissions", "#7c3aed"], registration: ["Registration", "#2563eb"],
     teaching: ["Teaching", "#15803d"], ca: ["Continuous assessment", "#b45309"], exams: ["Examinations", "#945f08"],
-    results: ["Results", "#be185d"], "break": ["Break", "#64748b"], holiday: ["Holiday", "#64748b"], event: ["Event", "#475569"]
+    results: ["Results", "#be185d"], "break": ["Break", "#475569"], holiday: ["Holiday", "#475569"], event: ["Event", "#475569"]
   };
   // What each period asks of each role. "staff" is the fallback for other staff roles.
   var DUTY = {
@@ -25,6 +25,19 @@
     "break": { staff: "Break: no lectures or exams are scheduled.", student: "Break: no lectures or exams are scheduled." },
     holiday: { staff: "Public holiday: no lectures or exams are scheduled.", student: "Public holiday: no lectures or exams are scheduled." },
     event: { staff: "A scheduled event is taking place.", student: "A scheduled event is taking place." }
+  };
+  // The dates each role is told about on Home, and what they mean for that person. A kind that is not listed is not shown (V20.41).
+  var YOURS = {
+    student: { registration: "Course registration", orientation: "Orientation", teaching: "Lectures", ca: "Continuous assessment", exams: "Your exams", results: "Results are released", "break": "Break: no classes", holiday: "Holiday: no classes", event: "" },
+    tutor: { orientation: "Orientation of new students", teaching: "Your lectures and assignments", ca: "Tests to set and mark", exams: "Exams to supervise and mark", results: "Marks are due", "break": "Break: no classes", holiday: "Holiday: no classes", event: "" },
+    academic: { registration: "Enrolments to approve", teaching: "Lectures to follow up", ca: "Tests to check", exams: "Exams to coordinate", results: "Results to approve and publish", "break": "Break: no classes" },
+    exam_officer: { ca: "Tests to set up", exams: "Exams to run", results: "Results to approve and publish" },
+    registrar: { admissions: "Applications to process", registration: "Students to register", orientation: "New students arrive", exams: "Candidate lists to confirm", results: "Result slips and transcripts" },
+    administrator: { admissions: "Applications are open", registration: "Student registration", teaching: "Teaching period", exams: "Examinations", results: "Results are released", "break": "Break: no classes" },
+    finance: { admissions: "Application payments to verify", registration: "Tuition payments to clear" },
+    operations: { admissions: "Applications are open", orientation: "Orientation", event: "", holiday: "Holiday" },
+    hr: { holiday: "Holiday", "break": "Break: no classes", event: "" },
+    viewer: { teaching: "Teaching period", exams: "Examinations", results: "Results are released", event: "", holiday: "Holiday" }
   };
   function esc(v) { return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function day(x) { return x ? new Date(x).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" }) : ""; }
@@ -48,40 +61,33 @@
     return { now: now, current: cur, next: next, progress: prog };
   }
 
-  // ---------------- banner ----------------
-  function banner(o) {
-    o = o || {};
-    var el = document.createElement("section"); el.className = "cal-bar"; el.setAttribute("aria-label", "Academic calendar"); el.hidden = true;
-    if (o.into) o.into.appendChild(el); else if (o.before && o.before.parentNode) o.before.parentNode.insertBefore(el, o.before); else return null;
-    load(o.sb).then(function (d) {
-      // Academic work waits for a calendar (portal_rules.calendar_required): staff are told on every page until one is published.
-      if (!d.calendar && d.required && (o.role || "staff") !== "student") {
-        var may = ["administrator", "academic"].indexOf(o.role) >= 0;
-        el.hidden = false; el.classList.add("is-missing");
-        el.innerHTML = '<div class="cal-bar-in"><span><b>No academic calendar is published.</b> Lectures, assignments, exams, marking and results wait until ' + (may ? "you publish one." : "the Academic Coordinator publishes one.") + "</span>" + (o.href ? '<a class="cal-bar-link" href="' + esc(o.href) + '" data-cal-open>' + (may ? "Set up the calendar" : "See the calendar") + "</a>" : "") + "</div>";
-        var go = el.querySelector("[data-cal-open]"); if (go && o.onOpen) go.onclick = function (e) { e.preventDefault(); o.onOpen(); };
+  // ---------------- the notice on Home ----------------
+  // At most four dates: what is running now first, then what comes next. Kept for five minutes, so a repaint does not flicker.
+  var KEPT = {};
+  function news(d, role) {
+    var mine = YOURS[role] || {}, many = all(d), ps = [];
+    many.forEach(function (x) { (x.periods || []).forEach(function (p) { if (p.kind in mine) ps.push(Object.assign({}, p, { of: many.length > 1 ? x.calendar.session_label : "" })); }); });
+    ps.sort(function (a, b) { return Date.parse(a.starts_at) - Date.parse(b.starts_at); });
+    var w = where({ server_now: d.server_now, periods: ps }), line = function (p, now) {
+      var head = mine[p.kind] || p.title, more = [mine[p.kind] && p.title !== kindLabel(p.kind) && p.title !== head ? p.title : "", p.of, now ? duty(p.kind, role) : ""].filter(Boolean).join(" · ");
+      return '<li class="cal-note' + (now ? " is-now" : "") + '" style="--k:' + (KINDS[p.kind] || [0, "#475569"])[1] + '"><div><b>' + esc(head) + "</b>" + (more ? "<small>" + esc(more) + "</small>" : "") + '</div><span class="cal-when">' + (now ? "Until " + esc(short(p.ends_at)) + "<small>" + esc(daysLeft(p.ends_at, w.now)) + "</small>" : "From " + esc(short(p.starts_at)) + "<small>to " + esc(short(p.ends_at)) + "</small>") + "</span></li>"; };
+    return w.current.slice(0, 3).map(function (p) { return line(p, true); }).concat(w.next.map(function (p) { return line(p, false); })).slice(0, 4);
+  }
+  function notice(o) {
+    var box = o.into, role = o.role || "staff"; if (!box) return;
+    var draw = function (d) {
+      if (!box.isConnected) return;
+      // Academic work waits for a calendar (portal_rules.calendar_required): the staff it stops are told here until one is published.
+      if (!d.calendar && d.required && ["administrator", "academic", "registrar", "exam_officer", "tutor"].indexOf(role) >= 0) {
+        var may = role === "administrator" || role === "academic";
+        box.innerHTML = '<div class="notice e cal-missing"><b>No academic calendar is published.</b> Lectures, assignments, exams, marking and results wait until ' + (may ? "you publish one." : "the Academic Coordinator publishes one.") + (o.onOpen ? '<div class="row"><button type="button" class="btn s" data-cal-open>' + (may ? "Set up the calendar" : "See the calendar") + "</button></div>" : "") + "</div>";
+        var go = box.querySelector("[data-cal-open]"); if (go) go.onclick = o.onOpen;
         return;
       }
-      if (!d.calendar) { if (o.showEmpty) { el.hidden = false; el.innerHTML = '<div class="cal-bar-in"><span class="cal-bar-session">Academic calendar</span><span class="cal-bar-now">No academic calendar has been published yet.</span></div>'; } return; }
-      var many = all(d), role = o.role || "staff", c = d.calendar, w = where(d);
-      if (many.length > 1) { // several intakes at once: every period that is running, and the next one of any calendar
-        var tag = function (x) { return (x.periods || []).map(function (p) { return Object.assign({}, p, { of: x.calendar.session_label }); }); };
-        w = Object.assign(where({ server_now: d.server_now, periods: many.reduce(function (l, x) { return l.concat(tag(x)); }, []).sort(function (a, b) { return Date.parse(a.starts_at) - Date.parse(b.starts_at); }) }), { progress: w.progress });
-      }
-      if (!w.current.length && !w.next.length) return; // nothing running or coming up: no empty strip (the full calendar stays in the menu)
-      var now = w.current.length ? w.current.map(function (p) {
-        return '<span class="cal-chip" style="--k:' + (KINDS[p.kind] || [0, "#475569"])[1] + '"><b>' + esc(kindLabel(p.kind)) + "</b> " + esc(p.title) + (p.of ? " · " + esc(p.of) : "") + " · until " + esc(short(p.ends_at)) + " (" + esc(daysLeft(p.ends_at, w.now)) + ")</span>";
-      }).join("") : "";
-      var next = w.next[0] ? '<span class="cal-bar-next">Next: <b>' + esc(kindLabel(w.next[0].kind)) + "</b> " + esc(w.next[0].title) + " from " + esc(short(w.next[0].starts_at)) + "</span>" : "";
-      var req = w.current.map(function (p) { return duty(p.kind, role); }).filter(Boolean).filter(function (x, i, a) { return a.indexOf(x) === i; });
-      el.innerHTML = '<div class="cal-bar-in"><span class="cal-bar-session" title="' + esc(c.title) + '">' + esc(c.session_label) + (w.progress != null ? ' <span class="cal-prog" role="img" aria-label="' + w.progress + '% of the session complete"><i style="width:' + w.progress + '%"></i></span>' : "") + "</span>" +
-        (now ? '<span class="cal-bar-now">' + now + "</span>" : "") + next +
-        (req.length ? '<span class="cal-bar-req"><b>For you:</b> ' + esc(req.join(" ")) + "</span>" : "") +
-        (o.href ? '<a class="cal-bar-link" href="' + esc(o.href) + '"' + (o.onOpen ? ' data-cal-open' : "") + ">Full calendar</a>" : "") + "</div>";
-      if (o.onOpen) { var a = el.querySelector("[data-cal-open]"); if (a) a.onclick = function (e) { e.preventDefault(); o.onOpen(); }; }
-      el.hidden = false;
-    }).catch(function () { el.remove(); });
-    return el;
+      var l = news(d, role); box.innerHTML = l.length ? '<ul class="cal-notes" aria-label="Calendar dates for you">' + l.join("") + "</ul>" : o.empty ? '<p class="sub">' + esc(o.empty) + "</p>" : "";
+    };
+    var had = KEPT[role]; if (had) draw(had.d); if (had && Date.now() - had.t < 300000) return;
+    load(o.sb).then(function (d) { KEPT[role] = { t: Date.now(), d: d }; draw(d); }).catch(function () { if (!had && box.isConnected && o.empty) box.innerHTML = '<p class="sub">The calendar could not be loaded.</p>'; });
   }
 
   // ---------------- full view ----------------
@@ -123,7 +129,7 @@
       var tasks = [load(sb)];
       if (o.canEdit) tasks.push(sb.from("academic_calendars").select("*").order("starts_on", { ascending: false }), sb.from("intakes").select("id,label,archived_at").order("year", { ascending: false }).limit(60));
       Promise.all(tasks).then(function (r) {
-        var pub = r[0];
+        var pub = r[0]; KEPT[role] = { t: Date.now(), d: pub };
         if (o.canEdit) { cals = (r[1].data || []); intakes = (r[2] && r[2].data) || []; }
         var html = '<div class="panel cal-panel">' + timelines(pub, role) + "</div>" + (o.canEdit ? editor() : "");
         if (!o.canEdit) { LAST[lastKey] = html; if (shown === html) return; }
@@ -283,5 +289,5 @@
     });
   };
   function guard(o) { watch = ["administrator", "academic"].indexOf(o.role) >= 0 ? { sb: o.sb, toast: o.toast } : null; }
-  window.AHCalendar = { load: load, banner: banner, view: view, timeline: timeline, timelines: timelines, where: where, guard: guard, kinds: KINDS };
+  window.AHCalendar = { load: load, notice: notice, view: view, timeline: timeline, timelines: timelines, where: where, guard: guard, kinds: KINDS };
 })();

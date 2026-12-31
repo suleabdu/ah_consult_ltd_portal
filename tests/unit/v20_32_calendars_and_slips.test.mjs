@@ -5,8 +5,8 @@ const page = (h) => new JSDOM('<body>' + h + '</body>', { runScripts: 'outside-o
 const day = (n) => new Date(Date.now() + n * 864e5).toISOString();
 const cal = (label, kind, a, b) => ({ calendar: { title: label, session_label: label, starts_on: day(a), ends_on: day(b), intake: label }, periods: [{ kind, title: kind + ' <i>x</i>', starts_at: day(a), ends_at: day(b) }] });
 const two = { required: true, ...cal('September', 'results', -5, 5), calendars: [cal('September', 'results', -5, 5), cal('January', 'teaching', -2, 50)] };
-{ const w = page('<div id="a"></div>'); w.eval(read('frontend/js/academic-calendar.js')); w.AHCalendar.banner({ sb: { rpc: async () => ({ data: two }) }, role: 'tutor', into: w.document.querySelector('#a') }); await wait();
-  const t = w.document.querySelector('.cal-bar').textContent; assert.match(t, /September[\s\S]*January|January[\s\S]*September/, 'the strip names both intakes'); assert.equal(w.document.querySelectorAll('.cal-chip').length, 2); assert.equal(w.document.querySelector('.cal-bar i i'), null);
+{ const w = page('<div id="a"></div>'); w.eval(read('frontend/js/academic-calendar.js')); w.AHCalendar.notice({ sb: { rpc: async () => ({ data: two }) }, role: 'tutor', into: w.document.querySelector('#a') }); await wait();
+  const t = w.document.querySelector('.cal-notes').textContent; assert.match(t, /September[\s\S]*January|January[\s\S]*September/, 'the notice names both intakes'); assert.equal(w.document.querySelectorAll('.cal-note').length, 2); assert.equal(w.document.querySelector('.cal-notes i'), null);
   const v = page(w.AHCalendar.timelines(two, 'tutor')); assert.equal(v.document.querySelectorAll('details.cal-more').length, 1, 'the second calendar is folded'); }
 
 // The database refuses with the hint "calendar"; an administrator is asked once and the same request goes again.

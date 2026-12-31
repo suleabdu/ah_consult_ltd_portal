@@ -18,7 +18,7 @@ const page = (html = '<main id="m"></main>', url = 'https://hub.example.test/') 
   await go(); q('#prWhat').value = 'REV-B'; q('#prWhat').dispatchEvent(new w.Event('change')); q('#prWhy').value = 'Wrong course'; q('#prGo').click(); await wait(); assert.deepEqual([calls.at(-1)[0], calls.at(-1)[1].p_from, calls.at(-1)[1].p_to], ['results_move', 'CAD-B', 'REV-B']); }
 
 // Without a published calendar staff are told; students and visitors are not.
-{ const show = async (role, data) => { const w = page('<div id="a"></div>'); w.eval(read('frontend/js/academic-calendar.js')); w.AHCalendar.banner({ sb: { rpc: async () => ({ data }) }, role, into: w.document.querySelector('#a'), href: '#calendar' }); await wait(); const b = w.document.querySelector('.cal-bar'); return b && !b.hidden ? b.textContent : ''; }, none = { required: true, calendar: null, periods: [] };
+{ const show = async (role, data) => { const w = page('<div id="a"></div>'); w.eval(read('frontend/js/academic-calendar.js')); w.AHCalendar.notice({ sb: { rpc: async () => ({ data }) }, role, into: w.document.querySelector('#a') }); await wait(); return w.document.querySelector('#a').textContent; }, none = { required: true, calendar: null, periods: [] };
   assert.match(await show('academic', none), /until you publish one/); assert.match(await show('tutor', none), /until the Academic Coordinator publishes one/); assert.equal(await show('student', none), ''); assert.equal(await show('tutor', { ...none, required: false }), ''); }
 
 // The QR code opens Verify document, which checks at once and shows details as text.

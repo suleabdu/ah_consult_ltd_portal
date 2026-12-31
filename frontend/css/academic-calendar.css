@@ -1,18 +1,7 @@
-/* css/academic-calendar.css  -  academic calendar strip and timeline (js/academic-calendar.js).
+/* css/academic-calendar.css  -  academic calendar timeline and the dates in the Coming up card (js/academic-calendar.js).
    Loaded by the student, tutor and admin dashboards only. Classes are prefixed cal-. */
-.cal-bar{background:#fbf6ec;border-bottom:1px solid #ecd6ae;color:#431407;font:500 12.5px/1.45 var(--ah-site-font)}
-.cal-bar[hidden]{display:none}
-.cal-bar-in{display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px;max-width:1440px;margin:0 auto;padding:7px clamp(14px,2.6vw,30px)}
-.cal-bar-session{display:inline-flex;align-items:center;gap:8px;font-weight:700;white-space:nowrap}
 .cal-prog{display:inline-block;width:64px;height:6px;border-radius:99px;background:#ecd6ae;overflow:hidden;vertical-align:middle}.cal-prog i{display:block;height:100%;background:#945f08;border-radius:inherit}
 .cal-prog.big{width:180px;height:8px}
-.cal-bar-now{display:flex;flex-wrap:wrap;gap:6px}
-.cal-chip{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:99px;background:#fff;border:1px solid color-mix(in srgb,var(--k,#475569) 35%,#fff);color:#24313d}
-.cal-chip b{color:var(--k,#475569)}.cal-chip.is-quiet{color:#52514c}
-.cal-bar-next{color:#5f3d05}.cal-bar-req{flex:1 1 280px;color:#5f3d05}
-.cal-bar-link{margin-left:auto;font-weight:700;color:#945f08;white-space:nowrap}
-@media (max-width:720px){.cal-bar-in{gap:5px 10px}.cal-bar-req{flex-basis:100%}.cal-bar-link{margin-left:0}}
-@media print{.cal-bar{display:none!important}}
 .cal-head{display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-bottom:8px}.cal-head h3{margin:0}
 .cal-progress{display:grid;gap:5px;font-size:12px;color:#52514c}
 .cal-list{list-style:none;margin:0 0 6px;padding:0;display:grid;gap:8px}
@@ -24,12 +13,9 @@
 .cal-ed-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.cal-ed-head h3{margin:0}
 #calPeriods{margin-top:16px}
 @media (max-width:640px){.cal-item{grid-template-columns:1fr;gap:4px}}
-html[data-ah-theme="dark"] .cal-bar{background:#2a2415;border-color:#4a3c20;color:#fce8c6}html[data-ah-theme="dark"] .cal-chip{background:#1b1f27;color:#e5e7eb;border-color:#3b4a57}
-html[data-ah-theme="dark"] .cal-bar-next,html[data-ah-theme="dark"] .cal-bar-req{color:#e3bd7c}
 html[data-ah-theme="dark"] .cal-item{background:#151f28;border-color:#2d3b47}html[data-ah-theme="dark"] .cal-item.is-now{background:#2a2412;box-shadow:0 0 0 2px #5b4a1c}
 
 /* V20.31: academic work waits for a published calendar */
-html body .cal-bar.is-missing{background:#fdecea;border-left:5px solid #b91c1c;color:#151f28}.cal-bar.is-missing .cal-bar-in{justify-content:space-between}html body .cal-bar.is-missing :is(b,span){color:#151f28!important}html body .cal-bar.is-missing .cal-bar-link{color:#7f1d1d!important;font-weight:700;text-decoration:underline;min-height:32px;display:inline-flex;align-items:center}
 .cal-rules{margin:0 0 14px}.cal-rules summary{cursor:pointer;font-weight:700;min-height:32px}.cal-rules ul,.cal-out{margin:6px 0 0;padding-left:20px;line-height:1.6}#calConflicts:not(:empty){margin-top:14px}
 .cal-duty{color:#724e10}html[data-ah-theme="dark"] .cal-duty{color:#f0cf93!important}
 .cal-ed-head+.notice{margin-top:12px}
@@ -40,3 +26,11 @@ html body .cal-bar.is-missing{background:#fdecea;border-left:5px solid #b91c1c;c
 .cal-out-row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:16px;padding-top:12px;border-top:1px solid #e5e7eb}.cal-out-row .sub{margin:0}
 .cal-ask h4{margin:16px 0 8px}.cal-ask>.btn{width:100%}
 html[data-ah-theme="dark"] :is(.cal-more,.cal-out-row){border-color:#2d3b47}
+
+/* V20.41: the dates that concern this person, first in the Coming up card on Home. */
+.cal-notes{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:8px}
+.cal-note{display:flex;justify-content:space-between;align-items:flex-start;gap:6px 14px;padding:10px 12px;border:1px solid #ecd6ae;border-left:4px solid var(--k,#945f08);border-radius:10px;background:#fbf6ec;color:#24313d}
+.cal-note>div{min-width:0;overflow-wrap:anywhere}.cal-note small{display:block;font-weight:400;color:#4b4a45;margin-top:2px}.cal-when{flex:none;text-align:right;font-weight:700;white-space:nowrap}
+.cal-missing{margin:0 0 10px}
+.home-first{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px;margin-bottom:16px;align-items:start}.home-first>*{margin:0!important}@media (max-width:1000px){:is(.home-first,.t-first:has(.hr-todo))>.panel:last-child{order:-1}}
+html[data-ah-theme="dark"] .cal-note{background:#2a2415;border-color:#4a3c20;border-left-color:#e3bd7c;color:#f3f4f6}html[data-ah-theme="dark"] .cal-note small{color:#d6d3cb}

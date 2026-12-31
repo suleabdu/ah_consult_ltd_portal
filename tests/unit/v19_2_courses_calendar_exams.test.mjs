@@ -23,7 +23,7 @@ assert.doesNotMatch(mod.providerErrorMessage(429,'rate_limit_exceeded'),/credit/
 const cal=readFileSync('frontend/js/academic-calendar.js','utf8');
 const dom=new JSDOM('<div id="b"></div><div id="v"></div>',{runScripts:'outside-only',url:'https://example.test/'});
 dom.window.eval(cal);
-const AH=dom.window.AHCalendar;assert.ok(AH&&AH.banner&&AH.view&&AH.timeline);
+const AH=dom.window.AHCalendar;assert.ok(AH&&AH.notice&&AH.view&&AH.timeline);
 const now=Date.parse('2026-12-12T10:00:00Z'),iso=d=>new Date(now+d*864e5).toISOString();
 const data={server_now:iso(0),calendar:{title:'Calendar <b>x</b>',session_label:'2026/27',starts_on:'2026-09-01',ends_on:'2027-07-31',enforce:true},
  periods:[{kind:'teaching',title:'First semester',starts_at:iso(-20),ends_at:iso(10)},{kind:'exams',title:'Semester exams',starts_at:iso(11),ends_at:iso(20)},{kind:'results',title:'Old results',starts_at:iso(-60),ends_at:iso(-40)}]};
@@ -37,9 +37,9 @@ assert.match(AH.timeline({periods:[]},'student'),/No academic calendar/);
 assert.match(cal,/academic_calendar_published/);dom.window.close();
 for(const page of ['admin-dashboard','tutor','portal'])
  assert.match(readFileSync(`frontend/${page}.html`,'utf8'),/js\/academic-calendar\.js/,`${page}: calendar module loaded`);
-for(const page of ['index','student-hub','exams','how-to-apply','apply','hr-dashboard'])
+for(const page of ['index','student-hub','exams','how-to-apply','apply'])
  assert.doesNotMatch(readFileSync(`frontend/${page}.html`,'utf8'),/academic-calendar|data-ah-calendar/,`${page}: no academic calendar`);
-assert.match(readFileSync('frontend/js/portal-core.js','utf8'),/AHCalendar\.banner/,'shell dashboards show the calendar strip');
+assert.match(readFileSync('frontend/js/portal-core.js','utf8'),/AHCalendar\.notice/,'shell dashboards show the dates in the Coming up card');
 
 // ---------- /exams: schedule, status switch, shared header ----------
 const exHtml=readFileSync('frontend/exams.html','utf8'),exJs=readFileSync('frontend/js/pages/exams.js','utf8');

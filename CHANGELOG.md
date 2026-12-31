@@ -1,3 +1,17 @@
+## V20.41 — One profile form, tidier student pages and calendar dates that concern you (31 December 2026)
+
+- **One form for a student's details.** Profile has one button, **Update profile details**. It opens the details in place, marks what is missing, and one **Save** keeps them. No ID card, certificate or reason is asked for.
+- Contact details and anything that was empty are saved at once. A change to a name, birth date or gender already on record is printed on documents, so the registrar checks it first; a second change joins the one that waits. The registrar can approve it without a proof.
+- **One button for the passport photo.** A first photo is saved at once. A new photo in place of one on record waits for the registrar.
+- **Documents shows one of each.** After a course is added, the updated admission letter takes the place of the earlier one. Each payment keeps its own receipt.
+- **Extra courses only during the current intake.** When a later intake starts, a student applies for it instead; My courses, Home and Applications say so. Courses already paid for in a Full Package, repeats, requests in progress and additions made by staff are not affected.
+- **My tutors has one card for each tutor**, listing the courses they teach the student. A rating names the course.
+- **Results shows only the result and My exams.** The average and class position are on Home, and the mark of each course is in My courses.
+- **Calendar dates moved into the Coming up card**, first on every Home, and the strip above the pages is gone. Each role sees only what concerns it: a student sees lectures, exams and when results are released; a tutor sees when marks are due; Finance sees payment periods; HR sees holidays and events.
+- The warning that no calendar is published is in the same card, for the staff whose work waits for it.
+- In the dark theme, the note in an exam that an answer was saved is easier to read.
+- Database: migration 135. Page cache `ah-pages-v73`.
+
 ## V20.40 — Any email platform, staff details, letterhead choices and certificates (31 December 2026)
 
 - **Settings › Email sender lists more platforms**: Brevo, Zoho Mail, SendGrid, Mailgun, Mailjet, Resend, and Gmail or Google Workspace. Each shows its own steps and asks only for what it needs.

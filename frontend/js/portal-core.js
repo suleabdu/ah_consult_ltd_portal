@@ -141,6 +141,8 @@
       var hub = hubFor(cur);
       try { html = hub ? hubPage(hub) : o.render(cur); } catch (e) { console.error(e); html = '<h1>This page could not open</h1><p class="sub">Please go back to Home and try again. If it keeps happening, contact support.</p>'; }
       main.innerHTML = crumbs() + html; if (hub) HUB.wire(main, go); else o.wire(cur, main);
+      // The calendar dates for this role, inside the Coming up card (js/academic-calendar.js).
+      if (o.calendar && window.AHCalendar) window.AHCalendar.notice({ sb: o.calendar.sb, role: o.calendar.role, empty: o.calendar.empty, into: main.querySelector("[data-cal-note]"), onOpen: o.calendar.view ? function () { go(o.calendar.view); } : null });
       main.querySelectorAll("[data-crumb]").forEach(function (c) { c.onclick = function (e) { if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); go(c.dataset.crumb); }; });
     }
     // Each page change is added to the browser history, so the Back button returns to the
@@ -151,8 +153,6 @@
     document.getElementById("burger").onclick = function () { nav.classList.toggle("open"); };
     document.getElementById("so").onclick = function () { o.signOut(); };
     window.PCgo = go; paintNav(true); paint();
-    // Academic calendar strip between the header and the workspace (js/academic-calendar.js).
-    if (o.calendar && window.AHCalendar) window.AHCalendar.banner({ sb: o.calendar.sb, role: o.calendar.role, before: root.querySelector(".shell"), href: o.calendar.view ? "#calendar" : "", onOpen: o.calendar.view ? function () { go(o.calendar.view); } : null });
     // quiet(): repaint the current view in place after a background refresh (no scroll jump,
     // open sections kept). Used by autoRefresh below.
     function quiet() {

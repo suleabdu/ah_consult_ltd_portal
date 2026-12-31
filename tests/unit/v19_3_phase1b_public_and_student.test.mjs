@@ -48,7 +48,7 @@ assert.match(portal, /\['tutors', 'My tutors', ''\]/); assert.match(portal, /<h1
 assert.match(portal, /\['defer','Defer a course',''\]/); assert.match(portal, /<h1>Defer a course<\/h1>/);
 assert.match(portal, /\['timeline','History',''\]/); assert.match(portal, /V\.timeline = \(\) =>/, 'History has a page');
 assert.doesNotMatch(portal, /\['academic', 'Academic Record'/, 'Academic Record merged into Results');
-assert.match(portal, /<h1>Results<\/h1>[\s\S]*academicRecordHtml\(\)/);
+assert.match(portal, /<h1>Results<\/h1>[\s\S]*id="myFullResult"[\s\S]*id="myExamResults"/); assert.doesNotMatch(portal, /academicRecordHtml/, 'V20.41: Results shows only the result and the exams');
 assert.doesNotMatch(portal, /<small>Assignments to do<\/small>|st-more/, 'Home no longer repeats figures');
 assert.match(portal, /data-px-start=/); assert.match(portal, /sessionStorage\.setItem\('ahExamHandoff'/);
 

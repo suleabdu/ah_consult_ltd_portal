@@ -331,6 +331,7 @@ html body ol.ex-steps{padding:0;margin-left:0}
 .ex-score{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:baseline}.ex-score>b{font-size:1.5rem;line-height:1.2}.ex-score>span{font-weight:600}
 .ex-state.is-paper{background:#eef2ff;color:#3730a3}
 html[data-ah-theme="dark"] .ex-state.is-paper{background:#23264a!important;color:#c7d2fe!important}
+html[data-ah-theme="dark"] body.ex-page .ex-saved{color:#86efac}html[data-ah-theme="dark"] body.ex-page .ex-saved.is-bad{color:#fca5a5}
 html[data-ah-theme="dark"] body.ex-page :is(dt,.ex-help,.ex-q-marks,.ex-cand-label,.ex-schedule h3,.ex-saved.is-pending,.ex-placeholder){color:#c6ccd7}
 html[data-ah-theme="dark"] body.ex-page .ex-count{background:#2d3b47;color:#e6e8ec}
 html[data-ah-theme="dark"] body.ex-page .ex-group.is-now .ex-count{background:#12301f;color:#86efac}html[data-ah-theme="dark"] body.ex-page .ex-group.is-soon .ex-count{background:#33280f;color:#fcd34d}

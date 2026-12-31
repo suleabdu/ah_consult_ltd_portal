@@ -330,9 +330,6 @@ html body .pill,html body.ahds .pill{font-size:11.5px}html body small{font-size:
 @media (max-width:720px){
   /* Messages appear above an open window, not over its buttons. */
   body:has(.mdl) .toast{top:calc(12px + env(safe-area-inset-top))!important;bottom:auto!important}
-  /* The calendar strip keeps to what is running now; the rest is one tap away under Full calendar. */
-  html body .cal-bar :is(.cal-bar-next,.cal-bar-req){display:none}.cal-bar .cal-bar-link{margin-left:auto}
-  .cal-bar .cal-bar-now{order:3;flex:1 1 100%}
 }
 @media (max-width:360px){html body .rt:not(.short-cards) td[data-l]:not([colspan])::before{width:42%;font-size:11px;letter-spacing:0}.xm-kpi span{overflow-wrap:anywhere;font-size:11px}.xm-kpi{padding:7px 5px}}
 /* On tablets and laptops, dates and Student IDs stay on one line and long buttons wrap instead of being cut off. */

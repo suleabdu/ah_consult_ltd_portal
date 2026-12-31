@@ -32,7 +32,9 @@ insert into r select 'the new application starts as a draft beside the current o
 insert into r select 'asking again opens the same draft', (public.start_application(pg_temp.id('b2'))).id::text = (select v->>'id' from s where k = 'draft');
 insert into r select 'only one application at a time, and the message names it', (select not (j->>'eligible')::boolean and j->>'reason' like '%V2013 next%' and j->>'in_progress' = (select v->>'id' from s where k = 'draft') from (select public.student_next_intake_eligibility() j) x);
 
--- The same student adds a course although applications for their own intake have closed.
+-- The same student adds a course although applications for their own intake have closed, until the next intake starts (135).
+insert into r select 'no course is added once the next intake has started', not (e->>'eligible')::boolean and e->>'new_intake' = 'V2013 shut' and e->>'reason' like '%V2013 shut intake has started%' and public.student_course_addition_options(pg_temp.id('c2')) = '[]' and pg_temp.try($q$select public.request_course_addition(pg_temp.id('c2'), 'V2013B')$q$) like '%apply for a new intake%' from (select public.student_course_addition_eligibility(pg_temp.id('c2')) e) x;
+reset role; update public.intakes set opens_at = now() + interval '1 day' where id in (pg_temp.id('b2'), pg_temp.id('b4')); set local role authenticated;
 insert into r select 'a course can be added while the programme runs', (public.student_course_addition_eligibility(pg_temp.id('c2'))->>'eligible')::boolean and public.student_course_addition_options(pg_temp.id('c2')) @> '[{"code":"V2013B"}]' and not public.student_course_addition_options(pg_temp.id('c2')) @> '[{"code":"V2013A"}]';
 insert into r select 'the bank details are given without other settings', public.student_payment_account() = '{"bank":"Test Bank","account_name":"AH Test","account_number":"0123456789"}';
 insert into s select 'add', to_jsonb(public.request_course_addition(pg_temp.id('c2'), 'V2013B'));
@@ -47,6 +49,7 @@ select public.admin_confirm_addition_payment((select (v->>'id')::uuid from s whe
 select public.admin_review_addition((select (v->>'id')::uuid from s where k = 'add'), 'approved');
 reset role;
 insert into r select 'once approved, the course is on the student''s record', exists (select 1 from public.application_courses where application_id = pg_temp.id('c2') and course_code = 'V2013B');
+update public.intakes set opens_at = now() - interval '1 day' where id in (pg_temp.id('b2'), pg_temp.id('b4'));
 select pg_temp.be('a2'); set local role authenticated; select public.student_portal_enter();
 insert into s select 'portal', public.portal_data();
 insert into r select 'and shows in the portal, with the open intake and its closing date', (select exists (select 1 from jsonb_array_elements(v->'applications') a, jsonb_array_elements(a->'courses') c where c->>'code' = 'V2013B') and exists (select 1 from jsonb_array_elements(v->'open_intakes') i where i->>'label' = 'V2013 next' and i->>'closes_at' is not null) and not exists (select 1 from jsonb_array_elements(v->'open_intakes') i where i->>'label' = 'V2013 shut') from s where k = 'portal');

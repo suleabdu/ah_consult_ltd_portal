@@ -64,7 +64,7 @@ insert into r select 'one switch turns the rule off', pg_temp.lecture(1, now() +
 
 -- ---------- who sees it ----------
 select pg_temp.be(4); set local role authenticated;
-insert into r select 'finance has no calendar', public.academic_calendar_published()->'calendars' = '[]' and (select count(*) from public.academic_calendars) = 0; reset role;
+insert into r select 'finance is told the published dates, and the tables stay closed (135)', jsonb_array_length(public.academic_calendar_published()->'calendars') > 0 and (select count(*) from public.academic_calendars) = 0; reset role;
 insert into public.applications(id, user_id, intake_id, status, admission_decision, pay_reference, total_ngn, form_data) values (pg_temp.id('c',1), pg_temp.id('a',6), pg_temp.id('b',2), 'submitted', 'approved', 'V2032-PAY', 1000, '{}');
 select pg_temp.be(6); set local role authenticated;
 insert into r select 'a student sees the calendar of their own intake only', jsonb_array_length(x->'calendars') = 1 and x->'calendar'->>'intake' = 'V2032 two' from (select public.academic_calendar_published() x) q; reset role;

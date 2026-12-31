@@ -27,6 +27,6 @@ assert.match(css, /\.frs-table tfoot\{display:table-row-group\}/, 'the total is 
 }
 { // The PDFs use the same courses and the newest rules, as the database does.
   const f = read('supabase/functions/student-document/index.ts'); assert.match(f, /c\.course_code === r\.course_code && !c\.deferred/); assert.match(f, /grade:newestBands\(results\)/);
-  assert.equal((read('frontend/js/pages/portal.js').match(/figures\(\)\.average|F\.average/g) || []).length, 2, 'one source for the average');
+  assert.equal((read('frontend/js/pages/portal.js').match(/figures\(\)\.average/g) || []).length, 1, 'one source for the average, on Home only (V20.41)');
 }
 console.log('PASS V20.38 result slip');

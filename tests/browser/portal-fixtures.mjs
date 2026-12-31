@@ -22,7 +22,7 @@ const application = {
   form_data: { surname: 'Student', firstName: 'Ada', phone: '08000000001', email: 'ada.student@example.test' },
   courses: [
     { code: 'CAD-B', name: 'AutoCAD Essentials', category: 'Beginner', fee: 75000, tutors: [{ id: 'l1', name: 'Tunde Tutor', email: 'tunde.tutor@example.test', phone: '08000000002' }], result: { attendance: 32, ca: 20, exams: 21, grading_model: 'attendance_ca_exams_40_30_30', total: 73, band: 'Distinction', published: true } },
-    { code: 'REV-B', name: 'Revit Basics', category: 'Beginner', fee: 90000, tutors: [], result: { attendance: 27, ca: 20, exams: 20, grading_model: 'attendance_ca_exams_40_30_30', total: 67, band: 'Credit', published: true } }
+    { code: 'REV-B', name: 'Revit Basics', category: 'Beginner', fee: 90000, tutors: [{ id: 'l1', name: 'Tunde Tutor', email: 'tunde.tutor@example.test', phone: '08000000002' }], result: { attendance: 27, ca: 20, exams: 20, grading_model: 'attendance_ca_exams_40_30_30', total: 67, band: 'Credit', published: true } }
   ]
 };
 
@@ -63,6 +63,7 @@ export const resetDetails = () => { details.log.length = 0; details.open = true;
 export const detailsRpc = {
   my_profile_changes: () => ({ open: details.open, whatsapp: '+2348030000001', requests: details.mine }),
   student_save_contact: (b) => { details.log.push(['contact', b]); return b.p_details; },
+  student_update_profile: (b) => { details.log.push(['update', b]); const names = ['firstName', 'otherNames', 'surname'], d = b.p_details || {}, wait = Object.keys(d).filter((k) => names.includes(k)); if (wait.length || b.p_photo) details.mine = [{ id: 'mine1', status: 'pending', changes: Object.fromEntries(wait.map((k) => [k, ['Before', d[k]]])), photo: !!b.p_photo, note: null, created_at: D37 }]; return { saved: Object.keys(d).filter((k) => !names.includes(k)), waiting: wait, photo: b.p_photo ? 'waiting' : null }; },
   student_ask_profile_change: (b) => { details.log.push(['ask', b]); details.mine = [{ id: 'mine1', status: 'pending', changes: Object.fromEntries(Object.entries(b.p_changes).map(([k, v]) => [k, ['Before', v]])), photo: !!b.p_photo, reason: b.p_reason, note: null, created_at: D37 }]; return 'mine1'; },
   student_withdraw_profile_change: () => { details.mine = [{ id: 'mine0', status: 'rejected', changes: { surname: ['Studnet', 'Student'] }, photo: false, reason: 'x', note: 'Send a <b>clearer</b> ID', created_at: D37, decided_at: D37 }]; return 'u/proof-1.pdf'; },
   profile_changes_waiting: () => details.items.filter((x) => x.status === 'pending').length,
@@ -89,6 +90,7 @@ export const studentRpc = {
   student_academic_record: { student: { student_id: 'AHS-2027-001', intake: 'January 2027' }, summary: { courses: 2, published: 3, graded: 2, average: 70 }, courses: [...FULL_RESULT.courses, { code: 'LUM-B', name: 'Lumion Animation', category: 'Beginner', total: 20, grade: 'Fail', attendance: 10, ca: 5, exams: 5, deferred: true }].map((c) => ({ code: c.code, name: c.name, category: c.category, deferred: !!c.deferred, result: { published: true, grading_model: 'attendance_ca_exams_40_30_30', scheme_id: 1, attendance: c.attendance, ca: c.ca, exams: c.exams, total: c.total, band: c.grade } })) },
   portal_phase5_data: { documents: [
     { id: '00000000-0000-4000-8000-00000000d0c1', application_id: 'app1', title: 'Admission Letter', document_type: 'admission_letter', document_key: 'admission_letter', status: 'available', issued_at: day(30), metadata: {} },
+    { id: '00000000-0000-4000-8000-00000000d0c3', application_id: 'app1', title: 'Updated Admission Letter', document_type: 'admission_letter', document_key: 'admission_update:ad0', status: 'available', issued_at: day(12), metadata: {} },
     { id: '00000000-0000-4000-8000-00000000d0c2', application_id: 'app1', title: 'Payment Receipt', document_type: 'payment_receipt', document_key: 'payment_receipt:p1', status: 'available', issued_at: day(31), metadata: { pdf_path: 'x/y.pdf', sha256: 'ab', payment_reference: 'AHC-1' } }], timeline: [{ at: day(40), title: 'Application submitted' }, { at: day(30), title: 'Admitted' }], notifications: [{ id: 'n1', title: 'Welcome to the Student Portal', body: 'Your courses are ready.', created_at: day(29), read_at: null }] },
   student_next_intake_eligibility: { eligible: false, reason: 'You are enrolled for the current intake.' },
   // An exam still being marked shows no score.
@@ -99,7 +101,7 @@ export const studentRpc = {
   student_course_addition_options: [{ code: 'LUM-B', name: 'Lumion Animation', category: 'Beginner', fee: 60000 }], student_course_addition_eligibility: { eligible: true, reason: 'You can add another course to this programme.' },
   student_payment_account: { bank: 'Test Bank', account_name: 'AH Test Ltd', account_number: '0123456789' },
   published_student_results: [], my_exam_results: EXAM_RESULTS,
-  academic_calendar_published: { required: true, calendar: { title: '2027 session', session_label: '2027', starts_on: day(30).slice(0, 10), ends_on: day(-120).slice(0, 10) }, periods: [{ id: 'p1', kind: 'teaching', title: 'Teaching', starts_at: day(30), ends_at: day(-60), is_public: true }] },
+  academic_calendar_published: { required: true, calendar: { title: '2027 session', session_label: '2027', starts_on: day(30).slice(0, 10), ends_on: day(-120).slice(0, 10) }, periods: [{ id: 'p1', kind: 'teaching', title: 'Teaching', starts_at: day(30), ends_at: day(-60), is_public: true }, { id: 'p2', kind: 'exams', title: 'Final exams', starts_at: day(-61), ends_at: day(-75), is_public: true }, { id: 'p3', kind: 'results', title: 'Results', starts_at: day(-76), ends_at: day(-90), is_public: true }, { id: 'p4', kind: 'admissions', title: 'Admissions', starts_at: day(2), ends_at: day(-20), is_public: true }, { id: 'p5', kind: 'holiday', title: 'Public holiday', starts_at: day(-33), ends_at: day(-34), is_public: true }] },
   my_learning: {
     attendance: [{ course_code: 'CAD-B', course_name: 'AutoCAD Essentials', course_category: 'Beginner', lectures_held: 6, present: 4, late: 1, absent: 1, excused: 0, percent: 83, recent: [{ title: 'Layers and blocks', held_at: day(2), status: 'present' }, { title: 'Dimensions', held_at: day(6), status: 'absent' }] }],
     materials: [{ id: 'm1', course_code: 'CAD-B', course_name: 'AutoCAD Essentials', title: 'Week 1 slides', description: 'Interface and drawing tools', file_path: 'x/a.pdf', file_name: 'week1.pdf', file_size: 2400000, created_at: day(3), uploaded_by_name: 'Tunde Tutor' }]
