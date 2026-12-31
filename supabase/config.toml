@@ -35,6 +35,13 @@ verify_jwt = false
 
 # The staff invitation handler authenticates the bearer token and checks
 # the caller's current delegated permissions before using the service role.
+# The database wakes the worker with its own key; the sign-in service signs each request to auth-email.
+[functions.communication-worker]
+verify_jwt = false
+
+[functions.auth-email]
+verify_jwt = false
+
 [functions.staff-invite]
 verify_jwt = false
 

@@ -21,7 +21,8 @@ Browser (Vercel, static)  --anon key + user JWT-->  Supabase Postgres (RLS)   <-
 | admin-register | no | Staff sign-up with an access code; rate-limited; account stays pending until an admin approves. |
 | admin-bulk-import | yes (administrator or registrar) | Validates and atomically imports paper applications from the managed template. |
 | admin-delete, admin-settings | yes (admin) | Administration, encrypted provider settings. |
-| communication-worker | service | Outbound communication processing. |
+| communication-worker | service or the database's own key | Sends waiting messages. The `communication-send` job wakes it every minute when an email can go out. |
+| auth-email | signed request | Sends the sign-in service's emails (forgotten password, staff invitation) through the sender saved in Settings. |
 | document-issue | yes (admin, finance or service role) | Recovery/retry worker that archives verified per-payment receipts. |
 | student-document | yes (owner or service role) | Canonical PDF renderer and private archive, including watermarked admin previews. |
 | document-branding | yes (admin) | Manages institutional identity and the approved document-rendering configuration. |

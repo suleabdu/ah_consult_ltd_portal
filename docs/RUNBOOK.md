@@ -31,6 +31,8 @@ node tests/browser/homepage.browser.mjs                        # optional: real 
 | Browser CORS errors | `ALLOWED_ORIGINS` includes the exact Vercel origin (scheme + host, no trailing slash). |
 | Staff locked out of registering | Rate limit: 10 attempts per IP per hour. Clear with `delete from rate_limits where key like 'adminreg:%'` (service role). |
 | "Urgent system alert" on Home, or an email that "Watch the live site" failed | Admin Dashboard > Settings > System health. Each alert says what is wrong and opens the page that fixes it. For a site that does not open: Vercel status, then Supabase status. |
+| "Emails are not going out" | Settings > Communications & AI settings > Email sender shows the reason. With Gmail, a changed Google password cancels app passwords: make a new one, then press Change and Test and save. Emails are kept meanwhile and tried again every 15 minutes. |
+| Forgotten-password emails do not arrive | The email sender must be On. In Supabase, Authentication > Hooks > Send Email must point to `https://<project>.supabase.co/functions/v1/auth-email`, and its secret must equal the function secret `AUTH_EMAIL_HOOK_SECRET`. Set the secret first, then turn the hook on. Authentication > URL Configuration must hold the live address as Site URL and `https://<site>/**` under Redirect URLs. |
 | Suspected key leak | Rotate per SECURITY.md, redeploy functions, review `audit_log`. |
 
 ## Failure alerts and the outside watch (V20.6)

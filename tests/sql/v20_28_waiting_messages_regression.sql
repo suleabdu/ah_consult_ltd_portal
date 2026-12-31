@@ -10,6 +10,7 @@ delete from public.communication_outbox; update public.communication_channel_con
 insert into public.communication_outbox(channel, status, attempts, recipient, subject, message, created_at) values
  ('email','queued',0,'private@v2028.test','Payment verified','secret text',now() - interval '60 days'), ('email','queued',0,'private@v2028.test','Payment verified','secret text',now() - interval '50 days'),
  ('email','queued',0,'private@v2028.test','New today','secret text',now()), ('email','failed',2,'private@v2028.test','Tried before','secret text',now() - interval '30 days'), ('whatsapp','queued',0,'+2348000000000','Campaign','secret text',now() - interval '30 days');
+insert into public.email_sender(provider, from_email, from_name, access_token_enc, active) values ('gmail','x@v2028.test','X','x',true) on conflict (id) do update set active = true, access_token_enc = 'x', paused_until = null;
 set local role service_role;
 create temp table got as select subject from public.claim_communication_jobs('test-worker', 50);
 insert into r select 'a week-old email is held; new, retried and WhatsApp messages go on', (select array_agg(subject order by subject) from got) = array['Campaign','New today','Tried before'];

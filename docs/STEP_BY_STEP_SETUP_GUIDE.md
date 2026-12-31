@@ -141,7 +141,7 @@ In Supabase, **Authentication**, **URL Configuration**:
 1. **Site URL**: your site origin, e.g. `https://ahct-sms-hub.vercel.app`
 2. **Redirect URLs**: add `https://ahct-sms-hub.vercel.app/forgot-password` (and any custom domain).
 
-**Email delivery and confirmation:** Supabase's built-in email sender allows only a few messages per hour. Before real students register, configure your own sender under **Authentication, SMTP Settings** (for example Resend), then keep **Confirm Email** enabled under **Authentication, Providers, Email**. Test a registration and confirmation link on staging before production.
+**Email delivery and confirmation:** Supabase's built-in email sender allows only a few messages per hour. Before real students register, set the mailbox in the Admin dashboard under **Settings, Communications & AI settings, Email sender**, then connect the sign-in emails as described in the [runbook](RUNBOOK.md). Keep **Confirm Email** enabled under **Authentication, Providers, Email**. Test a registration and confirmation link on staging before production.
 
 **Checkpoint:** both fields are saved with no trailing slash on the site origin.
 
@@ -190,7 +190,7 @@ The database migrations schedule every job the system needs: closing exams, expi
 
 The earlier Google Sheet copy was retired in V20.6. If you set it up before, delete its service account in Google Cloud and remove the `SHEET_ID`, `SHEET_TAB`, `ADMIN_TAB` and `GOOGLE_SERVICE_ACCOUNT_B64` secrets.
 
-If you add an email sender (`RESEND_API_KEY`, `RESEND_FROM_EMAIL`), the message worker also needs a schedule; see the [runbook](RUNBOOK.md).
+Emails are sent every minute once an administrator has set and turned on the email sender in Settings.
 
 ## Phase 9: Create the first administrator (10 minutes)
 

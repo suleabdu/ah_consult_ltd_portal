@@ -5,7 +5,7 @@
   'use strict';
   var KPIS = [['Database', 'database'], ['Applications', 'applications'], ['Notifications 24h', 'notifications_24h'], ['Communications queued', 'communications_queued'], ['Communications failed', 'communications_failed'], ['Documents issued (30d)', 'documents_issued'], ['Audit events 24h', 'audit_24h']];
   // Where each alert is put right.
-  var OPEN = { payment_not_applied: 'payments', payments_failing: 'payset', payment_claims_waiting: 'payments', messages_waiting: 'integrations', messages_failed: 'integrations', documents_failed: 'documents', no_open_intake: 'intakes', backup_missing: 'backups' };
+  var OPEN = { payment_not_applied: 'payments', payments_failing: 'payset', payment_claims_waiting: 'payments', messages_waiting: 'integrations', email_sender_failing: 'integrations', messages_failed: 'integrations', documents_failed: 'documents', no_open_intake: 'intakes', backup_missing: 'backups' };
   function make(ctx) {
     var sb = ctx.sb, esc = ctx.esc, when = function (v) { return v ? new Date(v).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '-'; };
     function view() {

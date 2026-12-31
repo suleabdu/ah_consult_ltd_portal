@@ -15,7 +15,8 @@
   // The copy already open on this page is used again; the server gives the latest design and wording.
   const key=session.user?.id+':'+record.id;
   if(cache.has(key))return cache.get(key);
-  const response=await fetch(config.SUPABASE_URL.replace(/\/$/,'')+'/functions/v1/student-document',{
+  // Run beside the database: a document needs many look-ups, and each is slow from another continent.
+  const response=await fetch(config.SUPABASE_URL.replace(/\/$/,'')+'/functions/v1/student-document?forceFunctionRegion='+encodeURIComponent(config.DATABASE_REGION||'eu-central-1'),{
    method:'POST',headers:{'Content-Type':'application/json',apikey:config.SUPABASE_ANON_KEY,Authorization:'Bearer '+session.access_token},
    body:JSON.stringify({document_id:record.id,document_key:normalKey(record)})
   });
@@ -60,7 +61,7 @@
    overlay.style.cssText='position:fixed;inset:0;background:rgba(21,31,40,.73);z-index:10000;padding:12px;display:flex;align-items:center;justify-content:center';
    const panel=document.createElement('div');panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-label',displayTitle(record)+' PDF preview');
    panel.style.cssText='background:white;width:min(960px,100%);height:min(93vh,960px);display:flex;flex-direction:column;border-radius:12px;padding:12px;gap:8px;box-sizing:border-box';
-   const heading=document.createElement('h2');heading.textContent=displayTitle(record);heading.style.cssText='font-size:17px;line-height:1.3;margin:0';
+   const heading=document.createElement('h2');heading.textContent=displayTitle(record);heading.style.cssText='font-size:17px;line-height:1.3;margin:0;color:#151f28!important';
    const close=document.createElement('button');close.type='button';close.textContent='Close preview';close.setAttribute('aria-label','Close PDF preview');close.style.cssText='align-self:flex-end;padding:7px 12px;border:1px solid #cbd5e1;background:#ffffff;color:#151f28!important;border-radius:6px;cursor:pointer;font-weight:700';
    const iframe=document.createElement('iframe');iframe.src=url;iframe.title=displayTitle(record);iframe.style.cssText='border:1px solid #e5e7eb;width:100%;flex:1;min-height:0';
    const onKey=e=>{if(e.key==='Escape'){e.preventDefault();cleanup();}};

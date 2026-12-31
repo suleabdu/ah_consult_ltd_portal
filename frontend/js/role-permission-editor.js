@@ -2,7 +2,7 @@
  'use strict';
  // The catalogue contains only permission modules enforced by the backend.
  const GROUPS=[
-  ['Admissions & finance',['applications','payments','intakes']],
+  ['Students & finance',['applications','payments','intakes']],
   ['Academic delivery',['courses','lecturers','results']],
   ['Website & branding',['website_settings','media']],
   ['Careers & people',['recruitment','hr_activities']],
@@ -40,7 +40,7 @@
  ];
  // These control dashboard navigation only. They do not grant data or task access.
  const TABS=[
-  ['Admin · students & finance', [['admin.apps','Applicants and students'],['admin.addStudent','Add one student'],['admin.bulkImport','Register many students'],['admin.payments','Payments'],['admin.enrolment','Extra course requests'],['admin.deferments','Deferral requests'],['admin.intakes','Start dates (intakes)'],['admin.appQuestions','Application questions']]],
+  ['Admin · students & finance', [['admin.apps','Applicants and admitted students'],['admin.addStudent','Add one student'],['admin.bulkImport','Register many students'],['admin.payments','Payments'],['admin.enrolment','Extra course requests'],['admin.deferments','Deferral requests'],['admin.intakes','Start dates (intakes)'],['admin.appQuestions','Application questions']]],
   ['Admin · academic delivery', [['admin.courses','Courses'],['admin.lecturers','Tutors'],['admin.results','Course results']]],
   ['Admin · documents & engagement', [['admin.documents','Student documents'],['admin.docTemplates','Documents (design and wording)'],['admin.media','Homepage gallery'],['admin.whatsapp','WhatsApp communications']]],
   ['Admin · governance & system', [['admin.intelligence','Reports & analytics'],['admin.payset','Payment methods'],['admin.team','Users & accounts'],['admin.perms','Role permissions'],['admin.site','Website settings'],['admin.audit','Activity log'],['admin.health','System health'],['admin.release','Release checks'],['admin.recruitmentDeletion','Career application deletion requests'],['admin.records','Record keeping'],['admin.danger','Restricted deletion']]],

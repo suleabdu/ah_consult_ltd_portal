@@ -20,9 +20,9 @@
     return inst;
   }
   function logo(inst) { return inst.logo_url ? '<img src="' + esc(inst.logo_url) + '" alt="" class="ex-slip-logo">' : '<img src="/assets/brand/mark.svg" alt="" width="62" height="62" class="ex-slip-logo">'; }
-  // The top of every slip and result: logo, name, slogan, address, every phone number and email.
+  // The top of every slip and result: logo, name, company number, slogan, address, every phone number and email.
   function head(inst) {
-    return '<header class="ex-slip-head">' + logo(inst) + "<div>" + letterhead(inst) + (inst.organisation_tagline ? '<p class="ex-slip-tag">' + esc(inst.organisation_tagline) + "</p>" : "") +
+    return '<header class="ex-slip-head">' + logo(inst) + "<div>" + letterhead(inst) + (inst.registration_no ? '<p class="ex-slip-reg">' + esc(inst.registration_no) + "</p>" : "") + (inst.organisation_tagline ? '<p class="ex-slip-tag">' + esc(inst.organisation_tagline) + "</p>" : "") +
       '<p class="ex-slip-contact">' + esc([inst.postal_address, inst.phone, inst.email, inst.website].filter(function (v) { return v && String(v).trim(); }).join(" · ")) + "</p></div></header>";
   }
   // A code that opens the public check of this document. The small library is fetched the first time a code is needed.

@@ -16,13 +16,13 @@
    '<label class="f">Server-approved model identifier<input class="in" data-ai-model maxlength="80" autocomplete="off" placeholder="Enter an approved model identifier"></label>'+
    '<div class="row"><button type="button" class="btn" data-ai-save>Save AI settings</button><button type="button" class="btn g" data-ai-reset>Disable and clear model</button></div></fieldset></section>'+
    '<section class="panel" aria-labelledby="integrationChannelsTitle"><h2 id="integrationChannelsTitle">Communication channels</h2>'+
-   '<p class="sub">Choose which portal communication channels are available. Disabled queued jobs remain pending; messages already being processed may still be sent. Authentication emails and visitor-initiated links are managed separately.</p>'+
+   '<p class="sub">Choose which portal communication channels are available. Disabled queued jobs remain pending; messages already being processed may still be sent. Visitor-initiated links are managed separately.</p>'+
    '<div data-channel-status role="status" aria-live="polite">Loading communication settings…</div><fieldset data-channel-fields disabled>'+
    '<label class="f"><input type="checkbox" data-channel="email"> Email delivery</label>'+
    '<label class="f"><input type="checkbox" data-channel="whatsapp_api"> WhatsApp API delivery</label>'+
    '<label class="f"><input type="checkbox" data-channel="whatsapp_manual"> Manual WhatsApp links for Careers feedback</label>'+
    '<div class="row"><button type="button" class="btn" data-channel-save>Save channel settings</button></div></fieldset><button type="button" class="btn g" data-channel-refresh>Refresh settings and queue</button>'+
-   '<p class="sub">Email delivery requires the server-side Resend credentials and a scheduled communication worker. Configure WhatsApp provider settings and templates in the expandable WhatsApp communications section in this workspace. A manual WhatsApp link cannot confirm that a message was sent or received.</p>'+
+   '<p class="sub">The mailbox that sends emails is set under Email sender on this page. Configure WhatsApp provider settings and templates in the expandable WhatsApp communications section in this workspace. A manual WhatsApp link cannot confirm that a message was sent or received.</p>'+
    '<div data-queue-status aria-live="polite"></div></section></div>';
   const aiStatus=root.querySelector('[data-ai-status]'),aiFields=root.querySelector('[data-ai-fields]'),aiEnabled=root.querySelector('[data-ai-enabled]'),aiModel=root.querySelector('[data-ai-model]');
   const channelStatus=root.querySelector('[data-channel-status]'),channelFields=root.querySelector('[data-channel-fields]'),channelRefresh=root.querySelector('[data-channel-refresh]'),queue=root.querySelector('[data-queue-status]');

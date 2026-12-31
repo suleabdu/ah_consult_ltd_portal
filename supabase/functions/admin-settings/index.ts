@@ -1,6 +1,8 @@
 // Administrator-only: payment methods (secrets encrypted), staff access codes, staff authenticator reset.
-import { admin, json, safe, userFrom, sessionAal } from "../_shared/lib.ts";
-import { encryptText, sha256Hex } from "../_shared/crypto.ts";
+import { admin, json, safe, userFrom, sessionAal, withinRateLimit } from "../_shared/lib.ts";
+import { decryptText, encryptText, sha256Hex } from "../_shared/crypto.ts";
+import { openMailer } from "../_shared/mailer.ts";
+import { isEmail, isMailHost, letter, mailProblem } from "../_shared/mail-text.ts";
 import { loadProvider, testProvider } from "../_shared/pay.ts";
 const CONFIG_KEYS: Record<string, string[]> = { manual: ["bank_name", "account_name", "account_number"], monnify: ["contract_code", "base_url"], upperlink: ["merchant_id", "init_url", "verify_url", "verify_method", "auth_style", "auth_header", "redirect_url"] };
 const SECRET_KEYS: Record<string, string[]> = { manual: [], monnify: ["api_key", "secret_key"], upperlink: ["secret_key"] };
@@ -40,6 +42,35 @@ Deno.serve(safe(async (req) => {
     await db.from("payment_providers").delete().eq("id", b.id); await audit("payment_method_deleted", `${p.label} (${p.mode})`); return json({ ok: true });
   }
   if (b.action === "provider_test") { const p = await loadProvider(db, b.id, true); if (!p) return json({ error: "Not found." }, 404); return json(await testProvider(p)); }
+
+  // The email sender. Nothing is saved unless a test email really goes out to the signed-in administrator.
+  if (b.action === "email_save") {
+    const provider = String(b.provider ?? ""), from_email = String(b.from_email ?? "").trim(), from_name = String(b.from_name ?? "").replace(/[\r\n<>"]/g, " ").replace(/\s+/g, " ").trim().slice(0, 80) || "AH Student Hub";
+    if (!["gmail", "smtp", "resend"].includes(provider)) return json({ error: "Choose how emails are sent." }, 422);
+    if (!isEmail(from_email)) return json({ error: "Enter the email address that messages come from." }, 422);
+    const host = provider === "smtp" ? String(b.host ?? "").trim().toLowerCase() : null, username = provider === "smtp" ? String(b.username ?? "").trim().slice(0, 254) || null : null;
+    if (provider === "smtp" && !isMailHost(host)) return json({ error: "Enter the mail server name, for example mail.example.com." }, 422);
+    if (!user.email) return json({ error: "Your account has no email address for the test." }, 422);
+    if (!await withinRateLimit(db, "email-sender:" + me.id, 10, 900)) return json({ error: "Too many tests. Wait 15 minutes and try again." }, 429);
+    const old = await db.from("email_sender").select("*").eq("id", true).maybeSingle(); if (old.error) return json({ error: "The current sender could not be read. Try again." }, 503);
+    let secret = String(b.secret ?? "").trim(); if (provider === "gmail") secret = secret.replace(/\s+/g, "");
+    // A saved password is only used again for the same mailbox, so it can never be sent to another server.
+    if (!secret) {
+      const o = old.data; if (!o?.access_token_enc || o.provider !== provider || o.host !== host || o.username !== username || o.from_email.toLowerCase() !== from_email.toLowerCase()) return json({ error: provider === "resend" ? "Enter the API key." : "Enter the password." }, 422);
+      secret = await decryptText(o.access_token_enc);
+    }
+    if (secret.length > 500) return json({ error: "This password is too long." }, 422);
+    let mailer: Awaited<ReturnType<typeof openMailer>> | null = null;
+    try {
+      mailer = await openMailer({ provider, host, username, from_email, from_name, secret }); const subject = "Your email sender works";
+      await mailer.send({ to: user.email, subject, ...letter(subject, "This is the test from Settings in the AH Student Hub. Students and staff will receive messages from this address.") });
+    } catch (e) { return json({ error: mailProblem(e).message }, 422); } finally { mailer?.close(); }
+    const url = (Deno.env.get("SUPABASE_URL") ?? "").replace(/\/$/, "") + "/functions/v1/communication-worker", now = new Date().toISOString();
+    const k = await db.from("communication_worker_key").upsert({ id: true, url }); if (k.error) return json({ error: "The sender could not be saved. Try again." }, 503);
+    const { error } = await db.from("email_sender").upsert({ id: true, provider, host, username, from_email, from_name, access_token_enc: await encryptText(secret), secret_hint: "\u2022\u2022\u2022\u2022" + (secret.length > 11 ? secret.slice(-2) : ""), active: old.data?.active === true, tested_at: now, tested_to: user.email, last_error: null, last_error_at: null, paused_until: null, updated_at: now, updated_by: me.id });
+    if (error) return json({ error: "The sender could not be saved. Try again." }, 503);
+    await audit("email_sender_saved", from_email, provider); return json({ ok: true, tested_to: user.email });
+  }
 
   if (b.action === "code_create") {
     const alphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789", rnd = () => Array.from(crypto.getRandomValues(new Uint8Array(4)), (x) => alphabet[x % alphabet.length]).join("");

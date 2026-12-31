@@ -1,0 +1,27 @@
+// Sends email through the sender an administrator saved in Settings (table email_sender). Port 465 only: the hosting blocks 25 and 587.
+import { decryptText } from "./crypto.ts";
+export type Sender = { provider: string; host: string | null; username: string | null; from_email: string; from_name: string; secret: string };
+export type Mail = { to: string; cc?: string[]; bcc?: string[]; subject: string; html: string; text: string };
+
+export async function loadSender(db: any, activeOnly = true): Promise<Sender | null> {
+  const { data, error } = await db.from("email_sender").select("*").eq("id", true).maybeSingle();
+  if (error) throw new Error("The email sender could not be read.");
+  if (!data?.access_token_enc || (activeOnly && !data.active)) return null;
+  return { provider: data.provider, host: data.host, username: data.username, from_email: data.from_email, from_name: data.from_name, secret: await decryptText(data.access_token_enc) };
+}
+
+/** Opens the sender once; call send() for each email, then close(). */
+export async function openMailer(s: Sender, timeout = 15000): Promise<{ send(m: Mail): Promise<string | null>; close(): void }> {
+  if (s.provider === "resend") return {
+    async send(m) {
+      const r = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${s.secret}`, "Content-Type": "application/json" }, body: JSON.stringify({ from: `${s.from_name.replace(/["<>\r\n]/g, "")} <${s.from_email}>`, to: [m.to], cc: m.cc, bcc: m.bcc, subject: m.subject, html: m.html, text: m.text }), signal: AbortSignal.timeout(timeout) });
+      const d = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error("resend"), { status: r.status }); return d?.id ?? null;
+    }, close() {},
+  };
+  const { default: nodemailer } = await import("npm:nodemailer@7.0.11");
+  const box = nodemailer.createTransport({ host: s.provider === "gmail" ? "smtp.gmail.com" : s.host!, port: 465, secure: true, pool: true, maxConnections: 1, auth: { user: s.username || s.from_email, pass: s.secret }, connectionTimeout: timeout, greetingTimeout: timeout, socketTimeout: timeout, disableFileAccess: true, disableUrlAccess: true } as any);
+  return {
+    async send(m) { const r: any = await box.sendMail({ from: { name: s.from_name, address: s.from_email }, to: m.to, cc: m.cc, bcc: m.bcc, subject: m.subject, html: m.html, text: m.text }); return r?.messageId ?? null; },
+    close() { box.close(); },
+  };
+}

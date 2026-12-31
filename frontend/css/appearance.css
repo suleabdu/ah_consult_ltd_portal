@@ -16,9 +16,9 @@ html[data-ah-motion="reduced"] *,html[data-ah-motion="reduced"] *::before,html[d
 
 /* ---------- accent colour (app pages) ---------- */
 html[data-ah-app][data-ah-accent="blue"]  {--ah-accent:#2563eb;--ah-accent-d:#1d4ed8;--ah-accent-soft:#eff6ff}
-html[data-ah-app][data-ah-accent="green"] {--ah-accent:#16a34a;--ah-accent-d:#15803d;--ah-accent-soft:#f0fdf4}
+html[data-ah-app][data-ah-accent="green"] {--ah-accent:#15803d;--ah-accent-d:#166534;--ah-accent-soft:#f0fdf4}
 html[data-ah-app][data-ah-accent="purple"]{--ah-accent:#7c3aed;--ah-accent-d:#6d28d9;--ah-accent-soft:#f5f3ff}
-html[data-ah-app][data-ah-accent="teal"]  {--ah-accent:#0d9488;--ah-accent-d:#0f766e;--ah-accent-soft:#f0fdfa}
+html[data-ah-app][data-ah-accent="teal"]  {--ah-accent:#0f766e;--ah-accent-d:#115e59;--ah-accent-soft:#f0fdfa}
 html[data-ah-app][data-ah-accent="rose"]  {--ah-accent:#e11d48;--ah-accent-d:#be123c;--ah-accent-soft:#fff1f2}
 html[data-ah-app]:not([data-ah-accent="brand"]) body,html[data-ah-app]:not([data-ah-accent="brand"]) .ahds{--orange:var(--ah-accent);--orange-d:var(--ah-accent-d);--brand:var(--ah-accent);--ah-orange:var(--ah-accent);--ah-orange-2:var(--ah-accent);--ah-orange-dark:var(--ah-accent-d)}
 html[data-ah-app]:not([data-ah-accent="brand"]) :is(nav,#nav) button.act{background:var(--ah-accent-soft)!important;color:var(--ah-accent-d)!important;box-shadow:inset 3px 0 0 var(--ah-accent)!important}
@@ -82,6 +82,24 @@ html[data-ah-app][data-ah-theme="dark"] .gate{color:var(--dk-muted)}
 html[data-ah-app][data-ah-theme="dark"] body :is(nav,#nav) .cap,html[data-ah-app][data-ah-theme="dark"] .rt td[colspan]{color:var(--dk-muted)!important}
 html[data-ah-app][data-ah-theme="dark"] img{opacity:.96}
 
+/* ---------- V20.36: words that had no dark version ----------
+   Accent colours are dark enough for white words on a button, so words printed IN the accent need a lighter tint on a dark page. */
+html[data-ah-app][data-ah-theme="dark"]{--ah-accent-text:#e3bd7c}
+html[data-ah-app][data-ah-theme="dark"][data-ah-accent="blue"]{--ah-accent-text:#93c5fd;--ah-accent-soft:#172a46}
+html[data-ah-app][data-ah-theme="dark"][data-ah-accent="green"]{--ah-accent-text:#86efac;--ah-accent-soft:#12301f}
+html[data-ah-app][data-ah-theme="dark"][data-ah-accent="purple"]{--ah-accent-text:#c4b5fd;--ah-accent-soft:#2a2150}
+html[data-ah-app][data-ah-theme="dark"][data-ah-accent="teal"]{--ah-accent-text:#5eead4;--ah-accent-soft:#0f2e2c}
+html[data-ah-app][data-ah-theme="dark"][data-ah-accent="rose"]{--ah-accent-text:#fda4af;--ah-accent-soft:#3b1520}
+html[data-ah-app][data-ah-theme="dark"]:not([data-ah-accent="brand"]) :is(nav,#nav) button.act{color:var(--ah-accent-text)!important}
+html[data-ah-app][data-ah-theme="dark"] :is(.t-cat,.linkish,.nav-group-chevron,.course-flow-step b,.ex-kicker,.ex-brief-kicker,.ex-q-no,.confirm-kicker,.nv.act,.cap2,.lnk,.eyebrow,.course-count,.xm-doclink,.xm-doclink:hover,.xm-history summary,.xm-adminhelp>summary){color:var(--ah-accent-text)!important}
+html[data-ah-app][data-ah-theme="dark"] :is(.xm-warn,.xb-probs,.px-err,.acc-err,.ex-req-mark,.recruitment-preview-error){color:#fca5a5!important}
+html[data-ah-app][data-ah-theme="dark"] .ex-sched-state.is-open{color:#86efac}
+html[data-ah-app][data-ah-theme="dark"] :is(.xm-steps,.al-meta,.gal-status,.gal-more summary,.gal-where legend,.ex-box-sub,.role-permission-option small,.role-permission-table td small){color:var(--dk-muted)!important}
+html[data-ah-app][data-ah-theme="dark"] :is(.ex-history,.ex-attempts li,.xm-events li,.xm-doc-body,.gal-thumb,.gal-upload.is-over){background:var(--dk-raised)!important;border-color:var(--dk-line)!important;color:var(--dk-text)}
+html[data-ah-app][data-ah-theme="dark"] :is(.rt tr.xm-flagged td,.rt tr.xb-detail td,.xm-integrity.is-flagged){background:#33201f!important;border-color:#5b2626!important;color:var(--dk-text)!important}
+/* The text of a job application is read on a dark page; a PDF or a picture stays on its own white paper. */
+html[data-ah-app][data-ah-theme="dark"] .recruitment-preview-body pre{background:var(--dk-raised)!important;color:var(--dk-text)!important}
+
 /* Result slips and statements are white paper in every theme (V20.12): the theme's own colours are
    turned back to ink here, so bold text and table headings never become light text on white. */
 html[data-ah-app][data-ah-theme="dark"] :is(.ex-slip,.dd-page){
@@ -124,10 +142,10 @@ html[data-ah-theme="dark"] .ah-ap-fab{background:#1c2833;color:#fff;border-color
 .ah-ap-option input:checked+span{border-color:#b27409;background:#fbf6ec;color:#945f08;font-weight:700}
 .ah-ap-option input:focus-visible+span{outline:3px solid rgba(178,116,9,.4);outline-offset:1px}
 .ah-ap-swatches .ah-ap-option span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px;background:var(--sw,#b27409)}
-[data-swatch="blue"]{--sw:#2563eb}[data-swatch="green"]{--sw:#16a34a}[data-swatch="purple"]{--sw:#7c3aed}[data-swatch="teal"]{--sw:#0d9488}[data-swatch="rose"]{--sw:#e11d48}
+[data-swatch="blue"]{--sw:#2563eb}[data-swatch="green"]{--sw:#15803d}[data-swatch="purple"]{--sw:#7c3aed}[data-swatch="teal"]{--sw:#0f766e}[data-swatch="rose"]{--sw:#e11d48}
 .ah-ap-foot{display:flex;justify-content:space-between;gap:8px;margin-top:6px}
 .ah-ap-foot button{border-radius:9px;padding:8px 14px;font:600 13px var(--font,Arial,sans-serif);cursor:pointer;border:1px solid #d4d4d8;background:#f4f4f5;color:#151f28}
-.ah-ap-foot .ah-ap-done{background:#b27409;border-color:#b27409;color:#fff}
+.ah-ap-foot .ah-ap-done{background:#945f08;border-color:#945f08;color:#fff}
 html[data-ah-theme="dark"] .ah-ap-dialog{background:#151f28;color:#e6e8ec}
 html[data-ah-theme="dark"] .ah-ap-note,html[data-ah-theme="dark"] .ah-ap-group legend{color:#c6ccd7}
 html[data-ah-theme="dark"] .ah-ap-option span{background:#1c2833;border-color:#2d3b47;color:#e6e8ec}

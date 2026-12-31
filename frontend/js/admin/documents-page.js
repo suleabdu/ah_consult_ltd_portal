@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   var KINDS = [['design', 'Design & letterhead'], ['admission_letter', 'Admission letter'], ['deferment_letter', 'Deferral letter'], ['payment_receipt', 'Payment receipt'], ['academic_transcript', 'Transcript'], ['result_statement', 'Result statement'], ['certificate', 'Certificate']];
-  var FIELDS = [['letterhead_name', 'Letterhead name', 40, 'Printed in capitals, in the lettering of the logo.'], ['organisation_tagline', 'Slogan under the name', 150, ''], ['postal_address', 'Address', 300, ''], ['phone', 'Telephone numbers', 80, 'Up to three. All of them are printed on every document.'], ['email', 'Email', 150, ''], ['website', 'Website (optional)', 250, 'Starts with https://']];
+  var FIELDS = [['letterhead_name', 'Letterhead name', 40, 'Printed in capitals, in the lettering of the logo.'], ['registration_no', 'Company number (optional)', 60, 'For example RC 1234567. Printed under the name.'], ['organisation_tagline', 'Slogan', 150, 'Printed on its own line, under the company number.'], ['postal_address', 'Address', 300, ''], ['phone', 'Telephone numbers', 80, 'Up to three. All of them are printed on every document.'], ['email', 'Email', 150, ''], ['website', 'Website (optional)', 250, 'Starts with https://']];
   var LOOK = ['stationery_style', 'accent_color', 'header_alignment', 'show_watermark'];
   // Two numbers and a spare one, saved together as "+234 …, +234 …".
   var PHONES = ['phone1', 'phone2', 'phone3'];

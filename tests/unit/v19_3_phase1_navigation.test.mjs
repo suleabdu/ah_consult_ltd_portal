@@ -16,12 +16,14 @@ const groups = admin.match(/const NAV_GROUPS=\[([\s\S]*?)\n \];/)[1];
 const labels = [...groups.matchAll(/label:'([^']+)'/g)].map((m) => m[1]);
 assert.deepEqual(labels, ['Home', 'Students', 'Teaching', 'Finance', 'Reports', 'Settings']);
 assert.match(groups, /key:'settings',label:'Settings',ids:\['team','perms','signatures','grading','docTemplates','integrations','site','media','health','backups','release','records','recruitmentDeletion','danger'\]/);
-assert.match(groups, /key:'students',label:'Students',ids:\['apps','students','addStudent','bulkImport','enrolment','deferments','documents','intakes','appQuestions'\]/);
+assert.match(groups, /key:'students',label:'Students',ids:\['apps','addStudent','bulkImport','students','enrolment','deferments','documents','intakes','appQuestions'\]/);
 assert.match(groups, /key:'reports',label:'Reports',ids:\['intelligence','audit'\]/, 'activity log lives in Reports');
-// Settings cards are grouped under headings, and every Settings page has exactly one card.
-const settingsIds = groups.match(/key:'settings'[^\n]*ids:\[([^\]]*)\]/)[1].split(',').map(s => s.replace(/'/g, ''));
-const sectionIds = [...groups.match(/sections:\[([\s\S]*?)\]\]\}/)[1].matchAll(/\['[^']+',\[([^\]]*)\]/g)].flatMap(m => m[1].split(',').map(s => s.replace(/'/g, '')));
-assert.deepEqual([...sectionIds].sort(), [...settingsIds].sort(), 'each Settings page appears under exactly one heading');
+// Students and Settings cards are grouped under headings, and every page of the area has exactly one card (V20.36: Students too).
+for (const area of ['students', 'settings']) {
+  const part = groups.slice(groups.indexOf(`key:'${area}'`)), ids = part.match(/ids:\[([^\]]*)\]/)[1].split(',').map((s) => s.replace(/'/g, ''));
+  const sectionIds = [...part.match(/sections:\[([\s\S]*?)\]\]\}/)[1].matchAll(/\['[^']+',\[([^\]]*)\]?/g)].flatMap((m) => m[1].split(',').map((s) => s.replace(/'/g, '')));
+  assert.deepEqual([...sectionIds].sort(), [...ids].sort(), `each ${area} page appears under exactly one heading`);
+}
 assert.match(admin, /const hubAreas=\(\)=>NAV_GROUPS\.filter\(g=>g\.key!=='overview'&&cardPages\(g\)\.length>1\)/, 'an area opens a hub only when it holds two or more pages for this person');
 assert.match(admin, /target=g\.key==='overview'\?'overview':cards\.length===1\?cards\[0\]:areaId\(g\.key\)/, 'an area with one page links straight to it');
 assert.doesNotMatch(admin, /hasWebsiteWorkspace&&siteSectionIds\.includes\(x\[0\]\)/, 'areas are no longer hidden from the menu for website editors');
@@ -32,7 +34,7 @@ const grouped = [...groups.matchAll(/ids:\[([^\]]*)\]/g)].flatMap((m) => m[1].sp
 for (const id of nav2) assert.equal(grouped.filter((g) => g === id).length, 1, id + ' is in exactly one menu group');
 
 // Plain words; menu label and page heading agree.
-for (const [id, label] of [['overview', 'Home'], ['bulkImport', 'Register many students'], ['intakes', 'Start dates (intakes)'], ['courses', 'Courses'], ['lecturers', 'Tutors'], ['deferments', 'Deferral requests'], ['audit', 'Activity log'], ['apps', 'Applicants'], ['students', 'Students'], ['docTemplates', 'Documents']])
+for (const [id, label] of [['overview', 'Home'], ['bulkImport', 'Register many students'], ['intakes', 'Start dates (intakes)'], ['courses', 'Courses'], ['lecturers', 'Tutors'], ['deferments', 'Deferral requests'], ['audit', 'Activity log'], ['apps', 'Applicants'], ['students', 'Admitted students'], ['docTemplates', 'Documents']])
   assert.ok(admin.includes(`['${id}','${label}'`), id + ' is labelled "' + label + '"');
 for (const old of ['Institutional Intelligence', 'Release Readiness', 'Audit Centre', 'Deferment Requests', 'Google Sheets Reconciliation', 'Website &amp; Branding', 'Data &amp; Deletion', 'Roles &amp; Permissions'])
   assert.ok(!admin.includes('<h1>' + old + '</h1>'), 'old heading "' + old + '" is gone');

@@ -19,7 +19,8 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import AxeBuilder from '@axe-core/playwright';
 import { layoutProblems, faintText } from './layout-check.mjs';
-import { users, studentRpc, branding, brandingReply, resetBranding, grading, resetGrading, tutorTables, tutorRpc, adminTables, adminRpc, hrTables, hrRpc, resetOperations, resetMoney, resetResults, lookAsOfficer, officerTables, resetMarks, resetHall, HELD_RESULT, PART_RESULT, resetPackage, bulkImport, added, v31, resetV31, fiveAssessments } from './portal-fixtures.mjs';
+import { darkCrawl, darkPieces } from './dark-crawl.mjs';
+import { users, studentRpc, branding, brandingReply, resetBranding, grading, resetGrading, tutorTables, tutorRpc, adminTables, adminRpc, hrTables, hrRpc, resetOperations, resetMoney, resetResults, lookAsOfficer, officerTables, resetMarks, resetHall, HELD_RESULT, PART_RESULT, resetPackage, bulkImport, added, v31, resetV31, fiveAssessments, emailSave } from './portal-fixtures.mjs';
 
 import { FRONT } from './site.mjs';
 const HERE = fileURLToPath(new URL('.', import.meta.url)), OUT = join(HERE, 'out', 'portals');
@@ -98,6 +99,7 @@ function mockSupabase(route, portal, s, seen) {
   if (p === '/functions/v1/admin-bulk-import') return reply(bulkImport(req.postDataJSON()));
   if (p === '/functions/v1/student-document') { pdfAsked.push(req.postDataJSON().document_id); return new Promise((r) => setTimeout(r, 700)).then(() => route.fulfill({ contentType: 'application/pdf', headers: { 'access-control-allow-origin': '*' }, body: '%PDF-1.4\n%%EOF' })); }
   if (p === '/functions/v1/document-branding') return url.searchParams.has('logo') ? route.fulfill({ contentType: 'image/png', headers: { 'access-control-allow-origin': '*' }, body: PNG }) : reply(brandingReply(req.method(), req.headers()['content-type'] || '', req.postData()));
+  if (p === '/functions/v1/admin-settings' && req.postDataJSON()?.action === 'email_save') return reply(emailSave(req.postDataJSON()));
   if (p.startsWith('/functions/v1/')) return reply({ ok: true });
   if (p.startsWith('/realtime/')) return route.abort();
   return reply({});
@@ -348,6 +350,27 @@ async function heldEmails(page, label) {
   await page.click('[data-held-do=cancel]'); check(`${L}: a reason is needed`, /reason/.test(await page.innerText('[data-held-err]'))); if (want.shots) await page.screenshot({ path: join(OUT, `${L}.png`.replace(/ /g, '_')) });
   await page.fill('[data-held-why]', 'Out of date'); page.once('dialog', (d) => d.accept()); const [sent] = await Promise.all([page.waitForRequest((r) => /communication_decide_held/.test(r.url())), page.click('[data-held-do=cancel]')]), b = sent.postDataJSON(); check(`${L}: the decision is sent with its reason`, b.p_action === 'cancel' && b.p_expected === 3 && b.p_reason === 'Out of date'); await page.waitForTimeout(3600);
 }
+// V20.36: staff open the issued file itself; a sample is offered only for a type that was not issued.
+async function staffDocuments(page, label, key) {
+  const L = `${label} staff documents`; await page.click('[data-doc-student] >> nth=0'); await page.waitForSelector('.s360-doc'); const t = await page.innerText('.mdl');
+  check(`${L}: names are plain text`, /Admission <b>letter<\/b>/.test(t)); check(`${L}: finance opens receipts only`, await page.$$eval('[data-issued]', (l) => l.length) === (key === 'admin' ? 2 : 1));
+  const s = await page.$$eval('[data-doc]', (l) => l.map((b) => b.dataset.doc)); check(`${L}: samples only for what is not issued`, key === 'admin' ? s.length === 3 && !s.includes('admission_letter') && !s.includes('payment_receipt') : !s.length, s.join());
+  { const bad = await page.evaluate(layoutProblems); check(`${L}: everything has room`, !bad.length, bad.slice(0, 5).join(' | ')); } await axeClean(page, '.mdl', L); if (want.shots) await page.screenshot({ path: join(OUT, `${L}.png`.replace(/ /g, '_')) });
+  const url = page.waitForRequest((r) => /student-document/.test(r.url()) && r.method() === 'POST').catch(() => null); await page.click('[data-issued] >> nth=0'); await page.waitForSelector('.official-document-preview iframe'); check(`${L}: the issued document opens`, true);
+  await page.click('[aria-label="Close PDF preview"]'); await page.click('.mdl #close'); void url;
+}
+// V20.36: an administrator sets the mailbox, turns it on, and takes it away again.
+async function emailSender(page, label) {
+  const L = `${label} email sender`, room = '#emailSenderRoot', text = () => page.innerText(room), has = (re) => page.waitForFunction(([r, s]) => new RegExp(s).test(document.querySelector(r).innerText), [room, re]);
+  const look = async (n) => { const bad = await page.evaluate(layoutProblems); check(`${L} ${n}: everything has room`, !bad.length, bad.slice(0, 5).join(' | ')); check(`${L} ${n}: buttons are easy to tap`, !/phone/.test(label) || !(await smallButtons(page, room))); await axeClean(page, room, `${L} ${n}`); await readable(page, room, `${L} ${n}`, 5); if (want.shots) await page.locator(room).screenshot({ path: join(OUT, `${L} ${n}.png`.replace(/ /g, '_')) }); };
+  await page.waitForSelector(`${room} form`); check(`${L}: it says that nothing is sent yet`, /Not set up.*28 emails are waiting/.test(await text())); check(`${L}: Gmail needs no server name`, !(await page.isVisible('[name=host]')) && /App password/.test(await text())); await look('form');
+  await page.click(`${room} [type=submit]`); check(`${L}: an address is needed`, /Enter the email address/.test(await text()));
+  await page.selectOption('[name=provider]', 'smtp'); check(`${L}: another mailbox asks for its server`, await page.isVisible('[name=host]')); await page.fill('[name=host]', 'mail.example.test'); await page.fill('[name=from_email]', 'office@example.test'); await page.fill('[name=from_name]', 'Office <b>x</b>'); await page.fill('[name=secret]', 'only-for-this-test');
+  const [saved] = await Promise.all([page.waitForRequest((r) => /admin-settings/.test(r.url())), page.click(`${room} [type=submit]`)]), b = saved.postDataJSON(); check(`${L}: the mailbox goes to the server`, b.action === 'email_save' && b.host === 'mail.example.test' && b.secret === 'only-for-this-test');
+  await has('Turn on and cancel'); check(`${L}: a tested mailbox does not send what waits by itself`, /28 emails are already waiting/.test(await text()) && /The test email was sent to admin@example.test/.test(await text())); check(`${L}: the password is not on the page`, !(await page.content()).includes('only-for-this-test')); await look('off');
+  page.once('dialog', (d) => d.accept()); const [go] = await Promise.all([page.waitForRequest((r) => /email_sender_start/.test(r.url())), page.click('[data-es=cancel]')]); check(`${L}: the choice and the number go with it`, go.postDataJSON().p_waiting === 'cancel' && go.postDataJSON().p_expected === 28);
+  await has('Emails are sent from Office <b>x</b>'); await look('on'); page.once('dialog', (d) => d.accept()); await page.click('[data-es=off]'); await has('no email is being sent'); page.once('dialog', (d) => d.accept()); await page.click('[data-es=forget]'); await has('Not set up'); await page.waitForTimeout(3600);
+}
 // V20.29: the backup button and the weekly reminder. The download itself is proven in tests/stack/journey.mjs.
 async function backup(page, label) {
   const L = `${label} backup`, room = '#backupRoot', shot = async (n) => { if (want.shots) await page.locator(room).screenshot({ path: join(OUT, `${L} ${n}.png`.replace(/ /g, '_')) }); }; await page.waitForSelector('#bwSave');
@@ -573,6 +596,13 @@ for (const key of want.portals) {
     const views = await page.evaluate(() => [...new Set([...document.querySelectorAll('[data-v]')].filter((b) => b.getAttribute('aria-disabled') !== 'true').map((b) => b.dataset.v))]);
     if (process.env.VIEWS) views.splice(0, views.length, ...list(process.env.VIEWS, [])); // only some pages, while working on them
     let tried = false;
+    if (theme === 'dark') await darkPieces(page, label, check);
+    // V20.36: CRAWL=1 opens every tab, list and window of a page and reads the colours of the words, nothing else.
+    if (process.env.CRAWL) {
+      const go = (id) => async () => { for (const x of [HOME[key] === id ? views.find((y) => y !== id) || 'none' : HOME[key], id]) { await page.evaluate((x) => { if (typeof window.PCgo === 'function') return window.PCgo(x); history.pushState({ v: x }, '', '#' + x); dispatchEvent(new PopStateEvent('popstate', { state: { v: x } })); }, x); await page.waitForTimeout(60); } await page.waitForTimeout(200); await page.waitForFunction(() => { const m = document.querySelector('#main,main,#root'); return m && !/Loading/.test(m.innerText) && m.querySelector('h1'); }, null, { timeout: 4000 }).catch(() => {}); await page.waitForTimeout(150); };
+      for (const v of views) console.log(`  ${label} ${v}: ${await darkCrawl(page, { label, view: v, open: go(v), check, cap: Number(process.env.CAP) || 45, shot: want.shots && ((n) => page.screenshot({ path: join(OUT, 'dark_' + n.replace(/\W+/g, '_') + '.png') })) })} places read`);
+      await ctx.close(); continue;
+    }
     for (let vi = 0; vi < views.length; vi++) {
       const v = views[vi];
       errors.length = 0;
@@ -591,7 +621,7 @@ for (const key of want.portals) {
       if (key === 'hr' && v === 'home') { const t = await page.innerText('main'); check(`${label}: home lists what needs HR today`, /1 new application to review/.test(t) && /1 vacancy closes within 7 days: CAD Instructor/.test(t) && /1 open vacancy is not published yet: Site Architect/.test(t) && /past the closing date but still marked open: Office Assistant/.test(t) && /Safety refresher/.test(t) && !/Team lunch/.test(t), t.replace(/\s+/g, ' ').slice(0, 400)); await page.click('[data-hr-go="applications"]'); await page.waitForTimeout(250); check(`${label}: a to-do button opens its page`, /Job applications/.test(await page.innerText('main h1'))); await page.evaluate(() => window.PCgo && window.PCgo('home')); await page.waitForTimeout(250); }
       if (key === 'admin' && v === 'courses') { const o = await page.evaluate(() => ({ list: document.querySelector('.sc-courses').getBoundingClientRect().top, form: document.querySelector('#regCourse').getBoundingClientRect().top, open: document.querySelector('#regCourse').open, row: document.querySelector('.sc-courses tbody tr').offsetHeight })); check(`${label}: the course list comes before the closed registration form`, o.list < o.form && !o.open, JSON.stringify(o)); if (wname === 'phone') check(`${label}: a course card is short`, o.row < 190, o.row + 'px'); await page.click('#regOpen'); check(`${label}: Register new course opens the form`, await page.isVisible('#courseName')); }
       if (key === 'admin' && v === 'apps') { const phone = wname === 'phone', row = await page.evaluate(() => document.querySelector('.sc-apps tbody tr').offsetHeight); check(`${label}: filters wait behind a button on phones only`, (await page.isVisible('#fs')) !== phone && (await page.isVisible('#fToggle')) === phone); if (phone) { check(`${label}: a record card is short`, row < 130, row + 'px'); await page.click('#fToggle'); check(`${label}: the button shows the filters`, await page.isVisible('#fs')); check(`${label}: bulk actions wait for a tick`, !(await page.isVisible('#bulkAction'))); await page.click('.app-check'); check(`${label}: and appear after one`, await page.isVisible('#bulkAction')); await page.click('.app-check'); } }
-      if (key === 'admin' && v === 'integrations') await heldEmails(page, label);
+      if (key === 'admin' && v === 'integrations') { await heldEmails(page, label); await emailSender(page, label); }
       if (key === 'admin' && v === 'apps') await studentList(page, label);
       if (key === 'admin' && v === 'apps') { await page.evaluate(() => document.querySelector('#main tr.cl').click()); await page.waitForSelector('.mdl .kv'); const kv = await page.innerText('.mdl .kv'); check(`${label}: the record shows answers to added questions`, /How did you hear about us\?/i.test(kv) && /Facebook/.test(kv), kv.slice(0, 200)); await page.click('.mdl #cl'); }
       if (key === 'admin' && v === 'appQuestions') await questionEditor(page, label, portal);
@@ -618,6 +648,7 @@ for (const key of want.portals) {
       if (key === 'student' && v === 'profile') await ownData(page, label);
       if (key === 'student' && v === 'home') await studentHome(page, label);
       if (key === 'student' && v === 'documents') await studentDocuments(page, label);
+      if ((key === 'admin' || key === 'finance') && v === 'documents') await staffDocuments(page, label, key);
       if (key === 'student' && v === 'apps') await studentApps(page, label);
       if (key === 'student' && v === 'results') await fullResult(page, label);
       if (key === 'student' && v === 'courses') await packageStudent(page, label);

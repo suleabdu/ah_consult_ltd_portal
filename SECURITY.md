@@ -17,7 +17,7 @@ Browsers hold only the public anon key. Students and staff authenticate with Sup
 ## Known limitations (tracked)
 - `script-src` now allows self-hosted JavaScript only and explicitly blocks inline script attributes. `style-src` still includes `'unsafe-inline'` for existing per-element style attributes until approved visual baselines permit their removal.
 - Staff sign-up is protected by a single access code plus admin approval; MFA is not enforced.
-- Hosted Supabase environments must retain email confirmation and a verified SMTP sender; this repository can only set the local-development equivalent.
+- Hosted Supabase environments must retain email confirmation and a working email sender (Settings, Communications & AI settings); this repository can only set the local-development equivalent.
 - The Upperlink adapter infers response field names; verify against their sandbox before going live.
 
 ## Credential hygiene (one-time, if earlier packages were ever shared)

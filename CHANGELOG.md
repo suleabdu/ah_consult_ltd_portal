@@ -1,3 +1,17 @@
+## V20.36 — Email sender, faster documents and clearer dark mode (31 December 2026)
+
+- **Settings > Communications & AI settings > Email sender**: an administrator chooses Gmail, another mailbox or Resend, and enters the address, the name people see and the password. A test email goes to the administrator first; nothing is saved if it fails.
+- The password is stored encrypted, is never shown again and is left out of downloaded backups.
+- **Emails go out every minute** while the sender is on. When it is turned on, the administrator decides whether emails already waiting are sent or cancelled.
+- If the mailbox refuses the portal, emails are kept, tried again after 15 minutes, and administrators see a warning.
+- Forgotten-password and staff invitation emails can use the same sender (see the runbook).
+- The server settings RESEND_API_KEY and RESEND_FROM_EMAIL are no longer used.
+- **Student documents open faster.** The document service runs next to the database, and the student record opens the issued file itself. A preview is offered only for a type that has not been issued.
+- **The company registration (RC) number has its own line** on result slips and documents, under the name and above the slogan. It has its own box in Settings > Documents.
+- **Clearer Students menu for every role**: the pages are grouped as Applying, Admitted and Setting up applications, and the list of people with a place is called Admitted students. A menu with a single page carries the name of that page.
+- **Dark mode**: warnings, supervision notes, flagged candidates, earlier attempts, upload problems and the application preview are easy to read. Words in the chosen accent colour use a lighter tint, and white words on green and teal buttons are clearer. A new check opens every tab, list and window in dark mode.
+- Database: migrations 126 and 127. Edge Functions: communication-worker, admin-settings, auth-email, student-document, document-branding. Page cache `ah-pages-v68`.
+
 ## V20.35 — Choose the assessments, and clear people who were not admitted (30 December 2026)
 
 - **Settings > Grading & scores**: an administrator can add, rename and delete assessments, for example Assignment or Project, up to six worth 100 together. The Exams assessment always stays, because Exam Portal marks go there.

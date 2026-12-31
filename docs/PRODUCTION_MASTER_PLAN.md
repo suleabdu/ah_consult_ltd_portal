@@ -15,7 +15,7 @@ with real staff. The "To do" lists further down are the original plan; the table
 | --- | --- | --- | --- |
 | 1 | A real payment method | Owner | The only method switched on is "Manual Bank Test", in test mode. Set the real bank account, or the payment provider, in Payment Methods |
 | 2 | Finish the owner steps in `SECURITY.md` | Owner | See that file |
-| 3 | A verified email sender (SMTP) | Owner | Not set up. Emails older than a week are now held (V20.28): cancel or send them in Settings › Communications & AI, then set up the sender |
+| 3 | An email sender | Owner | Built in V20.36. Enter the mailbox in Settings › Communications & AI settings › Email sender, then connect the sign-in emails (runbook) |
 | 4 | Keep the backup recovery key in a password manager and a copy of a backup away from this computer | Owner | See the runbook |
 | 5 | Legal approval of the privacy notice, and the record-keeping periods | Owner | Rules are built and switched off until the periods are approved |
 | 6 | Correct office address, project photos, course fees and dates | Owner | 10 gallery photos and 1 open intake are live; the rest is waiting |

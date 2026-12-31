@@ -3,7 +3,7 @@
 .ex-slip.accent-navy{--acc:#1e3a8a}.ex-slip.accent-emerald{--acc:#047857}.ex-slip.accent-burgundy{--acc:#881337}.ex-slip.accent-charcoal{--acc:#374151}.ex-slip.accent-royal_blue{--acc:#1d4ed8}
 .ex-slip.has-watermark::after{content:"";position:absolute;left:50%;top:55%;width:300px;height:300px;transform:translate(-50%,-50%);background:url(/assets/brand/mark.svg) center/contain no-repeat;opacity:.05;pointer-events:none}
 .ex-slip-head{display:flex;gap:16px;align-items:center;padding-bottom:14px;border-bottom:2px solid var(--acc)}
-.ex-slip-head h2{margin:0;font-size:20px;color:var(--ink)}.ex-slip-tag{margin:2px 0 0}.ex-slip-contact{margin:4px 0 0;color:#374151;font-size:12px}
+.ex-slip-head h2{margin:0;font-size:20px;color:var(--ink)}.ex-slip-reg{margin:3px 0 0;font-size:12.5px;font-weight:700;color:#374151}.ex-slip-tag{margin:2px 0 0}.ex-slip-contact{margin:4px 0 0;color:#374151;font-size:12px}
 html body .ex-slip-tag{font-family:"Crimson Pro",Georgia,serif!important;font-style:italic;font-weight:400;font-size:16px;letter-spacing:.03em;color:#151f28}
 .ex-slip-logo{flex:none;width:76px;height:76px;object-fit:contain}
 .ex-slip-title{text-align:center;font-size:17px;letter-spacing:.14em;text-transform:uppercase;margin:22px 0 18px!important;color:var(--ink)}

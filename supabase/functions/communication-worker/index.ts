@@ -1,7 +1,9 @@
-// Private queue worker. It is invoked by a scheduler with the service-role key,
-// never by a browser. WhatsApp provider credentials remain encrypted at rest.
+// Private queue worker. The database wakes it every minute with its own key
+// (communication_kick, migration 126); it is never called by a browser. WhatsApp provider credentials remain encrypted at rest.
 import { admin, json } from "../_shared/lib.ts";
 import { decryptText } from "../_shared/crypto.ts";
+import { loadSender, openMailer } from "../_shared/mailer.ts";
+import { isEmail, letter, mailProblem } from "../_shared/mail-text.ts";
 import { metaRecipient, normalizeTemplateLanguage, normalizeTemplateName, normalizeWhatsAppE164 } from "../_shared/whatsapp.ts";
 
 const db = admin();
@@ -11,18 +13,21 @@ type WhatsAppProvider = {
   default_template_name:string; default_template_language:string;
 };
 
-async function sendEmail(job:any) {
-  const key = Deno.env.get("RESEND_API_KEY");
-  const from = Deno.env.get("RESEND_FROM_EMAIL");
-  if (!key || !from) throw new Error("Email provider is not configured. Set RESEND_API_KEY and RESEND_FROM_EMAIL.");
-  const action = job.metadata?.action_url ? `<p><a href="${escapeHtml(job.metadata.action_url)}">${escapeHtml(job.metadata.action_label || "Open AH Student Hub")}</a></p>` : "";
-  const html = `<div style="font-family:Arial,sans-serif;line-height:1.6"><h2>${escapeHtml(job.subject ?? "AH Student Hub")}</h2><p>${escapeHtml(job.message).replace(/\n/g,"<br>")}</p>${action}<hr><small>AH Consult Ltd · AH Student Hub</small></div>`;
-  const copies=job.metadata?.source==="recruitment_feedback"?{cc:job.metadata?.cc||[],bcc:job.metadata?.bcc||[]}:{ };
-  const r = await fetch("https://api.resend.com/emails", { method:"POST", headers:{Authorization:`Bearer ${key}`,"Content-Type":"application/json"}, body:JSON.stringify({from,to:[job.recipient],...copies,subject:job.subject ?? "AH Student Hub",html}) });
-  const data = await r.json().catch(()=>({}));
-  if (!r.ok) throw new Error(`Email provider ${r.status}: ${data?.message ?? "request failed"}`);
-  return {provider:"resend",id:data?.id ?? null};
+// One connection serves the whole batch. It is opened by the first email.
+type Post={box:Awaited<ReturnType<typeof openMailer>>|null};
+async function sendEmail(job:any,post:Post) {
+  if(!isEmail(job.recipient)) throw new Error("The email address is not valid.");
+  if(!post.box) {
+    const sender=await loadSender(db);
+    if(!sender) throw new SenderProblem("Set up the email sender in Settings.");
+    post.box=await openMailer(sender);
+  }
+  const subject=job.subject||"AH Student Hub",m=job.metadata||{},copies=m.source==="recruitment_feedback"?{cc:m.cc||[],bcc:m.bcc||[]}:{};
+  try { return {provider:"email",id:await post.box.send({to:job.recipient,...copies,subject,...letter(subject,String(job.message||""),m.action_url?{url:m.action_url,label:m.action_label||"Open AH Student Hub"}:undefined)})}; }
+  catch(e) { const p=mailProblem(e); throw p.sender?new SenderProblem(p.message):new Error(p.message); }
 }
+// The mailbox itself does not work: the message is kept and no other email is tried now.
+class SenderProblem extends Error {}
 
 async function loadWhatsAppProvider():Promise<WhatsAppProvider|null> {
   // Do not cache this singleton across warm Edge Function invocations: an
@@ -156,8 +161,6 @@ async function sendWebhook(job:any, channel:"sms") {
   return {provider:data?.provider ?? channel,id:data?.id ?? data?.message_id ?? null};
 }
 
-function escapeHtml(v:any){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]!));}
-
 // Queued applicant messages must not outlive an approved deletion or opt-out.
 async function recruitmentFeedbackEligible(job:any):Promise<boolean> {
   if(job.metadata?.source!=="recruitment_feedback") return true;
@@ -178,12 +181,18 @@ Deno.serve(async (req)=>{
   if(req.method!=="POST") return json({error:"POST required"},405);
   const auth=req.headers.get("authorization")??"";
   const service=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")??"";
-  if(!service || auth!==`Bearer ${service}`) return json({error:"Unauthorized."},401);
+  if(!service || auth!==`Bearer ${service}`) {
+    const key=await db.rpc("communication_worker_allowed",{p_token:req.headers.get("x-worker-key")??""});
+    if(key.error||key.data!==true) return json({error:"Unauthorized."},401);
+  }
   const worker=`communication-${crypto.randomUUID()}`;
   const {data:jobs,error}=await db.rpc("claim_communication_jobs",{p_worker:worker,p_limit:25});
   if(error) return json({error:error.message},500);
-  let sent=0,failed=0;
+  let sent=0,failed=0,held=0,broken="";
+  const post:Post={box:null};
+  const keep=async(job:any)=>{held++;const back=await db.rpc("communication_release_paused_job",{p_id:job.id,p_worker:worker});if(back.error) console.error("Communication release failed",job.id);};
   for(const job of jobs??[]){
+    if(broken&&job.channel==="email"){ await keep(job); continue; }
     try{
       if(!await recruitmentFeedbackEligible(job)) {
         await db.from("communication_outbox").update({status:"cancelled",locked_by:null,locked_at:null}).eq("id",job.id).eq("status","processing");
@@ -198,7 +207,7 @@ Deno.serve(async (req)=>{
         continue;
       }
       let result:any;
-      if(job.channel==="email") result=await sendEmail(job);
+      if(job.channel==="email") result=await sendEmail(job,post);
       else if(job.channel==="whatsapp") result=await sendWhatsApp(job);
       else result=await sendWebhook(job,"sms");
       if(job.channel==="whatsapp") await recordWhatsAppOutbound(job,{...result,mode:result.mode||"text"});
@@ -207,6 +216,7 @@ Deno.serve(async (req)=>{
       if(job.channel==="whatsapp") await refreshWhatsAppCampaign(job);
       sent++;
     }catch(e){
+      if(e instanceof SenderProblem){ broken=e.message; await db.rpc("email_sender_result",{p_error:broken}); await keep(job); continue; }
       failed++;
       const failedJob=await db.rpc("fail_communication_job",{p_id:job.id,p_error:e instanceof Error?e.message:String(e),p_provider:job.channel});
       if(job.channel==="whatsapp"&&failedJob.data?.status==="failed"){
@@ -216,5 +226,7 @@ Deno.serve(async (req)=>{
     }
     await sleep(25);
   }
-  return json({ok:true,claimed:(jobs??[]).length,sent,failed});
+  if(post.box&&sent&&!broken) await db.rpc("email_sender_result",{p_error:null});
+  post.box?.close();
+  return json({ok:true,claimed:(jobs??[]).length,sent,failed,held});
 });

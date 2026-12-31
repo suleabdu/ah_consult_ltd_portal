@@ -37,7 +37,7 @@ type Draw = {
 };
 
 type InstitutionIdentity = {
-  letterhead_name?: string; organisation_name: string; organisation_tagline: string; postal_address: string;
+  letterhead_name?: string; organisation_name: string; registration_no?: string; organisation_tagline: string; postal_address: string;
   phone: string; email: string; website: string; header_alignment: "left" | "center";
   stationery_style?: "native" | "ah_consult_diagonal" | "classic_frame" | "modern_band" | "executive_sidebar" | "minimal_corner";
   accent_color?: string; show_watermark?: boolean;
@@ -109,6 +109,8 @@ function makeDraw(pdf: PDFDocument, regular: any, bold: any, identity: Instituti
     const centered = identity.header_alignment === "center";
     const top = height - 42;
     const tagline = textSafe(identity.organisation_tagline || SLOGAN).slice(0, 130);
+    // The company number stands alone under the name; the slogan follows on its own line.
+    const registration = identity.registration_no ? textSafe(identity.registration_no).slice(0, 60) : '';
     const address = textSafe(identity.postal_address || "").replace(/^-$ /,'').slice(0, 170);
     const contact = [identity.phone,identity.email].filter((v)=>String(v||'').trim()).map(textSafe).join('  |  ').slice(0, 140);
     const logoSize = 54;
@@ -162,6 +164,7 @@ function makeDraw(pdf: PDFDocument, regular: any, bold: any, identity: Instituti
       drawLogo((width-logoSize)/2,top-44);
       let cursor=top-63;
       cursor=wordmark(cursor,20,margin,contentWidth,true);
+      cursor=drawGroup(registration,cursor,8.5,bold,MUTED,margin,contentWidth,true,14);
       cursor=drawGroup(tagline,cursor,sloganSize,sloganFont,INK,margin,contentWidth,true,13);
       cursor=drawGroup(address,cursor,8,regular,MUTED,margin,contentWidth,true,11);
       cursor=drawGroup(contact,cursor,7.5,regular,MUTED,margin,contentWidth,true,11);
@@ -173,6 +176,7 @@ function makeDraw(pdf: PDFDocument, regular: any, bold: any, identity: Instituti
     const x=margin+67,available=contentWidth-67;
     let cursor=top-8;
     cursor=wordmark(cursor,21,x,available-60,false); // a long name stays clear of the corner bands
+    cursor=drawGroup(registration,cursor,8.5,bold,MUTED,x,available,false,14);
     cursor=drawGroup(tagline,cursor,sloganSize,sloganFont,INK,x,available,false,13);
     cursor=drawGroup(address,cursor,8,regular,MUTED,x,available,false,11);
     cursor=drawGroup(contact,cursor,7.5,regular,MUTED,x,available,false,10);
@@ -472,7 +476,7 @@ async function stampTest(response: Response): Promise<Response> {
 }
 
 // Raise this when the drawing itself changes, so that documents already issued are drawn again.
-const DRAWING = "34";
+const DRAWING = "36";
 type Ask = { test: boolean; original?: () => Promise<Response | null> };
 // An issued document opens in the latest design and wording. If that copy cannot be made, the PDF first issued is given instead.
 Deno.serve(safe(async (req) => {

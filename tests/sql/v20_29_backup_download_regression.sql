@@ -27,10 +27,10 @@ insert into r select 'files open while it runs', public.backup_open() and exists
 create temp table parts as select c->>'table' tbl, (c->>'rows')::int n, c->>'sha' sha, public.backup_chunk((v->>'id')::uuid, (c->>'n')::int) d from s, jsonb_array_elements(v->'chunks') c;
 insert into r select 'every part matches its fingerprint and row count', bool_and(encode(sha256(convert_to(d, 'UTF8')), 'hex') = sha and array_length(string_to_array(d, E'\n'), 1) = n) and count(*) > 30 from parts;
 insert into r select 'a large table is split into parts', count(*) > 1 and sum(n) >= 260 from parts where tbl = 'public.courses';
-insert into r select 'no password, provider key or sign-up code is in it', not exists (select 1 from parts where d ~ 'HASHED-SECRET|PROVIDER-SECRET|encrypted_password|secrets_enc' or tbl in ('public.access_codes', 'public.backup_chunks'));
+insert into r select 'no password, provider key or sign-up code is in it', not exists (select 1 from parts where d ~ 'HASHED-SECRET|PROVIDER-SECRET|encrypted_password|secrets_enc' or tbl in ('public.access_codes', 'public.communication_worker_key', 'public.backup_chunks'));
 insert into r select 'sign-in accounts are in it', exists (select 1 from parts where tbl = 'auth.users' and d like '%u1@v2029.test%');
 reset role;
-do $$ declare t record; a bigint; b bigint; bad text := ''; begin for t in select c.relname from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and c.relname not in ('backup_chunks', 'backup_exports', 'access_codes', 'audit_log') loop
+do $$ declare t record; a bigint; b bigint; bad text := ''; begin for t in select c.relname from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and c.relname not in ('backup_chunks', 'backup_exports', 'access_codes', 'communication_worker_key', 'audit_log') loop
   execute format('select count(*) from public.%I', t.relname) into a; select coalesce(sum(n), 0) into b from parts where tbl = 'public.' || t.relname; if a <> b then bad := bad || t.relname || ' '; end if; end loop; insert into r values ('every row of every table is in it ' || bad, bad = ''); end $$;
 select pg_temp.be(3, 'password', 0, 'aal2'); set local role authenticated;
 insert into r select 'another administrator cannot collect it', pg_temp.try(format('select public.backup_chunk(%L,1)', v->>'id')) like '42501%' and pg_temp.try(format('select public.backup_finish(%L,1,10)', v->>'id')) like '42501%' from s;
