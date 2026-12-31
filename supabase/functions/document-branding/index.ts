@@ -16,7 +16,7 @@ const visible=(p:any)=>({id:p.id,label:p.label,status:p.status,is_default:p.is_d
  letterhead_name:p.letterhead_name||'AH Student Hub',organisation_name:p.organisation_name,registration_no:p.registration_no||'',organisation_tagline:p.organisation_tagline,postal_address:p.postal_address,
  phone:p.phone,email:p.email,website:p.website,header_alignment:p.header_alignment,
  stationery_style:p.stationery_style||'ah_consult_diagonal',accent_color:p.accent_color||'brand_orange',show_watermark:p.show_watermark!==false,watermark_size:Number(p.watermark_size)||30,watermark_opacity:Number(p.watermark_opacity)||5,contact_size:Number(p.contact_size)||7,
- contact_align:p.contact_align||'auto',contact_layout:p.contact_layout||'together',contact_hidden:p.contact_hidden||[],has_logo:!!p.logo_path,
+ registration_align:p.registration_align||'auto',contact_align:p.contact_align||'auto',contact_layout:p.contact_layout||'together',contact_hidden:p.contact_hidden||[],has_logo:!!p.logo_path,
  updated_at:p.updated_at,deleted_at:p.deleted_at||null});
 const failure=(message:string,status=422)=>json({error:message},status);
 const parseId=(v:unknown)=>typeof v==='string'&&UUID.test(v)?v:null;
@@ -24,10 +24,10 @@ const parseId=(v:unknown)=>typeof v==='string'&&UUID.test(v)?v:null;
 Deno.serve(safe(async(req)=>{
  if(!['GET','POST'].includes(req.method))return failure('Unsupported method',405);
  const user=await userFrom(req);if(!user)return failure('Sign in again to manage institutional identities.',401);
- const db=admin();const {data:staff,error:staffErr}=await db.from('staff').select('role,status').eq('id',user.id).maybeSingle();
+ const db=admin();// Asked together: the answer is used only once the account is known to be an administrator's.
+ const [{data:staff,error:staffErr},{data:active,error:activeErr}]=await Promise.all([db.from('staff').select('role,status').eq('id',user.id).maybeSingle(),db.from('institution_document_identity').select('*').eq('id',true).maybeSingle()]);
  if(staffErr||staff?.role!=='administrator'||staff?.status!=='approved')return failure('An approved administrator account is required.',403);
  const profiles=db.from('institution_document_identity_profiles');
- const {data:active,error:activeErr}=await db.from('institution_document_identity').select('*').eq('id',true).maybeSingle();
  if(activeErr||!active)return failure('Institutional identity unavailable. Apply database migration 040.',503);
  const removeOrphanedLogo=async(path:string)=>{
    // Delete storage bytes only when no saved identity uses the asset. Already
@@ -39,6 +39,7 @@ Deno.serve(safe(async(req)=>{
    if(!lookupError&&!liveError&&!remaining?.length&&live?.logo_path!==path)
      await db.storage.from('institution-document-logos').remove([path]);
  };
+ const putInUse=(id:string)=>db.rpc('ahct_publish_document_identity',{p_profile:id,p_actor:user.id});
  const params=new URL(req.url).searchParams;
  if(req.method==='GET'){
   if(params.has('logo')){
@@ -84,6 +85,7 @@ Deno.serve(safe(async(req)=>{
   const {data:savedLogo,error:editErr}=await profiles.update({logo_path:path,logo_mime:mime,status:'draft',revision:profile.revision+1,
     updated_at:new Date().toISOString(),updated_by:user.id}).eq('id',id).eq('is_default',false).eq('revision',profile.revision).select('id').maybeSingle();
   if(editErr||!savedLogo){await db.storage.from('institution-document-logos').remove([path]);return failure('Identity changed before logo upload completed. Refresh and try again.',409);}
+  if(form.get('publish')==='true'){const {data:revision,error}=await putInUse(id);if(error)return failure('Unable to publish identity. '+error.message,503);return json({ok:true,revision,profile_id:id});}
   return json({ok:true,profile_id:id,message:'Logo saved to the draft. Publish the identity to use it on new documents.'});
  }
  if(!ct.includes('application/json'))return failure('Send identity settings as JSON or upload a logo.',415);
@@ -107,7 +109,8 @@ Deno.serve(safe(async(req)=>{
   if(!Number.isInteger(raw.watermark_opacity)||raw.watermark_opacity<1||raw.watermark_opacity>25)return failure('Choose from 1% to 25% for how strong the faint logo is.');
   raw.contact_size=input.contact_size===undefined?7:Number(input.contact_size);
   if(![6,7,8,9,10].includes(raw.contact_size))return failure('Choose one of the sizes for the contact details.');
-  raw.contact_align=input.contact_align??'auto';raw.contact_layout=input.contact_layout??'together';raw.contact_hidden=input.contact_hidden??[];
+  raw.registration_align=input.registration_align??'auto';raw.contact_align=input.contact_align??'auto';raw.contact_layout=input.contact_layout??'together';raw.contact_hidden=input.contact_hidden??[];
+  if(!['auto','top_left','top_center','top_right'].includes(raw.registration_align))return failure('Choose where the company number stands.');
   if(!['auto','left','center','right'].includes(raw.contact_align))return failure('Choose where the contact details stand.');
   if(!['together','separate'].includes(raw.contact_layout))return failure('Choose how the contact details are arranged.');
   if(!Array.isArray(raw.contact_hidden)||raw.contact_hidden.some((k:unknown)=>typeof k!=='string'||!CONTACTS.has(k)))return failure('Choose which contact details are shown.');
@@ -126,11 +129,15 @@ Deno.serve(safe(async(req)=>{
     return json({ok:true,profile_id:profileId,message:'Draft saved. Publish or mark as default to activate.'});
    }
    // Published identities are immutable through Save: create an independent draft.
-   raw.logo_path=old.logo_path;raw.logo_mime=old.logo_mime;
+   if(input.no_logo!==true){raw.logo_path=old.logo_path;raw.logo_mime=old.logo_mime;}
   }
   const {data:created,error}=await profiles.insert({...raw,is_default:false,status:'draft',updated_by:user.id,updated_at:when})
    .select('id').single();
   if(error||!created)return failure('Could not create identity draft.',503);
+  // Saved and put in use in one request. A copy that could not be used is removed: it was never seen.
+  if(input.publish===true){const {data:revision,error:useErr}=await putInUse(created.id);
+   if(useErr){await profiles.delete().eq('id',created.id).eq('is_default',false);return failure('Unable to publish identity. '+useErr.message,503);}
+   return json({ok:true,revision,profile_id:created.id});}
   return json({ok:true,profile_id:created.id,message:'New identity draft saved. Publish to make it the default.'});
  }
  if(!profileId)return failure('Select a valid identity profile.');
@@ -138,7 +145,7 @@ Deno.serve(safe(async(req)=>{
  if(lookupErr||!profile)return failure('Identity profile not found.',404);
  if(profile.deleted_at&&action!=='restore'&&action!=='delete')return failure('This design was deleted. Put it back first.',409);
  if(action==='publish'||action==='set_default'){
-  const {data:revision,error}=await db.rpc('ahct_publish_document_identity',{p_profile:profileId,p_actor:user.id});
+  const {data:revision,error}=await putInUse(profileId);
   if(error)return failure('Unable to publish identity. '+error.message,503);
   return json({ok:true,revision,profile_id:profileId,message:'Every document, old and new, now opens in this design.'});
  }

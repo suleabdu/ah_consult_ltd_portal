@@ -33,8 +33,8 @@
     var reach = [v("phone"), v("email"), v("website").replace(/^https?:\/\//i, "").replace(/\/$/, "")].filter(Boolean);
     var lines = [v("postal_address")].concat(inst.contact_layout === "separate" ? reach : [reach.join(" · ")]).filter(Boolean);
     var side = inst.contact_align, apart = /^(left|center|right)$/.test(side) && side !== (inst.header_alignment === "center" ? "center" : "left");
-    var reg = v("registration_no") ? '<p class="ex-slip-reg">' + esc(v("registration_no")) + "</p>" : "", tag = v("organisation_tagline") ? '<p class="ex-slip-tag">' + esc(v("organisation_tagline")) + "</p>" : "";
-    return '<i class="slip-band" aria-hidden="true"></i><header class="ex-slip-head">' + logo(inst) + "<div>" + letterhead(inst) + (apart ? tag + reg : reg + tag) +
+    var place = v("registration_no") && /^top_(left|center|right)$/.exec(inst.registration_align || ""), number = v("registration_no") ? '<p class="ex-slip-reg' + (place ? " is-top is-" + place[1] : "") + '">' + esc(v("registration_no")) + "</p>" : "", reg = place ? "" : number, tag = v("organisation_tagline") ? '<p class="ex-slip-tag">' + esc(v("organisation_tagline")) + "</p>" : "";
+    return '<i class="slip-band" aria-hidden="true"></i><header class="ex-slip-head' + (place ? ' has-top">' + number : '">') + logo(inst) + "<div>" + letterhead(inst) + (apart ? tag + reg : reg + tag) +
       (lines.length ? '<p class="ex-slip-contact">' + lines.map(esc).join("<br>") + "</p>" : "") + "</div></header>";
   }
   // A code that opens the public check of this document. The small library is fetched the first time a code is needed.

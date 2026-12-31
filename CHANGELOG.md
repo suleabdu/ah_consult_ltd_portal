@@ -1,3 +1,9 @@
+## V20.43 — The company number in its own place, and a faster Documents page (31 December 2026)
+
+- **Settings › Documents: the company number has its own position.** Under the name as before, or at the top left, top centre or top right of the page. The other contact details keep their own alignment. The preview, every document and every result slip follow it, clear of the corner marks of each design.
+- **The design page opens much faster.** It is read straight from the database, together with the page itself, and does not wait for the logo. On a later visit it is complete at once. Saving is one request (two with a new logo) where it was three or four.
+- Database: migration 137. Edge Functions: `document-branding`, `student-document`. Page cache `ah-pages-v75`.
+
 ## V20.42 — Watermark size and faintness (31 December 2026)
 
 - **Settings › Documents: the faint logo behind the text has a size and a faintness.** The size is a percentage of the page width (10% to 100%); how faint it is goes from 1% to 25%. The preview follows at once, and one save uses them on every document and result slip.

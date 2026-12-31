@@ -314,8 +314,9 @@ V.calendar=()=>'<h1>Academic calendar</h1><p class="sub">'+((isAdmin||me.role===
   if(view==='health'&&healthPage)healthPage.wire(M);
   if(view==='grading'&&isAdmin)window.AHAdminGrading?.mount({root:M,sb,esc,toast});
   if(view==='signatures'&&isAdmin){const room=M.querySelector('#certRoot');AHLater('certificate').then(()=>{if(room.isConnected)window.AHAdminCertificate.rulesMount({root:room,sb,C,esc,toast,modal,askNote,fnUrl})}).catch(e=>{room.innerHTML='<div class="warnbox">'+esc(e.message)+'</div>'})}
-  if(view==='docTemplates'&&isAdmin){const room=M.querySelector('#docRoot'),open=docTab;docTab='';AHLater('documents').then(()=>{if(room.isConnected)window.AHAdminDocumentsPage.mount({root:room,open,sb,C,esc,toast,modal,askNote,api,fnUrl})}).catch(e=>{room.innerHTML='<div class="warnbox">'+esc(e.message)+'</div>'})}
+  if(view==='docTemplates'&&isAdmin){const room=M.querySelector('#docRoot'),open=docTab,ahead=sb.rpc('document_design_settings').then(r=>r);docTab='';ahead.catch(()=>{});AHLater('documents').then(()=>{if(room.isConnected)window.AHAdminDocumentsPage.mount({root:room,open,ahead,sb,C,esc,toast,modal,askNote,api,fnUrl})}).catch(e=>{room.innerHTML='<div class="warnbox">'+esc(e.message)+'</div>'})}
   // The backup scripts arrive with the page (V20.29).
+  if(view==='area-settings'&&isAdmin&&AHLater.spare())setTimeout(()=>AHLater('documents').catch(()=>{}),800);
   if(view==='backups'&&isAdmin){const room=M.querySelector('#backupRoot');AHLater('backup').then(()=>{if(room.isConnected)window.AHBackup.mount(room,{sb,esc,toast,config:C,email:me.email||session.user.email,changed:()=>{sb.rpc('system_alerts_list').then(r=>{if(!r.error&&r.data){D.alerts=r.data.open||[];D.backupDue=!!r.data.backup_due}})}})}).catch(()=>{room.innerHTML='<div class="warnbox">The backup page could not load. Refresh the page.</div>'})}
   if(view==='intelligence'&&reportsPage)reportsPage.wire(M);
   if(view==='audit'&&activityPage)activityPage.wire(M);

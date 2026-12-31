@@ -78,6 +78,10 @@ html body .ex-slip .frs-most :is(th,td){padding:7px 5px!important}
 .ex-slip.is-centered .ex-slip-head{flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:8px} /* the logo stands above the name */
 .ex-slip.is-centered .ex-slip-head>div{flex:none;width:100%}
 .ex-slip.ct-left :is(.ex-slip-reg,.ex-slip-contact){text-align:left}.ex-slip.ct-center :is(.ex-slip-reg,.ex-slip-contact){text-align:center}.ex-slip.ct-right :is(.ex-slip-reg,.ex-slip-contact){text-align:right}
+/* the company number in its own place at the top of the page */
+.ex-slip-head.has-top{flex-wrap:wrap;row-gap:6px}.ex-slip .ex-slip-head>.ex-slip-reg.is-top{flex:none;box-sizing:border-box;width:100%;margin:0;position:relative;z-index:1}
+.ex-slip .ex-slip-head>.is-top.is-left{text-align:left}.ex-slip .ex-slip-head>.is-top.is-center{text-align:center}.ex-slip .ex-slip-head>.is-top.is-right{text-align:right}
+.ex-slip.design-ah_consult_diagonal .is-top.is-right{padding-right:110px}.ex-slip.design-minimal_corner .is-top.is-right{padding-right:42px}
 .slip-band{display:none;position:absolute;pointer-events:none}
 .design-ah_consult_diagonal>.slip-band{display:block;left:0;bottom:0;width:118px;height:62px;background:var(--acc);clip-path:polygon(0 0,100% 100%,0 100%)}
 .design-ah_consult_diagonal>.slip-band::before{content:"";position:absolute;left:0;bottom:0;width:87px;height:46px;background:var(--ink);clip-path:polygon(0 0,100% 100%,0 100%)}

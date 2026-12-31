@@ -40,7 +40,7 @@ type InstitutionIdentity = {
   letterhead_name?: string; organisation_name: string; registration_no?: string; organisation_tagline: string; postal_address: string;
   phone: string; email: string; website: string; header_alignment: "left" | "center";
   stationery_style?: "native" | "ah_consult_diagonal" | "classic_frame" | "modern_band" | "executive_sidebar" | "minimal_corner";
-  accent_color?: string; show_watermark?: boolean; watermark_size?: number; watermark_opacity?: number; contact_size?: number; contact_align?: string; contact_layout?: string; contact_hidden?: string[];
+  accent_color?: string; show_watermark?: boolean; watermark_size?: number; watermark_opacity?: number; contact_size?: number; registration_align?: string; contact_align?: string; contact_layout?: string; contact_hidden?: string[];
   revision: number; logo_path?: string | null; logo_mime?: string | null;
 };
 function makeDraw(pdf: PDFDocument, regular: any, bold: any, identity: InstitutionIdentity, logo: any = null, brand: BrandFonts = null): Draw {
@@ -114,10 +114,17 @@ function makeDraw(pdf: PDFDocument, regular: any, bold: any, identity: Instituti
   const drawMasthead = (target: any): number => {
     drawStationery(target);
     const centered = identity.header_alignment === "center";
-    const top = height - 42;
     const tagline = (identity.contact_hidden || []).includes("organisation_tagline") ? "" : textSafe(identity.organisation_tagline || SLOGAN).slice(0, 130);
     // The company number stands alone under the name; the slogan follows on its own line.
-    const registration = shown('registration_no').slice(0, 60);
+    const companyNumber = shown('registration_no').slice(0, 60);
+    // Or in its own place at the top of the page, clear of the corner marks; the letterhead then starts a little lower.
+    const place = companyNumber && /^top_(left|center|right)$/.exec(identity.registration_align || '')?.[1], registration = place ? '' : companyNumber;
+    const top = height - (place ? 56 : 42);
+    if (place) {
+      const edge = Math.max(margin, useAhConsultStationery ? 142 : design === 'minimal_corner' ? 86 : 0), room = place === 'center' ? width - 2 * edge : width - margin - edge;
+      const size = Math.min(8.5, 8.5 * room / bold.widthOfTextAtSize(companyNumber, 8.5)), long = bold.widthOfTextAtSize(companyNumber, size);
+      target.drawText(companyNumber, { x: place === 'left' ? margin : place === 'center' ? (width - long) / 2 : width - edge - long, y: height - 34, size, font: bold, color: MUTED });
+    }
     const address = shown('postal_address').slice(0, 170);
     const reach = [shown('phone'),shown('email'),bareSite(shown('website'))].filter(Boolean);
     const details = [address,...(identity.contact_layout==='separate'?reach:[reach.join('  |  ')])].filter(Boolean);
@@ -490,7 +497,7 @@ async function stampTest(response: Response): Promise<Response> {
 }
 
 // Raise this when the drawing itself changes, so that documents already issued are drawn again.
-const DRAWING = "42";
+const DRAWING = "43";
 type Ask = { test: boolean; original?: () => Promise<Response | null> };
 // An issued document opens in the latest design and wording. If that copy cannot be made, the PDF first issued is given instead.
 Deno.serve(safe(async (req) => {

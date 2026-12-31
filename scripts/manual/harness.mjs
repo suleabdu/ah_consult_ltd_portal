@@ -50,6 +50,7 @@ export async function open(browser, role, { width = 1280, height = 800, theme = 
         if (name === 'claim_payment') { state.app = { ...state.app, payment_claimed_at: new Date().toISOString(), payment_review: 'pending' }; return reply(state.app); }
         return reply(null);
       }
+      if (name === 'document_design_settings') return reply(branding);
       const f = portal && portal.rpc[name]; return reply(typeof f === 'function' ? f(body) : f);
     }
     let rows = (portal ? portal.tables : { courses, intakes: intakes.slice(0, 1), packages: [{ code: 'FULL', name: 'Full Package', fee_ngn: 400000, is_active: true }], applications: state.app ? [state.app] : [], application_courses: [{ course_code: 'SKUP1', fee_ngn: 60000 }], profiles: u ? [{ id: u.id, full_name: u.name, phone: '08000000002', email: u.email }] : [] })[name] || [];

@@ -5,10 +5,11 @@
 (function () {
   'use strict';
   var KINDS = [['design', 'Design & letterhead'], ['admission_letter', 'Admission letter'], ['deferment_letter', 'Deferral letter'], ['payment_receipt', 'Payment receipt'], ['academic_transcript', 'Transcript'], ['result_statement', 'Result statement'], ['certificate', 'Certificate']];
-  var FIELDS = [['letterhead_name', 'Letterhead name', 40, 'Printed in capitals, in the lettering of the logo.'], ['registration_no', 'Company number (optional)', 60, 'For example RC 1234567. Printed under the name.'], ['organisation_tagline', 'Slogan', 150, 'Printed on its own line, under the company number.'], ['postal_address', 'Address', 300, ''], ['phone', 'Telephone numbers', 80, 'Up to three. All of them are printed on every document.'], ['email', 'Email', 150, ''], ['website', 'Website (optional)', 250, 'Starts with https://']];
-  var LOOK = ['stationery_style', 'accent_color', 'header_alignment', 'show_watermark', 'watermark_size', 'watermark_opacity', 'contact_size', 'contact_align', 'contact_layout', 'contact_hidden'];
+  var FIELDS = [['letterhead_name', 'Letterhead name', 40, 'Printed in capitals, in the lettering of the logo.'], ['registration_no', 'Company number (optional)', 60, 'For example RC 1234567. Choose its place below.'], ['organisation_tagline', 'Slogan', 150, 'Printed on its own line.'], ['postal_address', 'Address', 300, ''], ['phone', 'Telephone numbers', 80, 'Up to three. All of them are printed on every document.'], ['email', 'Email', 150, ''], ['website', 'Website (optional)', 250, 'Starts with https://']];
+  var LOOK = ['stationery_style', 'accent_color', 'header_alignment', 'show_watermark', 'watermark_size', 'watermark_opacity', 'contact_size', 'registration_align', 'contact_align', 'contact_layout', 'contact_hidden'];
   var SHOWN = [['registration_no', 'Company number'], ['organisation_tagline', 'Slogan'], ['postal_address', 'Address'], ['phone', 'Telephone numbers'], ['email', 'Email'], ['website', 'Website']];
   var SIDES = [['auto', 'Same as the logo and name'], ['left', 'Left'], ['center', 'Centre'], ['right', 'Right']], ROWS = [['together', 'Address on one line, the rest on the next'], ['separate', 'Each on its own line']];
+  var PLACES = [['auto', 'Under the name'], ['top_left', 'Top left of the page'], ['top_center', 'Top centre of the page'], ['top_right', 'Top right of the page']];
   var SIZES = [[6, 'Very small'], [7, 'Small (standard)'], [8, 'Medium'], [9, 'Large'], [10, 'Very large']];
   // Two numbers and a spare one, saved together as "+234 …, +234 …".
   var PHONES = ['phone1', 'phone2', 'phone3'];
@@ -27,6 +28,8 @@
   function phones() { return PHONES.map(function (n, i) { return '<input class="in" type="tel" autocomplete="off" name="' + n + '" maxlength="24" aria-label="Telephone number ' + (i + 1) + '" placeholder="' + ['First number', 'Second number', 'Third number (optional)'][i] + '">'; }).join(''); }
   var opts = function (list) { return list.map(function (x) { return '<option value="' + x[0] + '">' + x[1] + '</option>'; }).join(''); };
   var when = function (d) { return d ? new Date(d).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''; };
+  // The last answer and the address of the logo are kept while the dashboard is open, so the page is complete at once on a later visit.
+  var kept = null, signed = {}, BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
   var tab = 'design'; // the open tab is kept while the dashboard is open
 
   function mount(o) {
@@ -71,7 +74,7 @@
         FIELDS.map(function (f) { var many = f[0] === 'phone'; return (many ? '<fieldset class="lh-phones"><legend>' + esc(f[1]) + '</legend>' : '<label>' + esc(f[1])) + (many ? phones() : f[0] === 'postal_address' ? '<textarea class="in" rows="2" maxlength="300" name="postal_address"></textarea>' : '<input class="in" name="' + f[0] + '" maxlength="' + f[2] + '"' + (f[0] === 'email' ? ' type="email"' : f[0] === 'website' ? ' type="url"' : '') + '>') + (f[3] ? '<small>' + esc(f[3]) + '</small>' : '') + (many ? '</fieldset>' : '</label>'); }).join('') +
         '<fieldset class="lh-show" id="lhContacts"><legend>How the contact details appear</legend><b class="dd-label">Letterhead position</b><div class="row lh-place" role="radiogroup" aria-label="Letterhead position">' + [['left', 'Logo on the left'], ['center', 'Logo on top, centred']].map(function (p) { return '<label><input type="radio" name="header_alignment" value="' + p[0] + '"> ' + p[1] + '</label>'; }).join('') + '</div>' +
         '<b class="dd-label">Show these details</b><div class="lh-ticks">' + SHOWN.map(function (x) { return '<label><input type="checkbox" name="show_' + x[0] + '"> ' + x[1] + '</label>'; }).join('') + '</div>' +
-        '<div class="doc-two"><label>Alignment<select class="in" name="contact_align">' + opts(SIDES) + '</select><small>The company number, address, telephone, email and website.</small></label><label>Arrangement<select class="in" name="contact_layout">' + opts(ROWS) + '</select></label></div></fieldset>' +
+        '<label>Company number position<select class="in" name="registration_align">' + opts(PLACES) + '</select></label><div class="doc-two"><label>Alignment<select class="in" name="contact_align">' + opts(SIDES) + '</select><small>The address, telephone, email and website, and the company number when it is under the name.</small></label><label>Arrangement<select class="in" name="contact_layout">' + opts(ROWS) + '</select></label></div></fieldset>' +
         '<label>Size of the contact details<select class="in" name="contact_size">' + SIZES.map(function (s) { return '<option value="' + s[0] + '">' + s[1] + '</option>'; }).join('') + '</select><small>The address, telephone numbers, email and website on every document and result slip.</small></label>' +
         '<fieldset class="lh-show" id="lhMark"><legend>Faint logo behind the text</legend><label>On documents<select class="in" name="show_watermark"><option value="true">Show it</option><option value="false">Leave it out</option></select></label>' +
         [['watermark_size', 'Size', 10, 100, 5, 'Its width, as a part of the page width. Standard: 30%.'], ['watermark_opacity', 'How faint (lower is fainter)', 1, 25, 1, 'Standard: 5%. Above 12% it can make the text harder to read.']].map(function (r) { return '<label class="lh-range"><span>' + r[1] + '</span><input type="range" name="' + r[0] + '" min="' + r[2] + '" max="' + r[3] + '" step="' + r[4] + '" aria-describedby="lhr-' + r[0] + '"><output id="lho-' + r[0] + '"></output><small id="lhr-' + r[0] + '">' + r[5] + '</small></label>'; }).join('') + '</fieldset>' +
@@ -84,7 +87,7 @@
       function draw() {
         look.header_alignment = form.elements.header_alignment.value; look.show_watermark = form.elements.show_watermark.value; look.contact_size = form.elements.contact_size.value;
         ['watermark_size', 'watermark_opacity'].forEach(function (k) { var x = form.elements[k]; look[k] = x.value; x.disabled = look.show_watermark === 'false' || look.stationery_style === 'native'; x.setAttribute('aria-valuetext', x.value + '%'); room.querySelector('#lho-' + k).textContent = x.value + '%'; });
-        look.contact_align = form.elements.contact_align.value; look.contact_layout = form.elements.contact_layout.value; look.contact_hidden = SHOWN.map(function (x) { return x[0]; }).filter(function (k) { return !form.elements['show_' + k].checked; });
+        look.registration_align = form.elements.registration_align.value; look.contact_align = form.elements.contact_align.value; look.contact_layout = form.elements.contact_layout.value; look.contact_hidden = SHOWN.map(function (x) { return x[0]; }).filter(function (k) { return !form.elements['show_' + k].checked; });
         var f = {}, logo = noLogo ? '' : picked || logoUrl; LOOK.forEach(function (k) { f[k] = { value: look[k] }; }); FIELDS.forEach(function (x) { f[x[0]] = { value: val(x[0]) }; });
         room.querySelector('#ddDefault').disabled = look.stationery_style === 'ah_consult_diagonal' && look.accent_color === 'brand_orange' && look.show_watermark !== 'false' && look.watermark_size === '30' && look.watermark_opacity === '5' && !logo;
         room.querySelector('#lhPreview').innerHTML = D.page(look.stationery_style, f, logo, false); room.querySelector('#lhNoLogo').disabled = !logo;
@@ -97,7 +100,7 @@
       function fill() {
         FIELDS.forEach(function (x) { if (x[0] === 'phone') { var p = String(live.phone || '').split(/\s*[,;|\/]\s*/).filter(Boolean); PHONES.forEach(function (n, i) { form.elements[n].value = p[i] || ''; }); } else form.elements[x[0]].value = live[x[0]] || ''; });
         look = { stationery_style: live.stationery_style || 'ah_consult_diagonal', accent_color: live.accent_color || 'brand_orange' }; form.elements.header_alignment.value = live.header_alignment === 'center' ? 'center' : 'left'; form.elements.show_watermark.value = String(live.show_watermark !== false); form.elements.contact_size.value = String(live.contact_size || 7); form.elements.watermark_size.value = String(live.watermark_size || 30); form.elements.watermark_opacity.value = String(live.watermark_opacity || 5);
-        form.elements.contact_align.value = live.contact_align || 'auto'; form.elements.contact_layout.value = live.contact_layout || 'together'; SHOWN.forEach(function (x) { form.elements['show_' + x[0]].checked = (live.contact_hidden || []).indexOf(x[0]) < 0; }); form.elements.organisation_name.value = live.organisation_name || '';
+        form.elements.registration_align.value = live.registration_align || 'auto'; form.elements.contact_align.value = live.contact_align || 'auto'; form.elements.contact_layout.value = live.contact_layout || 'together'; SHOWN.forEach(function (x) { form.elements['show_' + x[0]].checked = (live.contact_hidden || []).indexOf(x[0]) < 0; }); form.elements.organisation_name.value = live.organisation_name || '';
         file = null; noLogo = false; drop(picked); picked = ''; err.textContent = ''; dirty = false; draw();
       }
       function list() {
@@ -112,13 +115,23 @@
         }, tell); }; });
       }
       var back = function (id) { return async function () { await act('publish', { profile_id: id }); await load(); tell('The design before this one is in use again.'); }; };
-      async function load() {
+      // The page does not wait for the picture: its place is empty until it arrives.
+      function logoOf(path) {
+        logoUrl = !path ? '' : signed.path === path && signed.until > Date.now() ? signed.url : BLANK; if (logoUrl !== BLANK) return;
+        var use = function (link) { if (link) signed = { path: path, url: link, until: Date.now() + 36e6 }; if (on() && live.logo_path === path) { logoUrl = link || ''; draw(); } };
+        sb.storage.from('institution-document-logos').createSignedUrl(path, 43200).then(function (r) { use(r.data && r.data.signedUrl); }, function () { use(''); });
+      }
+      function paint(x) {
+        all = x.profiles || []; var base = all.filter(function (p) { return p.is_default; })[0]; live = Object.assign({}, x.identity, { profile_id: base ? base.id : null });
+        logoOf(live.logo_path); form.hidden = false; state.hidden = true; fill(); list();
+      }
+      // Read straight from the database, which answers an administrator only.
+      async function load(first) {
         try {
-          var x = await (await call(url + '?settings=1')).json(); if (!on()) return; all = (x.profiles || []).filter(function (p) { return !p.deleted_at; }).sort(function (a, b) { return b.is_default - a.is_default; });
-          var base = all.filter(function (p) { return p.is_default; })[0]; live = Object.assign({}, x.identity, { profile_id: base ? base.id : null });
-          drop(logoUrl); logoUrl = ''; if (live.has_logo) try { logoUrl = URL.createObjectURL(await (await call(url + '?logo=1')).blob()); } catch (e) { /* the preview shows the AH logo */ }
-          if (!on()) return drop(logoUrl); form.hidden = false; state.hidden = true; fill(); list();
-        } catch (e) { if (on()) { state.hidden = false; state.textContent = e.message; } }
+          if (first && kept) paint(kept);
+          var ahead = first && o.ahead; o.ahead = null; var r = ahead && await ahead, x = r && !r.error ? r.data : await rpc('document_design_settings'); if (!on()) return;
+          var same = first && kept && (dirty || JSON.stringify(kept) === JSON.stringify(x)); if (!same || !dirty) kept = x; if (!same) paint(x);
+        } catch (e) { if (on() && !(first && live)) { state.hidden = false; state.textContent = e.message; } }
       }
       form.oninput = function (e) { if (e.target.id !== 'lhLogo') { dirty = true; draw(); } };
       room.querySelector('#lhLogo').onchange = async function (e) {
@@ -136,19 +149,18 @@
         if (bad) { err.textContent = bad[1]; var at = form.elements[bad[0]], more = at.closest('details'); if (more) more.open = true; at.focus(); return; }
         var draft = null, before = live.profile_id;
         busy(save, 'Saving…', async function () {
-          var data = { label: 'Design of ' + when(new Date()), organisation_name: val('organisation_name'), header_alignment: look.header_alignment, stationery_style: look.stationery_style, accent_color: look.accent_color, show_watermark: look.show_watermark !== 'false', watermark_size: Number(look.watermark_size), watermark_opacity: Number(look.watermark_opacity), contact_size: Number(look.contact_size), contact_align: look.contact_align, contact_layout: look.contact_layout, contact_hidden: look.contact_hidden };
+          var data = { label: 'Design of ' + when(new Date()), organisation_name: val('organisation_name'), header_alignment: look.header_alignment, stationery_style: look.stationery_style, accent_color: look.accent_color, show_watermark: look.show_watermark !== 'false', watermark_size: Number(look.watermark_size), watermark_opacity: Number(look.watermark_opacity), contact_size: Number(look.contact_size), registration_align: look.registration_align, contact_align: look.contact_align, contact_layout: look.contact_layout, contact_hidden: look.contact_hidden };
           FIELDS.forEach(function (x) { data[x[0]] = val(x[0]); });
-          // The design in use never changes in place: a copy is saved, completed with its logo, and only then used.
+          // The design in use never changes in place: a copy is saved, completed with its logo, and only then used. Without a new picture that is one request.
           try {
-            draft = (await act('save', Object.assign(data, before ? { profile_id: before } : {}))).profile_id;
-            if (file) { var form2 = new FormData(); form2.append('profile_id', draft); form2.append('logo', file); await call(url, { method: 'POST', body: form2 }); }
-            else if (noLogo && live.has_logo) await act('remove_logo', { profile_id: draft });
-            await act('publish', { profile_id: draft }); draft = null;
+            draft = (await act('save', Object.assign(data, before ? { profile_id: before } : {}, { publish: !file, no_logo: noLogo }))).profile_id;
+            if (file) { var form2 = new FormData(); form2.append('profile_id', draft); form2.append('publish', 'true'); form2.append('logo', file); await call(url, { method: 'POST', body: form2 }); }
+            draft = null;
           } catch (x) { if (draft) act('discard', { profile_id: draft }).catch(function () { /* it stays in Saved designs, not in use */ }); throw x; }
           await load(); tell('Saved. Every document, old and new, now uses this design.', before && back(before));
         }, function (m) { err.textContent = m; });
       };
-      load();
+      load(true);
     }
 
     /* ---- the wording of one document ---- */
