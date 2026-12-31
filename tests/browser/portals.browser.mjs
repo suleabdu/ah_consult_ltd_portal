@@ -113,7 +113,10 @@ const launch = async () => {
 const browser = await launch();
 let failures = 0, checks = 0;
 const findings = new Map();
-const check = (name, ok, detail = '') => { checks++; if (!ok) { failures++; console.log(`  FAIL  ${name}${detail ? '  -> ' + detail : ''}`); } };
+// On GitHub the reason also goes on the run's summary, where it can be read without opening the log.
+const tell = (m) => { if (process.env.GITHUB_ACTIONS) console.log('::error::' + String(m).slice(0, 900).replace(/%/g, '%25').replace(/\r?\n/g, '%0A')); };
+process.on('uncaughtException', (e) => { console.error(e); tell(e.stack || e); process.exit(1); });
+const check = (name, ok, detail = '') => { checks++; if (!ok) { failures++; console.log(`  FAIL  ${name}${detail ? '  -> ' + detail : ''}`); tell(`${name}${detail ? ' -> ' + detail : ''}`); } };
 
 // V20.5: a staff member adds, checks, saves, previews and publishes a question; every dialog is checked for accessibility.
 async function questionEditor(page, label, portal) {
@@ -356,8 +359,13 @@ async function staffDocuments(page, label, key) {
   check(`${L}: names are plain text`, /Admission <b>letter<\/b>/.test(t)); check(`${L}: finance opens receipts only`, await page.$$eval('[data-issued]', (l) => l.length) === (key === 'admin' ? 2 : 1));
   const s = await page.$$eval('[data-doc]', (l) => l.map((b) => b.dataset.doc)); check(`${L}: samples only for what is not issued`, key === 'admin' ? s.length === 3 && !s.includes('admission_letter') && !s.includes('payment_receipt') : !s.length, s.join());
   { const bad = await page.evaluate(layoutProblems); check(`${L}: everything has room`, !bad.length, bad.slice(0, 5).join(' | ')); } await axeClean(page, '.mdl', L); if (want.shots) await page.screenshot({ path: join(OUT, `${L}.png`.replace(/ /g, '_')) });
-  const url = page.waitForRequest((r) => /student-document/.test(r.url()) && r.method() === 'POST').catch(() => null); await page.click('[data-issued] >> nth=0'); await page.waitForSelector('.official-document-preview iframe'); check(`${L}: the issued document opens`, true);
-  await page.click('[aria-label="Close PDF preview"]'); await page.click('.mdl #close'); void url;
+  // A browser with a PDF viewer shows the file; one without (many phones, and the browser on GitHub) saves it instead.
+  const shows = await page.evaluate(() => navigator.pdfViewerEnabled !== false), file = shows ? null : page.waitForEvent('download', { timeout: 15000 }).catch(() => null);
+  const [asked] = await Promise.all([page.waitForRequest((r) => /student-document/.test(r.url()) && r.method() === 'POST', { timeout: 15000 }).catch(() => null), page.click('[data-issued] >> nth=0')]);
+  check(`${L}: the document is asked for beside the database`, !asked || /forceFunctionRegion=/.test(asked.url()));
+  if (shows) { await page.waitForSelector('.official-document-preview iframe'); check(`${L}: the issued document opens`, true); await page.click('[aria-label="Close PDF preview"]'); }
+  else check(`${L}: the issued document is saved where it cannot be shown`, !!(await file));
+  await page.click('.mdl #close');
 }
 // V20.36: an administrator sets the mailbox, turns it on, and takes it away again.
 async function emailSender(page, label) {
