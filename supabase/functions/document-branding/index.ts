@@ -16,7 +16,7 @@ const visible=(p:any)=>({id:p.id,label:p.label,status:p.status,is_default:p.is_d
  letterhead_name:p.letterhead_name||'AH Student Hub',organisation_name:p.organisation_name,registration_no:p.registration_no||'',organisation_tagline:p.organisation_tagline,postal_address:p.postal_address,
  phone:p.phone,email:p.email,website:p.website,header_alignment:p.header_alignment,
  stationery_style:p.stationery_style||'ah_consult_diagonal',accent_color:p.accent_color||'brand_orange',show_watermark:p.show_watermark!==false,watermark_size:Number(p.watermark_size)||30,watermark_opacity:Number(p.watermark_opacity)||5,contact_size:Number(p.contact_size)||7,
- registration_align:p.registration_align||'auto',contact_align:p.contact_align||'auto',contact_layout:p.contact_layout||'together',contact_hidden:p.contact_hidden||[],has_logo:!!p.logo_path,
+ registration_align:p.registration_align||'auto',contact_align:p.contact_align||'auto',contact_layout:p.contact_layout||'together',contact_hidden:p.contact_hidden||[],has_logo:!!p.logo_path,has_watermark:!!p.watermark_path,
  updated_at:p.updated_at,deleted_at:p.deleted_at||null});
 const failure=(message:string,status=422)=>json({error:message},status);
 const parseId=(v:unknown)=>typeof v==='string'&&UUID.test(v)?v:null;
@@ -33,10 +33,10 @@ Deno.serve(safe(async(req)=>{
    // Delete storage bytes only when no saved identity uses the asset. Already
    // issued PDFs embed their own logo and remain separate immutable files.
    const [{data:remaining,error:lookupError},{data:live,error:liveError}]=await Promise.all([
-     profiles.select('id').eq('logo_path',path).limit(1),
-     db.from('institution_document_identity').select('logo_path').eq('id',true).maybeSingle()
+     db.from('institution_document_identity_profiles').select('id').or(`logo_path.eq.${path},watermark_path.eq.${path}`).limit(1),
+     db.from('institution_document_identity').select('logo_path,watermark_path').eq('id',true).maybeSingle()
    ]);
-   if(!lookupError&&!liveError&&!remaining?.length&&live?.logo_path!==path)
+   if(!lookupError&&!liveError&&!remaining?.length&&live?.logo_path!==path&&live?.watermark_path!==path)
      await db.storage.from('institution-document-logos').remove([path]);
  };
  const putInUse=(id:string)=>db.rpc('ahct_publish_document_identity',{p_profile:id,p_actor:user.id});
@@ -64,8 +64,10 @@ Deno.serve(safe(async(req)=>{
  if(ct.includes('multipart/form-data')){
   const form=await req.formData();const id=parseId(form.get('profile_id'));
   if(!id)return failure('Choose a saved draft before uploading its logo.');
-  const file=form.get('logo');if(!(file instanceof File))return failure('Choose a PNG or JPEG logo.');
-  if(file.size<100||file.size>1048576)return failure('Logo must be between 100 bytes and 1 MB.');
+  // The same steps for the logo and for a watermark of its own.
+  const mark=form.get('kind')==='watermark',what=mark?'watermark':'logo';
+  const file=form.get('logo');if(!(file instanceof File))return failure(`Choose a PNG or JPEG ${what}.`);
+  if(file.size<100||file.size>1048576)return failure('The picture must be between 100 bytes and 1 MB.');
   const {data:profile,error:lookupError}=await profiles.select('*').eq('id',id).maybeSingle();
   if(lookupError||!profile)return failure('Identity profile not found.',404);
   if(profile.is_default)return failure('Save a draft identity before replacing its live logo.',409);
@@ -73,20 +75,20 @@ Deno.serve(safe(async(req)=>{
   const png=raw.length>8&&[137,80,78,71,13,10,26,10].every((n,i)=>raw[i]===n);
   const jpg=raw.length>4&&raw[0]===255&&raw[1]===216&&raw[2]===255;
   const mime=png?'image/png':jpg?'image/jpeg':null;
-  if(!mime||file.type!==mime)return failure('Only genuine PNG/JPEG logo images are accepted.');
+  if(!mime||file.type!==mime)return failure('Only genuine PNG/JPEG pictures are accepted.');
   try{const {PDFDocument}=await import('npm:pdf-lib@1.17.1');const pdf=await PDFDocument.create();
    const img=png?await pdf.embedPng(raw):await pdf.embedJpg(raw);
-   if(img.width<100||img.height<100||img.width/img.height<0.82||img.width/img.height>5)
-    return failure('Use a compact logo rather than a full-page letterhead.');
+   if(img.width<100||img.height<100||img.width/img.height<(mark?0.4:0.82)||img.width/img.height>5)
+    return failure(mark?'Choose a watermark picture of at least 100 pixels that is not too tall or too wide.':'Use a compact logo rather than a full-page letterhead.');
   }catch{return failure('The image could not be read.');}
-  const path=`logos/${crypto.randomUUID()}.${png?'png':'jpg'}`;
+  const path=`${mark?'watermarks':'logos'}/${crypto.randomUUID()}.${png?'png':'jpg'}`;
   const {error:uploadErr}=await db.storage.from('institution-document-logos').upload(path,raw,{contentType:mime,upsert:false});
-  if(uploadErr)return failure('Logo upload failed.',503);
-  const {data:savedLogo,error:editErr}=await profiles.update({logo_path:path,logo_mime:mime,status:'draft',revision:profile.revision+1,
+  if(uploadErr)return failure('The picture could not be uploaded.',503);
+  const {data:savedLogo,error:editErr}=await profiles.update({...(mark?{watermark_path:path,watermark_mime:mime}:{logo_path:path,logo_mime:mime}),status:'draft',revision:profile.revision+1,
     updated_at:new Date().toISOString(),updated_by:user.id}).eq('id',id).eq('is_default',false).eq('revision',profile.revision).select('id').maybeSingle();
-  if(editErr||!savedLogo){await db.storage.from('institution-document-logos').remove([path]);return failure('Identity changed before logo upload completed. Refresh and try again.',409);}
+  if(editErr||!savedLogo){await db.storage.from('institution-document-logos').remove([path]);return failure('Identity changed before the upload completed. Refresh and try again.',409);}
   if(form.get('publish')==='true'){const {data:revision,error}=await putInUse(id);if(error)return failure('Unable to publish identity. '+error.message,503);return json({ok:true,revision,profile_id:id});}
-  return json({ok:true,profile_id:id,message:'Logo saved to the draft. Publish the identity to use it on new documents.'});
+  return json({ok:true,profile_id:id,message:'Picture saved to the draft. Publish the identity to use it on new documents.'});
  }
  if(!ct.includes('application/json'))return failure('Send identity settings as JSON or upload a logo.',415);
  try{input=await req.json();}catch{return failure('Malformed JSON.');}
@@ -130,6 +132,7 @@ Deno.serve(safe(async(req)=>{
    }
    // Published identities are immutable through Save: create an independent draft.
    if(input.no_logo!==true){raw.logo_path=old.logo_path;raw.logo_mime=old.logo_mime;}
+   if(input.no_watermark!==true){raw.watermark_path=old.watermark_path;raw.watermark_mime=old.watermark_mime;}
   }
   const {data:created,error}=await profiles.insert({...raw,is_default:false,status:'draft',updated_by:user.id,updated_at:when})
    .select('id').single();
@@ -153,8 +156,8 @@ Deno.serve(safe(async(req)=>{
   const {data:done,error}=await db.rpc('ahct_delete_document_identity',{p_profile:profileId,p_actor:user.id});
   if(error)return failure(error.message,409);
   // A design can be put back for 30 days; after that it goes for good, with its logo if nothing else uses it.
-  const {data:old}=await profiles.delete().lt('deleted_at',new Date(Date.now()-30*864e5).toISOString()).eq('is_default',false).select('logo_path');
-  for(const x of old||[])if(x.logo_path)await removeOrphanedLogo(x.logo_path);
+  const {data:old}=await profiles.delete().lt('deleted_at',new Date(Date.now()-30*864e5).toISOString()).eq('is_default',false).select('logo_path,watermark_path');
+  for(const x of old||[])for(const file of [x.logo_path,x.watermark_path])if(file)await removeOrphanedLogo(file);
   return json({ok:true,...done});
  }
  if(action==='restore'){
@@ -165,7 +168,7 @@ Deno.serve(safe(async(req)=>{
  // A copy that failed half-way is removed at once: it was never used.
  if(action==='discard'){
   const {data:gone}=await profiles.delete().eq('id',profileId).eq('is_default',false).eq('status','draft').select('id').maybeSingle();
-  if(gone&&profile.logo_path)await removeOrphanedLogo(profile.logo_path);
+  if(gone)for(const file of [profile.logo_path,profile.watermark_path])if(file)await removeOrphanedLogo(file);
   return json({ok:true});
  }
  if(action==='remove_logo'||action==='delete_published_logo'){

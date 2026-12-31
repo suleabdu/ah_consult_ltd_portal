@@ -331,9 +331,9 @@ Object.assign(adminRpc, { document_design_settings: () => { const x = letterhead
 export function brandingReply(method, type, body) {
   const live = () => letterheads.find((x) => x.is_default); if (method === 'GET') return { identity: { ...live(), id: true }, profiles: letterheads };
   const use = (x) => { live().is_default = false; x.is_default = true; };
-  if (/multipart/.test(type)) { branding.log.push('logo'); letterheads.at(-1).has_logo = true; if (/name="publish"/.test(body)) use(letterheads.at(-1)); return { ok: true }; }
+  if (/multipart/.test(type)) { const mark = /name="kind"\s+watermark/.test(body); branding.log.push(mark ? 'watermark' : 'logo'); letterheads.at(-1)[mark ? 'watermark_path' : 'has_logo'] = mark ? 'watermarks/x.png' : true; if (/name="publish"/.test(body)) use(letterheads.at(-1)); return { ok: true }; }
   const b = JSON.parse(body); branding.log.push(b.action); const row = letterheads.find((x) => x.id === b.profile_id);
-  if (b.action === 'save') { const { action, profile_id, publish, no_logo, ...data } = b; letterheads.push({ ...row, ...data, id: 'lh' + (letterheads.length + 1), is_default: false, status: 'draft', has_logo: row.has_logo && !no_logo }); if (publish) use(letterheads.at(-1)); return { ok: true, profile_id: letterheads.at(-1).id }; }
+  if (b.action === 'save') { const { action, profile_id, publish, no_logo, no_watermark, ...data } = b; letterheads.push({ ...row, ...data, id: 'lh' + (letterheads.length + 1), is_default: false, status: 'draft', has_logo: row.has_logo && !no_logo, watermark_path: no_watermark ? null : row.watermark_path || null }); if (publish) use(letterheads.at(-1)); return { ok: true, profile_id: letterheads.at(-1).id }; }
   if (b.action === 'delete' || b.action === 'restore') { const gone = b.action === 'delete'; row.deleted_at = gone ? new Date().toISOString() : null; return { ok: true, switched: false }; } if (b.action === 'discard') { letterheads.splice(letterheads.indexOf(row), 1); return { ok: true }; }
   if (b.action === 'remove_logo') row.has_logo = false; if (b.action === 'publish') { live().is_default = false; row.is_default = true; } return { ok: true, profile_id: b.profile_id };
 }

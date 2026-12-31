@@ -288,6 +288,14 @@ async function documentsPage(page, label) {
     await page.click('#lhSave'); await page.waitForFunction(() => /Every document, old and new/.test(document.querySelector('#docSaid').innerText)); check(`${L}: and they are kept after saving`, log() === 'save' && (await page.inputValue(f('watermark_size'))) === '80' && (await page.inputValue(f('watermark_opacity'))) === '12');
     await page.click('#ddDefault'); check(`${L}: the AH default has the standard faint logo`, (await page.inputValue(f('watermark_size'))) === '30' && (await page.inputValue(f('watermark_opacity'))) === '5'); await page.click('#lhUndo'); await page.selectOption(f('show_watermark'), 'false'); check(`${L}: without the faint logo there is nothing to size`, (await page.isDisabled(f('watermark_size'))) && !(await page.$('#lhPreview .dd-wm'))); await page.click('#lhUndo');
     await page.click('#ddSaved [data-use] >> nth=0'); await page.waitForFunction(() => /Every document now uses “/.test(document.querySelector('#docSaid').innerText)); log(); }
+  { // V20.44: the logo as the watermark, or a picture of its own.
+    const src = (q) => page.$eval('#lhPreview ' + q, (e) => e.getAttribute('src')), saved = () => page.waitForFunction(() => /Every document, old and new/.test(document.querySelector('#docSaid').innerText)), top = await src('.dd-head img');
+    check(`${L}: the watermark is the logo to begin with`, (await page.isChecked('[name=watermark_from][value=logo]')) && !(await page.isVisible('#lhOwn')) && (await src('.dd-wm')) === top);
+    await page.check('[name=watermark_from][value=own]'); await page.click('#lhSave'); check(`${L}: a watermark of its own needs a picture, and nothing is sent`, /Upload the watermark picture/.test(await page.innerText('#lhErr')) && !log());
+    await page.setInputFiles('#lhMarkFile', { name: 'w.png', mimeType: 'image/png', buffer: PNG }); await page.waitForFunction(() => /^blob:/.test(document.querySelector('#lhPreview .dd-wm').src)); check(`${L}: the preview shows it, and the logo stays`, (await src('.dd-head img')) === top && !log());
+    const bad = await page.evaluate(layoutProblems); check(`${L}: the watermark picture fits the screen`, !bad.length, bad.slice(0, 4).join(' | ')); await readable(page, '#lhMark', `${L} own watermark`); const s = await smallButtons(page, '#lhMark'); check(`${L}: the watermark choices are easy to tap`, !s, s); if (want.shots) await page.locator('#lhMark').screenshot({ path: join(OUT, `${L}_own_watermark.png`.replace(/ /g, '_')) });
+    await page.click('#lhSave'); await saved(); check(`${L}: it is saved and kept`, log() === 'save,watermark' && (await page.isChecked('[name=watermark_from][value=own]')) && /Change the picture/.test(await page.innerText('#lhOwn')));
+    await page.click('#docSaid button'); await page.waitForFunction(() => /in use again/.test(document.querySelector('#docSaid').innerText)); check(`${L}: Undo uses the logo again`, log() === 'publish' && (await page.isChecked('[name=watermark_from][value=logo]')) && (await src('.dd-wm')) === top); }
   { // V20.43: the company number in its own place, clear of the logo, the name and the corner marks.
     const spot = () => page.$eval('#lhPreview .dd-head', (h) => { const p = h.getBoundingClientRect(), t = document.createRange(); t.selectNodeContents(h.querySelector('.dd-reg strong')); const r = t.getBoundingClientRect(); return [(r.left - p.left) / p.width, (r.right - p.left) / p.width, r.bottom <= h.querySelector('img').getBoundingClientRect().top + 2]; });
     const at = {}; for (const x of ['top_left', 'top_center', 'top_right']) { await page.selectOption(f('registration_align'), x); at[x] = await spot(); }
@@ -597,6 +605,11 @@ async function studentApps(page, label) {
   const bad = await page.evaluate(layoutProblems); check(`${label} applications: the payment window has room`, !bad.length, bad.slice(0, 5).join(' | ')); await readable(page, '.mdl', `${label} payment window`); if (want.shots) await page.screenshot({ path: join(OUT, `pay_${label.replace(/ /g, '_')}.png`) });
   await page.click('.mdl #x'); await page.evaluate(() => window.PCgo('apps')); await page.waitForTimeout(300);
 }
+// V20.44: a course with a published result is completed, so it is named and cannot be ticked.
+async function deferPage(page, label) {
+  await page.waitForSelector('.dfr'); const t = await page.innerText('.dfr');
+  check(`${label} defer: completed courses cannot be chosen`, /cannot be deferred: AutoCAD Essentials \(Beginner\), Revit Basics/.test(t) && /no ongoing course to defer/.test(t) && !(await page.$('.dfr :is(input,button)')), t);
+}
 async function fullResult(page, label) {
   { // V20.41: only the result and My exams; the averages, position and course record are on Home and in My courses.
     await page.waitForSelector('.frs-avg'); const t = (await page.innerText('#main')).replace(/\s+/g, ' '), all = [...t.matchAll(/average[^0-9]{0,12}(\d+(?:\.\d+)?)|(\d+(?:\.\d+)?)% average/gi)].map((m) => m[1] || m[2]);
@@ -751,6 +764,7 @@ for (const key of want.portals) {
       if ((key === 'admin' || key === 'finance') && v === 'documents') await staffDocuments(page, label, key);
       if (key === 'student' && v === 'apps') await studentApps(page, label);
       if (key === 'student' && v === 'tutors') { const t = await page.innerText('#main'); check(`${label} tutors: a tutor of two courses has one card, and a rating names the course`, (t.match(/Tunde Tutor/g) || []).length === 1 && (await page.$$('.item[data-t]')).length === 1 && (await page.$$('.item[data-t] select option')).length === 2 && /AutoCAD Essentials[\s\S]*Revit Basics/.test(t), t.slice(0, 500)); }
+      if (key === 'student' && v === 'defer') await deferPage(page, label);
       if (key === 'student' && v === 'results') await fullResult(page, label);
       if (key === 'student' && v === 'courses') await packageStudent(page, label);
       if (key === 'tutor' && v === 'grades') { await packageStaff(page, label, '[data-pack]'); await page.click('[data-pk-close]'); await page.waitForTimeout(300); }

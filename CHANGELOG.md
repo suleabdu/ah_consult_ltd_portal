@@ -1,3 +1,10 @@
+## V20.44 — A watermark picture of its own, and only ongoing courses are deferred (1 January 2027)
+
+- **Settings › Documents › Watermark behind the text** has a choice: **Use the logo**, as before, or **Use another picture**, uploaded as PNG or JPEG. The logo at the top of the page stays as it is. Size and faintness apply to either.
+- It is used on every document and result slip, old and new. The certificate keeps its own design, without a watermark. **Undo** brings the last design back with its picture.
+- **Only an ongoing course can be deferred.** A course with a published result is completed: the student page lists it as such, and neither a request nor an approval goes through for it. A course being repeated counts as ongoing until its new result is published.
+- Database: migrations 138 and 139. Edge Functions: `document-branding`, `student-document`. Page cache `ah-pages-v76`.
+
 ## V20.43 — The company number in its own place, and a faster Documents page (31 December 2026)
 
 - **Settings › Documents: the company number has its own position.** Under the name as before, or at the top left, top centre or top right of the page. The other contact details keep their own alignment. The preview, every document and every result slip follow it, clear of the corner marks of each design.

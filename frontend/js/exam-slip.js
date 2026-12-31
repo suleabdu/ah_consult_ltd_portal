@@ -15,8 +15,11 @@
     return '<h2 class="hub-word">' + (w.length ? "<span>" + esc(w.join(" ")) + "</span> " : "") + "<b>" + esc(last) + "</b></h2>";
   }
   // The logo an administrator published, or nothing: the slip then shows the Student Hub symbol.
+  // The same for a watermark picture of its own; without one the logo is used.
   async function withLogo(sb, inst) {
-    if (inst && inst.logo_path && !inst.logo_url) try { var r = await sb.storage.from("institution-document-logos").createSignedUrl(inst.logo_path, 43200); if (r.data && r.data.signedUrl) inst.logo_url = r.data.signedUrl; } catch (e) { /* the symbol is used */ }
+    await Promise.all([["logo_path", "logo_url"], ["watermark_path", "watermark_url"]].map(async function (k) {
+      if (inst && inst[k[0]] && !inst[k[1]]) try { var r = await sb.storage.from("institution-document-logos").createSignedUrl(inst[k[0]], 43200); if (r.data && r.data.signedUrl) inst[k[1]] = r.data.signedUrl; } catch (e) { /* the symbol is used */ }
+    }));
     return inst;
   }
   function logo(inst) { return inst.logo_url ? '<img src="' + esc(inst.logo_url) + '" alt="" class="ex-slip-logo">' : '<img src="/assets/brand/mark.svg?v=2" alt="" width="62" height="62" class="ex-slip-logo">'; }
@@ -24,7 +27,7 @@
   function look(inst) {
     var design = inst.stationery_style || "ah_consult_diagonal", mark = inst.show_watermark !== false && design !== "native";
     return " design-" + esc(design) + " accent-" + esc(inst.accent_color || "brand_orange") + (inst.header_alignment === "center" ? " is-centered" : "") + (/^(left|center|right)$/.test(inst.contact_align) ? " ct-" + inst.contact_align : "") + (mark ? " has-watermark" : "") + '" style="--ct:' + Math.min(10, Math.max(6, Number(inst.contact_size) || 7)) + "pt" +
-      (mark ? ";--wm-size:" + Math.min(100, Math.max(10, Number(inst.watermark_size) || 30)) + "%;--wm-ink:" + Math.min(25, Math.max(1, Number(inst.watermark_opacity) || 5)) / 100 : "") + (mark && inst.logo_url ? ';--wm:url(&quot;' + esc(String(inst.logo_url).replace(/["()\\\s]/g, "")) + '&quot;)' : "") + '"';
+      (mark ? ";--wm-size:" + Math.min(100, Math.max(10, Number(inst.watermark_size) || 30)) + "%;--wm-ink:" + Math.min(25, Math.max(1, Number(inst.watermark_opacity) || 5)) / 100 : "") + (mark && (inst.watermark_url || inst.logo_url) ? ';--wm:url(&quot;' + esc(String(inst.watermark_url || inst.logo_url).replace(/["()\\\s]/g, "")) + '&quot;)' : "") + '"';
   }
   // The top of every slip and result: logo, name, company number, slogan, address, every phone number and email.
   // As chosen in Settings > Documents.

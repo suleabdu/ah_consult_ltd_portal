@@ -17,7 +17,7 @@ async function open({ fail = '', signedIn = true, switched = false, tab = '' } =
   w.URL.createObjectURL = () => 'blob:x'; w.URL.revokeObjectURL = () => {}; w.confirm = () => { asked++; return yes; };
   w.fetch = async (u, o = {}) => {
     assert.equal(o.headers.Authorization, 'Bearer t'); assert.ok(o.method, 'the page is read from the database, not through the function (V20.43)');
-    const b = typeof o.body === 'string' ? JSON.parse(o.body) : { action: 'logo', profile_id: o.body.get('profile_id') }; log.push(b);
+    const b = typeof o.body === 'string' ? JSON.parse(o.body) : { action: o.body.get('kind'), profile_id: o.body.get('profile_id'), publish: o.body.get('publish') }; log.push(b);
     return b.action === fail ? { ok: false, json: async () => ({ error: 'Not possible now.' }) } : { ok: true, json: async () => ({ ok: true, profile_id: 'new1', switched }), blob: async () => ({}) };
   };
   const words = { body_text: 'Dear {{student_name}}', letterhead: 'L', signatory_name: 'R', signatory_title: 'Registrar', footer_text: '' };
@@ -43,6 +43,10 @@ await t.click('[data-gone="1"]'); assert.deepEqual(acts(t), ['delete:lh0']); ass
 t = await open({ switched: true }); await t.click('[data-gone="0"]'); assert.deepEqual(acts(t), ['delete:lh1'], 'the design in use can be deleted too'); assert.match(t.said(), /AH default design, with your address/);
 const pick = async (x) => { Object.defineProperty(x.q('#lhLogo'), 'files', { value: [new x.w.File(['x'.repeat(200)], 'a.png', { type: 'image/png' })] }); Object.defineProperty(x.q('#lhLogo'), 'value', { value: '', writable: true }); x.q('#lhLogo').dispatchEvent(new x.w.Event('change')); await wait(); };
 t = await open(); await pick(t); await t.save(); assert.equal(t.log[0].publish, false, 'with a new picture it is used only when the picture is there'); assert.deepEqual(acts(t), ['save:lh1', 'logo:new1']);
+// V20.44: a watermark picture of its own goes up beside the logo, and only the last request puts the design in use.
+t = await open(); const own = async (x) => { x.q('[name=watermark_from][value=own]').checked = true; x.q('#lhForm').dispatchEvent(new x.w.Event('input')); const f = x.q('#lhMarkFile'); Object.defineProperty(f, 'files', { value: [new x.w.File(['x'.repeat(200)], 'w.png', { type: 'image/png' })] }); Object.defineProperty(f, 'value', { value: '', writable: true }); f.dispatchEvent(new x.w.Event('change')); await wait(); };
+await own(t); assert.equal(t.q('#lhPreview .dd-wm').getAttribute('src'), 'blob:x'); assert.equal(t.q('#lhPreview .dd-head img').getAttribute('src'), 'https://x.test/logos/a.png'); await pick(t); await t.save(); assert.deepEqual(t.log.map((x) => x.publish), [false, null, 'true']); assert.equal(t.log[0].no_watermark, false); assert.deepEqual(acts(t), ['save:lh1', 'logo:new1', 'watermark:new1']);
+t = await open(); await t.save(); assert.equal(t.log[0].no_watermark, true, 'the logo is the watermark unless another picture is chosen'); acts(t);
 t = await open({ fail: 'logo' }); await pick(t); await t.save(); assert.deepEqual(acts(t), ['save:lh1', 'logo:new1', 'discard:new1'], 'a copy that could not be used is removed'); assert.match(t.q('#lhErr').textContent, /Not possible now/); assert.equal(t.q('#lhSave').disabled, false);
 t = await open(); assert.equal(t.q('#ddDefault').disabled, false); await t.click('#ddDefault'); assert.ok(t.q('#lhPreview .dd-ah_consult_diagonal')); assert.equal(t.log.length, 0, 'nothing is saved until Save'); assert.equal(t.q('#ddDefault').disabled, true); await t.save();
 assert.deepEqual([t.log[0].stationery_style, t.log[0].accent_color, t.log[0].show_watermark, t.log[0].header_alignment, t.log[0].postal_address], ['ah_consult_diagonal', 'brand_orange', true, 'left', '1 Road'], 'the AH default keeps the address and the letterhead position'); assert.deepEqual(acts(t), ['save:lh1']);

@@ -41,9 +41,9 @@ type InstitutionIdentity = {
   phone: string; email: string; website: string; header_alignment: "left" | "center";
   stationery_style?: "native" | "ah_consult_diagonal" | "classic_frame" | "modern_band" | "executive_sidebar" | "minimal_corner";
   accent_color?: string; show_watermark?: boolean; watermark_size?: number; watermark_opacity?: number; contact_size?: number; registration_align?: string; contact_align?: string; contact_layout?: string; contact_hidden?: string[];
-  revision: number; logo_path?: string | null; logo_mime?: string | null;
+  revision: number; logo_path?: string | null; logo_mime?: string | null; watermark_path?: string | null; watermark_mime?: string | null;
 };
-function makeDraw(pdf: PDFDocument, regular: any, bold: any, identity: InstitutionIdentity, logo: any = null, brand: BrandFonts = null): Draw {
+function makeDraw(pdf: PDFDocument, regular: any, bold: any, identity: InstitutionIdentity, logo: any = null, brand: BrandFonts = null, ownMark: any = null): Draw {
   const width = 595.28, height = 841.89, margin = 52;
   const contentWidth = width - margin * 2;
   const bottomSafe = 3 * 72 / 25.4; // physical edge only; footer remains above the print-safe zone
@@ -61,10 +61,12 @@ function makeDraw(pdf: PDFDocument, regular: any, bold: any, identity: Instituti
     if (identity.show_watermark === false || design === "native") return;
     // Size (part of the page width) and strength as chosen in Settings > Documents. It stays in the middle of the page.
     const side = width * Math.min(100, Math.max(10, Number(identity.watermark_size) || 30)) / 100, strength = Math.min(25, Math.max(1, Number(identity.watermark_opacity) || 5)) / 100;
-    if (logo) {
-      const ratio = Math.min(side / logo.width, side / logo.height);
-      const w = logo.width * ratio, h = logo.height * ratio;
-      target.drawImage(logo, { x: (width - w) / 2, y: (height - h) / 2 - 22, width: w, height: h, opacity: strength });
+    // A picture of its own, or else the logo.
+    const picture = ownMark || logo;
+    if (picture) {
+      const ratio = Math.min(side / picture.width, side / picture.height);
+      const w = picture.width * ratio, h = picture.height * ratio;
+      target.drawImage(picture, { x: (width - w) / 2, y: (height - h) / 2 - 22, width: w, height: h, opacity: strength });
     } else {
       drawMark(target, (width - side) / 2, height / 2 - 22 + side / 2, side, strength);
     }
@@ -470,15 +472,15 @@ async function closing(d: Draw, pdf: PDFDocument, signatures: Signature[], verif
   d.y = floor;
 }
 
-// The published logo rarely changes, and each upload has its own path: keep the last one in memory between requests.
-let lastLogo:{path:string;bytes:ArrayBuffer}|null=null;
+// The published logo rarely changes, and each upload has its own path: keep the last ones in memory between requests.
+const lastPictures=new Map<string,ArrayBuffer>();
 async function sha256(bytes:BufferSource):Promise<string>{return [...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(x=>x.toString(16).padStart(2,'0')).join('');}
 async function logoBytes(db:ReturnType<typeof admin>,path:string):Promise<ArrayBuffer|null>{
-  if(lastLogo?.path===path)return lastLogo.bytes;
+  const had=lastPictures.get(path);if(had)return had;
   const {data,error}=await db.storage.from('institution-document-logos').download(path);
   if(error||!data)return null;
-  lastLogo={path,bytes:await data.arrayBuffer()};
-  return lastLogo.bytes;
+  const bytes=await data.arrayBuffer();if(lastPictures.size>3)lastPictures.clear();lastPictures.set(path,bytes);
+  return bytes;
 }
 
 // A receipt for test money (migration 111) is stamped as it is handed over. The archived PDF is never changed, so the
@@ -497,7 +499,7 @@ async function stampTest(response: Response): Promise<Response> {
 }
 
 // Raise this when the drawing itself changes, so that documents already issued are drawn again.
-const DRAWING = "43";
+const DRAWING = "44";
 type Ask = { test: boolean; original?: () => Promise<Response | null> };
 // An issued document opens in the latest design and wording. If that copy cannot be made, the PDF first issued is given instead.
 Deno.serve(safe(async (req) => {
@@ -629,6 +631,7 @@ async function prepare(req: Request, receipt: Ask): Promise<Response> {
     .eq("key",key).eq("active",true).maybeSingle().then(x=>x);
   const identityLookup=db.from('institution_document_identity').select('*').eq('id',true).maybeSingle().then(x=>x);
   const logoLookup=Promise.resolve(identityLookup).then(({data})=>data?.logo_path?logoBytes(db,data.logo_path):null).catch(()=>null);
+  const markLookup=Promise.resolve(identityLookup).then(({data})=>data?.watermark_path&&data.show_watermark!==false&&key!=='certificate'?logoBytes(db,data.watermark_path):null).catch(()=>null);
   const { data: app, error: appError } = preview&&!realPreview
     ? {data:{id:doc.application_id,user_id:doc.user_id,status:'approved',admission_decision:'approved',admission_note:'',student_id:'SAMPLE-001',total_ngn:150000,package_code:'',form_data:{firstName:'Amina',surname:'Example'},passport_path:null,intake_id:null,paid_at:new Date().toISOString(),submitted_at:new Date().toISOString(),created_at:new Date().toISOString()},error:null}
     : await (realPreview ? db.from("applications").select("id,user_id,status,admission_decision,admission_note,student_id,total_ngn,package_code,form_data,passport_path,intake_id,paid_at,submitted_at,created_at").eq("id",doc.application_id) : db.from("applications").select("id,user_id,status,admission_decision,admission_note,student_id,total_ngn,package_code,form_data,passport_path,intake_id,paid_at,submitted_at,created_at").eq("id", doc.application_id).eq("user_id", doc.user_id)).maybeSingle();
@@ -754,7 +757,13 @@ async function prepare(req: Request, receipt: Ask): Promise<Response> {
   }
   // The certificate has its own page design; every other document uses the letterhead.
   const brand=key==='certificate'?null:await brandFonts(pdf);
-  const d=key==='certificate'?null as unknown as Draw:makeDraw(pdf,regular,bold,identity as InstitutionIdentity,logo,brand);
+  let ownMark: any=null;
+  if(identity.watermark_path&&identity.show_watermark!==false&&key!=='certificate'){
+    const raw=await markLookup;
+    try{ownMark=raw&&(identity.watermark_mime==='image/png'?await pdf.embedPng(raw):await pdf.embedJpg(raw));}catch{ownMark=null}
+    if(!ownMark)return json({error:'The watermark picture is unavailable. Please try again, or contact the administrator.'},503);
+  }
+  const d=key==='certificate'?null as unknown as Draw:makeDraw(pdf,regular,bold,identity as InstitutionIdentity,logo,brand,ownMark);
   const reference = `AHCT-${key.toUpperCase().replace(/[^A-Z0-9]/g, "-")}-${String(doc.id).slice(0, 8).toUpperCase()}`;
   const issuedDate = date(doc.issued_at || new Date().toISOString());
   // Only these documented, server-owned data fields may be interpolated in the

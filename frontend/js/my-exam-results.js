@@ -35,7 +35,7 @@
     var data = r.data || {}, sets = data.sets || [], inst = data.institution || {};
     var all = []; sets.forEach(function (s) { (s.exams || []).forEach(function (x) { all.push(x); }); });
     if (!all.length) { host.innerHTML = '<p class="sub">You have no exams on the Exam Portal yet.</p>'; return; }
-    if (inst.logo_path && window.AHExamSlip) window.AHExamSlip.withLogo(sb, inst);
+    if ((inst.logo_path || inst.watermark_path) && window.AHExamSlip) window.AHExamSlip.withLogo(sb, inst);
     var published = all.filter(function (x) { return x.result; }).length;
     host.innerHTML = '<p class="sub mxr-sum"><b>' + all.length + '</b> exam' + (all.length === 1 ? '' : 's') + (published ? ' · <b>' + published + '</b> with a result to view' : '') + '</p>' +
       '<div class="mxr-list">' + sets.map(function (s, si) { return (s.exams || []).map(function (x, ei) { return card(x, si, ei); }).join(""); }).join("") + '</div>';
