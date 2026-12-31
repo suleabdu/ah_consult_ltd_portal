@@ -24,7 +24,7 @@
   function look(inst) {
     var design = inst.stationery_style || "ah_consult_diagonal", mark = inst.show_watermark !== false && design !== "native";
     return " design-" + esc(design) + " accent-" + esc(inst.accent_color || "brand_orange") + (inst.header_alignment === "center" ? " is-centered" : "") + (/^(left|center|right)$/.test(inst.contact_align) ? " ct-" + inst.contact_align : "") + (mark ? " has-watermark" : "") + '" style="--ct:' + Math.min(10, Math.max(6, Number(inst.contact_size) || 7)) + "pt" +
-      (mark && inst.logo_url ? ';--wm:url(&quot;' + esc(String(inst.logo_url).replace(/["()\\\s]/g, "")) + '&quot;)' : "") + '"';
+      (mark ? ";--wm-size:" + Math.min(100, Math.max(10, Number(inst.watermark_size) || 30)) + "%;--wm-ink:" + Math.min(25, Math.max(1, Number(inst.watermark_opacity) || 5)) / 100 : "") + (mark && inst.logo_url ? ';--wm:url(&quot;' + esc(String(inst.logo_url).replace(/["()\\\s]/g, "")) + '&quot;)' : "") + '"';
   }
   // The top of every slip and result: logo, name, company number, slogan, address, every phone number and email.
   // As chosen in Settings > Documents.

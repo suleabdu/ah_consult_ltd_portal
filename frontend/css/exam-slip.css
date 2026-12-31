@@ -1,7 +1,7 @@
 /* css/exam-slip.css - printable Exam Portal result slip, opened from the signed-in Student Portal (V19.3). */
 .ex-slip{--acc:#945f08;--ink:#151f28;position:relative;background:#fff;color:#151f28;max-width:820px;margin:0 auto;padding:40px 44px;border-radius:6px;box-shadow:0 10px 40px rgba(0,0,0,.08);overflow:hidden}
 .ex-slip.accent-navy{--acc:#1e3a8a}.ex-slip.accent-emerald{--acc:#047857}.ex-slip.accent-burgundy{--acc:#881337}.ex-slip.accent-charcoal{--acc:#374151}.ex-slip.accent-royal_blue{--acc:#1d4ed8}
-.ex-slip.has-watermark::after{content:"";position:absolute;left:50%;top:55%;width:300px;height:300px;transform:translate(-50%,-50%);background:var(--wm,url(/assets/brand/mark.svg?v=2)) center/contain no-repeat;opacity:.05;pointer-events:none}
+.ex-slip.has-watermark::after{content:"";position:absolute;left:50%;top:55%;width:var(--wm-size,30%);aspect-ratio:1;transform:translate(-50%,-50%);background:var(--wm,url(/assets/brand/mark.svg?v=2)) center/contain no-repeat;opacity:var(--wm-ink,.05);pointer-events:none}
 .ex-slip-head{display:flex;gap:16px;align-items:center;padding-bottom:14px;border-bottom:2px solid var(--acc)}
 .ex-slip-head h2{margin:0;font-size:20px;color:var(--ink)}.ex-slip-reg{margin:3px 0 0;font-size:12.5px;font-weight:700;color:#374151}.ex-slip-tag{margin:2px 0 0}.ex-slip-contact{margin:4px 0 0;color:#374151;font-size:max(11px,var(--ct,7pt));line-height:1.45}
 html body .ex-slip-tag{font-family:"Crimson Pro",Georgia,serif!important;font-style:italic;font-weight:400;font-size:16px;letter-spacing:.03em;color:#151f28}

@@ -15,7 +15,7 @@ const textField=(v:unknown,max:number):string=>{
 const visible=(p:any)=>({id:p.id,label:p.label,status:p.status,is_default:p.is_default,revision:p.revision,
  letterhead_name:p.letterhead_name||'AH Student Hub',organisation_name:p.organisation_name,registration_no:p.registration_no||'',organisation_tagline:p.organisation_tagline,postal_address:p.postal_address,
  phone:p.phone,email:p.email,website:p.website,header_alignment:p.header_alignment,
- stationery_style:p.stationery_style||'ah_consult_diagonal',accent_color:p.accent_color||'brand_orange',show_watermark:p.show_watermark!==false,contact_size:Number(p.contact_size)||7,
+ stationery_style:p.stationery_style||'ah_consult_diagonal',accent_color:p.accent_color||'brand_orange',show_watermark:p.show_watermark!==false,watermark_size:Number(p.watermark_size)||30,watermark_opacity:Number(p.watermark_opacity)||5,contact_size:Number(p.contact_size)||7,
  contact_align:p.contact_align||'auto',contact_layout:p.contact_layout||'together',contact_hidden:p.contact_hidden||[],has_logo:!!p.logo_path,
  updated_at:p.updated_at,deleted_at:p.deleted_at||null});
 const failure=(message:string,status=422)=>json({error:message},status);
@@ -102,6 +102,9 @@ Deno.serve(safe(async(req)=>{
   if(!STATIONERY_STYLES.has(raw.stationery_style))return failure('Choose one of the available document designs.');
   raw.accent_color=typeof input.accent_color==='string'&&ACCENTS.has(input.accent_color)?input.accent_color:'brand_orange';
   raw.show_watermark=input.show_watermark!==false;
+  raw.watermark_size=input.watermark_size===undefined?30:Number(input.watermark_size);raw.watermark_opacity=input.watermark_opacity===undefined?5:Number(input.watermark_opacity);
+  if(!Number.isInteger(raw.watermark_size)||raw.watermark_size<10||raw.watermark_size>100)return failure('Choose a size from 10% to 100% for the faint logo.');
+  if(!Number.isInteger(raw.watermark_opacity)||raw.watermark_opacity<1||raw.watermark_opacity>25)return failure('Choose from 1% to 25% for how strong the faint logo is.');
   raw.contact_size=input.contact_size===undefined?7:Number(input.contact_size);
   if(![6,7,8,9,10].includes(raw.contact_size))return failure('Choose one of the sizes for the contact details.');
   raw.contact_align=input.contact_align??'auto';raw.contact_layout=input.contact_layout??'together';raw.contact_hidden=input.contact_hidden??[];

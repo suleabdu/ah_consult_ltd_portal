@@ -24,7 +24,7 @@
     var src = logo ? esc(logo) : "/assets/brand/mark.svg?v=2", mark = f.show_watermark.value !== "false" && design !== "native";
     return '<div class="dd-page dd-' + design + (center ? " is-center" : "") + (/^(left|center|right)$/.test(side) ? " ct-" + side : "") + (small ? " is-small" : "") + '" style="--acc:' + accent + ";--ct:" + (Number(f.contact_size && f.contact_size.value) || 7) + '">' +
       '<div class="dd-head">' + '<img src="' + src + '" alt="">' + '<div><b class="hub-word">' + word(f.letterhead_name && f.letterhead_name.value) + "</b>" + (/^(left|center|right)$/.test(side) && side !== (center ? "center" : "left") ? tag + reg : reg + tag) + lines.map(function (l) { return '<small class="dd-ct">' + esc(l) + "</small>"; }).join("") + "</div></div>" +
-      '<div class="dd-rule"></div><div class="dd-title">' + (small ? "" : "LETTER OF ADMISSION") + '</div><div class="dd-lines"><span></span><span></span><span></span><span class="s"></span><span></span><span></span><span class="s"></span></div>' + (mark ? '<img class="dd-wm" src="' + src + '" alt="">' : "") + '</div>';
+      '<div class="dd-rule"></div><div class="dd-title">' + (small ? "" : "LETTER OF ADMISSION") + '</div><div class="dd-lines"><span></span><span></span><span></span><span class="s"></span><span></span><span></span><span class="s"></span></div>' + (mark ? '<img class="dd-wm" src="' + src + '" alt="" style="--wm-size:' + (Number(f.watermark_size && f.watermark_size.value) || 30) + '%;--wm-ink:' + (Number(f.watermark_opacity && f.watermark_opacity.value) || 5) / 100 + '">' : "") + '</div>';
   }
   window.AHDocumentDesigns = { designs: DESIGNS, accents: ACCENTS, page: page };
 })();

@@ -1,3 +1,10 @@
+## V20.42 — Watermark size and faintness (31 December 2026)
+
+- **Settings › Documents: the faint logo behind the text has a size and a faintness.** The size is a percentage of the page width (10% to 100%); how faint it is goes from 1% to 25%. The preview follows at once, and one save uses them on every document and result slip.
+- The standard is 30% wide at 5%, and **Use the AH default** goes back to it. A certificate has its own design and no faint logo.
+- The rows of details on letters and receipts are see-through, so a large logo shows evenly behind them.
+- Database: migration 136. Edge Functions: `document-branding`, `student-document`. Page cache `ah-pages-v74`.
+
 ## V20.41 — One profile form, tidier student pages and calendar dates that concern you (31 December 2026)
 
 - **One form for a student's details.** Profile has one button, **Update profile details**. It opens the details in place, marks what is missing, and one **Save** keeps them. No ID card, certificate or reason is asked for.

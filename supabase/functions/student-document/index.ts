@@ -40,7 +40,7 @@ type InstitutionIdentity = {
   letterhead_name?: string; organisation_name: string; registration_no?: string; organisation_tagline: string; postal_address: string;
   phone: string; email: string; website: string; header_alignment: "left" | "center";
   stationery_style?: "native" | "ah_consult_diagonal" | "classic_frame" | "modern_band" | "executive_sidebar" | "minimal_corner";
-  accent_color?: string; show_watermark?: boolean; contact_size?: number; contact_align?: string; contact_layout?: string; contact_hidden?: string[];
+  accent_color?: string; show_watermark?: boolean; watermark_size?: number; watermark_opacity?: number; contact_size?: number; contact_align?: string; contact_layout?: string; contact_hidden?: string[];
   revision: number; logo_path?: string | null; logo_mime?: string | null;
 };
 function makeDraw(pdf: PDFDocument, regular: any, bold: any, identity: InstitutionIdentity, logo: any = null, brand: BrandFonts = null): Draw {
@@ -59,12 +59,14 @@ function makeDraw(pdf: PDFDocument, regular: any, bold: any, identity: Instituti
   const useAhConsultStationery = design === "ah_consult_diagonal";
   const drawWatermark = (target: any) => {
     if (identity.show_watermark === false || design === "native") return;
+    // Size (part of the page width) and strength as chosen in Settings > Documents. It stays in the middle of the page.
+    const side = width * Math.min(100, Math.max(10, Number(identity.watermark_size) || 30)) / 100, strength = Math.min(25, Math.max(1, Number(identity.watermark_opacity) || 5)) / 100;
     if (logo) {
-      const ratio = Math.min(170 / logo.width, 170 / logo.height);
+      const ratio = Math.min(side / logo.width, side / logo.height);
       const w = logo.width * ratio, h = logo.height * ratio;
-      target.drawImage(logo, { x: (width - w) / 2, y: (height - h) / 2 - 22, width: w, height: h, opacity: 0.035 });
+      target.drawImage(logo, { x: (width - w) / 2, y: (height - h) / 2 - 22, width: w, height: h, opacity: strength });
     } else {
-      drawMark(target, (width - 170) / 2, height / 2 + 63, 170, 0.06);
+      drawMark(target, (width - side) / 2, height / 2 - 22 + side / 2, side, strength);
     }
   };
   const drawStationery = (target: any) => {
@@ -270,7 +272,7 @@ function makeDraw(pdf: PDFDocument, regular: any, bold: any, identity: Instituti
       const rh = compact ? Math.max(19, Math.max(labelLines.length, valLines.length) * lineHeight + 7)
         : Math.max(30, Math.max(labelLines.length, valLines.length) * 14 + 14);
       draw.ensure(rh + 2);
-      page.drawRectangle({ x: margin, y: y - rh + 6, width: contentWidth, height: rh, color: PAPER });
+      page.drawRectangle({ x: margin, y: y - rh + 6, width: contentWidth, height: rh, color: INK, opacity: 0.022 });
       labelLines.forEach((line, i) => page.drawText(line, { x: left, y: y - inset - i * lineHeight, size: labelSize, font: bold, color: MUTED }));
       valLines.forEach((line, i) => page.drawText(line, { x: rightX, y: y - inset - i * lineHeight, size: valueSize, font: regular, color: INK }));
       y -= rh; page.drawLine({ start: { x: margin, y }, end: { x: width - margin, y }, thickness: 0.5, color: LINE }); y -= 2; draw.y = y;
@@ -434,7 +436,7 @@ function resultsTable(d: Draw, rows: ResultRow[]) {
   });
   d.ensure(56);
   const sum = rows.reduce((n, r) => n + r.total, 0), end = cell(at), y = d.y;
-  d.page.drawRectangle({ x: left, y: y - 22, width: total, height: 22, color: PAPER, borderColor: LINE, borderWidth: 0.7 });
+  d.page.drawRectangle({ x: left, y: y - 22, width: total, height: 22, color: INK, opacity: 0.022, borderColor: LINE, borderWidth: 0.7 });
   d.page.drawText("Total score", { x: end - 8 - d.bold.widthOfTextAtSize("Total score", 9), y: y - 14, size: 9, font: d.bold, color: INK });
   put(score(sum), at, y - 14, 9.5, d.bold, INK);
   d.y = y - 38;
@@ -488,7 +490,7 @@ async function stampTest(response: Response): Promise<Response> {
 }
 
 // Raise this when the drawing itself changes, so that documents already issued are drawn again.
-const DRAWING = "40";
+const DRAWING = "42";
 type Ask = { test: boolean; original?: () => Promise<Response | null> };
 // An issued document opens in the latest design and wording. If that copy cannot be made, the PDF first issued is given instead.
 Deno.serve(safe(async (req) => {
