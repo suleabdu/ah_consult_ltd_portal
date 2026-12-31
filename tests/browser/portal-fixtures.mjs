@@ -29,7 +29,7 @@ const application = {
 // V20.14: one online and one paper exam that count towards two complete courses, and the full result made from those.
 // A signature-sized picture, enough to test that it is shown.
 const SIGN = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
-const INSTITUTION = { letterhead_name: 'AH Student Hub', organisation_name: 'AH Consult Ltd', registration_no: 'RC 0000000', organisation_tagline: 'A center for expert-driven solutions.', postal_address: '1 Sample Street', phone: '08000000000', email: 'office@example.test', website: 'example.test', stationery_style: 'ah_consult_diagonal', accent_color: 'brand_orange' };
+const INSTITUTION = { letterhead_name: 'AH Student Hub', organisation_name: 'AH Consult Ltd', registration_no: 'RC 0000000', organisation_tagline: 'A center for expert-driven solutions.', postal_address: '1 Sample Street', phone: '08000000000', email: 'office@example.test', website: 'example.test', header_alignment: 'center', stationery_style: 'ah_consult_diagonal', accent_color: 'brand_orange' };
 const examResult = (score, max, extra) => ({ score, max_score: max, percent: Math.round(score / max * 100), pass_mark: max / 2, passed: score >= max / 2, slip_ref: 'EXS-2027-0001', marked_by: 'Tunde Tutor', published_at: day(1), feedback: 'Neat work. Check your line weights.', sections: [], ...extra });
 const EXAM_RESULTS = { institution: INSTITUTION, sets: [{ name: 'Ada Student', candidate_ref: 'AHS-2027-001', exams: [
   { title: 'AutoCAD final', course_name: 'AutoCAD Essentials', state: 'published', submitted_at: day(6), exam_mode: 'online', result: examResult(42, 60, { sections: [{ kind: 'single', questions: 10, marks: 20, score: 16 }, { kind: 'essay', questions: 2, marks: 40, score: 26 }] }) },
@@ -79,14 +79,14 @@ export const studentRpc = {
   portal_data: {
     profile: { full_name: 'Ada Student', phone: '08000000001', email: 'ada.student@example.test' },
     applications: [application], current_application: { id: 'app1' },
-    performance: { application_id: 'app1', average: 73, rank: 2, graded: 1, class_size: 18 },
+    performance: { application_id: 'app1', average: 70, rank: 2, graded: 2, class_size: 18 },
     assignments: [{ id: 'as1', title: 'Floor plan exercise', course_code: 'CAD-B', course_name: 'AutoCAD Essentials', description: 'Draw a two-bedroom plan.', due_at: day(-5), max_score: 20, closed: false, submission_mode: 'Online', question_set: [], submission: null },
       { id: 'as2', title: 'Site survey', course_code: 'CAD-B', course_name: 'AutoCAD Essentials', course_category: 'Beginner', due_at: day(2), closed: false, allow_late: false, question_set: [], submission: null },
       { id: 'as3', title: 'Roof detail', course_code: 'CAD-B', course_name: 'AutoCAD Essentials', course_category: 'Beginner', due_at: day(2), closed: false, allow_late: true, question_set: [], submission: { body: 'Attached', is_late: true, marks: null } }],
     lectures: [{ id: 'le1', title: 'Layers and blocks', description: 'Organising drawings.', held_at: day(2), course_code: 'CAD-B', course_name: 'AutoCAD Essentials', course_category: 'Beginner', material_path: null, tutor: 'Tunde Tutor' }],
     exams: [], catalog: COURSES, additions: [{ id: 'ad1', application_id: 'app1', course_code: 'SKT-B', course_name: 'SketchUp Basics', course_category: 'Beginner', fee_ngn: 55000, status: 'pending_payment', note: null, created_at: day(1) }], deferments: [], open_intakes: [{ id: 'i1', label: 'January 2027', closes_at: day(-30) }, { id: 'i2', label: 'April 2027', closes_at: day(-90) }]
   },
-  student_academic_record: { courses: [] },
+  student_academic_record: { student: { student_id: 'AHS-2027-001', intake: 'January 2027' }, summary: { courses: 2, published: 3, graded: 2, average: 70 }, courses: [...FULL_RESULT.courses, { code: 'LUM-B', name: 'Lumion Animation', category: 'Beginner', total: 20, grade: 'Fail', attendance: 10, ca: 5, exams: 5, deferred: true }].map((c) => ({ code: c.code, name: c.name, category: c.category, deferred: !!c.deferred, result: { published: true, grading_model: 'attendance_ca_exams_40_30_30', scheme_id: 1, attendance: c.attendance, ca: c.ca, exams: c.exams, total: c.total, band: c.grade } })) },
   portal_phase5_data: { documents: [
     { id: '00000000-0000-4000-8000-00000000d0c1', application_id: 'app1', title: 'Admission Letter', document_type: 'admission_letter', document_key: 'admission_letter', status: 'available', issued_at: day(30), metadata: {} },
     { id: '00000000-0000-4000-8000-00000000d0c2', application_id: 'app1', title: 'Payment Receipt', document_type: 'payment_receipt', document_key: 'payment_receipt:p1', status: 'available', issued_at: day(31), metadata: { pdf_path: 'x/y.pdf', sha256: 'ab', payment_reference: 'AHC-1' } }], timeline: [{ at: day(40), title: 'Application submitted' }, { at: day(30), title: 'Admitted' }], notifications: [{ id: 'n1', title: 'Welcome to the Student Portal', body: 'Your courses are ready.', created_at: day(29), read_at: null }] },

@@ -44,7 +44,7 @@ function run(cmd, args, options = {}) {
   return r.stdout;
 }
 /** A new database login can take some seconds to be accepted, and the internet connection can stall in the middle of a copy: give up on it after a while and start that step again. */
-function again(name, work) { for (let i = 1; ; i++) { try { return work(); } catch (e) { if (i === 5) throw e; console.log(`${name}: ${e.message}. Trying again (${i + 1} of 5).`); Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, i * 5000); } } }
+function again(name, work, tries = 5) { for (let i = 1; ; i++) { try { return work(); } catch (e) { if (i === tries) throw e; console.log(`${name}: ${e.message}. Trying again (${i + 1} of ${tries}).`); Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, i * 5000); } } }
 const clean = (secret, e) => Error(secret ? String(e.message).split(secret).join('***') : e.message);
 
 /* ---------- the live project ---------- */
@@ -93,14 +93,17 @@ async function backup() {
   const work = join(DIR, '.working'); rmSync(work, { recursive: true, force: true }); mkdirSync(join(work, 'files'), { recursive: true });
   let secret = '';
   try {
-    const pg = again('Signing in', login); secret = pg.PGPASSWORD; const env = { ...process.env, ...pg };
-    const ask = (sql) => JSON.parse(again('Asking the database', () => run(tool('psql'), ['-XqAt', '-v', 'ON_ERROR_STOP=1', '-c', 'set role postgres', '-c', sql], { env, timeout: MINUTE })).trim().split('\n').pop() || 'null');
+    const env = { ...process.env }; let signed = 0;
+    // The login lasts five minutes. It is renewed only when nearly over: one renewed at once is often refused.
+    const sign = () => { if (Date.now() - signed < 4 * MINUTE) return; Object.assign(env, again('Signing in', login)); secret = env.PGPASSWORD; signed = Date.now(); }; sign();
+    const ask = (sql) => JSON.parse(again('Asking the database', () => { sign(); return run(tool('psql'), ['-XqAt', '-v', 'ON_ERROR_STOP=1', '-c', 'set role postgres', '-c', sql], { env, timeout: MINUTE }); }).trim().split('\n').pop() || 'null');
     const skip = SKIP.map((t) => `'${t}'`).join(','), names = ask(`select json_agg(n.nspname||'.'||c.relname order by 1) from pg_class c join pg_namespace n on n.oid=c.relnamespace where c.relkind='r' and n.nspname in ('public','auth','storage','supabase_migrations') and n.nspname||'.'||c.relname not in (${skip})`);
     const buckets = ask("select coalesce(json_agg(json_build_object('id',b.id,'files',(select count(*) from storage.objects o where o.bucket_id=b.id)) order by b.id),'[]') from storage.buckets b");
     writeFileSync(join(work, 'roles.json'), JSON.stringify(ask("select json_agg(rolname order by rolname) from pg_roles where rolname !~ '^pg_'")));
-    again('Copying the database', () => run(tool('pg_dump'), ['-Fc', '--role', 'postgres', '-n', 'public', '-n', 'auth', '-n', 'storage', '-n', 'supabase_migrations', ...SKIP.flatMap((t) => ['-T', t]), '-f', join(work, 'database.dump')], { env, timeout: 4 * MINUTE }));
+    // On a slow line the copy takes several minutes.
+    again('Copying the database', () => { sign(); return run(tool('pg_dump'), ['-Fc', '--role', 'postgres', '-n', 'public', '-n', 'auth', '-n', 'storage', '-n', 'supabase_migrations', ...SKIP.flatMap((t) => ['-T', t]), '-f', join(work, 'database.dump')], { env, timeout: 12 * MINUTE }); }, 3);
     // A copy that stalled leaves its session open on the live database; close it.
-    try { ask(`select json_agg(pg_terminate_backend(pid)) from pg_stat_activity where usename='${pg.PGUSER.split('.')[0].replace(/\W/g, '')}' and pid<>pg_backend_pid() and state='idle in transaction' and state_change<now()-interval '3 minutes'`); } catch { /* the database ends it by itself later */ }
+    try { ask(`select json_agg(pg_terminate_backend(pid)) from pg_stat_activity where usename='${env.PGUSER.split('.')[0].replace(/\W/g, '')}' and pid<>pg_backend_pid() and state='idle in transaction' and state_change<now()-interval '3 minutes'`); } catch { /* the database ends it by itself later */ }
     // Everything the dump should hold must be listed in it with its rows.
     const list = run(tool('pg_restore'), ['--list', join(work, 'database.dump')]), held = new Set([...list.matchAll(/ TABLE DATA (\S+) (\S+) /g)].map((m) => m[1] + '.' + m[2])), missing = names.filter((t) => !held.has(t));
     if (missing.length || names.length < 60) throw Error('the copy is incomplete: ' + (missing.slice(0, 5).join(', ') || names.length + ' tables'));

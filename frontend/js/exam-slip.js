@@ -20,10 +20,16 @@
     return inst;
   }
   function logo(inst) { return inst.logo_url ? '<img src="' + esc(inst.logo_url) + '" alt="" class="ex-slip-logo">' : '<img src="/assets/brand/mark.svg" alt="" width="62" height="62" class="ex-slip-logo">'; }
+  // The look saved in Settings > Documents: design, colour, letterhead position and faint logo. "Clean" never has the faint logo, as on the PDFs.
+  function look(inst) {
+    var design = inst.stationery_style || "ah_consult_diagonal", mark = inst.show_watermark !== false && design !== "native";
+    return " design-" + esc(design) + " accent-" + esc(inst.accent_color || "brand_orange") + (inst.header_alignment === "center" ? " is-centered" : "") + (mark ? " has-watermark" : "") + '" style="--ct:' + Math.min(10, Math.max(6, Number(inst.contact_size) || 7)) + "pt" +
+      (mark && inst.logo_url ? ';--wm:url(&quot;' + esc(String(inst.logo_url).replace(/["()\\\s]/g, "")) + '&quot;)' : "") + '"';
+  }
   // The top of every slip and result: logo, name, company number, slogan, address, every phone number and email.
   function head(inst) {
-    return '<header class="ex-slip-head">' + logo(inst) + "<div>" + letterhead(inst) + (inst.registration_no ? '<p class="ex-slip-reg">' + esc(inst.registration_no) + "</p>" : "") + (inst.organisation_tagline ? '<p class="ex-slip-tag">' + esc(inst.organisation_tagline) + "</p>" : "") +
-      '<p class="ex-slip-contact">' + esc([inst.postal_address, inst.phone, inst.email, inst.website].filter(function (v) { return v && String(v).trim(); }).join(" · ")) + "</p></div></header>";
+    return '<i class="slip-band" aria-hidden="true"></i><header class="ex-slip-head">' + logo(inst) + "<div>" + letterhead(inst) + (inst.registration_no ? '<p class="ex-slip-reg">' + esc(inst.registration_no) + "</p>" : "") + (inst.organisation_tagline ? '<p class="ex-slip-tag">' + esc(inst.organisation_tagline) + "</p>" : "") +
+      '<p class="ex-slip-contact">' + [[inst.postal_address], [inst.phone, inst.email, inst.website]].map(function (line) { return esc(line.filter(function (v) { return v && String(v).trim(); }).join(" · ")); }).filter(Boolean).join("<br>") + "</p></div></header>";
   }
   // A code that opens the public check of this document. The small library is fetched the first time a code is needed.
   var asked = null;
@@ -41,8 +47,8 @@
     } catch (e) { host.textContent = ""; }
   }
   function html(x, data) {
-    var r = x.result || {}, inst = data.institution || {}, design = inst.stationery_style || "ah_consult_diagonal";
-    return '<article class="ex-slip design-' + esc(design) + " accent-" + esc(inst.accent_color || "brand_orange") + (inst.show_watermark === false ? "" : " has-watermark") + '" aria-label="Result slip">' +
+    var r = x.result || {}, inst = data.institution || {};
+    return '<article class="ex-slip' + look(inst) + ' aria-label="Result slip">' +
       head(inst) +
       '<h1 class="ex-slip-title">Examination Result Slip</h1>' +
       '<dl class="ex-slip-grid"><div><dt>Name</dt><dd>' + esc(data.name) + "</dd></div><div><dt>Candidate ID</dt><dd>" + esc(data.candidate_ref) + "</dd></div>" +
@@ -58,9 +64,11 @@
       (r.feedback ? '<div class="ex-slip-feedback"><b>Examiner\'s comments</b><p>' + esc(r.feedback) + "</p></div>" : "") +
       '<footer class="ex-slip-foot"><div><span>Marked by</span><b>' + esc(r.marked_by || "Examiner") + '</b></div><p>This result slip was produced by ' + esc(inst.letterhead_name || "AH Student Hub") + '. Check its authenticity with the institution using the slip reference.</p></footer></article>';
   }
+  // While a slip is open the paper has no margin of its own, so the design reaches the corners of the page.
+  var PAPER = '<link rel="stylesheet" href="/css/slip-paper.css?v=1">';
   function open(x, data) {
     var host = document.createElement("div"); host.className = "slip-host"; host.setAttribute("role", "dialog"); host.setAttribute("aria-modal", "true"); host.setAttribute("aria-label", "Result slip");
-    host.innerHTML = '<div class="ex-slip-tools"><button class="btn g s" type="button" data-slip-close>← Back to results</button><button class="btn" type="button" data-slip-print>Print or save as PDF</button><p class="ex-slip-tip">If your browser adds its own date or web address, untick <b>Headers and footers</b> in the print window.</p></div>' + html(x, data);
+    host.innerHTML = '<div class="ex-slip-tools"><button class="btn g s" type="button" data-slip-close>← Back to results</button><button class="btn" type="button" data-slip-print>Print or save as PDF</button><p class="ex-slip-tip">If your browser adds its own date or web address, untick <b>Headers and footers</b> in the print window.</p></div>' + html(x, data) + PAPER;
     document.body.appendChild(host); document.body.classList.add("slip-open");
     var close = function () { host.remove(); document.body.classList.remove("slip-open"); document.removeEventListener("keydown", key); };
     var key = function (e) { if (e.key === "Escape") close(); };
@@ -68,5 +76,5 @@
     host.querySelector("[data-slip-print]").onclick = function () { window.print(); };
     document.addEventListener("keydown", key); host.scrollTop = 0; host.querySelector("[data-slip-close]").focus();
   }
-  window.AHExamSlip = { html: html, open: open, head: head, qr: qr, letterhead: letterhead, logo: logo, withLogo: withLogo };
+  window.AHExamSlip = { look: look, PAPER: PAPER, html: html, open: open, head: head, qr: qr, letterhead: letterhead, logo: logo, withLogo: withLogo };
 })();

@@ -35,7 +35,7 @@
     });
     return { sat: use.length, average: mean(use.filter(function (a) { return !a.needs_marking; }).map(share)), rows: rows, check: rows.filter(function (r) { return r.flags.some(function (f) { return f[0] === "bad"; }); }).length };
   }
-  var pc = function (v) { return v == null ? "–" : Math.round(v * 100) + "%"; };
+  var pc = function (v) { return v == null ? "–" : Math.round(v * 100) + "%"; }, pc1 = function (v) { return v == null ? "–" : Math.round(v * 1000) / 10 + "%"; };
   var gapWord = function (g) { return g == null ? "–" : g >= 0.3 ? "Good" : g >= 0.1 ? "Fair" : g >= -0.05 ? "Weak" : "Reversed"; };
   // o: exam, questions, attempts (the one that counts for each candidate), kinds, esc, csv(name, rows)
   function open(o) {
@@ -49,7 +49,7 @@
     function draw() {
       var L = R.rows.map(function (r, i) { return [r, i]; }).filter(function (x) { return !only || x[0].flags.length; });
       m.innerHTML = '<div class="mbox qb-box" role="dialog" aria-modal="true" aria-labelledby="qrT"><div class="qb-head"><h3 id="qrT" tabindex="-1">Question report</h3><button class="btn g s" type="button" data-x>Close</button></div>' +
-        (R.sat ? '<div class="xm-kpis"><div class="xm-kpi"><b>' + R.sat + '</b><span>Candidates</span></div><div class="xm-kpi"><b>' + pc(R.average) + '</b><span>Average</span></div><div class="xm-kpi' + (R.check ? " warn" : "") + '"><b>' + R.check + '</b><span>Answer keys to check</span></div></div>' + (R.sat < 9 ? '<div class="notice i">With fewer than 9 candidates, treat these figures as a hint only.</div>' : "") +
+        (R.sat ? '<div class="xm-kpis"><div class="xm-kpi"><b>' + R.sat + '</b><span>Candidates</span></div><div class="xm-kpi"><b>' + pc1(R.average) + '</b><span>Average of those who sat</span></div><div class="xm-kpi' + (R.check ? " warn" : "") + '"><b>' + R.check + '</b><span>Answer keys to check</span></div></div>' + (R.sat < 9 ? '<div class="notice i">With fewer than 9 candidates, treat these figures as a hint only.</div>' : "") +
           '<div class="row qb-tools"><label class="xm-check"><input type="checkbox" data-only' + (only ? " checked" : "") + '> Only questions to look at</label><button class="btn g s" type="button" data-csv>Download (CSV)</button></div>' + (L.length ? '<ol class="qr-list">' + L.map(function (x) { return row(x[0], x[1]); }).join("") + "</ol>" : '<div class="notice s">No question needs a second look.</div>') : '<div class="notice i">No one has submitted this exam online yet.</div>') + "</div>";
       m.querySelector("[data-x]").onclick = close; var c = m.querySelector("[data-only]"); if (c) c.onchange = function () { only = c.checked; draw(); m.querySelector("[data-only]").focus(); };
       var d = m.querySelector("[data-csv]"); if (d) d.onclick = function () { o.csv("question_report", [["No.", "Question", "Type", "Topic", "Difficulty", "Marks", "Given", "Answered", "Marks earned", "Separates", "Look at", "Choices"]].concat(R.rows.map(function (r, i) { return [i + 1, r.q.prompt, o.kinds[r.q.kind], r.q.topic || "", r.q.difficulty || "", r.q.marks, r.given, r.answered, pc(r.right), gapWord(r.gap), r.flags.map(function (f) { return f[1]; }).join("; "), (r.choices || []).map(function (c) { return c.text + ": " + c.n + (c.right ? " (correct)" : ""); }).join(" | ")]; }))); };

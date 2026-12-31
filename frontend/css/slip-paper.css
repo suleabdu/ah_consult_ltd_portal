@@ -1,0 +1,2 @@
+/* The page while a result slip is open (js/exam-slip.js): no margin, so the design reaches the corners of the paper. */
+@page{size:A4;margin:0}

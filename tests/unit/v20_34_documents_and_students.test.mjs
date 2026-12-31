@@ -42,6 +42,9 @@ await t.click('#docSaid button'); assert.deepEqual(acts(t), ['publish:lh1'], 'Un
 await t.click('[data-gone="1"]'); assert.deepEqual(acts(t), ['delete:lh0']); assert.equal(t.asked(), 0); await t.click('#docSaid button'); assert.deepEqual(acts(t), ['restore:lh0']);
 t = await open({ switched: true }); await t.click('[data-gone="0"]'); assert.deepEqual(acts(t), ['delete:lh1'], 'the design in use can be deleted too'); assert.match(t.said(), /AH default design, with your address/);
 t = await open({ fail: 'publish' }); await t.save(); assert.deepEqual(acts(t), ['save:lh1', 'publish:new1', 'discard:new1'], 'a copy that could not be used is removed'); assert.match(t.q('#lhErr').textContent, /Not possible now/); assert.equal(t.q('#lhSave').disabled, false);
+t = await open(); assert.equal(t.q('#ddDefault').disabled, false); await t.click('#ddDefault'); assert.ok(t.q('#lhPreview .dd-ah_consult_diagonal')); assert.equal(t.log.length, 0, 'nothing is saved until Save'); assert.equal(t.q('#ddDefault').disabled, true); await t.save();
+assert.deepEqual([t.log[0].stationery_style, t.log[0].accent_color, t.log[0].show_watermark, t.log[0].header_alignment, t.log[0].postal_address], ['ah_consult_diagonal', 'brand_orange', true, 'left', '1 Road'], 'the AH default keeps the address and the letterhead position'); assert.deepEqual(acts(t), ['save:lh1', 'remove_logo:new1', 'publish:new1']);
+t = await open(); assert.equal(t.q('[name=contact_size]').value, '7', 'small is the standard'); t.set('contact_size', '9'); assert.match(t.q('#lhPreview .dd-page').getAttribute('style'), /--ct:9/, 'the preview follows'); await t.save(); assert.equal(t.log[0].contact_size, 9);
 t = await open({ signedIn: false }); assert.match(t.q('#lhState').textContent, /sign in again/); assert.equal(t.q('#lhForm').hidden, true);
 
 // ---- wording ----

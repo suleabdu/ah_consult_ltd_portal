@@ -14,7 +14,7 @@ const textField=(v:unknown,max:number):string=>{
 const visible=(p:any)=>({id:p.id,label:p.label,status:p.status,is_default:p.is_default,revision:p.revision,
  letterhead_name:p.letterhead_name||'AH Student Hub',organisation_name:p.organisation_name,registration_no:p.registration_no||'',organisation_tagline:p.organisation_tagline,postal_address:p.postal_address,
  phone:p.phone,email:p.email,website:p.website,header_alignment:p.header_alignment,
- stationery_style:p.stationery_style||'ah_consult_diagonal',accent_color:p.accent_color||'brand_orange',show_watermark:p.show_watermark!==false,has_logo:!!p.logo_path,
+ stationery_style:p.stationery_style||'ah_consult_diagonal',accent_color:p.accent_color||'brand_orange',show_watermark:p.show_watermark!==false,contact_size:Number(p.contact_size)||7,has_logo:!!p.logo_path,
  updated_at:p.updated_at,deleted_at:p.deleted_at||null});
 const failure=(message:string,status=422)=>json({error:message},status);
 const parseId=(v:unknown)=>typeof v==='string'&&UUID.test(v)?v:null;
@@ -100,6 +100,8 @@ Deno.serve(safe(async(req)=>{
   if(!STATIONERY_STYLES.has(raw.stationery_style))return failure('Choose one of the available document designs.');
   raw.accent_color=typeof input.accent_color==='string'&&ACCENTS.has(input.accent_color)?input.accent_color:'brand_orange';
   raw.show_watermark=input.show_watermark!==false;
+  raw.contact_size=input.contact_size===undefined?7:Number(input.contact_size);
+  if(![6,7,8,9,10].includes(raw.contact_size))return failure('Choose one of the sizes for the contact details.');
   if(raw.email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(raw.email))return failure('Enter a valid email.');
   if(raw.website){let url:URL;try{url=new URL(raw.website)}catch{return failure('Enter an HTTPS website URL.');}
    if(url.protocol!=='https:')return failure('Official website must use HTTPS.');}

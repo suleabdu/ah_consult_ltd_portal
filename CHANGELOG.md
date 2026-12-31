@@ -1,3 +1,17 @@
+## V20.38 — A clearer result slip, one rule for averages and simpler document design (31 December 2026)
+
+- **New result slip layout**: headings and course codes are never split, the code stands under the course name, and the total is printed once. Six courses fit on one A4 page.
+- The design reaches the edges of the paper, and the signature and code stand at the foot of the page. On a phone each course is one compact card.
+- The line "How the score is worked out" is removed. The grade key stays.
+- **Result slips follow the saved letterhead position**, centre or left, like the other documents. The Clean design has no faint logo on slips either.
+- **Settings > Documents > Use the AH default** goes back to the original look in one step. Deleting the design in use keeps the letterhead position.
+- **Smaller contact details on every document**, and a new choice in Settings > Documents: **Size of the contact details**, from very small to very large. Telephone numbers and email now start on their own line under the address on result and exam slips too.
+- **One rule for every average**: the published results of the courses a student is taking, added up and divided by their number, to one decimal place. Home, Results, the result slip, the PDF statement, the certificate and the public check use the same courses. A postponed course, or one kept for a later intake, counts when it is taken.
+- **The class position** is among the students of the intake whose results are all published, and says so. The Results page shows the average, the courses graded and the position once.
+- A course marked under earlier grading rules keeps its own grade letter on the slip, as on the PDF and the public check.
+- **Daily backup**: on a slow internet line the copy gets more time, and its short database login is renewed before it runs out.
+- Database: migrations 129 to 131. Edge Functions: student-document, document-branding. Page cache `ah-pages-v70`.
+
 ## V20.37 — Students keep their own details up to date (31 December 2026)
 
 - **My account > Profile**: a student changes the phone number, WhatsApp number, home address, state, education and occupation. These are saved at once, and every change is recorded.

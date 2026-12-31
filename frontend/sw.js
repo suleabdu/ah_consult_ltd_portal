@@ -11,7 +11,7 @@
    - changing VERSION replaces the saved pages, but files whose address did not change (styles, scripts,
      images, the joined /bundle/ files) move to the new cache, so an update downloads only what is new (V20.23). */
 "use strict";
-var VERSION = "ah-pages-v69";
+var VERSION = "ah-pages-v70";
 // The main public pages are saved when the worker is installed, so the first click is fast too.
 var CORE = ["/", "/student-hub", "/how-to-apply", "/apply", "/exams", "/student-login", "/staff-login", "/careers",
   "/services/architecture", "/services/construction", "/services/interior-design", "/services/consultancy"];

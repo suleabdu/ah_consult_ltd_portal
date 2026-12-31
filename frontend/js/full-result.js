@@ -34,34 +34,33 @@
     if (!col.exam) return null;
     return c.absent ? 0 : c.total;
   }
+  // 69.5 is above 69 and has not reached 70.
+  function between(d) { var b = (d.bands || []).filter(function (x) { return x.min > d.average; }).pop(); return !!b && b.min - d.average < 1; }
   function html(d) {
     var i = d.institution || {}, s = d.student || {}, sign = d.signatory, G = window.AHGrading, list = d.courses || [], S = window.AHExamSlip;
-    var sum = list.reduce(function (n, c) { return n + (c.absent ? 0 : Number(c.total) || 0); }, 0), cols = columns(d), many = cols.length > 3;
-    // With many assessments each column is as wide as its longest word needs.
-    var words = cols.map(function (p) { return Math.max.apply(null, [6].concat(String(p.name).split(/[\s-]+/).map(function (w) { return w.length; }))); }), all = words.reduce(function (n, x) { return n + x; }, 0), room = words.map(function (x) { return 41 * x / all; }), at = 0;
+    var sum = list.reduce(function (n, c) { return n + (c.absent ? 0 : Number(c.total) || 0); }, 0), cols = columns(d);
     var field = function (l, v) { return "<div><dt>" + l + "</dt><dd>" + esc(v || "—") + "</dd></div>"; };
-    return '<article class="ex-slip frs design-' + esc(i.stationery_style || "ah_consult_diagonal") + " accent-" + esc(i.accent_color || "brand_orange") + (i.show_watermark === false ? "" : " has-watermark") + '" aria-label="Statement of results">' + S.head(i) +
+    return '<article class="ex-slip frs' + S.look(i) + ' aria-label="Statement of results">' + S.head(i) +
       '<h1 class="ex-slip-title">Student Result</h1>' +
       '<div class="frs-who"><dl class="ex-slip-grid">' + field("Name", s.name) + field("Student ID", s.student_id) + field("Gender", s.gender) + field("Date of birth", birth(s.dob)) + field("Intake", s.intake) + field("Result reference", d.reference) + "</dl>" +
       '<div class="frs-photo" data-frs-photo>' + (s.photo_url ? '<img src="' + esc(s.photo_url) + '" alt="Passport photograph of ' + esc(s.name) + '">' : "<span>Passport photograph</span>") + "</div></div>" +
-      '<table class="ex-slip-table frs-table' + (many ? " frs-many" : "") + (cols.length > 4 ? " frs-most" : "") + '"><colgroup>' + ['sn', 'course', 'code'].concat(cols.map(function () { return 'part'; }), ['score', 'grade', 'remark']).map(function (k) { return '<col class="c-' + k + '"' + (many && k === 'part' ? ' style="width:' + (room[at++] || 0).toFixed(2) + '%"' : '') + '>'; }).join('') + '</colgroup><thead><tr><th scope="col">SN</th><th scope="col">Course</th><th scope="col">Code</th>' + cols.map(function (p) { return '<th scope="col">' + esc(p.name) + (p.limit != null ? " <small>/" + esc(p.limit) + "</small>" : "") + "</th>"; }).join("") + '<th scope="col">Score <small>/100</small></th><th scope="col">Grade</th><th scope="col">Remarks</th></tr></thead><tbody>' +
+      '<table class="ex-slip-table frs-table' + (cols.length > 4 ? " frs-most" : "") + '"><thead><tr><th scope="col">S/N</th><th scope="col">Course</th>' + cols.map(function (p) { return '<th scope="col">' + esc(p.name) + (p.limit != null ? " <small>/" + esc(p.limit) + "</small>" : "") + "</th>"; }).join("") + '<th scope="col">Score <small>/100</small></th><th scope="col">Grade</th><th scope="col">Remarks</th></tr></thead><tbody>' +
       list.map(function (c, n) {
-        return '<tr><td data-l="SN">' + (n + 1) + '</td><td data-l="Course"><b>' + esc(c.name) + "</b>" + (c.category ? "<small>" + esc(c.category) + "</small>" : "") + '</td><td data-l="Code">' + esc(c.code) + "</td>" +
+        return '<tr><td data-l="S/N">' + (n + 1) + '</td><td data-l="Course"><b>' + esc(c.name) + "</b><small>" + esc([c.code, c.category].filter(Boolean).join(" · ")) + "</small></td>" +
           cols.map(function (p) { var v = part(c, p), own = its(c, p); return '<td data-l="' + esc(p.name) + (p.limit != null ? " /" + esc(p.limit) : "") + '">' + esc(num(v)) + (v != null && p.limit == null && c.limits && own ? "<small>/" + esc(own.max) + "</small>" : "") + "</td>"; }).join("") +
-          '<td data-l="Score"><b>' + esc(c.absent ? "0" : num(c.total)) + '</b></td><td data-l="Grade"><b class="frs-g is-' + tone(d, c.grade) + '">' + esc(G.letter(c.grade, d.bands) || "—") + '</b></td><td data-l="Remarks">' + esc(c.grade) + "</td></tr>";
-      }).join("") + '</tbody><tfoot><tr><th colspan="' + (3 + cols.length) + '" scope="row">Total score</th><td data-l="Total score"><b>' + esc(num(sum)) + '</b></td><td colspan="2"></td></tr></tfoot></table>' +
-      '<p class="frs-how"><b>How the score is worked out:</b> ' + esc(cols.map(function (p) { return p.name; }).join(" + ")) + ' = Score out of 100. Average = total score ' + esc(num(sum)) + " ÷ " + esc(list.length) + (list.length === 1 ? " course" : " courses") + " = " + esc(num(d.average)) + "%.</p>" +
+          '<td data-l="Score"><b>' + esc(c.absent ? "0" : num(c.total)) + '</b></td><td data-l="Grade"><b class="frs-g is-' + tone(c.bands ? c : d, c.grade) + '">' + esc(G.letter(c.grade, c.bands || d.bands) || "—") + '</b></td><td data-l="Remarks">' + esc(c.grade) + "</td></tr>";
+      }).join("") + '</tbody><tfoot><tr><th colspan="' + (2 + cols.length) + '" scope="row">Total score</th><td data-l="Total score"><b>' + esc(num(sum)) + '</b></td><td colspan="2" class="frs-none"></td></tr></tfoot></table>' +
       '<div class="ex-slip-summary"><div><span>' + (d.complete === false ? "Completed" : "Courses") + "</span><b>" + (d.complete === false ? esc(list.length) + " of " + esc(d.total) : esc(list.length)) + "</b></div><div><span>Average</span><b>" + esc(num(d.average)) + '%</b></div><div><span>Overall grade</span><b class="frs-g is-' + tone(d, d.grade) + '">' + esc(G.letter(d.grade, d.bands)) + " · " + esc(d.grade) + "</b></div></div>" +
       (d.complete === false ? '<p class="frs-left"><b>' + esc(d.package || "Courses") + ": " + esc(d.published) + " of " + esc(d.total) + " completed.</b> Still to complete: " + esc((d.left || []).map(function (c) { return c.name + (c.category ? " (" + c.category + ")" : ""); }).join(", ")) + ".</p>" : "") +
-      '<p class="frs-key"><b>Grades:</b> ' + esc((d.bands || []).map(function (b, n, all) { return G.letter(b.name, all) + " " + b.name + " " + b.min + "–" + (n ? all[n - 1].min - 1 : 100); }).join(" · ")) + ".</p>" +
+      '<p class="frs-key"><b>Grades:</b> ' + esc((d.bands || []).map(function (b, n, all) { return G.letter(b.name, all) + " " + b.name + " " + b.min + "–" + (n ? all[n - 1].min - 1 : 100); }).join(" · ")) + "." + (between(d) ? " An average between two grades takes the lower one." : "") + "</p>" +
       '<footer class="ex-slip-foot frs-foot"><div class="frs-sign">' + (sign && sign.image ? '<img src="' + esc(sign.image) + '" alt="Signature of ' + esc(sign.name) + '">' : "") + "<b>" + esc(sign ? sign.name : "") + "</b><span>" + esc(sign ? sign.title : "Academic Coordinator") + "</span>" + "</div>" +
       '<div class="frs-qr"><div data-frs-qr></div><span>Scan to check this result</span></div>' +
-      "<p>This is the student's own copy. Anyone can confirm it by scanning the code, or at " + esc(location.host) + "/verify-document with the result reference.</p></footer></article>";
+      "<p>This is the student's own copy. Confirm it by scanning the code, or at " + esc(location.host) + "/verify-document.</p></footer></article>";
   }
   function open(d) {
     var from = document.activeElement, host = document.createElement("div");
     host.className = "slip-host"; host.setAttribute("role", "dialog"); host.setAttribute("aria-modal", "true"); host.setAttribute("aria-label", "Your full result");
-    host.innerHTML = '<div class="ex-slip-tools"><button class="btn g s" type="button" data-frs-close>← Back to results</button><button class="btn" type="button" data-slip-print>Print or save as PDF</button><p class="ex-slip-tip">If your browser adds its own date or web address, untick <b>Headers and footers</b> in the print window.</p></div>' + html(d);
+    host.innerHTML = '<div class="ex-slip-tools"><button class="btn g s" type="button" data-frs-close>← Back to results</button><button class="btn" type="button" data-slip-print>Print or save as PDF</button><p class="ex-slip-tip">If your browser adds its own date or web address, untick <b>Headers and footers</b> in the print window.</p></div>' + html(d) + window.AHExamSlip.PAPER;
     document.body.appendChild(host); document.body.classList.add("slip-open");
     window.AHExamSlip.qr(host.querySelector("[data-frs-qr]"), location.origin + "/verify-document?ref=" + encodeURIComponent(d.reference));
     var close = function () { host.remove(); document.body.classList.remove("slip-open"); document.removeEventListener("keydown", key); if (from && from.focus) from.focus(); };

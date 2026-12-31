@@ -40,7 +40,7 @@ type InstitutionIdentity = {
   letterhead_name?: string; organisation_name: string; registration_no?: string; organisation_tagline: string; postal_address: string;
   phone: string; email: string; website: string; header_alignment: "left" | "center";
   stationery_style?: "native" | "ah_consult_diagonal" | "classic_frame" | "modern_band" | "executive_sidebar" | "minimal_corner";
-  accent_color?: string; show_watermark?: boolean;
+  accent_color?: string; show_watermark?: boolean; contact_size?: number;
   revision: number; logo_path?: string | null; logo_mime?: string | null;
 };
 function makeDraw(pdf: PDFDocument, regular: any, bold: any, identity: InstitutionIdentity, logo: any = null, brand: BrandFonts = null): Draw {
@@ -103,6 +103,8 @@ function makeDraw(pdf: PDFDocument, regular: any, bold: any, identity: Instituti
   };
 
   // The masthead is vector text, a small optional logo, and a rule — never an A4 background image.
+  // Address, telephone, email and website: the size chosen in Settings > Documents, in points. The footer is a little smaller, so its single lines still fit.
+  const contactSize = Math.min(10, Math.max(6, Number(identity.contact_size) || 7)), footSize = Math.min(7, Math.max(5.5, contactSize * 0.9));
   // It is drawn on EVERY page. No user-set letterhead margin is required.
   const drawMasthead = (target: any): number => {
     drawStationery(target);
@@ -166,8 +168,9 @@ function makeDraw(pdf: PDFDocument, regular: any, bold: any, identity: Instituti
       cursor=wordmark(cursor,20,margin,contentWidth,true);
       cursor=drawGroup(registration,cursor,8.5,bold,MUTED,margin,contentWidth,true,14);
       cursor=drawGroup(tagline,cursor,sloganSize,sloganFont,INK,margin,contentWidth,true,13);
-      cursor=drawGroup(address,cursor,8,regular,MUTED,margin,contentWidth,true,11);
-      cursor=drawGroup(contact,cursor,7.5,regular,MUTED,margin,contentWidth,true,11);
+      cursor-=contactSize-7; // larger letters need more room under the slogan
+      cursor=drawGroup(address,cursor,contactSize,regular,MUTED,margin,contentWidth,true,contactSize+3);
+      cursor=drawGroup(contact,cursor,contactSize,regular,MUTED,margin,contentWidth,true,contactSize+3);
       const ruleY=Math.min(top-113,cursor-6);
       target.drawLine({start:{x:margin,y:ruleY},end:{x:width-margin,y:ruleY},thickness:1.7,color:ORANGE});
       return ruleY-20;
@@ -178,8 +181,9 @@ function makeDraw(pdf: PDFDocument, regular: any, bold: any, identity: Instituti
     cursor=wordmark(cursor,21,x,available-60,false); // a long name stays clear of the corner bands
     cursor=drawGroup(registration,cursor,8.5,bold,MUTED,x,available,false,14);
     cursor=drawGroup(tagline,cursor,sloganSize,sloganFont,INK,x,available,false,13);
-    cursor=drawGroup(address,cursor,8,regular,MUTED,x,available,false,11);
-    cursor=drawGroup(contact,cursor,7.5,regular,MUTED,x,available,false,10);
+    cursor-=contactSize-7;
+    cursor=drawGroup(address,cursor,contactSize,regular,MUTED,x,available,false,contactSize+3);
+    cursor=drawGroup(contact,cursor,contactSize,regular,MUTED,x,available,false,contactSize+3);
     const ruleY=Math.min(top-68,cursor-7);
     target.drawLine({start:{x:margin,y:ruleY},end:{x:width-margin,y:ruleY},thickness:1.7,color:ORANGE});
     return ruleY-23;
@@ -313,11 +317,11 @@ function makeDraw(pdf: PDFDocument, regular: any, bold: any, identity: Instituti
             const line = draw.wrap(value, size, font, room)[0] || "-";
             target.drawText(line, { x: width - margin - font.widthOfTextAtSize(line, size), y: baseline, size, font, color: MUTED });
           };
-          if (address) leftText(address, footerBaseline + 43, 6.8);
-          if (contacts) leftText(contacts, footerBaseline + 31, 7);
+          if (address) leftText(address, footerBaseline + 43, footSize);
+          if (contacts) leftText(contacts, footerBaseline + 31, footSize);
           const customLine = String(custom || "").trim();
           if (customLine) rightFooter(customLine, footerBaseline + 43, 7.2);
-          rightFooter(web, footerBaseline + 30, 7.5);
+          rightFooter(web, footerBaseline + 30, footSize);
           rightFooter(`${docName}  |  Document ID: ${footId}`, footerBaseline + 18, 7, regular, contentWidth); // the whole ID: it is needed to check the document
           continue;
         }
@@ -330,7 +334,7 @@ function makeDraw(pdf: PDFDocument, regular: any, bold: any, identity: Instituti
             rightText(target, fitted, footerBaseline + 43 - i * 10, 7.5);
           }
         }
-        rightText(target, web, footerBaseline + 20, 8);
+        rightText(target, web, footerBaseline + 20, footSize);
         rightText(target, `${docName}  |  Document ID: ${footId}`, footerBaseline + 9, 7.5);
       }
     }
@@ -343,6 +347,8 @@ const courseTitle = (c: any): string => { const n = String(c.name || c.course_co
 type Band = { name: string; min: number; pass: boolean; letter?: string };
 const STANDARD_BANDS: Band[] = [{ name: "Distinction", min: 70, pass: true }, { name: "Credit", min: 60, pass: true }, { name: "Pass", min: 50, pass: true }, { name: "Fail", min: 0, pass: false }];
 const bandsOf = (r: any): Band[] => Array.isArray(r.grading_schemes?.bands) && r.grading_schemes.bands.length ? r.grading_schemes.bands : STANDARD_BANDS;
+// The whole grade follows the newest rules among the courses, as in the database (my_full_result, verify_document_code).
+const newestBands = (rows: any[]): Band[] => bandsOf(rows.reduce((a: any, r: any) => Number(r.scheme_id || 0) > Number(a?.scheme_id || 0) ? r : a, rows[0]) || {});
 // The same letters as grading_letter in the database.
 const letterOf = (r: any): string => { const all = bandsOf(r), i = all.findIndex((b) => b.name === r.band); return i < 0 ? "-" : all[i].letter || (!all[i].pass && i === all.length - 1 ? "F" : String.fromCharCode(65 + Math.min(i, 25))); };
 const birthDate = (v: unknown) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v || "")); return m ? `${m[3]}/${m[2]}/${m[1]}` : textSafe(v || "-"); };
@@ -476,7 +482,7 @@ async function stampTest(response: Response): Promise<Response> {
 }
 
 // Raise this when the drawing itself changes, so that documents already issued are drawn again.
-const DRAWING = "36";
+const DRAWING = "38";
 type Ask = { test: boolean; original?: () => Promise<Response | null> };
 // An issued document opens in the latest design and wording. If that copy cannot be made, the PDF first issued is given instead.
 Deno.serve(safe(async (req) => {
@@ -655,7 +661,8 @@ async function prepare(req: Request, receipt: Ask): Promise<Response> {
   if (!facts && (key === "academic_transcript" || key === "result_statement" || key === "certificate")) {
     const { data, error } = preview&&!realPreview ? {data:[{course_code:'SAMPLE101',attendance:30,ca:25,exams:28,total:83,band:'Distinction',grading_schemes:{attendance_max:40,ca_max:30,exams_max:30,bands:[]},scheme_id:1,grading_model:'attendance_ca_exams_40_30_30',published_at:new Date().toISOString()}],error:null} : await db.from("exam_results").select("course_code,attendance,ca,exams,total,band,published_at,scheme_id,grading_model,extra,grading_schemes(attendance_max,ca_max,exams_max,parts,bands)").eq("application_id", app.id).not("published_at", "is", null).neq("grading_model", "needs_review").order("course_code");
     if (error) return json({ error: "Published results could not be checked. Please try again." }, 503);
-    results = data || [];
+    // The same courses as every other average: a postponed course counts when it is taken.
+    results = preview&&!realPreview ? data || [] : (data || []).filter((r: any) => (appCourses || []).some((c: any) => c.course_code === r.course_code && !c.deferred));
     if (!results.length) return json({ error: "This document is available only after results have been published." }, 403);
   }
   // Who approved the document signs it: the signature saved with the approval, or the name alone while signatures are switched off.
@@ -782,7 +789,7 @@ async function prepare(req: Request, receipt: Ask): Promise<Response> {
     const studied:string[]=facts?.studied||selectedCourses.filter((c:any)=>!c.deferred||c.taking==='later').map(courseTitle);
     const fields:Record<string,string>={...templateFields,courses:studied.length>1?`${studied.slice(0,-1).join(', ')} and ${studied[studied.length-1]}`:studied[0]||program,course_word:studied.length>1?'courses':'course'};
     const average=results.reduce((n:number,r:any)=>n+Number(r.total||0),0)/Math.max(1,results.length);
-    await drawCertificate(pdf,settings,{name,body:String(settings.body_text).replace(/\{\{\s*([a-z_]+)\s*\}\}/gi,(_m,f:string)=>fields[f.toLowerCase()]??''),grade:bandsOf(results[0]||{}).find(b=>Math.round(average*10)/10>=b.min)?.name||'',
+    await drawCertificate(pdf,settings,{name,body:String(settings.body_text).replace(/\{\{\s*([a-z_]+)\s*\}\}/gi,(_m,f:string)=>fields[f.toLowerCase()]??''),grade:newestBands(results).find(b=>Math.round(average*10)/10>=b.min)?.name||'',
       slogan:identity.organisation_tagline||SLOGAN,signature:signatures[0]||null,verifyUrl,sample:preview,logo:identity.logo_path&&logo?{bytes:(await logoLookup)!,mime:identity.logo_mime||'image/png'}:null,title:`Certificate of Completion - ${name}`});
   }else{
   // Date is the first line below the native institutional masthead, right-aligned above
