@@ -27,6 +27,15 @@ Deno.serve(safe(async (req) => {
       await db.from("file_cleanup_queue").delete().in("id", pdfs.map((x: { id: number }) => x.id));
       receipts = gone.length;
     }
+    // Proofs sent with a request to change a student's details (migration 128). One that still waits for a decision is never removed.
+    const proofs = (waiting ?? []).filter((x: { bucket: string }) => x.bucket === "profile-proofs");
+    if (proofs.length) {
+      const { data: open, error: openError } = await db.from("profile_changes").select("proof_path").eq("status", "pending").in("proof_path", proofs.map((x: { path: string }) => x.path));
+      if (openError) return json({ error: "The files could not be checked. Nothing was removed." }, 500);
+      const keep = new Set((open ?? []).map((x: { proof_path: string }) => x.proof_path)), gone = proofs.filter((x: { path: string }) => !keep.has(x.path));
+      if (gone.length) { const { error: proofError } = await db.storage.from("profile-proofs").remove(gone.map((x: { path: string }) => x.path)); if (proofError) return json({ error: "The proofs could not be removed. Please try again." }, 502); }
+      if (gone.length) await db.from("file_cleanup_queue").delete().in("id", gone.map((x: { id: number }) => x.id));
+    }
     const list = (waiting ?? []).filter((x: { bucket: string }) => x.bucket === "passports");
     if (!list.length) return json({ ok: true, removed: 0, receipts });
     // Never remove a photo that an application still uses.

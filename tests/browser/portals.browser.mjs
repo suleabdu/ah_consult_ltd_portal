@@ -20,7 +20,7 @@ import { chromium } from 'playwright';
 import AxeBuilder from '@axe-core/playwright';
 import { layoutProblems, faintText } from './layout-check.mjs';
 import { darkCrawl, darkPieces } from './dark-crawl.mjs';
-import { users, studentRpc, branding, brandingReply, resetBranding, grading, resetGrading, tutorTables, tutorRpc, adminTables, adminRpc, hrTables, hrRpc, resetOperations, resetMoney, resetResults, lookAsOfficer, officerTables, resetMarks, resetHall, HELD_RESULT, PART_RESULT, resetPackage, bulkImport, added, v31, resetV31, fiveAssessments, emailSave } from './portal-fixtures.mjs';
+import { users, studentRpc, branding, brandingReply, resetBranding, grading, resetGrading, tutorTables, tutorRpc, adminTables, adminRpc, hrTables, hrRpc, resetOperations, resetMoney, resetResults, lookAsOfficer, officerTables, resetMarks, resetHall, HELD_RESULT, PART_RESULT, resetPackage, bulkImport, added, v31, resetV31, fiveAssessments, emailSave, details, resetDetails } from './portal-fixtures.mjs';
 
 import { FRONT } from './site.mjs';
 const HERE = fileURLToPath(new URL('.', import.meta.url)), OUT = join(HERE, 'out', 'portals');
@@ -405,6 +405,32 @@ async function registerMany(page, label) {
 }
 
 // V20.6: a student downloads their own records after entering the password again.
+// V20.37: a student saves contact details, asks for a new name and photo, and withdraws it.
+async function changeDetails(page, label) {
+  const L = `${label} change details`, room = '#pfEdit', say = (f) => page.innerText(`${f} .ih-err`), sent = (k) => details.log.filter((x) => x[0] === k).at(-1)?.[1]; resetDetails(); await page.waitForSelector('#pfAsk');
+  const look = async (n) => { const bad = await page.evaluate(layoutProblems); check(`${L} ${n}: everything has room`, !bad.length, bad.slice(0, 5).join(' | ')); check(`${L} ${n}: buttons are easy to tap`, !/phone/.test(label) || !(await smallButtons(page, room))); await axeClean(page, room, `${L} ${n}`); await readable(page, room, `${L} ${n}`, 4.5); if (want.shots) await page.locator(room).screenshot({ path: join(OUT, `${L} ${n}.png`.replace(/ /g, '_')) }); };
+  check(`${L}: the email is shown and cannot be typed over`, /ada\.student@example\.test/i.test(await page.innerText(room)) && !(await page.$(`${room} [type=email]`)));
+  await page.click('#pfContact [type=submit]'); check(`${L}: nothing is sent when nothing changed`, /Nothing has changed/.test(await say('#pfContact')) && !details.log.length);
+  await page.fill('#pf-phone', '123'); await page.click('#pfContact [type=submit]'); check(`${L}: a wrong phone number is explained`, /valid Nigerian phone/.test(await say('#pfContact')) && await page.$eval('#pf-phone', (e) => e === document.activeElement));
+  await page.fill('#pf-surname', 'Garba'); await page.click('#pfAsk [type=submit]'); check(`${L}: a name needs a proof`, /Add a proof/.test(await say('#pfAsk'))); await look('form');
+  await page.fill('#pf-phone', '0803 111 2222'); await page.click('#pfContact [type=submit]'); await page.waitForFunction(() => !document.querySelector('#pfContact')?.elements.phone.value.includes('111 2222')); check(`${L}: only the changed detail is sent`, JSON.stringify(sent('contact').p_details) === '{"phone":"0803 111 2222"}', JSON.stringify(sent('contact')));
+  await page.waitForSelector('#pfAsk'); const png = { name: 'my id card.png', mimeType: 'image/png', buffer: Buffer.from(await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 480; c.height = 600; const x = c.getContext('2d'); x.fillStyle = '#e7d3b0'; x.fillRect(0, 0, 480, 600); x.fillStyle = '#7c4d1e'; x.beginPath(); x.arc(240, 230, 110, 0, 7); x.fill(); return c.toDataURL('image/png').split(',')[1]; }), 'base64') }; await page.fill('#pf-surname', 'Garba'); await page.setInputFiles('#pfAsk [aria-label="Proof"]', png); await page.waitForFunction(() => /my id card/.test(document.querySelector('#pfProof').textContent) && !document.querySelector('#pfProof').disabled);
+  await page.setInputFiles('#pfAsk [aria-label="New passport photo"]', png); await page.waitForSelector('#pfPicNew:not([hidden])'); await page.click('#pfAsk [type=submit]'); check(`${L}: a reason is needed`, /Tell us why/.test(await say('#pfAsk'))); await page.fill('#pf-reason', 'My surname was misspelt'); await page.click('#pfAsk [type=submit]'); await page.waitForSelector('#pfDrop');
+  const a = sent('ask'); check(`${L}: the request carries the change and both files`, JSON.stringify(a.p_changes) === '{"surname":"Garba"}' && /\/proof-\d+\.jpg$/.test(a.p_proof) && /\/change-\d+\.jpg$/.test(a.p_photo), JSON.stringify(a)); check(`${L}: it waits, and a second one cannot be sent`, /Waiting for the registrar/.test(await page.innerText(room)) && !(await page.$('#pfAsk'))); await look('waiting');
+  await page.click('#pfDrop'); await page.waitForSelector('#pfAsk'); check(`${L}: the last answer is shown as plain text`, /Not accepted/.test(await page.innerText(room)) && /Send a <b>clearer<\/b> ID/.test(await page.innerText(room))); await look('answered'); resetDetails();
+}
+// V20.37: the office compares old and new, refuses with a reason, or approves and issues the documents again.
+async function studentChanges(page, label, key) {
+  const L = `${label} student changes`, room = '#pcRoot'; resetDetails(); await page.waitForSelector('[data-pc=pc1]'); const text = () => page.innerText(room);
+  const look = async (n) => { const bad = await page.evaluate(layoutProblems); check(`${L} ${n}: everything has room`, !bad.length, bad.slice(0, 5).join(' | ')); check(`${L} ${n}: buttons are easy to tap`, !/phone/.test(label) || !(await smallButtons(page, room))); await axeClean(page, room, `${L} ${n}`); await readable(page, room, `${L} ${n}`, 4.5); if (want.shots) await page.locator(room).screenshot({ path: join(OUT, `${L} ${n}.png`.replace(/ /g, '_')) }); };
+  check(`${L}: the open tab stands out`, await page.evaluate(() => { const c = (s) => getComputedStyle(document.querySelector(s)).backgroundColor; return c('.xm-seg[aria-pressed=true]') !== c('.xm-seg[aria-pressed=false]'); }));
+  check(`${L}: typed text stays text`, /Student <i>x<\/i>/.test(await text()) && /<b>misspelt<\/b>/.test(await text()) && /15 March 2001/.test(await text())); check(`${L}: only an administrator has the switch`, !!(await page.$('[data-switch]')) === (key === 'admin'));
+  await page.click('[data-pc=pc2] [data-no]'); await page.click('[data-pc=pc2] [data-no]'); check(`${L}: a refusal needs a reason`, /Tell the student why/.test(await page.innerText('[data-pc=pc2] .ih-err')) && !details.log.length); await look('waiting');
+  await page.fill('[data-pc=pc2] textarea', 'The ID is not clear'); await page.click('[data-pc=pc2] [data-no]'); await page.waitForSelector('[data-pc=pc2]', { state: 'detached' }); check(`${L}: the reason goes with it`, details.log.at(-1)[1].p_approve === false && details.log.at(-1)[1].p_note === 'The ID is not clear');
+  await page.waitForSelector('[data-pc=pc1] [data-again]'); await page.check('[data-pc=pc1] [data-again]'); await page.click('[data-pc=pc1] [data-yes]'); await page.waitForFunction(() => /Nothing is waiting/.test(document.querySelector('#pcRoot').innerText)); check(`${L}: approved, with new documents`, details.log.at(-1)[1].p_approve === true && details.log.at(-1)[1].p_reissue === true);
+  await page.click('[data-tab=done]'); check(`${L}: answers are kept`, /Documents were issued again/.test(await text()) && /The ID is not clear/.test(await text())); await look('answered'); await page.click('[data-tab=saved]'); check(`${L}: changes students made themselves are listed`, /12 Sample Road/.test(await text()));
+  if (key === 'admin') { await page.click('[data-switch]'); await page.waitForFunction(() => /cannot change their details now/.test(document.querySelector('#pcRoot').innerText)); await look('off'); } resetDetails(); await page.waitForTimeout(3300);
+}
 async function ownData(page, label) {
   const L = `${label} own data`; await page.click('#mdOpen'); await page.fill('#mdPw', 'wrong'); await page.click('#mdForm button'); await page.waitForFunction(() => /not correct/.test(document.querySelector('#mdMsg').textContent));
   const colour = await page.$eval('#mdMsg', (e) => getComputedStyle(e).color); check(`${L}: a wrong password is refused, in red`, /^rgb\((185, 28, 28|252, 165, 165)\)$/.test(colour), colour); check(`${L}: buttons are easy to tap`, !(await smallButtons(page, '#myData'))); await axeClean(page, '#myData', L);
@@ -653,7 +679,8 @@ for (const key of want.portals) {
       if (key === 'student' && v === 'results') { await fiveMarks(page, label, key); pdfAsked.length = 0; }
       if (key === 'admin' && v === 'grading') await gradingRules(page, label);
       if (key === 'admin' && v === 'bulkImport') await registerMany(page, label);
-      if (key === 'student' && v === 'profile') await ownData(page, label);
+      if (key === 'student' && v === 'profile') { await changeDetails(page, label); await ownData(page, label); }
+      if (key !== 'student' && v === 'profileChanges') await studentChanges(page, label, key);
       if (key === 'student' && v === 'home') await studentHome(page, label);
       if (key === 'student' && v === 'documents') await studentDocuments(page, label);
       if ((key === 'admin' || key === 'finance') && v === 'documents') await staffDocuments(page, label, key);
@@ -702,7 +729,7 @@ for (const key of want.portals) {
     }
     if (theme === want.themes[0]) await homeCards(page, key, label, errors);
     const pages = views.filter((v) => !v.startsWith('area-'));
-    if (key === 'admin') check(`${label}: every admin page is reachable from the menu and cards`, pages.length === 35, pages.length + ' pages');
+    if (key === 'admin') check(`${label}: every admin page is reachable from the menu and cards`, pages.length === 36, pages.length + ' pages');
     if (key === 'hr') check(`${label}: every HR page is reachable from the menu`, pages.length === 10, pages.length + " pages: " + pages.join());
     if (key === 'tutor') check(`${label}: every tutor page is reachable from the menu and cards`, pages.length === 11, pages.length + ' pages');
     if (key === 'student') check(`${label}: every student page is reachable from the menu and cards`, pages.length === 16, pages.length + ' pages');

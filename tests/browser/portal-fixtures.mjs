@@ -55,7 +55,23 @@ const packageRpc = { my_package: () => ({ ...plan, intakes: PK_INTAKES.slice(0, 
   package_add_course: (b) => { if (b.p_reference.replace(/[^A-Z0-9]/gi, '').toUpperCase() !== 'PKG7F3K92QD') return { __error: 'This is not your package reference. Copy it from your package card.' }; Object.assign(planOf(b.p_course), { state: 'now', intake: 'January 2027' }); return packageRpc.my_package(); },
   package_plan_set: (b) => { Object.assign(planOf(b.p_course), b.p_when === 'now' ? { state: 'now', intake: 'January 2027', waits_for: null } : { state: 'ready', intake_id: b.p_intake, intake: b.p_intake ? 'April 2027' : null }); return packageRpc.package_plan(); } };
 
+// V20.37: a student's change of details, from asking to the decision.
+const D37 = '2027-02-01T09:30:00Z', asked37 = { id: 'pc1', application_id: 'app1', kind: 'identity', status: 'pending', student_id: 'AHS-2027-001', name: 'Ada <b>Student</b>', changes: { surname: ['Studnet', 'Student <i>x</i>'], dob: ['2001-03-14', '2001-03-15'] }, reason: 'My surname was <b>misspelt</b>', proof: 'u/proof-1.pdf', photo: 'u/app1/change-1.jpg', has_photo: true, photo_now: 'u/app1/old.jpg', documents: 3, reissue: null, note: null, decided_by: null, decided_at: null, created_at: D37 };
+export const details = { log: [] };
+export const resetDetails = () => { details.log.length = 0; details.open = true; details.mine = []; details.items = [asked37, { ...asked37, id: 'pc2', name: 'Musa Bello', proof: null, photo: null, has_photo: false, documents: 1 },
+  { ...asked37, id: 'pc3', status: 'rejected', proof: null, photo: null, photo_now: null, documents: null, note: 'The ID is not clear', decided_by: 'Registrar', decided_at: D37 }, { ...asked37, id: 'pc4', kind: 'contact', status: 'saved', changes: { phone: ['+2348030000001', '+2348030000002'], address: ['', '12 Sample Road'] }, reason: null, proof: null, photo: null, has_photo: false, documents: null }]; }; resetDetails();
+export const detailsRpc = {
+  my_profile_changes: () => ({ open: details.open, whatsapp: '+2348030000001', requests: details.mine }),
+  student_save_contact: (b) => { details.log.push(['contact', b]); return b.p_details; },
+  student_ask_profile_change: (b) => { details.log.push(['ask', b]); details.mine = [{ id: 'mine1', status: 'pending', changes: Object.fromEntries(Object.entries(b.p_changes).map(([k, v]) => [k, ['Before', v]])), photo: !!b.p_photo, reason: b.p_reason, note: null, created_at: D37 }]; return 'mine1'; },
+  student_withdraw_profile_change: () => { details.mine = [{ id: 'mine0', status: 'rejected', changes: { surname: ['Studnet', 'Student'] }, photo: false, reason: 'x', note: 'Send a <b>clearer</b> ID', created_at: D37, decided_at: D37 }]; return 'u/proof-1.pdf'; },
+  profile_changes_waiting: () => details.items.filter((x) => x.status === 'pending').length,
+  admin_profile_changes: () => ({ open: details.open, items: details.items }),
+  admin_profile_changes_switch: (b) => { details.open = b.p_open; return b.p_open; },
+  admin_decide_profile_change: (b) => { details.log.push(['decide', b]); details.items = details.items.map((x) => (x.id === b.p_id ? { ...x, status: b.p_approve ? 'approved' : 'rejected', note: b.p_note, reissue: b.p_reissue, proof: null, decided_by: 'Admin', decided_at: D37 } : x)); return { proof: 'u/proof-1.pdf', documents: 0 }; }
+};
 export const studentRpc = {
+  ...detailsRpc,
   my_package: packageRpc.my_package, package_add_course: packageRpc.package_add_course,
   ...gradingRpc,
   student_portal_enter: true, student_password_is_id: true, my_full_result: FULL_RESULT,
@@ -213,6 +229,7 @@ Object.assign(tutorRpc, { results_move_targets: v31Rpc.results_move_targets, res
 const mail = { sender: null, waiting: 28 };
 export const emailSave = (b) => { mail.sender = { provider: b.provider, host: b.host, username: b.username, from_email: b.from_email, from_name: b.from_name, secret_hint: '••••op', active: !!mail.sender?.active, tested_at: day(0), tested_to: 'admin@example.test', last_error: null }; return { ok: true, tested_to: 'admin@example.test' }; };
 export const adminRpc = {
+  ...detailsRpc,
   email_sender_get: () => ({ sender: mail.sender, allowed: true, waiting: mail.waiting, last_sent: null }),
   email_sender_start: () => { const n = mail.waiting; mail.waiting = 0; mail.sender.active = true; return n; },
   email_sender_stop: (b) => { if (b.p_forget) { mail.sender = null; mail.waiting = 28; } else mail.sender.active = false; return null; },

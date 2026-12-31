@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   var esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
-  var NAMES = { profile: 'Your account', message_choices: 'How we may contact you', applications: 'Applications', payments: 'Payments', added_courses: 'Added courses', deferral_requests: 'Deferral requests', attendance: 'Attendance', assignments: 'Assignments', results: 'Results', exams: 'Exams', documents: 'Documents issued to you', messages: 'Messages from us', feedback_given: 'Feedback you gave', job_applications: 'Job applications' };
+  var NAMES = { profile: 'Your account', message_choices: 'How we may contact you', applications: 'Applications', payments: 'Payments', added_courses: 'Added courses', profile_changes: 'Changes to your details', deferral_requests: 'Deferral requests', attendance: 'Attendance', assignments: 'Assignments', results: 'Results', exams: 'Exams', documents: 'Documents issued to you', messages: 'Messages from us', feedback_given: 'Feedback you gave', job_applications: 'Job applications' };
   var label = function (k) { var t = String(k).replace(/_ngn$/, ' (₦)').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/_/g, ' '); return t.charAt(0).toUpperCase() + t.slice(1).toLowerCase(); };
   function value(v) {
     if (v === true) return 'Yes'; if (v === false) return 'No'; if (v == null || v === '') return '-';

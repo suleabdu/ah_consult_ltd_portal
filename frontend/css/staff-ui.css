@@ -305,3 +305,14 @@ html[data-ah-theme="dark"] :is(.es-state,.es-help){background:#1c1c1f;color:#e7e
 /* V20.36: issued documents in the student record. */
 .s360-doc{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 0;border-top:1px solid rgba(128,128,128,.28)}.s360-doc span{min-width:0;overflow-wrap:anywhere;font-weight:600}.s360-doc small{display:block;font-weight:400;color:var(--muted,#52514c)}.s360-doc .btn{flex-shrink:0;min-height:44px}.s360-more{margin:16px 0 6px;font-size:14px}
 html[data-ah-theme="dark"] .s360-doc small{color:#c4c4cc}
+
+/* V20.37: changing a student's details (Student Portal, Profile; staff, Requests, Details). */
+.pf-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:14px 18px;margin-top:12px}.pf-form>:is(.ih-err,.row,.pf-wide){grid-column:1/-1;margin:0}
+.pf-f{display:grid;gap:6px;align-content:start;min-width:0}.pf-f :is(label,.pf-l){font-weight:600;font-size:15px;margin:0}.pf-f small{color:var(--muted,#52514c)}.pf-f .in{width:100%;min-height:46px;font-size:16px;margin:0;box-sizing:border-box}.pf-f .in[aria-invalid]{border-color:#b91c1c}
+.pf-file{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.pf-file img{width:56px;height:66px;object-fit:cover;border-radius:8px}.pf-file .btn{max-width:100%;overflow-wrap:anywhere;white-space:normal}.pf .btn{min-height:46px}.pf-mail{overflow-wrap:anywhere;margin-bottom:0}
+.pf-list{list-style:none;margin:10px 0;padding:0;display:grid;gap:6px}.pf-list li{overflow-wrap:anywhere}.pf-last{border:1px solid rgba(128,128,128,.35);border-radius:10px;padding:12px 14px;margin:10px 0}.pf-last p{margin:6px 0 0}
+.pc-top{margin:4px 0 14px}.pc+.pc{margin-top:14px}.pc-ch{display:grid;grid-template-columns:minmax(110px,.7fr) 1fr 1fr;gap:4px 14px;padding:10px 0;border-top:1px solid rgba(128,128,128,.28);overflow-wrap:anywhere}.pc-ch span{min-width:0}.pc-ch small{display:block;color:var(--muted,#52514c)}.pc-ch img{width:84px;height:100px;object-fit:cover;border-radius:8px;border:1px solid rgba(128,128,128,.35);display:block;margin-top:4px}
+.pc-again{display:flex;gap:10px;align-items:flex-start;padding:10px 0;min-height:44px;cursor:pointer}.pc-again input{width:22px;height:22px;flex:none;margin:1px 0 0}.pc-again small{display:block;color:var(--muted,#52514c)}.pc-no label{display:block;font-weight:600;margin:8px 0 6px}.pc-no .in{width:100%;font-size:16px;box-sizing:border-box}.pc .btn{min-height:44px}
+.pc-switch{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-top:18px}.pc-switch>div{flex:1 1 260px;min-width:0}.pc-switch .sub{margin:4px 0 0}.pc-switch .btn{min-height:44px}
+@media(max-width:560px){.pc-ch{grid-template-columns:1fr 1fr}.pc-ch>b{grid-column:1/-1}}
+html[data-ah-theme="dark"] :is(.pf-f,.pc-ch,.pc-again) small{color:#c4c4cc}html[data-ah-theme="dark"] .pf-f .in[aria-invalid]{border-color:#fca5a5}

@@ -1,3 +1,13 @@
+## V20.37 — Students keep their own details up to date (31 December 2026)
+
+- **My account > Profile**: a student changes the phone number, WhatsApp number, home address, state, education and occupation. These are saved at once, and every change is recorded.
+- **A new name, birth date, gender or passport photo is checked by the registrar first.** The student gives a reason and a proof, can withdraw the request, and reads the answer on the same page and in Notifications. The email address stays locked, because it is used to sign in.
+- **Students > Requests > Details**: the registrar or an administrator compares old and new side by side, opens the proof, then approves, or refuses with a reason. Documents keep the old details unless **Issue the documents again** is ticked.
+- An administrator can let another role decide in Settings > Role permissions, or switch the feature off.
+- Proofs are kept in private storage and deleted after the decision. A student's own information download lists the changes.
+- The Results page no longer shows the "How you are graded" box. The grades are explained on the result slip.
+- Database: migration 128. Edge Functions: student-document, admin-delete. Page cache `ah-pages-v69`.
+
 ## V20.36 — Email sender, faster documents and clearer dark mode (31 December 2026)
 
 - **Settings > Communications & AI settings > Email sender**: an administrator chooses Gmail, another mailbox or Resend, and enters the address, the name people see and the password. A test email goes to the administrator first; nothing is saved if it fails.

@@ -35,12 +35,13 @@
    ['governance.team.approve','Approve staff'],['governance.team.reject','Reject staff'],['governance.team.suspend','Suspend staff'],['governance.team.restore_pending','Return staff to pending'],['governance.team.assign_role','Assign staff roles']]],
   ['Governance · roles',[
    ['governance.role.create','Create custom roles'],['governance.role.edit','Edit custom roles'],['governance.role.delete','Delete custom roles']]],
+  ['Students',[['applications.profile_changes','Approve changes to a student’s name, birth date, gender and photo']]],
   ['Course results',[
    ['results.upload','Enter and upload marks'],['results.publish','Approve and publish results (Academic Coordinator and Exam Officer only)'],['results.reopen','Reopen published results for correction']]]
  ];
  // These control dashboard navigation only. They do not grant data or task access.
  const TABS=[
-  ['Admin · students & finance', [['admin.apps','Applicants and admitted students'],['admin.addStudent','Add one student'],['admin.bulkImport','Register many students'],['admin.payments','Payments'],['admin.enrolment','Extra course requests'],['admin.deferments','Deferral requests'],['admin.intakes','Start dates (intakes)'],['admin.appQuestions','Application questions']]],
+  ['Admin · students & finance', [['admin.apps','Applicants and admitted students'],['admin.addStudent','Add one student'],['admin.bulkImport','Register many students'],['admin.payments','Payments'],['admin.enrolment','Extra course requests'],['admin.deferments','Deferral requests'],['admin.profileChanges','Changes to student details'],['admin.intakes','Start dates (intakes)'],['admin.appQuestions','Application questions']]],
   ['Admin · academic delivery', [['admin.courses','Courses'],['admin.lecturers','Tutors'],['admin.results','Course results']]],
   ['Admin · documents & engagement', [['admin.documents','Student documents'],['admin.docTemplates','Documents (design and wording)'],['admin.media','Homepage gallery'],['admin.whatsapp','WhatsApp communications']]],
   ['Admin · governance & system', [['admin.intelligence','Reports & analytics'],['admin.payset','Payment methods'],['admin.team','Users & accounts'],['admin.perms','Role permissions'],['admin.site','Website settings'],['admin.audit','Activity log'],['admin.health','System health'],['admin.release','Release checks'],['admin.recruitmentDeletion','Career application deletion requests'],['admin.records','Record keeping'],['admin.danger','Restricted deletion']]],
@@ -54,7 +55,7 @@
   if(level!=='read'&&level!=='write')return [];
   const write=level==='write',adminWorkspace=role!=='tutor';
   const mapping={
-   applications:[...(adminWorkspace?['admin.apps','admin.documents','admin.deferments']:[]),...(role==='registrar'&&write?['admin.addStudent','admin.bulkImport','admin.appQuestions']:[])],
+   applications:[...(adminWorkspace?['admin.apps','admin.documents','admin.deferments',...(write?['admin.profileChanges']:[])]:[]),...(role==='registrar'&&write?['admin.addStudent','admin.bulkImport','admin.appQuestions']:[])],
    payments:adminWorkspace?['admin.payments',...((write||role==='registrar'||role==='academic')?['admin.enrolment']:[])]:[],
    intakes:adminWorkspace?['admin.intakes']:[],courses:adminWorkspace?['admin.courses']:[],lecturers:adminWorkspace?['admin.lecturers']:[],results:adminWorkspace?['admin.results']:[],
    media:adminWorkspace&&write?['admin.media']:[],website_settings:role==='operations'&&write?['admin.site']:[],

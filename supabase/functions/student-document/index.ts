@@ -570,7 +570,8 @@ async function prepare(req: Request, receipt: Ask): Promise<Response> {
       key==='certificate'?db.from('certificate_settings').select('revision').eq('id',true).maybeSingle():Promise.resolve({data:null})
     ]);
     if(!published||!wording)return (await readArchived())!;
-    look=[DRAWING,published.revision,wording.version,award?.revision||0].join('.');
+    // A correction of the student's details, approved with "issue again", is one more reason to draw a new copy.
+    look=[DRAWING,published.revision,wording.version,award?.revision||0,...(doc.metadata?.details_revision?['d'+doc.metadata.details_revision]:[])].join('.');
     if(doc.metadata?.look===look)return (await readArchived())!;
     const {data:copy}=await db.from('document_style_reprints').select('pdf_path,sha256,original_sha256').eq('document_id',doc.id).eq('look',look).maybeSingle();
     if(copy&&copy.original_sha256===doc.metadata?.sha256){
@@ -583,6 +584,8 @@ async function prepare(req: Request, receipt: Ask): Promise<Response> {
   }
   // What the document says was written down when it was issued. A document from before this was kept takes it from the records once.
   const facts:any=restyle&&doc.metadata?.facts||null;
+  // The student's details were corrected later, without issuing this document again: it keeps saying what it said.
+  const held:any=restyle&&doc.metadata?.held||null;
   if(!doc.application_id){
     if(key!=="payment_receipt")return json({error:'Only archived financial documents may be retained without an application.'},409);
     return (await readArchived())||json({error:'This historic receipt has no archived PDF; contact the records office.'},409);
@@ -626,14 +629,14 @@ async function prepare(req: Request, receipt: Ask): Promise<Response> {
     signatory_title:String(drafts.signatory_title??storedTemplate?.signatory_title??'').slice(0,150),
     footer_text:String(drafts.footer_text??storedTemplate?.footer_text??'').slice(0,500)
   }:storedTemplate;
-  const form = facts?.form || app.form_data || {};
+  const form = facts?.form || {...(app.form_data||{}),...(held?{dob:held.dob||null,gender:held.gender||null}:{})};
   // A letter issued before a course was added keeps the courses it was issued with.
   const addedLater=new Set<string>();
   if(restyle&&!facts&&key==='admission_letter'&&!isAdmissionUpdate&&doc.issued_at){
     const {data:later}=await db.from('course_additions').select('course_code').eq('application_id',app.id).eq('repeat',false).gt('approved_at',doc.issued_at);
     for(const x of later||[])addedLater.add(String(x.course_code));
   }
-  const name = textSafe(facts?.name || profile?.full_name || [form.firstName, form.otherNames, form.surname].filter(Boolean).join(" ") || user?.email || "Student");
+  const name = textSafe(facts?.name || held?.name || profile?.full_name || [form.firstName, form.otherNames, form.surname].filter(Boolean).join(" ") || user?.email || "Student");
   const studentId = textSafe(facts?.student_id || app.student_id || (key==='payment_receipt'?'Application '+String(app.id).slice(0,8).toUpperCase():'Pending assignment'));
   const intakeLabel = textSafe(facts?.intake || intake?.label || "Training intake");
   const program = textSafe(facts?.program || selectedCourses.filter((c: any) => (!c.deferred || c.taking === "later") && !addedLater.has(String(c.course_code))).map(courseTitle).filter(Boolean).join(", ") || (app.package_code ? "Full Package" : "Training programme"));
@@ -837,7 +840,7 @@ async function prepare(req: Request, receipt: Ask): Promise<Response> {
     }
   } else if (key === "academic_transcript" || key === "result_statement") {
     await identityBlock(d,pdf,[["Name",name],["Student ID",studentId],["Gender",textSafe(form.gender||"-")],["Date of birth",birthDate(form.dob)],["Intake",intakeLabel],["Courses",String(results.length)]],
-      app.passport_path?await passportBytes(db,app.passport_path):null);
+      held?.photo||app.passport_path?await passportBytes(db,held?.photo||app.passport_path):null);
     resultsTable(d,results.map((r:any)=>{
       const course:any=courseByCode.get(r.course_code);
       return {course:textSafe(course?.name||r.course_code),level:textSafe(course?.category||""),code:textSafe(r.course_code),parts:resultParts(r),total:Number(r.total||0),grade:letterOf(r),remark:textSafe(r.band||"-")};

@@ -16,7 +16,7 @@ const groups = admin.match(/const NAV_GROUPS=\[([\s\S]*?)\n \];/)[1];
 const labels = [...groups.matchAll(/label:'([^']+)'/g)].map((m) => m[1]);
 assert.deepEqual(labels, ['Home', 'Students', 'Teaching', 'Finance', 'Reports', 'Settings']);
 assert.match(groups, /key:'settings',label:'Settings',ids:\['team','perms','signatures','grading','docTemplates','integrations','site','media','health','backups','release','records','recruitmentDeletion','danger'\]/);
-assert.match(groups, /key:'students',label:'Students',ids:\['apps','addStudent','bulkImport','students','enrolment','deferments','documents','intakes','appQuestions'\]/);
+assert.match(groups, /key:'students',label:'Students',ids:\['apps','addStudent','bulkImport','students','enrolment','deferments','profileChanges','documents','intakes','appQuestions'\]/);
 assert.match(groups, /key:'reports',label:'Reports',ids:\['intelligence','audit'\]/, 'activity log lives in Reports');
 // Students and Settings cards are grouped under headings, and every page of the area has exactly one card (V20.36: Students too).
 for (const area of ['students', 'settings']) {
