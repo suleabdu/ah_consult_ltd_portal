@@ -18,7 +18,7 @@
   function page(design, f, logo, small) {
     var accent = (ACCENTS[f.accent_color.value] || ACCENTS.brand_orange)[0], center = f.header_alignment.value === "center";
     var contact = [f.phone.value, f.email.value, f.website && f.website.value].filter(Boolean).join(" · ");
-    var src = logo ? esc(logo) : "/assets/brand/mark.svg", mark = f.show_watermark.value !== "false" && design !== "native";
+    var src = logo ? esc(logo) : "/assets/brand/mark.svg?v=2", mark = f.show_watermark.value !== "false" && design !== "native";
     return '<div class="dd-page dd-' + design + (center ? " is-center" : "") + (small ? " is-small" : "") + '" style="--acc:' + accent + ";--ct:" + (Number(f.contact_size && f.contact_size.value) || 7) + '">' +
       '<div class="dd-head">' + '<img src="' + src + '" alt="">' + '<div><b class="hub-word">' + word(f.letterhead_name && f.letterhead_name.value) + "</b>" + (f.registration_no && f.registration_no.value ? "<small><strong>" + esc(f.registration_no.value) + "</strong></small>" : "") + "<i>" + esc(f.organisation_tagline.value) + "</i><small class=\"dd-ct\">" + esc(f.postal_address.value) + "</small><small class=\"dd-ct\">" + esc(contact) + "</small></div></div>" +
       '<div class="dd-rule"></div><div class="dd-title">' + (small ? "" : "LETTER OF ADMISSION") + '</div><div class="dd-lines"><span></span><span></span><span></span><span class="s"></span><span></span><span></span><span class="s"></span></div>' + (mark ? '<img class="dd-wm" src="' + src + '" alt="">' : "") + '</div>';

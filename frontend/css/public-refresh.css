@@ -6,7 +6,7 @@
 /* ---------- Medium type scale ---------- */
 html body { font-size: 16px !important; line-height: 1.6; }
 body.public-v18 main h1 { font-size: clamp(1.85rem, 1.25rem + 2.6vw, 3rem) !important; line-height: 1.12 !important; letter-spacing: -.015em; }
-body.public-v18 .hero h1 { font-size: clamp(2rem, 1.3rem + 3vw, 3.25rem) !important; font-weight: 750; }
+body.public-v18 .hero h1 { font-size: clamp(2rem, 1.3rem + 3vw, 3.25rem) !important; font-weight: 700; }
 body.public-v18 main h2 { font-size: clamp(1.45rem, 1.1rem + 1.5vw, 2.1rem) !important; line-height: 1.2 !important; }
 body.public-v18 main h3 { font-size: 1.0625rem !important; line-height: 1.35 !important; }
 body.public-v18 .lede { font-size: 1.0625rem; line-height: 1.65; }

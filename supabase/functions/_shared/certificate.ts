@@ -39,7 +39,7 @@ export async function drawCertificate(pdf: PDFDocument, settings: CertificateSet
   if (data.logo) {
     const logo = data.logo.mime === "image/png" ? await pdf.embedPng(data.logo.bytes) : await pdf.embedJpg(data.logo.bytes), k = Math.min(250 * K / logo.width, 190 * K / logo.height);
     page.drawImage(logo, { x: CENTRE - logo.width * k / 2, y: Y(395), width: logo.width * k, height: logo.height * k });
-  } else drawMark(page, CENTRE - 97 * K, Y(211), 194 * K);
+  } else drawMark(page, CENTRE - 85 * K, Y(222), 170 * K);
   centred(plain(settings.display_name).toUpperCase(), 440, 20.5, display, 2.5, ROSE, 620);
   centred(plain(data.slogan || SLOGAN), 472, 12.3, slogan, 1.15, BLACK, 620);
 

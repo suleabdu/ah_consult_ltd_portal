@@ -191,7 +191,7 @@
   }
   function start() {
     mountButton();
-    if (isApp() && window.MutationObserver) new MutationObserver(function () { if (!document.querySelector("header.top [data-ah-appearance]")) mountButton(); }).observe(document.body, { childList: true, subtree: true });
+    if (isApp() && document.body && window.MutationObserver) new MutationObserver(function () { if (!document.querySelector("header.top [data-ah-appearance]")) mountButton(); }).observe(document.body, { childList: true, subtree: true });
     pull();
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();

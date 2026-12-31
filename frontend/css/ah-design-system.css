@@ -116,7 +116,7 @@
 @media(prefers-reduced-motion:reduce){.ahds *{scroll-behavior:auto!important;transition:none!important;animation:none!important}.ahds .card:hover,.ahds .btn:hover{transform:none}}
 
 /* Phase 13 — high-visibility controls and reliable wizard navigation */
-.ahds .top-action{display:inline-flex!important;align-items:center;justify-content:center;gap:6px;min-height:38px!important;border:1px solid rgba(227,189,124,.55)!important;background:#151f28!important;color:#fff!important;border-radius:10px!important;padding:7px 11px!important;font-weight:800!important}
+.ahds .top-action{display:inline-flex!important;align-items:center;justify-content:center;gap:6px;min-height:38px!important;border:1px solid rgba(227,189,124,.55)!important;background:#151f28!important;color:#fff!important;border-radius:10px!important;padding:7px 11px!important;font-weight:700!important}
 .ahds .top-action:hover{background:#292929!important;border-color:#d9a24a!important}
 .ahds .profile-action .av{background:#d9a24a!important;color:#151f28!important;box-shadow:0 0 0 2px rgba(217,162,74,.25)}
 .ahds .top-signout{border:1px solid rgba(227,189,124,.55)!important;background:#151f28!important;color:#fff!important}

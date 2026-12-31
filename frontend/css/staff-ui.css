@@ -10,7 +10,7 @@
 .crumbs li+li::before{content:"\203A";margin-right:6px;color:#a8a29e}
 .crumbs a{color:#945f08;font-weight:600;text-decoration:none;padding:4px 0}
 .crumbs a:hover{text-decoration:underline}
-.crumbs [aria-current="page"]{color:#151f28;font-weight:650}
+.crumbs [aria-current="page"]{color:#151f28;font-weight:700}
 
 /* ---- One line saying what the page is for ---- */
 .page-purpose{margin:-2px 0 18px;max-width:72ch;color:#4a4a46;font-size:15px;line-height:1.6}
@@ -129,7 +129,7 @@ html[data-ah-theme="dark"] .history-list{border-color:#3b4a57}html[data-ah-theme
 @media (min-width:560px){.al-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (min-width:1100px){.al-cards{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .al-card{display:flex;flex-direction:column;gap:4px;padding:12px 14px;border:1px solid #e7e5e4;border-left:3px solid #945f08;border-radius:6px;background:#fff;min-width:0}
-.al-card-type{font-size:12.5px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#7f5207}
+.al-card-type{font-size:12.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#7f5207}
 .al-card-target{font-size:15px;overflow-wrap:anywhere}
 .al-card-meta{font-size:13px;color:#52514c}
 html[data-ah-theme="dark"] .al-list,html[data-ah-theme="dark"] .al-row{border-color:#2d3b47}
@@ -252,8 +252,8 @@ html[data-ah-theme="dark"] .xm-skel i{background:#1c2130}
 /* Course names in a table cell keep room on tablets (Tutors). */
 @media (min-width:721px) and (max-width:1023px){.rt th,.rt td{padding-left:9px!important;padding-right:9px!important}.rt td[data-l="Courses"] .chips{display:inline-block;min-width:148px}}
 /* V20.17: the exam hall */
-.xh-top{display:grid;grid-template-columns:1fr 1fr;gap:14px 28px}.xh-top h3{margin:0 0 6px}.xh-digits{margin:0;font:800 clamp(2rem,6vw,3rem)/1.1 ui-monospace,Consolas,monospace;letter-spacing:.08em;color:#945f08}
-.xh-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0 10px}.xh-bar .xm-segs{flex:1 1 420px}.xh-bar .xm-seg.is-warn{border-color:#945f08;color:#92400e;font-weight:800}
+.xh-top{display:grid;grid-template-columns:1fr 1fr;gap:14px 28px}.xh-top h3{margin:0 0 6px}.xh-digits{margin:0;font:700 clamp(2rem,6vw,3rem)/1.1 ui-monospace,Consolas,monospace;letter-spacing:.08em;color:#945f08}
+.xh-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0 10px}.xh-bar .xm-segs{flex:1 1 420px}.xh-bar .xm-seg.is-warn{border-color:#945f08;color:#92400e;font-weight:700}
 .xh-acts{align-items:center;margin-bottom:10px}.xh-acts .is-bad{color:#b91c1c;font-weight:700}.xh-att{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.xh-att .in{width:84px;min-height:38px;padding:6px 8px;margin:0}.xh-att [hidden]{display:none}
 .xh-alert{display:grid;gap:6px;justify-items:start;padding:8px 10px;border:1px solid #f59e0b;border-radius:8px;background:#fffbeb;color:#78350f;margin-bottom:6px;text-align:left}.xh-none{text-align:center;padding:22px!important;color:#52514c}
 @media (max-width:720px){.xh-top{grid-template-columns:1fr}.rt.xh-list td[data-l="Attendance"] .xh-att{justify-content:flex-end}}
@@ -272,7 +272,7 @@ html .xm-opts li.is-right{color:#166534}
 html[data-ah-theme="dark"] .xm-opts .is-right{color:#86efac}
 /* V20.19: question report */
 .qr-list{list-style:none;margin:0;padding:0;display:grid;gap:12px}.qr-q{border:1px solid #e5e7eb;border-radius:12px;padding:14px;overflow-wrap:anywhere}.qr-q p{margin:8px 0 0}.qr-top{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.qr-nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}.qr-nums dt{font-size:12px;color:#52514c}.qr-nums dd{margin:2px 0 0;font-weight:800}
+.qr-nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}.qr-nums dt{font-size:12px;color:#52514c}.qr-nums dd{margin:2px 0 0;font-weight:700}
 .qr-ch{list-style:none;margin:0;padding:0;display:grid;gap:8px}.qr-ch li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px}.qr-ch i{grid-column:1/-1;height:8px;border-radius:4px;background:linear-gradient(#6b7280,#6b7280) 0/var(--w) 100% no-repeat #e5e7eb}.qr-ch .is-right i{background-image:linear-gradient(#15803d,#15803d)}
 html[data-ah-theme="dark"] .qr-q{border-color:#374151}html[data-ah-theme="dark"] .qr-nums dt{color:#d1d5db}html[data-ah-theme="dark"] .qr-ch i{background-color:#374151;background-image:linear-gradient(#9ca3af,#9ca3af)}html[data-ah-theme="dark"] .qr-ch .is-right i{background-image:linear-gradient(#22c55e,#22c55e)}
 /* A mark with its limit, or a student ID, stays on one line (V20.25). */

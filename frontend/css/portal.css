@@ -4,22 +4,22 @@
    Colours and fonts come from the same variables the other pages use, so Admin Dashboard >
    Website & Branding changes them here too (through js/theme.js).
    ============================================================================= */
-:root{--orange:#945f08;--orange-d:#945f08;--black:#151f28;--ink:#24313d;--muted:#52514c;--line:#e5e7eb;--ok:#16a34a;--err:#dc2626;--font:'Roboto',Arial,sans-serif}
+:root{--orange:#945f08;--orange-d:#945f08;--black:#151f28;--ink:#24313d;--muted:#52514c;--line:#e5e7eb;--ok:#16a34a;--err:#dc2626;--font:var(--ah-site-font)}
 *{box-sizing:border-box}html{-webkit-text-size-adjust:100%}body{margin:0;font:14px/1.5 var(--font);color:var(--ink);background:#f3f4f6}[hidden]{display:none!important}
 .gate{padding:48px 20px;text-align:center;color:var(--muted)}
 .top{position:sticky;top:0;z-index:30;background:var(--black);color:#fff;display:flex;align-items:center;gap:10px;padding:8px 16px;border-bottom:3px solid var(--orange)}
-.top img{height:34px;background:#e5e7eb;border-radius:6px;padding:3px}.org{font-weight:900;text-transform:uppercase;letter-spacing:.04em;font-size:13px}.sp{flex:1}
+.top img{height:34px;background:#e5e7eb;border-radius:6px;padding:3px}.org{font-weight:700;text-transform:uppercase;letter-spacing:.04em;font-size:13px}.sp{flex:1}
 .top button{background:#24313d;color:#fff;border:0;border-radius:8px;padding:7px 12px;font:600 12.5px var(--font);cursor:pointer}.me{font-size:13px;color:#e5e7eb}#burger{display:none}
 .shell{display:grid;grid-template-columns:230px 1fr;min-height:calc(100vh - 55px)}
 nav{background:#fff;border-right:1px solid var(--line);padding:14px 10px;display:flex;flex-direction:column;gap:2px}
 nav .nav-group{display:flex;flex-direction:column;gap:2px;padding:7px 0 10px;border-bottom:1px solid #f3f4f6}nav .nav-group:last-child{border-bottom:0}nav .nav-group.is-collapsed{padding-bottom:7px}
-nav .nav-group-title{margin:0}nav .nav-group-toggle{justify-content:space-between;margin:0;padding:7px 12px 6px;border-radius:7px;color:var(--muted);font-size:10px;line-height:1.3;font-weight:800;letter-spacing:.09em;text-transform:uppercase}nav .nav-group-toggle:hover{background:#f9fafb}.nav-group-toggle:focus-visible{outline:2px solid rgba(178,116,9,.55);outline-offset:1px}.nav-group-chevron{margin-left:auto;font-size:15px;line-height:.75;letter-spacing:0;transform:rotate(-90deg);transition:transform .18s ease;color:var(--orange-d)}.nav-group-toggle[aria-expanded="true"] .nav-group-chevron{transform:rotate(0deg)}nav .nav-group-items{display:flex;flex-direction:column;gap:2px;min-width:0}
+nav .nav-group-title{margin:0}nav .nav-group-toggle{justify-content:space-between;margin:0;padding:7px 12px 6px;border-radius:7px;color:var(--muted);font-size:10px;line-height:1.3;font-weight:700;letter-spacing:.09em;text-transform:uppercase}nav .nav-group-toggle:hover{background:#f9fafb}.nav-group-toggle:focus-visible{outline:2px solid rgba(178,116,9,.55);outline-offset:1px}.nav-group-chevron{margin-left:auto;font-size:15px;line-height:.75;letter-spacing:0;transform:rotate(-90deg);transition:transform .18s ease;color:var(--orange-d)}.nav-group-toggle[aria-expanded="true"] .nav-group-chevron{transform:rotate(0deg)}nav .nav-group-items{display:flex;flex-direction:column;gap:2px;min-width:0}
 nav button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:0;border-radius:8px;padding:10px 12px;font:500 13.5px var(--font);color:var(--ink);cursor:pointer}
 nav button:hover{background:#fbf6ec}nav button.act{background:#f6ebd6;color:var(--orange-d);font-weight:700}nav .cap{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin:10px 12px 4px}
 nav .b{margin-left:auto;background:var(--orange);color:#fff;border-radius:99px;font-size:11px;padding:1px 8px;font-weight:700}
 nav .nav-denied{color:var(--muted)}nav .nav-lock{margin-left:auto;font-size:12px}
-main{padding:22px;min-width:0}h1{margin:0 0 4px;font-size:1.15rem;font-weight:900;text-transform:uppercase;color:var(--black)}h3{margin:0 0 8px;font-size:13px;text-transform:uppercase;letter-spacing:.04em}.sub{color:var(--muted);margin:0 0 16px;font-size:13px}
-.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;margin-bottom:18px}.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px}.card small{color:var(--muted);font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.05em}.card b{display:block;font-size:1.5rem;font-weight:900;margin-top:2px}.card.o b{color:var(--orange-d)}
+main{padding:22px;min-width:0}h1{margin:0 0 4px;font-size:1.15rem;font-weight:700;text-transform:uppercase;color:var(--black)}h3{margin:0 0 8px;font-size:13px;text-transform:uppercase;letter-spacing:.04em}.sub{color:var(--muted);margin:0 0 16px;font-size:13px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;margin-bottom:18px}.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px}.card small{color:var(--muted);font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.05em}.card b{display:block;font-size:1.5rem;font-weight:700;margin-top:2px}.card.o b{color:var(--orange-d)}
 .panel{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}
 .btn{background:var(--orange);color:#fff;border:0;border-radius:8px;padding:9px 14px;font:700 12.5px var(--font);cursor:pointer;white-space:nowrap;text-decoration:none;display:inline-block}.btn:hover{background:var(--orange-d)}.btn.g{background:#fff;color:var(--ink);border:1px solid #d1d5db}.btn.r{background:#fff;color:var(--err);border:1px solid #fecaca}.btn.s{padding:5px 10px;font-size:12px}.btn:disabled{opacity:.6;cursor:wait}
@@ -43,7 +43,7 @@ footer{padding:14px;text-align:center;color:var(--muted);font-size:12px}
 /* Student document centre, timeline and notification views */
 .document-list,.notification-list,.timeline-list{display:flex;flex-direction:column;gap:10px}
 .document-item{display:flex;align-items:center;gap:13px;padding:15px;border:1px solid var(--line);border-radius:12px;background:#fff;min-width:0}
-.document-icon{width:44px;height:48px;flex:none;display:grid;place-items:center;border-radius:9px;background:#fbf6ec;color:#945f08;font-size:20px;font-weight:900}
+.document-icon{width:44px;height:48px;flex:none;display:grid;place-items:center;border-radius:9px;background:#fbf6ec;color:#945f08;font-size:20px;font-weight:700}
 .document-copy,.notification-copy,.timeline-copy{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1}
 .document-copy>b{font-size:14px}.document-copy>small,.notification-copy>small,.timeline-copy>small{font-size:11.5px;color:var(--muted)}
 .document-copy .pill{align-self:flex-start;margin-top:3px}.document-item .btn{margin:0;flex:none}
@@ -51,7 +51,7 @@ footer{padding:14px;text-align:center;color:var(--muted);font-size:12px}
 .empty-state b{display:block;color:var(--ink);margin:6px 0}.empty-state p{margin:0 auto;max-width:440px;font-size:13px}.empty-icon{display:grid;place-items:center;margin:0 auto;width:42px;height:42px;border-radius:12px;background:#fbf6ec;color:#945f08;font-size:22px}
 .timeline-item{position:relative;display:flex;gap:13px;padding:5px 0 15px}.timeline-dot{width:12px;height:12px;border-radius:50%;background:var(--orange);border:3px solid #f6ebd6;margin:4px 0 0 3px;flex:none}
 .timeline-copy p,.notification-copy p{margin:0;font-size:13px;color:var(--muted);line-height:1.5}.notification-item{display:flex;gap:12px;padding:14px;border:1px solid var(--line);border-radius:11px;background:#fff}
-.notification-item.unread{border-color:#ecd6ae;background:#fdfbf6}.notification-mark{width:30px;height:30px;border-radius:50%;background:#fbf6ec;color:#945f08;font-weight:900;display:grid;place-items:center;flex:none}
+.notification-item.unread{border-color:#ecd6ae;background:#fdfbf6}.notification-mark{width:30px;height:30px;border-radius:50%;background:#fbf6ec;color:#945f08;font-weight:700;display:grid;place-items:center;flex:none}
 .notification-copy .btn{margin-top:9px}.notification-item.read{opacity:.85}
 @media(max-width:640px){.document-item{align-items:flex-start;flex-wrap:wrap}.document-copy{flex-basis:calc(100% - 60px)}.document-item .btn{width:100%}}
 

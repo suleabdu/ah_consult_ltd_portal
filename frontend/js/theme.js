@@ -9,7 +9,7 @@
 (function () {
   var C = window.APPLY_CONFIG; if (!C || !C.SUPABASE_URL) return;
   var KEY = "ahct_site", S = {}, cache = null;
-  var SAFE_FONTS = { "Montserrat": true, "Roboto": true, "Open Sans": true, "Poppins": true, "Lato": true, "Inter": true, "Nunito": true, "Raleway": true, "Playfair Display": true, "Merriweather": true, "Source Sans 3": true };
+  var SAFE_FONTS = { "Arial": true, "Montserrat": true, "Roboto": true, "Open Sans": true, "Poppins": true, "Lato": true, "Inter": true, "Nunito": true, "Raleway": true, "Playfair Display": true, "Merriweather": true, "Source Sans 3": true };
   var IMAGE_KEYS = { hero: true, auth: true, training: true, materials: true, printing3d: true, svc_real_estate: true, svc_design: true, svc_construction: true, svc_interior: true, svc_consultancy: true, svc_general: true };
   var own = Object.prototype.hasOwnProperty;
   try { cache = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { cache = null; }
@@ -88,7 +88,7 @@
       var st = document.getElementById("theme-css"); if (!st) { st = document.createElement("style"); st.id = "theme-css"; document.head.appendChild(st); }
       st.textContent = css;
     }
-    [t.fontHeading, t.fontBody].forEach(function (f) { if (!f || document.getElementById("gf-" + f.replace(/\W/g, ""))) return; var l = document.createElement("link"); l.id = "gf-" + f.replace(/\W/g, ""); l.rel = "stylesheet"; l.href = gfont(f); document.head.appendChild(l); });
+    [t.fontHeading, t.fontBody].forEach(function (f) { if (!f || f === "Arial" || document.getElementById("gf-" + f.replace(/\W/g, ""))) return; var l = document.createElement("link"); l.id = "gf-" + f.replace(/\W/g, ""); l.rel = "stylesheet"; l.href = gfont(f); document.head.appendChild(l); });
   }
   function paintContacts(contacts) {
     if (!contacts) return;

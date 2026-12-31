@@ -12,18 +12,13 @@ export type Signature = { name: string; title: string; image: string; signed_at?
 export const plain = (v: unknown) => String(v ?? "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[\u2018\u2019\u02bc]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[\u2013\u2014]/g, "-");
 export const bytesOf = (base64: string) => Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
 
-// The logo, 297 units wide and high: the ring, the navy A and its bronze stroke (frontend/assets/brand/mark.svg).
-export const MARK_SIZE = 297;
+// The logo in a square of 220 units: the navy A and its bronze stroke (frontend/assets/brand/mark.svg).
+export const MARK_SIZE = 220;
 const LETTER = "M76.4 33.4 119.9 139.1H93.9L76.6 97 32.1 205.7Q29.6 211.6 23.6 211.6H1.5Q5 209.6 6.6 205.7ZM81.9 163.5H129.8L147.6 207.2Q149 210.2 151.6 211.6H130Q123.6 211.6 121 205.5L115.7 192.1 113.5 187.5H70.8Q67.6 187.6 65.1 189.6L73.7 168.5Q75.8 163.6 81.9 163.5Z";
 const STROKE = "M87.4 0.9H109Q115.4 0.9 117.9 7L199.3 205.5Q200.9 209.6 204 211.6H182.6Q176.4 211.6 174 205.6L91.8 5.7Q90.4 2 87.4 0.9Z";
-const ringPoint = (deg: number) => `${(96.5 + 145 * Math.cos(deg * Math.PI / 180)).toFixed(2)} ${(118 + 145 * Math.sin(deg * Math.PI / 180)).toFixed(2)}`;
 // deno-lint-ignore no-explicit-any
 export function drawMark(page: any, x: number, top: number, size: number, opacity = 1) {
-  const scale = size / MARK_SIZE, at = { x: x + 52 * scale, y: top - 31 * scale, scale };
-  // The ring grows lighter towards its open ends.
-  for (const [from, to, color] of [[122, 180, 0.42], [180, 360, 0], [360, 420, 0.42]] as [number, number, number][]) {
-    page.drawSvgPath(`M${ringPoint(from)}A145 145 0 0 1 ${ringPoint(to)}`, { ...at, borderColor: rgb(0.80 + 0.1 * color, 0.60 + 0.35 * color, 0.33 + 0.6 * color), borderWidth: 6.5, borderOpacity: opacity });
-  }
+  const scale = size / MARK_SIZE, at = { x: x + 7 * scale, y: top - 4 * scale, scale };
   page.drawSvgPath(LETTER, { ...at, color: NAVY, opacity }); page.drawSvgPath(STROKE, { ...at, color: BRONZE, opacity });
 }
 

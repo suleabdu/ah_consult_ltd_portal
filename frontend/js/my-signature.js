@@ -47,7 +47,7 @@
     new MutationObserver(function (_, o) { if (!m.isConnected) { showing = false; o.disconnect(); } }).observe(document.body, { childList: true });
     function size() { var k = Math.min(3, window.devicePixelRatio || 1), r = pad.getBoundingClientRect(); pad.width = Math.round(r.width * k); pad.height = Math.round(r.height * k); g.scale(k, k); g.lineWidth = 2.6; g.lineCap = g.lineJoin = 'round'; g.strokeStyle = '#151f28'; drawn = false; }
     function show() {
-      var s = mine && mine.signature; if (mine) q('sgWho').textContent = 'It is printed above “' + mine.name + ', ' + mine.title + '” on the documents you approve. Only you can add or change it.';
+      var s = mine && mine.signature; if (mine) q('sgWho').textContent = 'It is printed above “' + mine.name + ', ' + mine.title + '” on the documents you approve' + (mine.lead ? ', and on admission and deferment letters approved by other staff' : '') + '. Documents already approved without a signature receive it when you save. Only you can add or change it.';
       q('sgNow').innerHTML = s ? '<div class="sg-now"><span>In use since ' + esc(new Date(s.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })) + '</span><img src="' + esc(s.image) + '" alt="Your signature"></div>' : '';
       q('sgRemove').hidden = !s; q('sgSave').textContent = s ? 'Replace my signature' : 'Save my signature';
     }
@@ -74,7 +74,7 @@
       q('sgErr').textContent = ''; b.disabled = true;
       var r = await ctx.sb.rpc('my_signature_save', { p_image: image, p_method: mode === 'draw' ? 'drawn' : 'uploaded' });
       b.disabled = false; if (r.error) { q('sgErr').textContent = r.error.message; return; }
-      mine = r.data; m.remove(); remind(); ctx.toast(needed ? 'Signature saved. Now press approve again.' : 'Signature saved. It is used on documents you approve from now on.');
+      mine = r.data; m.remove(); remind(); ctx.toast(needed ? 'Signature saved. Now press approve again.' : 'Signature saved.' + (r.data.added ? ' It was added to ' + r.data.added + ' approved record' + (r.data.added === 1 ? '' : 's') + ' that had none.' : '') + ' It is used on documents you approve from now on.');
     };
     q('sgRemove').onclick = async function () {
       if (!confirm('Remove your signature?\n\nDocuments you already signed keep it. You will need a new one before you can approve again.')) return;

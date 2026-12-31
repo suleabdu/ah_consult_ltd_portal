@@ -29,8 +29,8 @@ html:not([data-ah-theme="dark"]) body.ex-page .ex-help a{color:#7f5207}
 html body img[src*="/assets/brand/"]:is([data-slot=logo],.ah-loader-logo,.lg,header.top>img,.brand>img,.hbrand>img,.aw-brand>img){background:none!important;padding:0!important;border-radius:0!important}
 html body .site-footer .foot-brand img[src*="/assets/brand/"]{height:64px;margin:0 0 .75rem}
 html body .site-header .brand img[src*="/assets/brand/"]{aspect-ratio:auto}
-html[data-ah-app][data-ah-theme="dark"] body :is(.site-header .brand,.ah-loader,.nf-brand) img[src$="/hub-logo.svg"]{content:url(/assets/brand/hub-logo-light.svg)}
-html[data-ah-app][data-ah-theme="dark"] body :is(.site-header .brand,.ah-loader,.nf-brand) img[src$="/brand/logo.svg"]{content:url(/assets/brand/logo-light.svg)}
+html[data-ah-app][data-ah-theme="dark"] body :is(.site-header .brand,.ah-loader,.nf-brand) img[src$="/hub-logo.svg"]{content:url(/assets/brand/hub-logo-light.svg?v=2)}
+html[data-ah-app][data-ah-theme="dark"] body :is(.site-header .brand,.ah-loader,.nf-brand) img[src$="/brand/logo.svg"]{content:url(/assets/brand/logo-light.svg?v=2)}
 @media(max-width:640px){html body .site-footer .foot-brand{display:block}html body .site-footer .foot-brand img[src*="/assets/brand/"]{height:54px;margin:0 0 8px}}
 /* The letterhead name is set in the lettering of the logo (Crimson Pro): the same in every design, theme and on paper. */
 @font-face{font-family:"Crimson Pro";font-weight:700;font-style:normal;font-display:swap;src:url(/assets/fonts/crimson-pro-700.woff2) format("woff2")}

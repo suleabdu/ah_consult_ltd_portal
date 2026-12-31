@@ -16,7 +16,7 @@ body :is(#main,main) .hub h2.hub-heading{margin:0 0 10px!important;line-height:1
 .hub-card-text{font-size:14px;line-height:1.45;color:#52514c}
 .hub-card-go{flex:none;align-self:center;font-size:26px;line-height:1;color:#a8a29e}
 .hub-card:hover .hub-card-go{color:var(--ah-accent,#945f08)}
-.hub-badge{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:22px;padding:0 7px;border-radius:99px;background:#945f08;color:#fff;font-size:12px;font-weight:800}
+.hub-badge{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:22px;padding:0 7px;border-radius:99px;background:#945f08;color:#fff;font-size:12px;font-weight:700}
 @media (max-width:480px){.hub-card{padding:14px;gap:12px;min-height:84px}.hub-card-icon{width:40px;height:40px}}
 @media (prefers-reduced-motion:reduce){.hub-card{transition:none}}
 /* Sidebar areas: a count on the area that holds waiting work. */

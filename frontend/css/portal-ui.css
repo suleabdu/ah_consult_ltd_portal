@@ -2,7 +2,7 @@
    css/portal-ui.css  -  shared visual refinement for every signed-in portal
    (Student Portal, Tutor Portal, Admin Dashboard, HR Dashboard, Exam Portal).
 
-   Keeps the AH brand (black, orange, Roboto) and the existing markup. Adds a
+   Keeps the AH brand (black, orange, one typeface) and the existing markup. Adds a
    consistent type scale, spacing, elevation, focus states, touch-sized
    controls and a mobile layout for every screen from 320 px phones to wide
    desktops. Loaded after the page styles and before appearance.css, so the
@@ -73,7 +73,7 @@ input[type="checkbox"],input[type="radio"]{accent-color:var(--orange,#945f08);wi
 /* ---------- tables ---------- */
 .tw{border:1px solid var(--ui-line);border-radius:var(--ui-radius);background:#fff;box-shadow:var(--ui-shadow-sm);overflow:auto;-webkit-overflow-scrolling:touch;max-width:100%}
 .rt{width:100%;border-collapse:separate;border-spacing:0}
-.rt thead th{position:sticky;top:0;z-index:1;background:#f8f9fb;color:#52514c;font-size:11.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;text-align:left;padding:11px 14px;border-bottom:1px solid var(--ui-line);white-space:nowrap}
+.rt thead th{position:sticky;top:0;z-index:1;background:#f8f9fb;color:#52514c;font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;text-align:left;padding:11px 14px;border-bottom:1px solid var(--ui-line);white-space:nowrap}
 .rt td{padding:12px 14px;border-bottom:1px solid #f0f1f4;vertical-align:top}
 .rt tbody tr{transition:background .12s}.rt tbody tr:hover{background:#fdfbf6}
 .rt tbody tr:last-child td{border-bottom:0}
@@ -115,7 +115,7 @@ a:focus-visible,[tabindex]:focus-visible,summary:focus-visible{outline:2px solid
   .rt thead{display:none}.rt,.rt tbody{display:block}
   .rt tr{display:block;border-bottom:1px solid var(--ui-line);padding:8px 0}
   .rt td{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;border:0;padding:6px 14px;text-align:right;word-break:break-word}
-  .rt td::before{content:attr(data-l);flex:0 0 38%;max-width:45%;text-align:left;font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--muted,#52514c)}
+  .rt td::before{content:attr(data-l);flex:0 0 38%;max-width:45%;text-align:left;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted,#52514c)}
   .rt td:not([data-l])::before{content:none}.rt td:not([data-l]){justify-content:flex-end}
   .rt td .btn{width:auto}
   .toast{left:12px!important;right:12px!important;bottom:calc(12px + env(safe-area-inset-bottom))!important;max-width:none}
@@ -155,7 +155,7 @@ html[data-ah-theme="dark"] .dash-footer{background:#11141a;color:#c6ccd7}html[da
 .card.warn{border-color:#fcd34d;background:linear-gradient(135deg,#fffbeb 0%,#fff 70%)}
 .xm-filters{display:flex;gap:12px;flex-wrap:wrap;margin:0 0 14px}.xm-filters .f{min-width:200px;flex:0 1 260px}
 .xm-analytics{margin-bottom:18px}.xm-analytics .cards{margin-bottom:12px}
-.xm-bycourse summary{cursor:pointer;font-weight:800;margin:4px 0 10px;color:#374151}
+.xm-bycourse summary{cursor:pointer;font-weight:700;margin:4px 0 10px;color:#374151}
 .t-attn,.t-upc{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:8px}.t-attn li,.t-upc li{padding:10px 12px;border:1px solid var(--ui-line);border-radius:10px;background:#fafafa}
 .t-cat{margin:14px 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--orange-d,#945f08)}.t-cat:first-of-type{margin-top:4px}
 html[data-ah-theme="dark"] .card.warn{background:linear-gradient(135deg,#2a2412 0%,#151f28 70%);border-color:#5b4a1c}

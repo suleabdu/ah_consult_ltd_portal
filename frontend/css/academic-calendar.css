@@ -1,9 +1,9 @@
 /* css/academic-calendar.css  -  academic calendar strip and timeline (js/academic-calendar.js).
    Loaded by the student, tutor and admin dashboards only. Classes are prefixed cal-. */
-.cal-bar{background:#fbf6ec;border-bottom:1px solid #ecd6ae;color:#431407;font:500 12.5px/1.45 'Open Sans','Helvetica Neue',Arial,sans-serif}
+.cal-bar{background:#fbf6ec;border-bottom:1px solid #ecd6ae;color:#431407;font:500 12.5px/1.45 var(--ah-site-font)}
 .cal-bar[hidden]{display:none}
 .cal-bar-in{display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px;max-width:1440px;margin:0 auto;padding:7px clamp(14px,2.6vw,30px)}
-.cal-bar-session{display:inline-flex;align-items:center;gap:8px;font-weight:800;white-space:nowrap}
+.cal-bar-session{display:inline-flex;align-items:center;gap:8px;font-weight:700;white-space:nowrap}
 .cal-prog{display:inline-block;width:64px;height:6px;border-radius:99px;background:#ecd6ae;overflow:hidden;vertical-align:middle}.cal-prog i{display:block;height:100%;background:#945f08;border-radius:inherit}
 .cal-prog.big{width:180px;height:8px}
 .cal-bar-now{display:flex;flex-wrap:wrap;gap:6px}
@@ -18,7 +18,7 @@
 .cal-list{list-style:none;margin:0 0 6px;padding:0;display:grid;gap:8px}
 .cal-item{display:grid;grid-template-columns:150px 1fr;gap:12px;align-items:start;padding:10px 12px;border:1px solid #e5e7eb;border-left:4px solid var(--k,#475569);border-radius:10px;background:#fff}
 .cal-item.is-past{opacity:.9}.cal-item.is-now{background:#fffbeb;border-color:#fcd34d;border-left-color:var(--k,#475569);box-shadow:0 0 0 2px #fde68a}
-.cal-kind{display:inline-block;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--k,#475569)}
+.cal-kind{display:inline-block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--k,#475569)}
 .cal-duty{margin:6px 0 0;font-weight:600;color:#92400e}
 .cal-item .sub{margin:4px 0 0}
 .cal-ed-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.cal-ed-head h3{margin:0}

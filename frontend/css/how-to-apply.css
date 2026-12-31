@@ -4,7 +4,7 @@
 .hta-hero .lede{max-width:720px}
 .hta-steps{list-style:none;margin:0;padding:0;display:grid;gap:12px;counter-reset:none}
 .hta-steps li{display:grid;grid-template-columns:44px 1fr;gap:14px;align-items:start;padding:16px;border:1px solid var(--c-line,#dcdcd8);border-radius:16px;background:#fff}
-.hta-n{width:44px;height:44px;border-radius:50%;background:var(--btn-bg,#945f08);color:#fff;display:grid;place-items:center;font:800 1.1rem var(--f-head)}
+.hta-n{width:44px;height:44px;border-radius:50%;background:var(--btn-bg,#945f08);color:#fff;display:grid;place-items:center;font:700 1.1rem var(--f-head)}
 .hta-steps h3{font-size:1.08rem;margin:.55rem 0 .25rem}.hta-steps p{margin:.25rem 0;color:var(--c-ink,#151f28);line-height:1.6}
 .hta-courses{display:grid;gap:12px}
 .hta-cat{background:#fff;border:1px solid var(--c-line,#dcdcd8);border-radius:16px;overflow:hidden}

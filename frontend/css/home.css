@@ -13,8 +13,8 @@
   --c-line: #dcdcd8;                                          /* hairlines */
   --c-soft: #f4f4f2;                                          /* light grey bands */
   --c-white: #fff;
-  --f-head: var(--font-heading, 'Montserrat'), 'Helvetica Neue', Arial, sans-serif;
-  --f-body: var(--font-body, 'Open Sans'), 'Helvetica Neue', Arial, sans-serif;
+  --f-head: var(--ah-site-font);
+  --f-body: var(--ah-site-font);
   --s1: .25rem; --s2: .5rem; --s3: .75rem; --s4: 1rem; --s5: 1.5rem; --s6: 2rem; --s7: 3rem; --s8: 4.5rem; --s9: 6.5rem;   /* spacing scale */
   /* International-style centered content width; section backgrounds remain full bleed. */
   --page-gutter: clamp(16px, 2.4vw, 32px);
@@ -279,7 +279,7 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .public-v18 .btn-primary:hover,.public-v18 .hiring-notice-link:hover{background:var(--c-char);border-color:var(--c-char);color:#fff}
 .public-v18 .site-header { box-shadow: none; }
 .public-v18 .hero { padding-top: clamp(3.5rem,7vw,6.5rem); }
-.public-v18 .hero h1 { font-size: clamp(2.7rem,5.5vw,4.8rem); font-weight: 750; }
+.public-v18 .hero h1 { font-size: clamp(2.7rem,5.5vw,4.8rem); font-weight: 700; }
 .public-v18 .hero-media img { aspect-ratio: 4/4.5; }
 .public-v18 .section .sec-head { max-width: 52rem; }
 .public-v18 .svc { min-height: 360px; }

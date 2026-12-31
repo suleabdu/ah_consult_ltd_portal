@@ -10,7 +10,7 @@ const pages = readdirSync('frontend').filter((f) => f.endsWith('.html'));
 for (const f of ['ah-logo.png', 'favicon-64.png', 'apple-touch-icon.png', 'hero-default.jpg'])
   assert.ok(existsSync('frontend/assets/brand/' + f), f + ' is self-hosted');
 for (const f of pages) assert.doesNotMatch(read('frontend/' + f), /1Qp_nbC6oekgdzjJqGBHwHw125t1ABYUf|1j4e1Rx5igtD7_4GTuVhz7WlQ3lCyrF68/, f + ' uses the local logo');
-assert.match(read('frontend/apply.html'), /<img class="lg" src="\/assets\/brand\/[a-z-]+\.svg"/, 'no broken-image box on the application page');
+assert.match(read('frontend/apply.html'), /<img class="lg" src="\/assets\/brand\/[a-z-]+\.svg(\?v=\d+)?"/, 'no broken-image box on the application page');
 
 // Readable buttons and headings.
 assert.match(read('frontend/css/home.css'), /\.public-v18 \.btn-primary,\.public-v18 \.hiring-notice-link\{background:var\(--btn-bg,#945f08\);border-color:var\(--btn-bg,#945f08\);color:#fff\}/);

@@ -19,7 +19,7 @@
     if (inst && inst.logo_path && !inst.logo_url) try { var r = await sb.storage.from("institution-document-logos").createSignedUrl(inst.logo_path, 43200); if (r.data && r.data.signedUrl) inst.logo_url = r.data.signedUrl; } catch (e) { /* the symbol is used */ }
     return inst;
   }
-  function logo(inst) { return inst.logo_url ? '<img src="' + esc(inst.logo_url) + '" alt="" class="ex-slip-logo">' : '<img src="/assets/brand/mark.svg" alt="" width="62" height="62" class="ex-slip-logo">'; }
+  function logo(inst) { return inst.logo_url ? '<img src="' + esc(inst.logo_url) + '" alt="" class="ex-slip-logo">' : '<img src="/assets/brand/mark.svg?v=2" alt="" width="62" height="62" class="ex-slip-logo">'; }
   // The look saved in Settings > Documents: design, colour, letterhead position and faint logo. "Clean" never has the faint logo, as on the PDFs.
   function look(inst) {
     var design = inst.stationery_style || "ah_consult_diagonal", mark = inst.show_watermark !== false && design !== "native";
@@ -68,7 +68,7 @@
   var PAPER = '<link rel="stylesheet" href="/css/slip-paper.css?v=1">';
   function open(x, data) {
     var host = document.createElement("div"); host.className = "slip-host"; host.setAttribute("role", "dialog"); host.setAttribute("aria-modal", "true"); host.setAttribute("aria-label", "Result slip");
-    host.innerHTML = '<div class="ex-slip-tools"><button class="btn g s" type="button" data-slip-close>← Back to results</button><button class="btn" type="button" data-slip-print>Print or save as PDF</button><p class="ex-slip-tip">If your browser adds its own date or web address, untick <b>Headers and footers</b> in the print window.</p></div>' + html(x, data) + PAPER;
+    host.innerHTML = '<div class="ex-slip-tools"><button class="btn g s" type="button" data-slip-close>← Back to results</button><button class="btn" type="button" data-slip-print>Print or save as PDF</button></div>' + html(x, data) + PAPER;
     document.body.appendChild(host); document.body.classList.add("slip-open");
     var close = function () { host.remove(); document.body.classList.remove("slip-open"); document.removeEventListener("keydown", key); };
     var key = function (e) { if (e.key === "Escape") close(); };

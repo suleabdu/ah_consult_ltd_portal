@@ -82,6 +82,8 @@
   var cats = function () { var seen = []; S.courses.forEach(function (c) { if (seen.indexOf(c.category) < 0) seen.push(c.category); }); return seen.sort(function (a, b) { return rk(a) - rk(b); }); };
   var pkgCats = function () { var seen = []; S.courses.filter(function (c) { return c.in_full_package; }).forEach(function (c) { if (seen.indexOf(c.category) < 0) seen.push(c.category); }); return seen.sort(function (a, b) { return rk(a) - rk(b); }); };
   var course = function (code) { return S.courses.filter(function (c) { return c.code === code; })[0] || null; };
+  // A link may name the course instead of giving its code: AutoCAD, or AutoCAD and Beginner. S.courses is sorted by level.
+  var byName = function (name, cat) { var n = String(name || "").trim().toLowerCase(); return n ? S.courses.filter(function (c) { return c.name.toLowerCase().indexOf(n) === 0 && (!cat || c.category.toLowerCase() === String(cat).toLowerCase()); })[0] || null : null; };
   var pkg = function () { return S.mode === "package" ? S.pkgs[0] || null : null; };
   var picked = function () { return S.picked.map(course).filter(Boolean); };
   // Courses taken on top of the package, each at its own fee.
@@ -108,7 +110,7 @@
   function frame() {
     if (S.dlg) return;
     var d = document.createElement("dialog"); d.className = "aw"; d.setAttribute("aria-labelledby", "awTitle");
-    d.innerHTML = '<div class="aw-shell"><aside class="aw-side" aria-label="Your application"><p class="aw-brand"><img src="/assets/brand/mark-light.svg" alt="" width="52" height="52"><span>AH Student Hub</span></p><div class="aw-art" aria-hidden="true"></div>' +
+    d.innerHTML = '<div class="aw-shell"><aside class="aw-side" aria-label="Your application"><p class="aw-brand"><img src="/assets/brand/mark-light.svg?v=2" alt="" width="52" height="52"><span>AH Student Hub</span></p><div class="aw-art" aria-hidden="true"></div>' +
       '<ol class="aw-steps" id="awSteps" aria-label="Application steps">' + STEPS.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + '</ol><div class="aw-side-sum" id="awSideSum" hidden></div></aside>' +
       '<div class="aw-main"><header class="aw-head"><div class="aw-head-t"><p class="aw-eyebrow" id="awEyebrow">AH STUDENT HUB · APPLICATION</p><h2 id="awTitle" tabindex="-1" aria-describedby="awProgressText">Apply for training</h2></div>' +
       '<button type="button" class="aw-x" data-aw-close aria-label="Close the application window">✕</button>' +
@@ -138,7 +140,7 @@
   // ---------- open ----------
   async function open(opts) {
     opts = opts || {};
-    if (!client()) { location.href = "/apply" + (opts.code ? "?" + new URLSearchParams({ code: opts.code }) : ""); return; }
+    if (!client()) { location.href = "/apply?mode=up"; return; }
     frame(); document.documentElement.classList.add("aw-lock");
     if (!S.dlg.open) S.dlg.showModal();
     loading("Opening the application…");
@@ -147,9 +149,10 @@
       await loadCatalogue();
     } catch (e) { S.body.innerHTML = '<div class="aw-note e" role="alert">' + esc(e.message) + "</div>"; footer([["Close", close, "g"]]); return; }
     if (opts.mode === "status") return statusStep();
-    if (!S.intakes.length) { S.body.innerHTML = '<div class="aw-empty"><h3>Applications are closed right now</h3><p>There is no open intake at the moment. Please check the academic calendar or contact the admissions office for the next intake date.</p></div>'; footer([["Close", close, "g"]]); return; }
+    if (!S.intakes.length) { S.body.innerHTML = '<div class="aw-empty"><h3>Applications are closed right now</h3><p>There is no open intake at the moment. Please check the academic calendar or contact the admissions office for the next intake date.</p>' + (S.user ? "" : '<p>Already applied? <a href="/apply#signin">Sign in to your application</a></p>') + '</div>'; footer([["Close", close, "g"]]); return; }
     // From a course card the course is already chosen; from Apply now, or for the Full Package, it is chosen here.
-    var c = opts.mode === "course" || !opts.mode ? course(opts.code) : null;
+    var c = opts.mode === "course" || !opts.mode ? course(opts.code) || byName(opts.code, opts.category) : null;
+    if (opts.intake && S.intakes.some(function (x) { return x.id === opts.intake; })) S.intake = opts.intake;
     S.mode = opts.mode === "package" ? "package" : "course"; S.choose = !c; S.cat = c ? c.category : ""; S.picked = c ? [c.code] : []; S.extra = [];
     try { S.form = JSON.parse(sessionStorage.getItem(FORM_KEY) || "{}") || {}; } catch (_) { S.form = {}; }
     if (S.user) await loadMine();
@@ -220,7 +223,7 @@
     var it = S.intakes, intakeCtl = it.length > 1 ? '<select id="aw_intake">' + it.map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === S.intake ? " selected" : "") + ">" + esc(x.label) + "</option>"; }).join("") + "</select>" : '<b>' + esc((it[0] || {}).label || "") + "</b>";
     var c = picked()[0], choose = S.choose || !c ? chooserHtml()
       : '<div class="aw-chosen">' + courseIcon(c.name) + "<span><b>" + esc(c.name) + "</b><small>" + esc(c.category) + "</small></span><em>" + naira(c.fee_ngn) + '</em></div><button type="button" class="aw-link" id="aw_change">Choose a different course</button>';
-    return '<section class="aw-card aw-course"><h3>Your programme</h3>' + choose + '<div class="aw-intake"><span>Intake</span>' + intakeCtl + "</div></section>";
+    return '<section class="aw-card aw-course"><h3>Your programme</h3>' + choose + '<div class="aw-intake"><span>Intake</span>' + intakeCtl + "</div></section>" + (S.user ? "" : '<p class="aw-help aw-signin">Already applied? <a href="/apply#signin">Sign in to your application</a></p>');
   }
   // Each part is one short step. All parts stay on the page and one is shown at a time, so nothing typed or chosen is lost between steps.
   var PARTS = [["Choose your course", ["category", "course"]], ["About you", ["surname", "firstName", "dob", "gender"]], ["Contact details", ["phone", "whatsappConsent", "state", "address"]], ["Your photo", ["photo", "email", "pw"]]];

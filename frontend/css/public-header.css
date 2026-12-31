@@ -4,7 +4,7 @@
    Every rule is scoped to .site-header so it never restyles page content.
    Menu toggle: js/public-header.js.
    ============================================================================= */
-.site-header{--ph-orange:rgb(var(--brand-rgb,148 95 8));--ph-char:rgb(var(--black-rgb,21 31 40));--ph-line:#dcdcd8;--ph-head:var(--font-heading,'Montserrat'),'Helvetica Neue',Arial,sans-serif;--ph-h:68px;
+.site-header{--ph-orange:rgb(var(--brand-rgb,148 95 8));--ph-char:rgb(var(--black-rgb,21 31 40));--ph-line:#dcdcd8;--ph-head:var(--ah-site-font);--ph-h:68px;
   position:sticky;top:0;z-index:50;background:rgba(255,255,255,.97);border-bottom:1px solid var(--ph-line);color:#151f28}
 .site-header *,.site-header *::before,.site-header *::after{box-sizing:border-box}
 .site-header .wrap{width:100%;max-width:1240px;margin-inline:auto;padding-inline:clamp(16px,2.4vw,32px);min-width:0}
@@ -18,7 +18,7 @@
 .site-header .acct{margin-left:auto}
 .site-header .btn{display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;padding:.7rem 1.1rem;border:1.5px solid var(--ph-orange);border-radius:2px;background:var(--btn-bg,#945f08);color:#fff;font:700 .75rem/1 var(--ph-head);letter-spacing:.08em;text-transform:uppercase;text-decoration:none;box-shadow:none;min-height:0}
 .site-header .btn:hover{background:var(--ph-char);border-color:var(--ph-char);color:#fff;filter:none;box-shadow:none}
-.site-header .ph-who{font:600 .8rem/1.2 'Open Sans','Helvetica Neue',Arial,sans-serif;color:#52514c;max-width:22ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.site-header .ph-who{font:600 .8rem/1.2 var(--ah-site-font);color:#52514c;max-width:22ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .site-header .ph-who:empty{display:none}
 .site-header .menu-btn{display:none;min-height:44px;min-width:44px;background:none;border:1.5px solid var(--ph-char);padding:0 1rem;font:700 .75rem/1 var(--ph-head);letter-spacing:.08em;text-transform:uppercase;cursor:pointer;border-radius:2px;color:var(--ph-char)}
 .site-header a:focus-visible,.site-header button:focus-visible{outline:3px solid var(--ph-orange);outline-offset:3px}

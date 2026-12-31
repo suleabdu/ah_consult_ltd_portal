@@ -1,3 +1,15 @@
+## V20.39 — The coordinator's signature on every document, and one way to apply (31 December 2026)
+
+- **The coordinator's signature reaches every document that needs it.** When the coordinator saves a signature, approved records that had none receive it at once: result slips, statements, transcripts, certificates, admission letters and deferment letters. The student sees it the next time the document is opened.
+- Admission and deferment letters approved by another member of staff carry the coordinator's signature too. A document that already has a signature keeps it, the first issued PDF is never changed, and each addition is in the activity log.
+- **/apply opens the application window.** The account is made inside the window. Signing in stays on its own page, with an Apply now link in place of Create account. A course link opens the window with that course chosen.
+- An expired email link now says so on the sign-in page.
+- **One lettering everywhere**: the website, the Student Hub, sign-in pages and all dashboards use the typeface and title style of the application and profile pages. Pages no longer wait for fonts from Google.
+- The note about the browser's headers and footers is gone from the result and exam slips: the paper leaves no room for them.
+- **The logo is the letter alone.** The ring around it is gone on every page, document, result slip, certificate, browser icon and shared picture. Issued documents are redrawn when next opened.
+- Settings > Website > Fonts starts from Arial. Another font can still be chosen there.
+- Database: migration 132. Edge Function: student-document. Page cache `ah-pages-v71`.
+
 ## V20.38 — A clearer result slip, one rule for averages and simpler document design (31 December 2026)
 
 - **New result slip layout**: headings and course codes are never split, the code stands under the course name, and the total is printed once. Six courses fit on one A4 page.

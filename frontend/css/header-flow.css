@@ -19,11 +19,11 @@ html{scroll-padding-top:88px}
 .site-header .bar{min-height:72px}
 .site-header .links{gap:1.35rem!important}
 .site-header .links a,.site-header .acct a:not(.btn),.site-header .acct .ph-link{text-transform:none!important;letter-spacing:0!important;
-  font:600 .875rem/1.2 'Open Sans','Helvetica Neue',Arial,sans-serif!important;color:#24313d;padding:.6rem 0!important}
+  font:600 .875rem/1.2 var(--ah-site-font)!important;color:#24313d;padding:.6rem 0!important}
 .site-header .links a[aria-current="page"]{color:#151f28}
 .site-header .btn{text-transform:none!important;letter-spacing:.01em!important;font-size:.875rem!important;padding:.72rem 1.15rem!important}
 /* Menu button: icon and the word "Menu" together (clearer than an icon alone). */
-.site-header .menu-btn{gap:.55rem;border-radius:6px!important;border-width:1px!important;text-transform:none!important;letter-spacing:0!important;font:600 .875rem/1 'Open Sans','Helvetica Neue',Arial,sans-serif!important;padding:0 .95rem!important}
+.site-header .menu-btn{gap:.55rem;border-radius:6px!important;border-width:1px!important;text-transform:none!important;letter-spacing:0!important;font:600 .875rem/1 var(--ah-site-font)!important;padding:0 .95rem!important}
 .site-header .menu-btn::before{content:"";display:inline-block;width:16px;height:12px;flex:none;
   background:linear-gradient(currentColor 0 0) top/100% 2px no-repeat,linear-gradient(currentColor 0 0) center/100% 2px no-repeat,linear-gradient(currentColor 0 0) bottom/100% 2px no-repeat}
 .site-header .menu-btn[aria-expanded="true"]::before{background:none;content:"\2715";width:auto;height:auto;font-size:13px;line-height:1}
@@ -93,7 +93,7 @@ header.top.top #globalSearch{background:rgba(255,255,255,.07)!important;border-c
   border:1px solid rgba(255,255,255,.14)!important;color:#fff!important;cursor:pointer;max-width:260px;text-align:left}
 .ta-btn:hover,header.top.ta-open .ta-btn{background:rgba(255,255,255,.12)!important}
 .ta-btn:focus-visible{outline:2px solid #e3bd7c;outline-offset:2px}
-.ta-av{display:inline-grid;place-items:center;flex:none;width:32px;height:32px;border-radius:50%;background:#945f08;color:#fff;font:700 12.5px/1 var(--font,'Roboto',Arial,sans-serif);letter-spacing:.02em}
+.ta-av{display:inline-grid;place-items:center;flex:none;width:32px;height:32px;border-radius:50%;background:#945f08;color:#fff;font:700 12.5px/1 var(--ah-site-font);letter-spacing:.02em}
 .ta-id{display:flex;flex-direction:column;min-width:0;line-height:1.2}
 .ta-btn .ta-name{font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ta-btn .ta-role{font-size:11px;color:#cbd5e1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -106,7 +106,7 @@ header.top.ta-open .ta-caret{transform:rotate(-135deg) translateY(-1px)}
 .ta-av-lg{width:38px;height:38px;font-size:14px}
 .ta-items{display:flex;flex-wrap:wrap;gap:8px}
 .ta-items>a,.ta-items>button{display:inline-flex!important;align-items:center;gap:6px;min-height:40px;padding:8px 14px!important;border-radius:8px!important;border:1px solid rgba(255,255,255,.16)!important;
-  background:transparent!important;color:#f8fafc!important;font:600 13px/1 var(--font,'Roboto',Arial,sans-serif)!important;text-decoration:none!important;cursor:pointer}
+  background:transparent!important;color:#f8fafc!important;font:600 13px/1 var(--ah-site-font)!important;text-decoration:none!important;cursor:pointer}
 .ta-items>a:hover,.ta-items>button:hover{background:rgba(255,255,255,.1)!important}
 html body header.top .ta-items>#so{border:1px solid #e3bd7c!important;color:#e3bd7c!important;background:transparent!important}
 .ta-sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}

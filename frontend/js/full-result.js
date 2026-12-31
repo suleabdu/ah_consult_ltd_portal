@@ -60,7 +60,7 @@
   function open(d) {
     var from = document.activeElement, host = document.createElement("div");
     host.className = "slip-host"; host.setAttribute("role", "dialog"); host.setAttribute("aria-modal", "true"); host.setAttribute("aria-label", "Your full result");
-    host.innerHTML = '<div class="ex-slip-tools"><button class="btn g s" type="button" data-frs-close>← Back to results</button><button class="btn" type="button" data-slip-print>Print or save as PDF</button><p class="ex-slip-tip">If your browser adds its own date or web address, untick <b>Headers and footers</b> in the print window.</p></div>' + html(d) + window.AHExamSlip.PAPER;
+    host.innerHTML = '<div class="ex-slip-tools"><button class="btn g s" type="button" data-frs-close>← Back to results</button><button class="btn" type="button" data-slip-print>Print or save as PDF</button></div>' + html(d) + window.AHExamSlip.PAPER;
     document.body.appendChild(host); document.body.classList.add("slip-open");
     window.AHExamSlip.qr(host.querySelector("[data-frs-qr]"), location.origin + "/verify-document?ref=" + encodeURIComponent(d.reference));
     var close = function () { host.remove(); document.body.classList.remove("slip-open"); document.removeEventListener("keydown", key); if (from && from.focus) from.focus(); };

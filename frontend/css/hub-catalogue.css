@@ -27,7 +27,7 @@ details[open]>summary>.hc-chev::before{transform:translate(-50%,-25%) rotate(-13
 .hc-course[open]>summary{background:#fefaf3}
 .hc-name{flex:1;display:grid;gap:2px;min-width:0}.hc-name b{font-size:1.02rem;color:var(--c-char,#151f28)}
 .hc-name small{color:var(--c-mute,#4a4a4a);font-size:.85rem;overflow:hidden;text-overflow:ellipsis}
-.hc-fee{font-weight:800;color:var(--c-orange-ink,#7f5207);white-space:nowrap}
+.hc-fee{font-weight:700;color:var(--c-orange-ink,#7f5207);white-space:nowrap}
 .hc-body{padding:4px 18px 18px;display:grid;gap:14px;background:#fefaf3}
 .hc-actions{display:flex;gap:10px;flex-wrap:wrap}
 .hc-actions .btn{min-height:48px}

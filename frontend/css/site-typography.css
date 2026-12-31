@@ -1,7 +1,8 @@
 /* Shared AH Consult typography: one body typeface and a measured type scale.
    Website & Branding's body-font selection remains the common typeface. */
 :root {
-  --ah-site-font: var(--font-body, 'Open Sans', Arial, sans-serif);
+  --ah-site-font: var(--font-body, Arial, 'Helvetica Neue', Helvetica, sans-serif);
+  --font: var(--ah-site-font);
   --f-head: var(--ah-site-font);
   --f-body: var(--ah-site-font);
   --v18-font: var(--ah-site-font);
@@ -10,6 +11,12 @@
 html body { font-family: var(--ah-site-font) !important; font-size: 15px !important; line-height: 1.6; }
 body :is(h1,h2,h3,h4,h5,h6,button,input,select,textarea), body .nav-link { font-family: var(--ah-site-font) !important; }
 body :is(h1,h2,h3) { zoom: 1 !important; }
+
+/* V20.39: every page has the lettering of the application page. Documents and the brand name keep their own. */
+body :is(h1,h2):not(.site-footer *, .ex-slip *, .hub-word, .hub-word *) { font-weight: 800 !important; letter-spacing: -.012em !important; }
+body.public-v18 main h1, body.ahds.v18 #auth .hero h1, body.ahds.v18 .wrap > .hero h1 { font-weight: 700 !important; letter-spacing: -.03em !important; }
+body :is(h1,h2) :is(b,strong,em) { font-weight: inherit; }
+body h3 { letter-spacing: 0; }
 body .site-footer, body .site-footer :is(h1,h2,h3,h4,p,a,li,span) { font-family: var(--ah-site-font) !important; }
 
 /* Keep a clear visual hierarchy while reducing oversized display headings. */

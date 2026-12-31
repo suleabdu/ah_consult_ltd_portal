@@ -2,7 +2,7 @@
 .hiring-notice[hidden] { display: none !important; }
 .hiring-notice { position: fixed; z-index: 49; right: clamp(16px, 3vw, 32px); bottom: clamp(16px, 3vw, 32px); display: flex; gap: 12px; width: min(390px, calc(100vw - 32px)); max-height: calc(100dvh - 100px); overflow: auto; padding: 20px 18px 20px 22px; border: 1px solid #dfc69b; border-left: 4px solid var(--c-orange, #945f08); background: #fff; color: #151f28; box-shadow: 0 12px 32px rgba(0,0,0,.18); }
 .hiring-notice-copy { min-width: 0; flex: 1; }
-.hiring-notice-label { margin: 0 0 6px; color: #7f550d; font: 800 .75rem/1.4 var(--f-head, Arial, sans-serif); letter-spacing: .09em; }
+.hiring-notice-label { margin: 0 0 6px; color: #7f550d; font: 700 .75rem/1.4 var(--f-head, Arial, sans-serif); letter-spacing: .09em; }
 .hiring-notice-heading { margin: 0 0 7px; color: #151f28; font: 700 1.2rem/1.3 var(--f-head, Arial, sans-serif); }
 .hiring-notice-text { margin: 0 0 12px; color: #555; font-size: .9rem; line-height: 1.5; }
 .hiring-notice-link { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 14px; background: var(--btn-bg, #945f08); color: #fff; font: 700 .85rem/1.3 var(--f-head, Arial, sans-serif); text-decoration: none; }

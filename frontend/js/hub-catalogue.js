@@ -125,13 +125,14 @@
   }
   function openWindow(opts) {
     if (window.AHApplyWindow) window.AHApplyWindow.open(opts);
-    else location.href = "/apply" + (opts.code ? "?" + new URLSearchParams({ code: opts.code }) : "");
+    else location.href = "/apply?mode=up";
   }
   // Every "Apply now" button points to #apply: the application opens and asks for the category and course.
   function fromHash() {
-    if (location.hash !== "#apply") return;
-    history.replaceState(null, "", location.pathname + location.search);   // so closing and refreshing does not open it again
-    openWindow({ mode: "choose" });
+    var q = new URLSearchParams(location.search), want = q.get("course");
+    if (location.hash !== "#apply" && !q.has("apply")) return;
+    history.replaceState(null, "", location.pathname + (q.has("apply") ? "" : location.search));   // so closing and refreshing does not open it again
+    openWindow({ mode: want ? "course" : "choose", code: want || "", category: q.get("category") || "", intake: q.get("intake") || "" });
   }
   document.addEventListener("click", function (e) {
     var a = e.target.closest && e.target.closest('a[href="#apply"]');

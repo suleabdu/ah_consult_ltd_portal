@@ -84,7 +84,14 @@ const messages = (page, sel) => page.$$eval(sel, (e) => e.map((x) => x.textConte
 
 async function applyPage(theme, wname) {
   let { ctx, page, state, label, look } = await open(theme, wname, { signedIn: false });
-  await page.goto(base + '/apply'); await page.waitForSelector('#go'); await look('create account');
+  // V20.39: /apply opens the application window; the account is made inside it.
+  const opened = async (path) => { await page.goto(base + path); await page.waitForSelector('dialog.aw[open] .aw-course', { timeout: 15000 }); return page.evaluate(() => ({ at: location.pathname + location.hash, text: document.querySelector('dialog.aw').innerText, chosen: (document.querySelector('.aw-chosen') || {}).innerText || '', form: !!document.querySelector('#authForm') })); };
+  let w = await opened('/apply'); check(`${label}: apply opens the application window, not Create account`, w.at === '/student-hub' && !w.form && /Choose your course/i.test(w.text) && !/create account/i.test(w.text) && /Already applied\? Sign in/i.test(w.text), JSON.stringify(w).slice(0, 400)); await look('apply opens the window', 'dialog.aw');
+  w = await opened('/apply?course=AutoCAD&category=Beginner'); check(`${label}: a course link opens it with that course`, /AutoCAD/.test(w.chosen), JSON.stringify(w).slice(0, 400));
+  await page.click('.aw-signin a'); await page.waitForSelector('#go'); check(`${label}: its sign-in link opens the sign-in page`, /\/apply#signin$/.test(page.url()) && /Welcome back/.test(await page.innerText('#authForm')), page.url());
+  await page.click('[data-apply-now]'); await page.waitForSelector('dialog.aw[open] .aw-course'); check(`${label}: Apply now on the sign-in page opens the window`, new URL(page.url()).pathname === '/student-hub');
+  await page.goto(base + '/apply#error=access_denied&error_code=otp_expired&error_description=x'); await page.waitForSelector('#go'); check(`${label}: an expired email link says so, on the sign-in form`, /expired or was already used/.test(await page.innerText('#msgA')) && /#signin$/.test(page.url()), page.url());
+  await page.goto(base + '/apply?mode=up'); await page.waitForSelector('#go'); await look('create account');
   await page.click('#go'); check(`${label} create account: messages shown`, (await messages(page, '#authForm .err')).length >= 4); await look('create account messages'); await page.click('[data-m="in"]'); await look('sign in'); await ctx.close();
 
   ({ ctx, page, state, label, look } = await open(theme, wname));

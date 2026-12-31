@@ -1,6 +1,6 @@
 /* Add a student, add a course and fees owed (js/admin/add-student.js). Colours follow the light and dark theme. */
 .st-form{max-width:900px}.st-form fieldset,.st-mdl fieldset{border:0;padding:0;margin:0 0 20px;min-width:0}
-.st-form legend,.st-mdl legend{font-weight:800;font-size:15px;padding:0;margin:0 0 10px}
+.st-form legend,.st-mdl legend{font-weight:700;font-size:15px;padding:0;margin:0 0 10px}
 .st-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px}
 .st-f{display:block;font-weight:600;font-size:14px;min-width:0}.st-f[hidden]{display:none}.st-f small{font-weight:400;opacity:.9}
 .st-f .in{display:block;width:100%;min-width:0;min-height:46px;margin:6px 0 0;font-size:16px;font-weight:400;box-sizing:border-box}
@@ -14,7 +14,7 @@
 .st-opt b,.st-admit b{display:block;font-size:15px}.st-opt small,.st-admit small{display:block;font-size:13px;line-height:1.4;font-weight:400;opacity:.85}.st-opt.is-off{cursor:not-allowed;border-style:dashed}
 .st-admit{display:flex;gap:10px;align-items:flex-start;margin:0 0 16px;cursor:pointer}
 .st-warn{border:1px solid #b45309;background:#fffbeb;color:#713f12;border-radius:12px;padding:12px 14px;margin:0 0 14px}.st-warn[hidden]{display:none}.st-warn p{margin:0 0 10px;font-size:14.5px}.st-warn label{display:flex;gap:10px;align-items:center;font-weight:700;font-size:14.5px;min-height:32px}
-.st-err{color:#b91c1c;font-weight:600;font-size:14.5px;margin:0 0 10px;outline:0}.st-id{font-size:clamp(22px,6vw,30px);font-weight:800;letter-spacing:.03em;margin:2px 0 10px;overflow-wrap:anywhere}.st-done p{margin:0 0 4px}
+.st-err{color:#b91c1c;font-weight:600;font-size:14.5px;margin:0 0 10px;outline:0}.st-id{font-size:clamp(22px,6vw,30px);font-weight:700;letter-spacing:.03em;margin:2px 0 10px;overflow-wrap:anywhere}.st-done p{margin:0 0 4px}
 .st-new{margin:0 0 12px}
 html[data-ah-theme="dark"] .st-warn{background:#33280f;border-color:#a16207;color:#fde68a}html[data-ah-theme="dark"] .st-warn p{color:#fde68a}html[data-ah-theme="dark"] .st-err{color:#fca5a5}
 html[data-ah-theme="dark"] .st-opt:has(input:checked){border-color:#d9a24a;box-shadow:0 0 0 1px #d9a24a}

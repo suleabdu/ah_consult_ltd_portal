@@ -94,7 +94,7 @@ async function publicPage(p, wname) {
 async function signIn(wname) {
   const { ctx, page, errors } = await open(wname), label = `${wname} returning student`; await page.goto(base + '/apply#signin'); await page.waitForSelector('#go'); await page.waitForTimeout(900);
   const t = await page.innerText('#auth'); check(`${label}: is welcomed back, not asked to start`, /Welcome back to your Student Hub/i.test(t) && !/next chapter/i.test(t)); check(`${label}: the tab says sign in`, (await page.title()) === 'Student sign in | AH Student Hub', await page.title());
-  await look(page, errors, label, wname, 'signin'); await page.click('[data-m="up"]'); check(`${label}: Create account shows the applicant's welcome`, /next chapter/i.test(await page.innerText('#auth')) && (await page.title()) === 'Apply for training | AH Student Hub'); await ctx.close();
+  await look(page, errors, label, wname, 'signin'); await page.click('[data-apply-now]'); await page.waitForSelector('dialog.aw[open]', { timeout: 15000 }); check(`${label}: Apply now opens the application window`, new URL(page.url()).pathname === '/student-hub' && !(await page.$('[data-m="up"]'))); await ctx.close();
 }
 async function payment(wname) {
   const APP = (status) => ({ id: 'a1a1a1a1', user_id: user.id, status, pay_reference: 'AHC-TEST-1', created_at: iso });

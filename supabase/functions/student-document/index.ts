@@ -64,7 +64,7 @@ function makeDraw(pdf: PDFDocument, regular: any, bold: any, identity: Instituti
       const w = logo.width * ratio, h = logo.height * ratio;
       target.drawImage(logo, { x: (width - w) / 2, y: (height - h) / 2 - 22, width: w, height: h, opacity: 0.035 });
     } else {
-      drawMark(target, (width - 210) / 2, height / 2 + 83, 210, 0.06);
+      drawMark(target, (width - 170) / 2, height / 2 + 63, 170, 0.06);
     }
   };
   const drawStationery = (target: any) => {
@@ -482,7 +482,7 @@ async function stampTest(response: Response): Promise<Response> {
 }
 
 // Raise this when the drawing itself changes, so that documents already issued are drawn again.
-const DRAWING = "38";
+const DRAWING = "39";
 type Ask = { test: boolean; original?: () => Promise<Response | null> };
 // An issued document opens in the latest design and wording. If that copy cannot be made, the PDF first issued is given instead.
 Deno.serve(safe(async (req) => {
@@ -568,16 +568,21 @@ async function prepare(req: Request, receipt: Ask): Promise<Response> {
   };
   // Staff may ask for the PDF exactly as it was first issued.
   if(savedPath && (body?.original===true&&(staffCanView||internal) || !doc.application_id))return (await readArchived())!;
+  // Who signs it. The coordinator may add a signature after approving: it then appears on a new copy of the document.
+  const signs=!preview||realPreview, signedKeys=new Set(['admission_letter','deferment_letter','academic_transcript','result_statement','certificate']);
+  const signRows=signs&&doc.application_id&&signedKeys.has(key)?db.rpc('document_signatures',{p_application:doc.application_id,p_key:key}).then((r:any)=>Array.isArray(r.data)?r.data as unknown[][]:[]):Promise.resolve([] as unknown[][]);
+  const signMark=(rows:unknown[][])=>rows.filter(x=>x[0]).map(x=>'s'+String(x[0]).slice(0,8));
   let look='';
   if(restyle){
-    const [{data:published},{data:wording},{data:award}]=await Promise.all([
+    const [{data:published},{data:wording},{data:award},signRecord]=await Promise.all([
       db.from('institution_document_identity').select('revision').eq('id',true).maybeSingle(),
       db.from('document_templates').select('version').eq('key',key).eq('active',true).maybeSingle(),
-      key==='certificate'?db.from('certificate_settings').select('revision').eq('id',true).maybeSingle():Promise.resolve({data:null})
+      key==='certificate'?db.from('certificate_settings').select('revision').eq('id',true).maybeSingle():Promise.resolve({data:null}),
+      signRows
     ]);
     if(!published||!wording)return (await readArchived())!;
     // A correction of the student's details, approved with "issue again", is one more reason to draw a new copy.
-    look=[DRAWING,published.revision,wording.version,award?.revision||0,...(doc.metadata?.details_revision?['d'+doc.metadata.details_revision]:[])].join('.');
+    look=[DRAWING,published.revision,wording.version,award?.revision||0,...(doc.metadata?.details_revision?['d'+doc.metadata.details_revision]:[]),...signMark(signRecord)].join('.');
     if(doc.metadata?.look===look)return (await readArchived())!;
     const {data:copy}=await db.from('document_style_reprints').select('pdf_path,sha256,original_sha256').eq('document_id',doc.id).eq('look',look).maybeSingle();
     if(copy&&copy.original_sha256===doc.metadata?.sha256){
@@ -675,10 +680,14 @@ async function prepare(req: Request, receipt: Ask): Promise<Response> {
     return data?.full_name?{name:data.full_name,title,image:'',signed_at:when?String(when):null}:null;
   };
   let signatures:Signature[]=[];
-  if(facts)signatures=await Promise.all((facts.signed_by||[]).map((x:unknown[])=>signer(x[0],x[1],x[2],String(x[3]||''))));
+  if(facts){
+    // A signature on the document as issued stays. A place that was empty takes the signature added since.
+    const was:unknown[][]=facts.signed_by||[], now=await signRows, rows=was.length?was.map((x,i)=>x[0]||!now[i]?.[0]?x:now[i]):now.filter(x=>x[0]);
+    signatures=await Promise.all(rows.map(x=>signer(x[0],x[1],x[2],String(x[3]||''))));
+  }
   else if(!preview && (key==='academic_transcript'||key==='result_statement'||key==='certificate')){
     const {data:review,error:reviewError}=await db.from('document_issuance_reviews')
-      .select('academic_review_by,academic_review_at,academic_signature,registrar_approval_by,registrar_approval_at,registrar_signature')
+      .select('academic_review_by,registrar_approval_by,registrar_approval_at')
       .eq('application_id',app.id).eq('document_key',key).maybeSingle();
     if(reviewError||!review?.academic_review_by||!review?.registrar_approval_at||!review?.registrar_approval_by)
       return json({error:'Academic review and independent registrar approval are required before first issuance.'},403);
@@ -689,13 +698,13 @@ async function prepare(req: Request, receipt: Ask): Promise<Response> {
       return json({error:'This document requires published reviewed results for every non-deferred enrolled course.'},403);
     if(key==='certificate'&&results.some((r:any)=>required.has(String(r.course_code))&&bandsOf(r).find(b=>b.name===r.band)?.pass===false))
       return json({error:'A certificate is available only after every enrolled course is passed.'},403);
-    signatures=await Promise.all([signer(review.academic_signature,review.academic_review_at,review.academic_review_by,'Academic Coordinator'),signer(review.registrar_signature,review.registrar_approval_at,review.registrar_approval_by,'Registrar')]);
+    const signRecord=await signRows; if(signRecord.length<2)return json({error:'The approvals of this document could not be checked. Please try again.'},503);
+    signatures=await Promise.all(signRecord.map(x=>signer(x[0],x[1],x[2],String(x[3]||''))));
   }
   if(!facts&&(!preview||realPreview)&&key==='admission_letter'){
-    const {data:signed}=await db.from('applications').select('admission_signature,reviewed_by,reviewed_at').eq('id',app.id).maybeSingle();
-    if(signed?.admission_signature)signatures=[await signer(signed.admission_signature,signed.reviewed_at,signed.reviewed_by,'Academic Coordinator')];
+    const [x]=await signRows; if(x?.[0])signatures=[await signer(x[0],x[1],x[2],String(x[3]))];
   }
-  if (!facts && (!preview||realPreview) && key === "deferment_letter") { const { data: approved } = await db.from("deferments").select("reason,status,decision_signature,decided_by,decided_at").eq("application_id",app.id).eq("status","approved").order("decided_at",{ascending:false}).limit(1); if (!approved?.length) return json({error:"No approved deferment exists."},403); if (approved[0].decision_signature) signatures=[await signer(approved[0].decision_signature,approved[0].decided_at,approved[0].decided_by,"Academic Coordinator")]; }
+  if (!facts && (!preview||realPreview) && key === "deferment_letter") { const { data: approved } = await db.from("deferments").select("reason,status").eq("application_id",app.id).eq("status","approved").order("decided_at",{ascending:false}).limit(1); if (!approved?.length) return json({error:"No approved deferment exists."},403); const [x]=await signRows; if(x?.[0])signatures=[await signer(x[0],x[1],x[2],String(x[3]))]; }
   if (realPreview && key === "certificate") return json({error:"Certificate previews require a verified completion record."},409);
   if (!preview && key === "certificate" && !(doc.document_key === "certificate" && doc.status === "available")) return json({ error: "A certificate must be formally issued before download." }, 403);
 
@@ -902,7 +911,7 @@ async function prepare(req: Request, receipt: Ask): Promise<Response> {
     return new Response(bytes as unknown as BodyInit,{headers:{...corsHeaders(req),'Content-Type':'application/pdf','Content-Disposition':`attachment; filename="${savedFilename}"`,
       'Cache-Control':'private, no-store','X-Document-SHA256':fingerprint,'X-Content-Type-Options':'nosniff'}});
   }
-  look=[DRAWING,identity.revision,template?.version||0,certificateRevision].join('.');
+  look=[DRAWING,identity.revision,template?.version||0,certificateRevision,...signMark(await signRows)].join('.');
   const storagePath=`${doc.user_id}/${doc.id}.pdf`;
   const {error:storeError}=await db.storage.from('issued-documents').upload(storagePath,bytes,{contentType:'application/pdf',upsert:false});
   if(storeError){

@@ -66,7 +66,7 @@
   function shell(o) {
     if (window.AHLoader) window.AHLoader.stage(2, "Arranging your dashboard items…");
     var root = document.getElementById("root"), cur = o.start;
-    root.innerHTML = '<header class="top"><button id="burger" type="button" aria-label="Open menu">☰</button><img class="lg" alt="" src="/assets/brand/mark-light.svg" data-hide-on-error>' + (/HR/.test(o.cap || "") ? '<span class="org" data-org>AH Consult</span>' : '<span class="org">AH Student Hub</span>') + '<span class="sp"></span><span class="me">' + esc(o.who) + '</span><a href="/" style="color:#e3bd7c;text-decoration:none;font-size:12.5px;font-weight:700">Website</a><button id="so" type="button" class="top-signout">Sign out</button></header>' +
+    root.innerHTML = '<header class="top"><button id="burger" type="button" aria-label="Open menu">☰</button><img class="lg" alt="" src="/assets/brand/mark-light.svg?v=2" data-hide-on-error>' + (/HR/.test(o.cap || "") ? '<span class="org" data-org>AH Consult</span>' : '<span class="org">AH Student Hub</span>') + '<span class="sp"></span><span class="me">' + esc(o.who) + '</span><a href="/" style="color:#e3bd7c;text-decoration:none;font-size:12.5px;font-weight:700">Website</a><button id="so" type="button" class="top-signout">Sign out</button></header>' +
       '<div class="shell"><nav id="nav"></nav><main id="main"></main></div>' + (window.AHPortalFooter ? window.AHPortalFooter.html(o.footer || "") : '<footer>&copy; ' + new Date().getFullYear() + " AH Consult Ltd &middot; " + esc(o.footer || "") + "</footer>");
     var nav = document.getElementById("nav"), main = document.getElementById("main");
     // Pages can return the legacy flat list, or grouped entries in the form
