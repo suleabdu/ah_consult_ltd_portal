@@ -2,7 +2,7 @@
 import { admin, json, safe, userFrom, sessionAal, withinRateLimit } from "../_shared/lib.ts";
 import { decryptText, encryptText, sha256Hex } from "../_shared/crypto.ts";
 import { openMailer } from "../_shared/mailer.ts";
-import { isEmail, isMailHost, letter, mailProblem } from "../_shared/mail-text.ts";
+import { isBlockedHost, isEmail, isMailHost, letter, MAIL_PORTS, mailProblem } from "../_shared/mail-text.ts";
 import { loadProvider, testProvider } from "../_shared/pay.ts";
 const CONFIG_KEYS: Record<string, string[]> = { manual: ["bank_name", "account_name", "account_number"], monnify: ["contract_code", "base_url"], upperlink: ["merchant_id", "init_url", "verify_url", "verify_method", "auth_style", "auth_header", "redirect_url"] };
 const SECRET_KEYS: Record<string, string[]> = { manual: [], monnify: ["api_key", "secret_key"], upperlink: ["secret_key"] };
@@ -50,6 +50,9 @@ Deno.serve(safe(async (req) => {
     if (!isEmail(from_email)) return json({ error: "Enter the email address that messages come from." }, 422);
     const host = provider === "smtp" ? String(b.host ?? "").trim().toLowerCase() : null, username = provider === "smtp" ? String(b.username ?? "").trim().slice(0, 254) || null : null;
     if (provider === "smtp" && !isMailHost(host)) return json({ error: "Enter the mail server name, for example mail.example.com." }, 422);
+    if (isBlockedHost(host)) return json({ error: "Microsoft mailboxes only accept a port that this server cannot use. Choose another platform." }, 422);
+    const port = provider === "smtp" ? Number(b.port ?? 465) : 465; if (!MAIL_PORTS.includes(port)) return json({ error: "Choose one of the listed ports." }, 422);
+    const platform = provider === "smtp" ? String(b.platform ?? "").replace(/[\r\n<>"]/g, " ").replace(/\s+/g, " ").trim().slice(0, 60) || null : null;
     if (!user.email) return json({ error: "Your account has no email address for the test." }, 422);
     if (!await withinRateLimit(db, "email-sender:" + me.id, 10, 900)) return json({ error: "Too many tests. Wait 15 minutes and try again." }, 429);
     const old = await db.from("email_sender").select("*").eq("id", true).maybeSingle(); if (old.error) return json({ error: "The current sender could not be read. Try again." }, 503);
@@ -62,14 +65,14 @@ Deno.serve(safe(async (req) => {
     if (secret.length > 500) return json({ error: "This password is too long." }, 422);
     let mailer: Awaited<ReturnType<typeof openMailer>> | null = null;
     try {
-      mailer = await openMailer({ provider, host, username, from_email, from_name, secret }); const subject = "Your email sender works";
+      mailer = await openMailer({ provider, host, port, username, from_email, from_name, secret }); const subject = "Your email sender works";
       await mailer.send({ to: user.email, subject, ...letter(subject, "This is the test from Settings in the AH Student Hub. Students and staff will receive messages from this address.") });
     } catch (e) { return json({ error: mailProblem(e).message }, 422); } finally { mailer?.close(); }
     const url = (Deno.env.get("SUPABASE_URL") ?? "").replace(/\/$/, "") + "/functions/v1/communication-worker", now = new Date().toISOString();
     const k = await db.from("communication_worker_key").upsert({ id: true, url }); if (k.error) return json({ error: "The sender could not be saved. Try again." }, 503);
-    const { error } = await db.from("email_sender").upsert({ id: true, provider, host, username, from_email, from_name, access_token_enc: await encryptText(secret), secret_hint: "\u2022\u2022\u2022\u2022" + (secret.length > 11 ? secret.slice(-2) : ""), active: old.data?.active === true, tested_at: now, tested_to: user.email, last_error: null, last_error_at: null, paused_until: null, updated_at: now, updated_by: me.id });
+    const { error } = await db.from("email_sender").upsert({ id: true, provider, platform, host, port, username, from_email, from_name, access_token_enc: await encryptText(secret), secret_hint: "\u2022\u2022\u2022\u2022" + (secret.length > 11 ? secret.slice(-2) : ""), active: old.data?.active === true, tested_at: now, tested_to: user.email, last_error: null, last_error_at: null, paused_until: null, updated_at: now, updated_by: me.id });
     if (error) return json({ error: "The sender could not be saved. Try again." }, 503);
-    await audit("email_sender_saved", from_email, provider); return json({ ok: true, tested_to: user.email });
+    await audit("email_sender_saved", from_email, platform || provider); return json({ ok: true, tested_to: user.email });
   }
 
   if (b.action === "code_create") {

@@ -1,3 +1,18 @@
+## V20.40 — Any email platform, staff details, letterhead choices and certificates (31 December 2026)
+
+- **Settings › Email sender lists more platforms**: Brevo, Zoho Mail, SendGrid, Mailgun, Mailjet, Resend, and Gmail or Google Workspace. Each shows its own steps and asks only for what it needs.
+- **Add another platform** takes any other service: its name, mail server, port, user name and password or key. Ports 465, 2465, 2525 and 2587 can be used, always encrypted. A test email must go out before anything is saved.
+- The steps for Google say what to do when it does not offer app passwords for an account.
+- **My details**: every staff role, tutors included, can change their own name, phone, WhatsApp number and address from the menu at their name. The sign-in email and the role are shown but cannot be changed there.
+- A new name goes on the documents signed from then on; earlier documents keep the name they were signed with. Students see a tutor's new name beside the course. Each change is in the activity log.
+- **A centred letterhead has the logo on top** on result and exam slips too, on screen and in print.
+- **Settings › Documents › How the contact details appear**: tick which of the company number, slogan, address, telephone, email and website are shown; put them on the left, in the centre or on the right; and keep them together or give each its own line. The preview changes at once, and one save uses it on every document and slip, old and new.
+- **The Academic Coordinator approves certificates.** One approval signs the certificate and gives it to the student, who is told and can download it from Documents. Every course must be passed and published first.
+- Among staff, only the coordinator can download a certificate. Administrators can still see a sample. Each approval and each download by the coordinator is in the activity log.
+- **Student documents › Certificates** lists who is ready, who has one, and what the others are waiting for. If a published mark changes, the certificate waits for a new approval.
+- Statements and transcripts keep their two steps: the coordinator, then the registrar.
+- Database: migrations 133 and 134. Edge Functions: admin-settings, communication-worker, auth-email, student-document, document-branding. Page cache `ah-pages-v72`.
+
 ## V20.39 — The coordinator's signature on every document, and one way to apply (31 December 2026)
 
 - **The coordinator's signature reaches every document that needs it.** When the coordinator saves a signature, approved records that had none receive it at once: result slips, statements, transcripts, certificates, admission letters and deferment letters. The student sees it the next time the document is opened.

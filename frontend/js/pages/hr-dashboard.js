@@ -184,4 +184,5 @@
  ui=PC.shell({cap:'HR workspace',who:staff.full_name,footer:'HR Workspace',nav,start:'home',render:id=>views[id](),wire,signOut:ctx.signOut});
  if (PC.autoRefresh) PC.autoRefresh({name:'hr',ui,load,every:180000,snapshot:()=>[vacancies,questions,applications,activities,team,permissions,roleRows,deletionRequests,assignableRoles.map(r=>r.code)]});
  if(superAdmin){const header=root.querySelector('.top'),adminLink=document.createElement('a');adminLink.className='btn g';adminLink.href='/admin-dashboard';adminLink.textContent='Admin workspace';header.insertBefore(adminLink,header.querySelector('#so'));}
+ window.AHAccount?.start({sb,modal,toast,esc,saved:d=>{staff.full_name=d.full_name;}});
 })();

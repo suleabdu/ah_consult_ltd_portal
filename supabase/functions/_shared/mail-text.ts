@@ -3,6 +3,10 @@ export const escapeHtml = (v: unknown) => String(v ?? "").replace(/[&<>"']/g, (c
 export const isEmail = (v: unknown) => /^[^\s@<>",;]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(String(v ?? "")) && String(v).length <= 254;
 /** A public mail server name: never an IP address, this machine or an internal name. */
 export const isMailHost = (v: unknown) => { const h = String(v ?? "").toLowerCase(); return h.length <= 253 && /^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/.test(h) && !/\.(local|localhost|internal|lan|home|corp|test|invalid)$/.test(h); };
+/** Ports the hosting lets through. 465 and 2465 are encrypted from the start, 2525 and 2587 switch to it. */
+export const MAIL_PORTS = [465, 2465, 2525, 2587];
+/** Microsoft's own mailboxes only take messages on port 587, which the hosting blocks. */
+export const isBlockedHost = (v: unknown) => /(^|\.)(office365\.com|smtp-mail\.outlook\.com|outlook\.office365\.com)$/i.test(String(v ?? ""));
 
 export function letter(subject: string, message: string, action?: { url: string; label: string }) {
   const ok = action && /^https?:\/\//i.test(action.url);
@@ -13,9 +17,9 @@ export function letter(subject: string, message: string, action?: { url: string;
 /** What went wrong, in plain words. "sender" means the mailbox itself, so every other email would fail too. */
 export function mailProblem(e: any): { sender: boolean; message: string } {
   const code = String(e?.code ?? ""), status = Number(e?.responseCode ?? e?.status ?? 0);
-  if (code === "EAUTH" || status === 401 || status === 403 || status === 535 || status === 534) return { sender: true, message: "The mailbox refused the sign-in. Check the email address and the app password or key." };
+  if (code === "EAUTH" || status === 401 || status === 403 || status === 535 || status === 534) return { sender: true, message: "The mailbox refused the sign-in. Check the user name and the password or key." };
   if (["EDNS", "ENOTFOUND"].includes(code)) return { sender: true, message: "The mail server was not found. Check its name." };
-  if (["ECONNECTION", "ETIMEDOUT", "ESOCKET", "ECONNREFUSED", "ECONNRESET", "ETLS"].includes(code) || e?.name === "TimeoutError") return { sender: true, message: "The mail server did not answer securely on port 465." };
+  if (["ECONNECTION", "ETIMEDOUT", "ESOCKET", "ECONNREFUSED", "ECONNRESET", "ETLS"].includes(code) || e?.name === "TimeoutError") return { sender: true, message: "The mail server did not answer securely. Check its name and port." };
   if (code === "EENVELOPE" && status === 0) return { sender: false, message: "The address was not accepted." };
   return { sender: false, message: "The mail server refused this email" + (status ? ` (${status})` : "") + "." };
 }

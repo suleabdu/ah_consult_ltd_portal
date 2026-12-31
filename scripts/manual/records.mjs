@@ -156,6 +156,9 @@ const hrT = { ...hrTables, staff, staff_roles, role_permissions, recruitment_vac
   recruitment_questions: [{ id: 'rq1', vacancy_id: 'v1', prompt: 'How many years have you taught AutoCAD?', label: 'How many years have you taught AutoCAD?', kind: 'short', type: 'short', required: true, position: 1, sort_order: 1 }], recruitment_deletion_requests: [], hr_activities: [{ id: 'h1', title: 'Safety refresher', description: 'Yearly site-safety course.', kind: 'refresher', starts_at: d(-4), created_at: d(5) }] };
 
 const academicR = { ...adminR, ...signed(people.academic, 'Academic Coordinator'), results_overview: { can: { upload: true, publish: true, reopen: true }, rows: courseMarks }, results_waiting: { approve: 1, publish: 1 } };
+// Certificates (V20.40): two ready, one approved and one still waiting for a result.
+const certs = [[5, 'ready'], [9, 'ready'], [1, 'approved', { document_id: uid(951), approved_at: d(2), approved_by: people.academic.name }], [12, 'waiting', { reason: 'A certificate needs published results for every course the student is on' }]].map(([n, state, o]) => ({ application_id: A(n).id, name: person(n), student_id: A(n).student_id, intake: 'January 2027', state, reason: null, document_id: null, approved_at: null, approved_by: null, ...o }));
+Object.assign(adminR, { certificate_register: certs, my_staff_details: { full_name: people.admin.name, phone: '0800 000 0101', whatsapp: '0800 000 0101', address: '', email: people.admin.email, role: 'Administrator' } }); Object.assign(academicR, { certificate_register: certs });
 export const roles = {
   student: { path: '/portal', user: people.student, rpc: student, tables: { courses, intakes } }, tutor: { path: '/tutor', user: people.tutor, rpc: tutor, tables: tutorT },
   ...Object.fromEntries(['admin', 'registrar', 'finance', 'academic', 'operations', 'viewer'].map((k) => [k, { path: '/admin-dashboard', user: people[k], rpc: k === 'academic' ? academicR : adminR, tables: adminT }])),

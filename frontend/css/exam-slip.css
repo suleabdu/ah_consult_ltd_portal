@@ -74,7 +74,10 @@ html body .ex-slip .frs-table :is(thead,tbody) :is(th,td):is(:nth-child(2),:last
 .frs-table tfoot{display:table-row-group}html body .ex-slip .frs-table tfoot th{text-align:right!important}.frs-table tfoot td{background:#f3f4f6}
 html body .ex-slip .frs-most :is(th,td){padding:7px 5px!important}
 /* letterhead position and the marks at the edges of the page, as on the PDF documents */
-.ex-slip.is-centered .ex-slip-head{justify-content:center;text-align:center}
+.ex-slip-head>div{flex:1;min-width:0}
+.ex-slip.is-centered .ex-slip-head{flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:8px} /* the logo stands above the name */
+.ex-slip.is-centered .ex-slip-head>div{flex:none;width:100%}
+.ex-slip.ct-left :is(.ex-slip-reg,.ex-slip-contact){text-align:left}.ex-slip.ct-center :is(.ex-slip-reg,.ex-slip-contact){text-align:center}.ex-slip.ct-right :is(.ex-slip-reg,.ex-slip-contact){text-align:right}
 .slip-band{display:none;position:absolute;pointer-events:none}
 .design-ah_consult_diagonal>.slip-band{display:block;left:0;bottom:0;width:118px;height:62px;background:var(--acc);clip-path:polygon(0 0,100% 100%,0 100%)}
 .design-ah_consult_diagonal>.slip-band::before{content:"";position:absolute;left:0;bottom:0;width:87px;height:46px;background:var(--ink);clip-path:polygon(0 0,100% 100%,0 100%)}
@@ -82,7 +85,7 @@ html body .ex-slip .frs-most :is(th,td){padding:7px 5px!important}
 .design-minimal_corner>.slip-band{display:block;left:0;bottom:0;width:60px;height:60px;background:var(--ink);clip-path:polygon(0 0,100% 100%,0 100%)}
 @media screen and (max-width:760px){
   .design-ah_consult_diagonal>.slip-band,.design-minimal_corner>.slip-band{display:none}
-  .ex-slip.is-centered .ex-slip-head{align-items:center}
+  .ex-slip-head>div{flex:none;width:100%}
   .frs-who{gap:14px}.frs-who .ex-slip-grid{grid-template-columns:1fr;gap:8px}.frs-photo{width:88px;height:105px}
   .frs-table,.frs-table tbody,.frs-table tfoot{display:block}
   .ex-slip .frs-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}

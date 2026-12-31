@@ -5,6 +5,7 @@ const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]
 const allowedFields=['letterhead_name','organisation_name','registration_no','organisation_tagline','postal_address','phone','email','website','header_alignment','stationery_style'] as const;
 const STATIONERY_STYLES=new Set(['native','ah_consult_diagonal','classic_frame','modern_band','executive_sidebar','minimal_corner']);
 const ACCENTS=new Set(['brand_orange','navy','emerald','burgundy','charcoal','royal_blue']);
+const CONTACTS=new Set(['registration_no','organisation_tagline','postal_address','phone','email','website']);
 const textField=(v:unknown,max:number):string=>{
  if(typeof v!=='string') throw Error('Invalid identity field');
  const str=v.trim();
@@ -14,7 +15,8 @@ const textField=(v:unknown,max:number):string=>{
 const visible=(p:any)=>({id:p.id,label:p.label,status:p.status,is_default:p.is_default,revision:p.revision,
  letterhead_name:p.letterhead_name||'AH Student Hub',organisation_name:p.organisation_name,registration_no:p.registration_no||'',organisation_tagline:p.organisation_tagline,postal_address:p.postal_address,
  phone:p.phone,email:p.email,website:p.website,header_alignment:p.header_alignment,
- stationery_style:p.stationery_style||'ah_consult_diagonal',accent_color:p.accent_color||'brand_orange',show_watermark:p.show_watermark!==false,contact_size:Number(p.contact_size)||7,has_logo:!!p.logo_path,
+ stationery_style:p.stationery_style||'ah_consult_diagonal',accent_color:p.accent_color||'brand_orange',show_watermark:p.show_watermark!==false,contact_size:Number(p.contact_size)||7,
+ contact_align:p.contact_align||'auto',contact_layout:p.contact_layout||'together',contact_hidden:p.contact_hidden||[],has_logo:!!p.logo_path,
  updated_at:p.updated_at,deleted_at:p.deleted_at||null});
 const failure=(message:string,status=422)=>json({error:message},status);
 const parseId=(v:unknown)=>typeof v==='string'&&UUID.test(v)?v:null;
@@ -102,6 +104,11 @@ Deno.serve(safe(async(req)=>{
   raw.show_watermark=input.show_watermark!==false;
   raw.contact_size=input.contact_size===undefined?7:Number(input.contact_size);
   if(![6,7,8,9,10].includes(raw.contact_size))return failure('Choose one of the sizes for the contact details.');
+  raw.contact_align=input.contact_align??'auto';raw.contact_layout=input.contact_layout??'together';raw.contact_hidden=input.contact_hidden??[];
+  if(!['auto','left','center','right'].includes(raw.contact_align))return failure('Choose where the contact details stand.');
+  if(!['together','separate'].includes(raw.contact_layout))return failure('Choose how the contact details are arranged.');
+  if(!Array.isArray(raw.contact_hidden)||raw.contact_hidden.some((k:unknown)=>typeof k!=='string'||!CONTACTS.has(k)))return failure('Choose which contact details are shown.');
+  raw.contact_hidden=[...new Set(raw.contact_hidden)];
   if(raw.email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(raw.email))return failure('Enter a valid email.');
   if(raw.website){let url:URL;try{url=new URL(raw.website)}catch{return failure('Enter an HTTPS website URL.');}
    if(url.protocol!=='https:')return failure('Official website must use HTTPS.');}

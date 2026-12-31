@@ -40,7 +40,7 @@ t.set('#fi', 'i2'); assert.deepEqual(t.ids(), ['a3']); t.set('#fi', ''); t.set('
 t.q('#fq').value = 'ADA@'; t.q('#fq').oninput({ target: t.q('#fq') }); await wait(230); assert.deepEqual(t.ids(), ['a1']); assert.equal(t.w.document.activeElement.id, 'fq', 'typing can continue');
 t.page.filterBy('Submitted'); assert.match(t.page.view('apps'), /<option selected>Submitted/);
 t = setup({ role: 'viewer' }); assert.equal(t.q('[data-perm-del]'), null); assert.deepEqual([...t.q('#bulkAction').options].map(o => o.value), ['']);
-assert.deepEqual([...setup({ role: 'registrar' }).q('#bulkAction').options].map(o => o.value), ['', 'approved', 'rejected'], 'a registrar cannot bulk delete'); assert.deepEqual([...setup({ role: 'registrar', view: 'students' }).q('#bulkAction').options].map(o => o.value), ['', 'letter', 'results', 'transcript', 'certificate']); assert.deepEqual([...setup({ view: 'students' }).q('#bulkAction').options].map(o => o.value), ['', 'letter'], 'students are never deleted from the list');
+assert.deepEqual([...setup({ role: 'registrar' }).q('#bulkAction').options].map(o => o.value), ['', 'approved', 'rejected'], 'a registrar cannot bulk delete'); assert.deepEqual([...setup({ role: 'registrar', view: 'students' }).q('#bulkAction').options].map(o => o.value), ['', 'letter', 'results', 'transcript']); assert.deepEqual([...setup({ view: 'students' }).q('#bulkAction').options].map(o => o.value), ['', 'letter'], 'students are never deleted from the list');
 assert.equal(setup({ role: 'finance' }).q('#csv,#slOpen'), null, 'V20.27: the list leaves only through the recorded download');
 
 // ---------- Students ----------

@@ -225,9 +225,12 @@ export const v31Rpc = {
   academic_calendar_save: (b) => { v31.log.push(['calendar', b.p_id, b.p_data.move, b.p_data.intake_id]); return { id: b.p_id, outside: 1 }; }
 };
 Object.assign(tutorRpc, { results_move_targets: v31Rpc.results_move_targets, results_clear: v31Rpc.results_clear, results_move: v31Rpc.results_move });
+// V20.40: a member of staff changes their own details.
+const mineNow = { full_name: 'Grace <b>Admin</b>', email: 'admin@example.test', phone: '+2348031234567', whatsapp: null, address: null, role: 'Administrator', signed: true };
+export const staffDetailsRpc = { my_staff_details: () => mineNow, my_staff_details_save: (b) => ({ ...mineNow, ...b.p_details }) };
 // V20.36: the email sender. Saving goes through the admin-settings function (emailSave).
 const mail = { sender: null, waiting: 28 };
-export const emailSave = (b) => { mail.sender = { provider: b.provider, host: b.host, username: b.username, from_email: b.from_email, from_name: b.from_name, secret_hint: '••••op', active: !!mail.sender?.active, tested_at: day(0), tested_to: 'admin@example.test', last_error: null }; return { ok: true, tested_to: 'admin@example.test' }; };
+export const emailSave = (b) => { mail.sender = { provider: b.provider, platform: b.platform, port: b.port, host: b.host, username: b.username, from_email: b.from_email, from_name: b.from_name, secret_hint: '••••op', active: !!mail.sender?.active, tested_at: day(0), tested_to: 'admin@example.test', last_error: null }; return { ok: true, tested_to: 'admin@example.test' }; };
 export const adminRpc = {
   ...detailsRpc,
   email_sender_get: () => ({ sender: mail.sender, allowed: true, waiting: mail.waiting, last_sent: null }),
@@ -331,6 +334,12 @@ export function brandingReply(method, type, body) {
   if (b.action === 'delete' || b.action === 'restore') { const gone = b.action === 'delete'; row.deleted_at = gone ? new Date().toISOString() : null; return { ok: true, switched: false }; } if (b.action === 'discard') { letterheads.splice(letterheads.indexOf(row), 1); return { ok: true }; }
   if (b.action === 'remove_logo') row.has_logo = false; if (b.action === 'publish') { live().is_default = false; row.is_default = true; } return { ok: true, profile_id: b.profile_id };
 }
+// V20.40: who is ready for a certificate. Approving one gives it to the student.
+export const certs = { asked: [], rows: [] };
+export const resetCerts = () => { certs.asked.length = 0; const row = (n, name, state, more) => ({ application_id: 'app' + n, name, student_id: 'AHS-2027-00' + n, intake: 'January 2027', state, reason: null, document_id: null, approved_at: null, approved_by: null, ...more });
+  certs.rows = [row(1, 'Ada <b>Student</b>', 'ready'), row(2, 'Fatima Bello', 'ready'), row(3, 'Musa Eze', 'approved', { document_id: '00000000-0000-4000-8000-00000000ce03', approved_at: day(3), approved_by: 'Cole Coordinator' }), row(4, 'Rahila James', 'waiting', { reason: 'A certificate needs published results for every course the student is on' })]; };
+resetCerts();
+Object.assign(adminRpc, { certificate_register: () => certs.rows, admin_issue_certificates: (b) => { certs.asked.push(b.p_applications); certs.rows = certs.rows.map((x) => (b.p_applications.includes(x.application_id) ? { ...x, state: 'approved', document_id: '00000000-0000-4000-8000-00000000ce01', approved_at: day(0), approved_by: 'Grace Admin' } : x)); return { issued: b.p_applications, skipped: [] }; } });
 // V20.22: the same dashboard signed in as an exam officer, with only what that role is given.
 export const officerTables = { ...adminTables, staff: [...adminTables.staff, { ...users.officer, full_name: users.officer.name, role: 'exam_officer', status: 'approved', created_at: day(5) }], role_permissions: [['results', 'write'], ['courses', 'read'], ['intakes', 'read']].map(([module, level]) => ({ role: 'exam_officer', module, level })),
   staff_roles: [{ code: 'exam_officer', name: 'Exam Officer', description: 'Checks, approves and publishes course results.', duties: ['Check marks', 'Approve results', 'Publish results'], dashboard_modules: ['results', 'courses', 'intakes'], is_system: true }], role_dashboard_hidden_tabs: [] };

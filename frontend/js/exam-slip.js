@@ -23,13 +23,19 @@
   // The look saved in Settings > Documents: design, colour, letterhead position and faint logo. "Clean" never has the faint logo, as on the PDFs.
   function look(inst) {
     var design = inst.stationery_style || "ah_consult_diagonal", mark = inst.show_watermark !== false && design !== "native";
-    return " design-" + esc(design) + " accent-" + esc(inst.accent_color || "brand_orange") + (inst.header_alignment === "center" ? " is-centered" : "") + (mark ? " has-watermark" : "") + '" style="--ct:' + Math.min(10, Math.max(6, Number(inst.contact_size) || 7)) + "pt" +
+    return " design-" + esc(design) + " accent-" + esc(inst.accent_color || "brand_orange") + (inst.header_alignment === "center" ? " is-centered" : "") + (/^(left|center|right)$/.test(inst.contact_align) ? " ct-" + inst.contact_align : "") + (mark ? " has-watermark" : "") + '" style="--ct:' + Math.min(10, Math.max(6, Number(inst.contact_size) || 7)) + "pt" +
       (mark && inst.logo_url ? ';--wm:url(&quot;' + esc(String(inst.logo_url).replace(/["()\\\s]/g, "")) + '&quot;)' : "") + '"';
   }
   // The top of every slip and result: logo, name, company number, slogan, address, every phone number and email.
+  // As chosen in Settings > Documents.
   function head(inst) {
-    return '<i class="slip-band" aria-hidden="true"></i><header class="ex-slip-head">' + logo(inst) + "<div>" + letterhead(inst) + (inst.registration_no ? '<p class="ex-slip-reg">' + esc(inst.registration_no) + "</p>" : "") + (inst.organisation_tagline ? '<p class="ex-slip-tag">' + esc(inst.organisation_tagline) + "</p>" : "") +
-      '<p class="ex-slip-contact">' + [[inst.postal_address], [inst.phone, inst.email, inst.website]].map(function (line) { return esc(line.filter(function (v) { return v && String(v).trim(); }).join(" · ")); }).filter(Boolean).join("<br>") + "</p></div></header>";
+    var off = inst.contact_hidden || [], v = function (k) { return off.indexOf(k) < 0 ? String(inst[k] || "").trim() : ""; };
+    var reach = [v("phone"), v("email"), v("website").replace(/^https?:\/\//i, "").replace(/\/$/, "")].filter(Boolean);
+    var lines = [v("postal_address")].concat(inst.contact_layout === "separate" ? reach : [reach.join(" · ")]).filter(Boolean);
+    var side = inst.contact_align, apart = /^(left|center|right)$/.test(side) && side !== (inst.header_alignment === "center" ? "center" : "left");
+    var reg = v("registration_no") ? '<p class="ex-slip-reg">' + esc(v("registration_no")) + "</p>" : "", tag = v("organisation_tagline") ? '<p class="ex-slip-tag">' + esc(v("organisation_tagline")) + "</p>" : "";
+    return '<i class="slip-band" aria-hidden="true"></i><header class="ex-slip-head">' + logo(inst) + "<div>" + letterhead(inst) + (apart ? tag + reg : reg + tag) +
+      (lines.length ? '<p class="ex-slip-contact">' + lines.map(esc).join("<br>") + "</p>" : "") + "</div></header>";
   }
   // A code that opens the public check of this document. The small library is fetched the first time a code is needed.
   var asked = null;

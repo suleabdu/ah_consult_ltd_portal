@@ -34,6 +34,7 @@ function setup({ role = 'academic', eligibility = { eligible: true }, reviewErro
   w.confirm = () => confirmAnswer;
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const sb = { rpc: async (fn, args) => {
+    if (fn === 'certificate_register') return { data: [] }; // V20.40, checked in the browser
     rpcs.push([fn, args]);
     if (fn === 'ahct_academic_document_eligibility') return { data: eligibility };
     return reviewError ? { error: new Error(reviewError) } : { data: { stage: 'academic_reviewed' } };

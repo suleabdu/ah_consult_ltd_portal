@@ -65,12 +65,11 @@ select public.my_signature_save(pg_temp.pic(9), 'drawn');
 insert into r select 'a new signature does not change what is already signed', (pg_temp.res('V2031B')).approved_signature is distinct from pg_temp.sig(2) and (pg_temp.res('V2031B')).approved_signature is not null;
 
 -- ---------- certificate ----------
-insert into r select 'the coordinator reviews, and signs the certificate', pg_temp.review('certificate') = 'ok';
-insert into r select 'only the registrar issues certificates', pg_temp.try(format('select public.admin_issue_certificates(array[%L::uuid])', pg_temp.id('c',1))) like '42501%'; reset role;
-select pg_temp.be(3); set local role authenticated;
-insert into r select 'not before the registrar approves', jsonb_array_length(public.admin_issue_certificates(array[pg_temp.id('c',1)])->'skipped') = 1;
-insert into r select 'the registrar approves and issues it', pg_temp.review('certificate') = 'ok' and jsonb_array_length(public.admin_issue_certificates(array[pg_temp.id('c',1)])->'issued') = 1; reset role;
-insert into r select 'both signatures are kept with the award', academic_signature = pg_temp.sig(2) and registrar_signature = pg_temp.sig(3) from public.document_issuance_reviews where application_id = pg_temp.id('c',1) and document_key = 'certificate';
+reset role; select pg_temp.be(3); set local role authenticated;
+insert into r select 'the registrar cannot approve or issue a certificate', pg_temp.try(format('select public.admin_issue_certificates(array[%L::uuid])', pg_temp.id('c',1))) like '42501%' and pg_temp.review('certificate') like '42501 Only the Academic Coordinator%'; reset role;
+select pg_temp.be(2); set local role authenticated;
+insert into r select 'the coordinator approves and signs it', jsonb_array_length(public.admin_issue_certificates(array[pg_temp.id('c',1)])->'issued') = 1; reset role;
+insert into r select 'the coordinator''s signature is kept with the award', academic_signature = pg_temp.sig(2) and registrar_signature is null from public.document_issuance_reviews where application_id = pg_temp.id('c',1) and document_key = 'certificate';
 insert into r select 'the certificate is on the student record', count(*) = 1 from public.student_documents where application_id = pg_temp.id('c',1) and document_key = 'certificate' and status = 'available';
 select pg_temp.be(1); set local role authenticated;
 insert into r select 'an administrator changes the certificate wording', public.certificate_settings_save(public.certificate_settings_get() || '{"signatory_title":"Head of Academy","show_partner":false}')->>'signatory_title' = 'Head of Academy';

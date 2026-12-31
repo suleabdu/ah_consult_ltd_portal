@@ -17,9 +17,9 @@ assert.equal(visit('/apply?code=ACAD-B'), '/student-hub?course=ACAD-B&apply=1');
 for (const u of ['/apply#signin', '/apply?next=results#signin', '/apply#status', '/apply?mode=in', '/apply?mode=up', '/apply#access_token=x&type=signup', '/apply#error=access_denied', '/apply?signed_out=1']) assert.equal(visit(u), null, u + ' stays on the page');
 assert.match(read('frontend/apply.html'), /<head>[\s\S]*apply-entry\.js[\s\S]*<body/, 'it runs before the page is drawn');
 
-const slip = read('frontend/js/exam-slip.js'); assert.match(slip, /\[\[inst\.postal_address\], \[inst\.phone, inst\.email, inst\.website\]\]/, 'phone and email start on their own line');
+const slip = read('frontend/js/exam-slip.js'); assert.match(slip, /\[v\("postal_address"\)\]\.concat\(/, 'phone and email start on their own line');
 for (const f of ['exam-slip', 'full-result']) assert.doesNotMatch(read(`frontend/js/${f}.js`), /Headers and footers|ex-slip-tip/, 'no note about the print window'); assert.match(read('frontend/css/slip-paper.css'), /@page\{size:A4;margin:0\}/, 'the paper leaves no room for the browser\'s date or address');
-const pdf = read('supabase/functions/student-document/index.ts'); assert.match(pdf, /drawGroup\(address[\s\S]{0,140}drawGroup\(contact/, 'and on the PDFs');
+const pdf = read('supabase/functions/student-document/index.ts'); assert.match(pdf, /details = \[address,/, 'and on the PDFs');
 assert.match(pdf, /document_signatures/); assert.match(pdf, /signMark\(signRecord\)/, 'a signature added later makes a new copy');
 for (const f of readdirSync('frontend/assets/brand').filter((x) => x.endsWith('.svg'))) assert.doesNotMatch(read('frontend/assets/brand/' + f), /145 145/, f + ' has no ring'); assert.doesNotMatch(read('supabase/functions/_shared/brand.ts'), /ringPoint/, 'nor do the PDFs');
 console.log('PASS V20.39 lettering, apply and signatures');

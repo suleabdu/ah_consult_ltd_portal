@@ -17,10 +17,13 @@
   function word(name) { var w = (String(name || "").trim() || "AH Student Hub").split(/\s+/), last = w.pop(); return (w.length ? "<span>" + esc(w.join(" ")) + "</span> " : "") + "<em>" + esc(last) + "</em>"; }
   function page(design, f, logo, small) {
     var accent = (ACCENTS[f.accent_color.value] || ACCENTS.brand_orange)[0], center = f.header_alignment.value === "center";
-    var contact = [f.phone.value, f.email.value, f.website && f.website.value].filter(Boolean).join(" · ");
+    var off = f.contact_hidden && f.contact_hidden.value || [], v = function (k) { return off.indexOf(k) < 0 && f[k] ? String(f[k].value || "").trim() : ""; };
+    var reach = [v("phone"), v("email"), v("website").replace(/^https?:\/\//i, "").replace(/\/$/, "")].filter(Boolean), side = f.contact_align && f.contact_align.value;
+    var lines = [v("postal_address")].concat(f.contact_layout && f.contact_layout.value === "separate" ? reach : [reach.join(" · ")]).filter(Boolean);
+    var reg = v("registration_no") ? '<small class="dd-reg"><strong>' + esc(v("registration_no")) + "</strong></small>" : "", tag = v("organisation_tagline") ? "<i>" + esc(v("organisation_tagline")) + "</i>" : "";
     var src = logo ? esc(logo) : "/assets/brand/mark.svg?v=2", mark = f.show_watermark.value !== "false" && design !== "native";
-    return '<div class="dd-page dd-' + design + (center ? " is-center" : "") + (small ? " is-small" : "") + '" style="--acc:' + accent + ";--ct:" + (Number(f.contact_size && f.contact_size.value) || 7) + '">' +
-      '<div class="dd-head">' + '<img src="' + src + '" alt="">' + '<div><b class="hub-word">' + word(f.letterhead_name && f.letterhead_name.value) + "</b>" + (f.registration_no && f.registration_no.value ? "<small><strong>" + esc(f.registration_no.value) + "</strong></small>" : "") + "<i>" + esc(f.organisation_tagline.value) + "</i><small class=\"dd-ct\">" + esc(f.postal_address.value) + "</small><small class=\"dd-ct\">" + esc(contact) + "</small></div></div>" +
+    return '<div class="dd-page dd-' + design + (center ? " is-center" : "") + (/^(left|center|right)$/.test(side) ? " ct-" + side : "") + (small ? " is-small" : "") + '" style="--acc:' + accent + ";--ct:" + (Number(f.contact_size && f.contact_size.value) || 7) + '">' +
+      '<div class="dd-head">' + '<img src="' + src + '" alt="">' + '<div><b class="hub-word">' + word(f.letterhead_name && f.letterhead_name.value) + "</b>" + (/^(left|center|right)$/.test(side) && side !== (center ? "center" : "left") ? tag + reg : reg + tag) + lines.map(function (l) { return '<small class="dd-ct">' + esc(l) + "</small>"; }).join("") + "</div></div>" +
       '<div class="dd-rule"></div><div class="dd-title">' + (small ? "" : "LETTER OF ADMISSION") + '</div><div class="dd-lines"><span></span><span></span><span></span><span class="s"></span><span></span><span></span><span class="s"></span></div>' + (mark ? '<img class="dd-wm" src="' + src + '" alt="">' : "") + '</div>';
   }
   window.AHDocumentDesigns = { designs: DESIGNS, accents: ACCENTS, page: page };

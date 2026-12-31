@@ -40,7 +40,7 @@ type InstitutionIdentity = {
   letterhead_name?: string; organisation_name: string; registration_no?: string; organisation_tagline: string; postal_address: string;
   phone: string; email: string; website: string; header_alignment: "left" | "center";
   stationery_style?: "native" | "ah_consult_diagonal" | "classic_frame" | "modern_band" | "executive_sidebar" | "minimal_corner";
-  accent_color?: string; show_watermark?: boolean; contact_size?: number;
+  accent_color?: string; show_watermark?: boolean; contact_size?: number; contact_align?: string; contact_layout?: string; contact_hidden?: string[];
   revision: number; logo_path?: string | null; logo_mime?: string | null;
 };
 function makeDraw(pdf: PDFDocument, regular: any, bold: any, identity: InstitutionIdentity, logo: any = null, brand: BrandFonts = null): Draw {
@@ -105,16 +105,23 @@ function makeDraw(pdf: PDFDocument, regular: any, bold: any, identity: Instituti
   // The masthead is vector text, a small optional logo, and a rule — never an A4 background image.
   // Address, telephone, email and website: the size chosen in Settings > Documents, in points. The footer is a little smaller, so its single lines still fit.
   const contactSize = Math.min(10, Math.max(6, Number(identity.contact_size) || 7)), footSize = Math.min(7, Math.max(5.5, contactSize * 0.9));
+  // What the administrator chose to leave out, and where the company number and contact details stand (auto = with the logo and name).
+  const shown = (key: "registration_no" | "organisation_tagline" | "postal_address" | "phone" | "email" | "website") => (identity.contact_hidden || []).includes(key) ? "" : textSafe(identity[key] || "").trim();
+  const bareSite = (value: string) => value.replace(/^https?:\/\//i, "").replace(/\/$/, "");
   // It is drawn on EVERY page. No user-set letterhead margin is required.
   const drawMasthead = (target: any): number => {
     drawStationery(target);
     const centered = identity.header_alignment === "center";
     const top = height - 42;
-    const tagline = textSafe(identity.organisation_tagline || SLOGAN).slice(0, 130);
+    const tagline = (identity.contact_hidden || []).includes("organisation_tagline") ? "" : textSafe(identity.organisation_tagline || SLOGAN).slice(0, 130);
     // The company number stands alone under the name; the slogan follows on its own line.
-    const registration = identity.registration_no ? textSafe(identity.registration_no).slice(0, 60) : '';
-    const address = textSafe(identity.postal_address || "").replace(/^-$ /,'').slice(0, 170);
-    const contact = [identity.phone,identity.email].filter((v)=>String(v||'').trim()).map(textSafe).join('  |  ').slice(0, 140);
+    const registration = shown('registration_no').slice(0, 60);
+    const address = shown('postal_address').slice(0, 170);
+    const reach = [shown('phone'),shown('email'),bareSite(shown('website'))].filter(Boolean);
+    const details = [address,...(identity.contact_layout==='separate'?reach:[reach.join('  |  ')])].filter(Boolean);
+    const side = ['left','center','right'].includes(identity.contact_align||'')?identity.contact_align!:centered?'center':'left';
+    // On another side than the name, the company number goes with the contact details instead of standing alone.
+    const apart = side!==(centered?'center':'left');
     const logoSize = 54;
     const drawLogo = (x: number, y0: number) => {
       if (logo) {
@@ -145,10 +152,10 @@ function makeDraw(pdf: PDFDocument, regular: any, bold: any, identity: Instituti
       if(line)lines.push(line);
       return lines;
     };
-    const drawGroup = (value:string,baseline:number,size:number,font:any,color:any,x:number,available:number,center:boolean,leading:number):number => {
+    const drawGroup = (value:string,baseline:number,size:number,font:any,color:any,x:number,available:number,at:string,leading:number):number => {
       const lines=intoLines(value,size,font,available);
       for(const line of lines){
-        const xx=center?x+(available-font.widthOfTextAtSize(line,size))/2:x;
+        const spare=available-font.widthOfTextAtSize(line,size),xx=at==='center'?x+spare/2:at==='right'?x+spare:x;
         target.drawText(line,{x:xx,y:baseline,size,font,color});baseline-=leading;
       }
       return baseline;
@@ -166,12 +173,12 @@ function makeDraw(pdf: PDFDocument, regular: any, bold: any, identity: Instituti
       drawLogo((width-logoSize)/2,top-44);
       let cursor=top-63;
       cursor=wordmark(cursor,20,margin,contentWidth,true);
-      cursor=drawGroup(registration,cursor,8.5,bold,MUTED,margin,contentWidth,true,14);
-      cursor=drawGroup(tagline,cursor,sloganSize,sloganFont,INK,margin,contentWidth,true,13);
+      if(!apart)cursor=drawGroup(registration,cursor,8.5,bold,MUTED,margin,contentWidth,side,14);
+      cursor=drawGroup(tagline,cursor,sloganSize,sloganFont,INK,margin,contentWidth,'center',13);
+      if(apart)cursor=drawGroup(registration,cursor-2,8.5,bold,MUTED,margin,contentWidth,side,13);
       cursor-=contactSize-7; // larger letters need more room under the slogan
-      cursor=drawGroup(address,cursor,contactSize,regular,MUTED,margin,contentWidth,true,contactSize+3);
-      cursor=drawGroup(contact,cursor,contactSize,regular,MUTED,margin,contentWidth,true,contactSize+3);
-      const ruleY=Math.min(top-113,cursor-6);
+      for(const line of details)cursor=drawGroup(line,cursor,contactSize,regular,MUTED,margin,contentWidth,side,contactSize+3);
+      const ruleY=Math.min(top-84,cursor-6);
       target.drawLine({start:{x:margin,y:ruleY},end:{x:width-margin,y:ruleY},thickness:1.7,color:ORANGE});
       return ruleY-20;
     }
@@ -179,11 +186,11 @@ function makeDraw(pdf: PDFDocument, regular: any, bold: any, identity: Instituti
     const x=margin+67,available=contentWidth-67;
     let cursor=top-8;
     cursor=wordmark(cursor,21,x,available-60,false); // a long name stays clear of the corner bands
-    cursor=drawGroup(registration,cursor,8.5,bold,MUTED,x,available,false,14);
-    cursor=drawGroup(tagline,cursor,sloganSize,sloganFont,INK,x,available,false,13);
+    if(!apart)cursor=drawGroup(registration,cursor,8.5,bold,MUTED,x,available,side,14);
+    cursor=drawGroup(tagline,cursor,sloganSize,sloganFont,INK,x,available,'left',13);
+    if(apart)cursor=drawGroup(registration,cursor-2,8.5,bold,MUTED,x,available,side,13);
     cursor-=contactSize-7;
-    cursor=drawGroup(address,cursor,contactSize,regular,MUTED,x,available,false,contactSize+3);
-    cursor=drawGroup(contact,cursor,contactSize,regular,MUTED,x,available,false,contactSize+3);
+    for(const line of details)cursor=drawGroup(line,cursor,contactSize,regular,MUTED,x,available,side,contactSize+3);
     const ruleY=Math.min(top-68,cursor-7);
     target.drawLine({start:{x:margin,y:ruleY},end:{x:width-margin,y:ruleY},thickness:1.7,color:ORANGE});
     return ruleY-23;
@@ -299,15 +306,15 @@ function makeDraw(pdf: PDFDocument, regular: any, bold: any, identity: Instituti
       // Native footer is drawn on every page; no uploaded stationery or background overlays.
       const footId = textSafe(id);
       const docName = textSafe(name);
-      const web = textSafe(website);
+      const web = (identity.contact_hidden || []).includes("website") ? "" : textSafe(website);
       for (const target of pdf.getPages()) {
         const ruleY = footerBaseline + 55;
         target.drawLine({ start: { x: margin, y: ruleY }, end: { x: width - margin, y: ruleY }, thickness: 0.5, color: LINE });
         if (useAhConsultStationery) {
           // The source stationery's lower contact block, rebuilt from approved
           // identity fields rather than hard-coded or image-baked contact data.
-          const address = String(identity.postal_address || "").trim();
-          const contacts = [identity.phone, identity.email].filter(v => String(v || "").trim()).map(textSafe).join("  |  ");
+          const address = shown("postal_address");
+          const contacts = [shown("phone"), shown("email")].filter(Boolean).join("  |  ");
           const leftWidth = 264, rightWidth = 205;
           const leftText = (value: string, baseline: number, size: number) => {
             const line = draw.wrap(value, size, regular, leftWidth)[0];
@@ -321,7 +328,7 @@ function makeDraw(pdf: PDFDocument, regular: any, bold: any, identity: Instituti
           if (contacts) leftText(contacts, footerBaseline + 31, footSize);
           const customLine = String(custom || "").trim();
           if (customLine) rightFooter(customLine, footerBaseline + 43, 7.2);
-          rightFooter(web, footerBaseline + 30, footSize);
+          if (web) rightFooter(web, footerBaseline + 30, footSize);
           rightFooter(`${docName}  |  Document ID: ${footId}`, footerBaseline + 18, 7, regular, contentWidth); // the whole ID: it is needed to check the document
           continue;
         }
@@ -334,7 +341,6 @@ function makeDraw(pdf: PDFDocument, regular: any, bold: any, identity: Instituti
             rightText(target, fitted, footerBaseline + 43 - i * 10, 7.5);
           }
         }
-        rightText(target, web, footerBaseline + 20, footSize);
         rightText(target, `${docName}  |  Document ID: ${footId}`, footerBaseline + 9, 7.5);
       }
     }
@@ -482,7 +488,7 @@ async function stampTest(response: Response): Promise<Response> {
 }
 
 // Raise this when the drawing itself changes, so that documents already issued are drawn again.
-const DRAWING = "39";
+const DRAWING = "40";
 type Ask = { test: boolean; original?: () => Promise<Response | null> };
 // An issued document opens in the latest design and wording. If that copy cannot be made, the PDF first issued is given instead.
 Deno.serve(safe(async (req) => {
@@ -503,6 +509,7 @@ async function prepare(req: Request, receipt: Ask): Promise<Response> {
   const preview=body?.preview===true;
   const realPreview=preview&&typeof body?.application_id==='string'&&/^[0-9a-f-]{36}$/i.test(body.application_id);
   const db=admin();
+  if(realPreview&&String(body?.document_key??'').startsWith('certificate'))return json({error:'A certificate can be seen only as a sample. The coordinator approves and downloads real ones.'},403);
   if(preview){
     if(!user || internal) return json({error:'Administrator sign-in required for previews.'},403);
     const {data:staff}=await db.from('staff').select('role,status').eq('id',user.id).maybeSingle();
@@ -518,16 +525,21 @@ async function prepare(req: Request, receipt: Ask): Promise<Response> {
     !internal&&user?db.from('staff').select('role,status').eq('id',user.id).maybeSingle():Promise.resolve({data:null}),
     preview?Promise.resolve({data:null,error:null}):db.from("student_documents").select("id,user_id,application_id,title,document_type,status,document_key,issued_at,metadata,file_url").eq("id", documentId).maybeSingle()
   ]);
-  const staffCanView=staffAccess?.status==='approved'&&['administrator','finance'].includes(staffAccess.role);
+  const staffCanView=staffAccess?.status==='approved'&&['administrator','finance','academic'].includes(staffAccess.role);
   const { data: doc, error: docError } = preview
     ? {data:{id:'00000000-0000-4000-8000-000000000000',user_id:user!.id,application_id:realPreview?body.application_id:'00000000-0000-4000-8000-000000000001',title:'SAMPLE DOCUMENT',document_type:requestedKey,status:'available',document_key:requestedKey,issued_at:null,metadata:{},file_url:null},error:null}
     : found.data&&!internal&&!staffCanView&&found.data.user_id!==user!.id ? {data:null,error:null} : found;
   if (docError || !doc) return json({ error: "Document not found for this account." }, 404);
-  // Financial staff can retrieve receipts, not unrelated academic or personal files.
-  if(!preview&&!internal&&doc.user_id!==user!.id&&(!staffCanView||
-    (staffAccess?.role==='finance'&&doc.document_type!=='payment_receipt')))
-    return json({error:'Document access denied'},403);
   const rawDocumentKey=String(doc.document_key||"");
+  // A certificate is opened by its student and by the coordinator who approves them, and by no other staff account.
+  const isCertificate=doc.document_type==="certificate"||rawDocumentKey.split(":")[0]==="certificate";
+  const ownDocument=doc.user_id===user?.id;
+  if(!preview&&!internal&&!ownDocument&&staffCanView&&isCertificate&&staffAccess?.role!=='academic')
+    return json({error:'Only the Academic Coordinator can open or download a certificate.'},403);
+  // Financial staff can retrieve receipts, not unrelated academic or personal files; the coordinator only certificates.
+  if(!preview&&!internal&&!ownDocument&&(!staffCanView||
+    (staffAccess?.role==='finance'&&doc.document_type!=='payment_receipt')||(staffAccess?.role==='academic'&&!isCertificate)))
+    return json({error:'Document access denied'},403);
   const isQueuedReceipt=doc.document_type==="payment_receipt" && /^payment_receipt:[0-9a-f-]{36}$/i.test(rawDocumentKey);
   // Course-addition approval issues a distinct, auditable admission update. It
   // deliberately uses a namespaced key so it cannot overwrite the original
@@ -535,7 +547,9 @@ async function prepare(req: Request, receipt: Ask): Promise<Response> {
   const isAdmissionUpdate=doc.document_type==="admission_letter" && /^admission_update:[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(rawDocumentKey);
   if (doc.status !== "available" && !(isQueuedReceipt&&doc.status==="pending")) return json({ error: "This document has not been issued for download yet." }, 409);
   // The authoritative type must come from the server-issued record, never from the request body.
-  const key = isQueuedReceipt ? "payment_receipt" : isAdmissionUpdate ? "admission_letter" : rawDocumentKey;
+  const key = isQueuedReceipt ? "payment_receipt" : isAdmissionUpdate ? "admission_letter" : isCertificate && !preview ? "certificate" : rawDocumentKey;
+  if(!preview&&!internal&&!ownDocument&&isCertificate)
+    await db.from('audit_log').insert({actor:user!.id,action:'certificate_downloaded_by_coordinator',target:doc.id,note:doc.title||'Certificate'});
   if (!key) return json({ error: "This issued document has no document type. Please contact the office to correct the record." }, 409);
   if (requestedKey && requestedKey !== key && requestedKey !== rawDocumentKey) return json({ error: "The requested document does not match the issued document." }, 400);
   if (!doc.application_id && !doc.metadata?.pdf_path) return json({ error: "This document is not linked to an application record." }, 409);
@@ -689,7 +703,9 @@ async function prepare(req: Request, receipt: Ask): Promise<Response> {
     const {data:review,error:reviewError}=await db.from('document_issuance_reviews')
       .select('academic_review_by,registrar_approval_by,registrar_approval_at')
       .eq('application_id',app.id).eq('document_key',key).maybeSingle();
-    if(reviewError||!review?.academic_review_by||!review?.registrar_approval_at||!review?.registrar_approval_by)
+    if(key==='certificate'&&(reviewError||!review?.academic_review_by))
+      return json({error:'The coordinator must approve this certificate first.'},403);
+    if(key!=='certificate'&&(reviewError||!review?.academic_review_by||!review?.registrar_approval_at||!review?.registrar_approval_by))
       return json({error:'Academic review and independent registrar approval are required before first issuance.'},403);
     // A certificate needs every course of the package, also those kept for a later intake; a statement holds what is published.
     const required=new Set((appCourses||[]).filter((c:any)=>!c.deferred||(key==='certificate'&&c.taking==='later')).map((c:any)=>String(c.course_code)));

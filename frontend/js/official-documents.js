@@ -4,7 +4,7 @@
  const isAdmissionUpdate=doc=>doc?.document_type==='admission_letter'&&/^admission_update:[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(doc?.document_key||''));
  // An approved additional course has its own immutable record, but intentionally
  // renders with the governed admission-letter template instead of a free-form key.
- const normalKey=doc=>doc.document_type==='payment_receipt'?'payment_receipt':isAdmissionUpdate(doc)?'admission_letter':doc.document_key;
+ const normalKey=doc=>doc.document_type==='payment_receipt'?'payment_receipt':isAdmissionUpdate(doc)?'admission_letter':doc.document_type==='certificate'?'certificate':doc.document_key;
  const cache=new Map(), MAX_PDF_CACHE=5, MAX_CACHE_BYTES=5*1024*1024;
  const title=key=>({admission_letter:'Admission Letter',payment_receipt:'Official Payment Receipt',academic_transcript:'Academic Transcript',result_statement:'Result Statement',deferment_letter:'Deferment Letter',certificate:'Certificate of Completion'})[key]||'Official Document';
  const displayTitle=doc=>isAdmissionUpdate(doc)?'Revised Admission Letter':title(normalKey(doc));

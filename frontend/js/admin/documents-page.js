@@ -6,7 +6,9 @@
   'use strict';
   var KINDS = [['design', 'Design & letterhead'], ['admission_letter', 'Admission letter'], ['deferment_letter', 'Deferral letter'], ['payment_receipt', 'Payment receipt'], ['academic_transcript', 'Transcript'], ['result_statement', 'Result statement'], ['certificate', 'Certificate']];
   var FIELDS = [['letterhead_name', 'Letterhead name', 40, 'Printed in capitals, in the lettering of the logo.'], ['registration_no', 'Company number (optional)', 60, 'For example RC 1234567. Printed under the name.'], ['organisation_tagline', 'Slogan', 150, 'Printed on its own line, under the company number.'], ['postal_address', 'Address', 300, ''], ['phone', 'Telephone numbers', 80, 'Up to three. All of them are printed on every document.'], ['email', 'Email', 150, ''], ['website', 'Website (optional)', 250, 'Starts with https://']];
-  var LOOK = ['stationery_style', 'accent_color', 'header_alignment', 'show_watermark', 'contact_size'];
+  var LOOK = ['stationery_style', 'accent_color', 'header_alignment', 'show_watermark', 'contact_size', 'contact_align', 'contact_layout', 'contact_hidden'];
+  var SHOWN = [['registration_no', 'Company number'], ['organisation_tagline', 'Slogan'], ['postal_address', 'Address'], ['phone', 'Telephone numbers'], ['email', 'Email'], ['website', 'Website']];
+  var SIDES = [['auto', 'Same as the logo and name'], ['left', 'Left'], ['center', 'Centre'], ['right', 'Right']], ROWS = [['together', 'Address on one line, the rest on the next'], ['separate', 'Each on its own line']];
   var SIZES = [[6, 'Very small'], [7, 'Small (standard)'], [8, 'Medium'], [9, 'Large'], [10, 'Very large']];
   // Two numbers and a spare one, saved together as "+234 …, +234 …".
   var PHONES = ['phone1', 'phone2', 'phone3'];
@@ -23,6 +25,7 @@
     return small.size < file.size ? new File([small], file.name, { type: file.type }) : file;
   }
   function phones() { return PHONES.map(function (n, i) { return '<input class="in" type="tel" autocomplete="off" name="' + n + '" maxlength="24" aria-label="Telephone number ' + (i + 1) + '" placeholder="' + ['First number', 'Second number', 'Third number (optional)'][i] + '">'; }).join(''); }
+  var opts = function (list) { return list.map(function (x) { return '<option value="' + x[0] + '">' + x[1] + '</option>'; }).join(''); };
   var when = function (d) { return d ? new Date(d).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''; };
   var tab = 'design'; // the open tab is kept while the dashboard is open
 
@@ -64,17 +67,21 @@
       var url = o.fnUrl('document-branding'), live, all = [], logoUrl = '', file = null, noLogo = false, picked = '', look = {};
       var act = async function (action, extra) { return (await post(url, Object.assign({ action: action }, extra))).json(); }, drop = function (u) { if (u) URL.revokeObjectURL(u); };
       room.innerHTML = '<div class="panel" id="letterheadPanel"><p class="sub" id="lhState" role="status">Loading the design…</p><form id="lhForm" class="lh-form" novalidate hidden><div class="lh-fields">' +
-        '<div><b class="dd-label" id="ddT">Design</b><div class="dd-gallery" role="radiogroup" aria-labelledby="ddT" id="ddCards"></div></div><div><b class="dd-label" id="ddC">Colour</b><div class="dd-swatches" role="radiogroup" aria-labelledby="ddC" id="ddInks"></div><div class="row"><button type="button" class="btn s g" id="ddDefault">Use the AH default</button></div><small>AH Consult diagonal, brand gold, the AH logo and its faint copy. Your letterhead position, contact details and their size stay.</small></div>' +
+        '<div><b class="dd-label" id="ddT">Design</b><div class="dd-gallery" role="radiogroup" aria-labelledby="ddT" id="ddCards"></div></div><div><b class="dd-label" id="ddC">Colour</b><div class="dd-swatches" role="radiogroup" aria-labelledby="ddC" id="ddInks"></div><div class="row"><button type="button" class="btn s g" id="ddDefault">Use the AH default</button></div><small>AH Consult diagonal, brand gold, the AH logo and its faint copy. Your letterhead position, and how the contact details appear stay.</small></div>' +
         FIELDS.map(function (f) { var many = f[0] === 'phone'; return (many ? '<fieldset class="lh-phones"><legend>' + esc(f[1]) + '</legend>' : '<label>' + esc(f[1])) + (many ? phones() : f[0] === 'postal_address' ? '<textarea class="in" rows="2" maxlength="300" name="postal_address"></textarea>' : '<input class="in" name="' + f[0] + '" maxlength="' + f[2] + '"' + (f[0] === 'email' ? ' type="email"' : f[0] === 'website' ? ' type="url"' : '') + '>') + (f[3] ? '<small>' + esc(f[3]) + '</small>' : '') + (many ? '</fieldset>' : '</label>'); }).join('') +
+        '<fieldset class="lh-show" id="lhContacts"><legend>How the contact details appear</legend><b class="dd-label">Letterhead position</b><div class="row lh-place" role="radiogroup" aria-label="Letterhead position">' + [['left', 'Logo on the left'], ['center', 'Logo on top, centred']].map(function (p) { return '<label><input type="radio" name="header_alignment" value="' + p[0] + '"> ' + p[1] + '</label>'; }).join('') + '</div>' +
+        '<b class="dd-label">Show these details</b><div class="lh-ticks">' + SHOWN.map(function (x) { return '<label><input type="checkbox" name="show_' + x[0] + '"> ' + x[1] + '</label>'; }).join('') + '</div>' +
+        '<div class="doc-two"><label>Alignment<select class="in" name="contact_align">' + opts(SIDES) + '</select><small>The company number, address, telephone, email and website.</small></label><label>Arrangement<select class="in" name="contact_layout">' + opts(ROWS) + '</select></label></div></fieldset>' +
         '<label>Size of the contact details<select class="in" name="contact_size">' + SIZES.map(function (s) { return '<option value="' + s[0] + '">' + s[1] + '</option>'; }).join('') + '</select><small>The address, telephone numbers, email and website on every document and result slip.</small></label>' +
         '<div class="lh-logo"><b>Logo</b><small>PNG or JPEG. Without a picture here, documents carry the AH logo.</small><div class="row"><label class="btn s g">Choose a logo<input type="file" id="lhLogo" accept="image/png,image/jpeg" class="lh-file"></label><button type="button" class="btn s g" id="lhNoLogo">Use the AH logo</button></div></div>' +
-        '<details class="doc-more"><summary>More options</summary><label>Letterhead position<select class="in" name="header_alignment"><option value="left">Left</option><option value="center">Centre</option></select></label><label>Faint logo behind the text<select class="in" name="show_watermark"><option value="true">Show it</option><option value="false">Leave it out</option></select></label><label>Registered company name <small>For your records. It is not printed in the letterhead.</small><input class="in" name="organisation_name" maxlength="130"></label></details>' +
+        '<details class="doc-more"><summary>More options</summary><label>Faint logo behind the text<select class="in" name="show_watermark"><option value="true">Show it</option><option value="false">Leave it out</option></select></label><label>Registered company name <small>For your records. It is not printed in the letterhead.</small><input class="in" name="organisation_name" maxlength="130"></label></details>' +
         '<p class="lh-err" id="lhErr" role="alert"></p><div class="row"><button class="btn" type="submit" id="lhSave">Save and use everywhere</button><button class="btn g" type="button" id="lhUndo">Undo changes</button></div><small>Used at once on every document, old and new. ' + KEEPS + '</small></div>' +
         '<div class="lh-preview"><b>Preview</b><div id="lhPreview" aria-live="off"></div></div></form></div><div class="panel" id="ddSaved" hidden></div>';
       var form = room.querySelector('#lhForm'), state = room.querySelector('#lhState'), err = room.querySelector('#lhErr'), save = room.querySelector('#lhSave'), saved = room.querySelector('#ddSaved');
       var val = function (k) { return k === 'phone' ? PHONES.map(val).filter(Boolean).join(', ') : form.elements[k].value.replace(/\s+/g, ' ').trim(); };
       function draw() {
         look.header_alignment = form.elements.header_alignment.value; look.show_watermark = form.elements.show_watermark.value; look.contact_size = form.elements.contact_size.value;
+        look.contact_align = form.elements.contact_align.value; look.contact_layout = form.elements.contact_layout.value; look.contact_hidden = SHOWN.map(function (x) { return x[0]; }).filter(function (k) { return !form.elements['show_' + k].checked; });
         var f = {}, logo = noLogo ? '' : picked || logoUrl; LOOK.forEach(function (k) { f[k] = { value: look[k] }; }); FIELDS.forEach(function (x) { f[x[0]] = { value: val(x[0]) }; });
         room.querySelector('#ddDefault').disabled = look.stationery_style === 'ah_consult_diagonal' && look.accent_color === 'brand_orange' && look.show_watermark !== 'false' && !logo;
         room.querySelector('#lhPreview').innerHTML = D.page(look.stationery_style, f, logo, false); room.querySelector('#lhNoLogo').disabled = !logo;
@@ -86,7 +93,8 @@
       }
       function fill() {
         FIELDS.forEach(function (x) { if (x[0] === 'phone') { var p = String(live.phone || '').split(/\s*[,;|\/]\s*/).filter(Boolean); PHONES.forEach(function (n, i) { form.elements[n].value = p[i] || ''; }); } else form.elements[x[0]].value = live[x[0]] || ''; });
-        look = { stationery_style: live.stationery_style || 'ah_consult_diagonal', accent_color: live.accent_color || 'brand_orange' }; form.elements.header_alignment.value = live.header_alignment === 'center' ? 'center' : 'left'; form.elements.show_watermark.value = String(live.show_watermark !== false); form.elements.contact_size.value = String(live.contact_size || 7); form.elements.organisation_name.value = live.organisation_name || '';
+        look = { stationery_style: live.stationery_style || 'ah_consult_diagonal', accent_color: live.accent_color || 'brand_orange' }; form.elements.header_alignment.value = live.header_alignment === 'center' ? 'center' : 'left'; form.elements.show_watermark.value = String(live.show_watermark !== false); form.elements.contact_size.value = String(live.contact_size || 7);
+        form.elements.contact_align.value = live.contact_align || 'auto'; form.elements.contact_layout.value = live.contact_layout || 'together'; SHOWN.forEach(function (x) { form.elements['show_' + x[0]].checked = (live.contact_hidden || []).indexOf(x[0]) < 0; }); form.elements.organisation_name.value = live.organisation_name || '';
         file = null; noLogo = false; drop(picked); picked = ''; err.textContent = ''; dirty = false; draw();
       }
       function list() {
@@ -125,7 +133,7 @@
         if (bad) { err.textContent = bad[1]; var at = form.elements[bad[0]], more = at.closest('details'); if (more) more.open = true; at.focus(); return; }
         var draft = null, before = live.profile_id;
         busy(save, 'Saving…', async function () {
-          var data = { label: 'Design of ' + when(new Date()), organisation_name: val('organisation_name'), header_alignment: look.header_alignment, stationery_style: look.stationery_style, accent_color: look.accent_color, show_watermark: look.show_watermark !== 'false', contact_size: Number(look.contact_size) };
+          var data = { label: 'Design of ' + when(new Date()), organisation_name: val('organisation_name'), header_alignment: look.header_alignment, stationery_style: look.stationery_style, accent_color: look.accent_color, show_watermark: look.show_watermark !== 'false', contact_size: Number(look.contact_size), contact_align: look.contact_align, contact_layout: look.contact_layout, contact_hidden: look.contact_hidden };
           FIELDS.forEach(function (x) { data[x[0]] = val(x[0]); });
           // The design in use never changes in place: a copy is saved, completed with its logo, and only then used.
           try {
