@@ -4,7 +4,8 @@
 - **The preview is made by the code that builds the real emails**, for three kinds of email, and changes as you type. Undo brings the last design back; the AH default is one click away.
 - **A test goes to any address you type**, with the design on the page, before or after it is saved.
 - Emails greet people by first name. An email that already begins with a greeting, or ends with its own closing, does not get a second one. If the design cannot be read, the email goes out in the plain design.
-- Database: migration 144. Edge Functions: `admin-settings`, `communication-worker`, `auth-email`. Page cache `ah-pages-v81`.
+- **Applying:** if the notice "I have paid" cannot be sent, the page says so and asks to try again. Before, it still thanked the applicant.
+- Database: migration 144. Edge Functions: `admin-settings`, `communication-worker`, `auth-email`. Page cache `ah-pages-v82`.
 
 ## V20.47 — A result names its session and training programme (1 January 2027)
 

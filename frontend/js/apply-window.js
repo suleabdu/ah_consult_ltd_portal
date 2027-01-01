@@ -483,14 +483,14 @@
   async function refreshApp() { var r = await sb.from("applications").select("*").eq("id", S.app.id).single(); if (!r.error && r.data) S.app = r.data; return S.app; }
   var paidish = function (a) { return a && (a.status === "paid" || a.status === "submitted" || a.status === "under_review" || a.admission_decision === "approved"); };
   async function verifyPayment(e) {
-    var btn = e.currentTarget, state = S.body.querySelector("#awPayState"); busy(btn, "Checking your payment…");
-    if (S.app.pay_url) { var v = await call("verify-payment", { applicationId: S.app.id }); if (!v.ok && v.error && !/not.*(paid|confirmed|complete)/i.test(v.error)) state.textContent = friendly(v.error); }
-    else { var c = await sb.rpc("claim_payment", { p_app: S.app.id }); if (c.error) state.textContent = "We could not send your payment notice. Please try again."; }
+    var btn = e.currentTarget, state = S.body.querySelector("#awPayState"), problem = ""; busy(btn, "Checking your payment…");
+    if (S.app.pay_url) { var v = await call("verify-payment", { applicationId: S.app.id }); if (!v.ok && v.error && !/not.*(paid|confirmed|complete)/i.test(v.error)) problem = friendly(v.error); }
+    else { var c = await sb.rpc("claim_payment", { p_app: S.app.id }); if (c.error) problem = "We could not send your payment notice. Please try again."; }
     await refreshApp();
     if (paidish(S.app)) return verifyDone();
     idle(btn);
-    state.textContent = S.app.pay_url ? "Your payment is not confirmed yet. If you have just paid, wait a minute and select Verify payment again."
-      : "Thank you. The accounts office has been notified and will confirm your transfer. You will see the update in your application profile; you can also check again here.";
+    state.textContent = problem || (S.app.pay_url ? "Your payment is not confirmed yet. If you have just paid, wait a minute and select Verify payment again."
+      : "Thank you. The accounts office has been notified and will confirm your transfer. You will see the update in your application profile; you can also check again here.");
   }
 
   // ---------- verified, open the profile ----------

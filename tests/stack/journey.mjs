@@ -85,7 +85,7 @@ async function journey() {
     await p.setInputFiles('#aw_photo', join(FRONT, 'assets', 'brand', 'ah-logo.png')); await p.waitForFunction(() => /Ready/.test(document.querySelector('#awPhotoInfo').textContent)); await p.fill('#aw_email', people.student.email); await p.fill('#aw_pw', password); await next();
     await p.waitForSelector('#awPay'); await p.check('#aw_confirm'); await p.click('#awPay'); await p.waitForSelector('#awVerify');
     check('1 the applicant is shown the account and the right amount', /0123456789/.test(await p.innerText('dialog.aw')) && /50,000/.test(await p.innerText('dialog.aw')), await p.innerText('dialog.aw'));
-    await p.click('#awVerify'); await p.waitForFunction(() => /accounts office/.test(document.querySelector('dialog.aw').innerText));
+    await p.click('#awVerify'); await p.waitForFunction(() => /accounts office has been notified/.test(document.querySelector('#awPayState').textContent));
   }))) return;
   people.student.id = must(await db.from('profiles').select('id').eq('email', people.student.email).single(), 'profile').id;
   let a = await app(); check('1 one application is saved, waiting for payment, at the price in the database', a && a.status === 'pending_payment' && a.total_ngn === 50000 && a.form_data.surname === 'Okoro' && !!a.payment_claimed_at && !a.student_id, JSON.stringify(a));
