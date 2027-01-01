@@ -4,7 +4,7 @@ import { readFileSync, existsSync, statSync } from 'node:fs';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
-import { roles, courses, intakes, people, applications, examServer, branding, whatsapp } from './records.mjs';
+import { roles, courses, intakes, people, applications, examServer, branding, whatsapp, emailDesign } from './records.mjs';
 const FRONT = join(fileURLToPath(new URL('.', import.meta.url)), '..', '..', 'frontend'), MOCK = 'https://mock.supabase.co';
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp' };
 const server = createServer((req, res) => {
@@ -41,6 +41,7 @@ export async function open(browser, role, { width = 1280, height = 800, theme = 
     if (p === '/functions/v1/create-application') { state.app = ownApp({ ...state.app, status: 'pending_payment', payment_claimed_at: null }); return reply({ application: state.app }); }
     if (p === '/functions/v1/document-branding') return reply(branding);
     if (p === '/functions/v1/admin-communications') return reply(whatsapp(body));
+    if (p === '/functions/v1/admin-settings' && body?.action === 'email_preview') return reply(emailDesign(body));
     if (p.startsWith('/functions/v1/')) return reply({ ok: true });
     if (p.startsWith('/storage/v1/')) return p.includes('/object/sign') && req.method() === 'POST' ? reply({ signedURL: '/object/x.svg', signedUrl: MOCK + '/x' }) : req.method() === 'GET' ? route.fulfill({ contentType: 'image/svg+xml', body: FACE }) : reply({});
     if (p.startsWith('/rest/v1/rpc/')) {

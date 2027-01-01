@@ -1,4 +1,4 @@
-import { authLetter, isEmail, isMailHost, letter, mailProblem, signedBy, signInHelp } from "./mail-text.ts";
+import { authLetter, firstName, inkOn, isEmail, isMailHost, letter, mailProblem, readLook, sampleLetter, signedBy, signInHelp } from "./mail-text.ts";
 const eq = (a: unknown, b: unknown, m = "") => { if (a !== b) throw new Error(`${m} expected ${b}, got ${a}`); };
 Deno.test("addresses and server names", () => {
   for (const s of ["a@b.com", "first.last+x@mail.example.org"]) eq(isEmail(s), true, s);
@@ -34,4 +34,17 @@ Deno.test("only a fresh, correctly signed request is accepted", async () => {
   const h = (o = {}) => new Headers({ "webhook-id": "id1", "webhook-timestamp": ts, "webhook-signature": "v1,AAAA v1," + sig, ...o });
   eq(await signedBy(secret, h(), body, now), true); eq(await signedBy(secret, h(), body + " ", now), false); eq(await signedBy(secret, h(), body, now + 600_000), false);
   eq(await signedBy("", h(), body, now), false); eq(await signedBy("v1,whsec_", h(), body, now), false); eq(await signedBy(secret, h({ "webhook-signature": "" }), body, now), false);
+});
+Deno.test("the design of every email", () => {
+  const row = { design: { style: "band", align: "center", color: "#ffe08a", show_logo: true, logo_path: "email/0f8fad5b-d9cb.png", name: "Hub <i>", tagline: "T", greeting: "Hello {name},", closing: "Kind regards,\nOffice", note: "Open <9 to 5>", show: ["phone"] }, contact: { address: "Street", phone: "0800" } };
+  const look = readLook("https://p.test/", row), m = letter("S", "Body", { url: "https://x.test", label: "Go" }, look, "Amina");
+  eq(look.logo, "https://p.test/storage/v1/object/public/site-assets/email/0f8fad5b-d9cb.png"); eq(inkOn("#ffe08a"), "#000000", "text stays readable on a light colour"); eq(inkOn("#945f08"), "#ffffff");
+  for (const x of ["Hello Amina,", "Hub &lt;i&gt;", "Kind regards,<br>Office", "Open &lt;9 to 5&gt;", "0800"]) eq(m.html.includes(x), true, x); eq(m.html.includes("Street"), false, "a detail that is not chosen"); eq(/Hello Amina,\n\nBody\n\nGo: https:\/\/x\.test\n\nKind regards/.test(m.text), true, "the plain text has it too");
+  eq(letter("S", "Dear Musa, hello.", undefined, look, "Musa").html.includes("Hello Musa"), false, "one greeting only"); eq(letter("S", "Body\nKind regards, Ada", undefined, look).html.includes("Office"), false, "one closing only");
+  eq(letter("S", "Body", undefined, look).html.includes("Hello,"), true, "without a name"); eq(letter("S", "Body", undefined, { ...look, greeting: "Hi {name}" }, "$&").text.includes("Hi $&"), true);
+});
+Deno.test("a broken design never stops or poisons an email", () => {
+  for (const row of [null, {}, { design: "x" }, { design: { color: "red;background:url(x)", style: 1, logo_path: "https://evil.test/a.png", show: "phone", name: 5 } }]) { const m = letter("S", "Body", undefined, readLook("https://p.test", row)); eq(m.html.includes("Body"), true); eq(/evil|url\(/.test(m.html), false); }
+  for (const [n, v] of [["Dr. Amina Bello", "Amina"], ["www.evil.test Bello", ""], ["<b>x</b>", ""], ["", ""], [null, ""], ["Ọlá Ade", "Ọlá"]]) eq(firstName(n), v, String(n));
+  for (const k of ["password", "account", "result", "other"]) eq(sampleLetter(k, readLook("", {}), "Amina").subject.length > 5, true, k);
 });

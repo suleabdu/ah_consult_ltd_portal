@@ -20,7 +20,7 @@ import { chromium } from 'playwright';
 import AxeBuilder from '@axe-core/playwright';
 import { layoutProblems, faintText } from './layout-check.mjs';
 import { darkCrawl, darkPieces } from './dark-crawl.mjs';
-import { certs, resetCerts, staffDetailsRpc, users, studentRpc, branding, brandingReply, resetBranding, grading, resetGrading, tutorTables, tutorRpc, adminTables, adminRpc, hrTables, hrRpc, resetOperations, resetMoney, resetResults, lookAsOfficer, officerTables, resetMarks, resetHall, HELD_RESULT, PART_RESULT, resetPackage, bulkImport, added, v31, resetV31, fiveAssessments, emailSave, whatsapp, details, resetDetails } from './portal-fixtures.mjs';
+import { emailDesign, resetMailDesign, certs, resetCerts, staffDetailsRpc, users, studentRpc, branding, brandingReply, resetBranding, grading, resetGrading, tutorTables, tutorRpc, adminTables, adminRpc, hrTables, hrRpc, resetOperations, resetMoney, resetResults, lookAsOfficer, officerTables, resetMarks, resetHall, HELD_RESULT, PART_RESULT, resetPackage, bulkImport, added, v31, resetV31, fiveAssessments, emailSave, whatsapp, details, resetDetails } from './portal-fixtures.mjs';
 
 import { FRONT } from './site.mjs';
 const HERE = fileURLToPath(new URL('.', import.meta.url)), OUT = join(HERE, 'out', 'portals');
@@ -103,6 +103,7 @@ function mockSupabase(route, portal, s, seen) {
   if (p === '/functions/v1/document-branding') return url.searchParams.has('logo') ? route.fulfill({ contentType: 'image/png', headers: { 'access-control-allow-origin': '*' }, body: PNG }) : reply(brandingReply(req.method(), req.headers()['content-type'] || '', req.postData()));
   if (p === '/functions/v1/admin-communications' && req.method() === 'POST') return reply(whatsapp(req.postDataJSON()));
   if (p === '/functions/v1/admin-settings' && req.postDataJSON()?.action === 'email_save') return reply(emailSave(req.postDataJSON()));
+  if (p === '/functions/v1/admin-settings' && /^email_(preview|test)$/.test(req.postDataJSON()?.action)) return reply(emailDesign(req.postDataJSON()));
   if (p.startsWith('/functions/v1/')) return reply({ ok: true });
   if (p.startsWith('/realtime/')) return route.abort();
   return reply({});
@@ -445,6 +446,17 @@ async function emailSender(page, label) {
   page.once('dialog', (d) => d.accept()); const [go] = await Promise.all([page.waitForRequest((r) => /email_sender_start/.test(r.url())), page.click('[data-es=cancel]')]); check(`${L}: the choice and the number go with it`, go.postDataJSON().p_waiting === 'cancel' && go.postDataJSON().p_expected === 28);
   await has('Emails are sent from Office <b>x</b>.*through My <i>Platform</i>'); await look('on'); page.once('dialog', (d) => d.accept()); await page.click('[data-es=off]'); await has('no email is being sent'); page.once('dialog', (d) => d.accept()); await page.click('[data-es=forget]'); await has('Not set up'); await page.waitForTimeout(3600);
 }
+// V20.48: one design for every email, with the real preview and a test to any address.
+async function emailDesignRoom(page, label) {
+  const L = `${label} email design`, room = '#emailDesign', mail = () => page.$eval('.ed-mail', (e) => e.shadowRoot.textContent), shows = (re) => page.waitForFunction((s) => new RegExp(s).test(document.querySelector('.ed-mail')?.shadowRoot?.textContent || ''), re, { timeout: 15000 });
+  const look = async (n) => { const bad = await page.evaluate(layoutProblems); check(`${L} ${n}: everything has room`, !bad.length, bad.slice(0, 5).join(' | ')); check(`${L} ${n}: buttons are easy to tap`, !/phone/.test(label) || !(await smallButtons(page, room))); await axeClean(page, room, `${L} ${n}`); await readable(page, room, `${L} ${n}`, 5);
+    const wide = await page.$eval('.ed-mail', (e) => { const w = e.getBoundingClientRect().right; return [...e.shadowRoot.querySelectorAll('*')].filter((x) => x.getBoundingClientRect().right > w + 1).length; }); check(`${L} ${n}: the email fits its frame`, !wide); if (want.shots) await page.locator(room).screenshot({ path: join(OUT, `${L} ${n}.png`.replace(/ /g, '_')) }); };
+  resetMailDesign(); await page.click(`${room} summary`); await shows('Hello Amina,'); check(`${L}: the letterhead's contacts stand at the foot`, /1 Sample Street, Bauchi.*office@example\.test/.test(await mail())); await look('default');
+  await page.selectOption(`${room} [name=style]`, 'band'); await page.selectOption(`${room} [name=align]`, 'center'); await page.check(`${room} [name=color][value="#17212b"]`); await page.fill(`${room} [name=tagline]`, 'Learn <b>by doing</b>'); await page.fill(`${room} [name=greeting]`, 'Dear {name},'); await page.fill(`${room} [name=closing]`, 'Kind regards,\nThe office'); await page.uncheck(`${room} [name=show][value=phone]`);
+  await shows('Learn <b>by doing</b>.*Dear Amina,.*Kind regards'); check(`${L}: a detail that is not ticked is left out`, await page.waitForFunction(() => !/\+234 800/.test(document.querySelector('.ed-mail').shadowRoot.textContent), null, { timeout: 10000 }).then(() => true, () => false)); await look('own');
+  const [test] = await Promise.all([page.waitForRequest((r) => /admin-settings/.test(r.url()) && r.postDataJSON()?.action === 'email_test'), page.click('.ed-test button')]); check(`${L}: the test goes to the typed address with the design on the page`, test.postDataJSON().to === 'admin@example.test' && test.postDataJSON().design.style === 'band'); await page.waitForFunction(() => /test was sent to admin@example.test/.test(document.querySelector('#emailDesign').innerText));
+  const [save] = await Promise.all([page.waitForRequest((r) => /email_design_save/.test(r.url())), page.click('.ed-form [type=submit]')]); check(`${L}: the design is saved`, save.postDataJSON().p_design.color === '#17212b' && save.postDataJSON().p_design.show.join() === 'address,email,website'); await page.waitForSelector('[data-ed=undo]'); await page.click('[data-ed=undo]'); await shows('Hello Amina,'); await page.waitForTimeout(3600);
+}
 const staffHome = { tutor: 'dash', admin: 'overview', registrar: 'overview', finance: 'overview', officer: 'overview', hr: 'home' };
 // V20.40: every member of staff changes their own details from the account menu.
 async function myDetails(page, label) {
@@ -753,7 +765,7 @@ for (const key of want.portals) {
       if (key === 'admin' && v === 'courses') { const o = await page.evaluate(() => ({ list: document.querySelector('.sc-courses').getBoundingClientRect().top, form: document.querySelector('#regCourse').getBoundingClientRect().top, open: document.querySelector('#regCourse').open, row: document.querySelector('.sc-courses tbody tr').offsetHeight })); check(`${label}: the course list comes before the closed registration form`, o.list < o.form && !o.open, JSON.stringify(o)); if (wname === 'phone') check(`${label}: a course card is short`, o.row < 190, o.row + 'px'); await page.click('#regOpen'); check(`${label}: Register new course opens the form`, await page.isVisible('#courseName')); }
       if (key === 'admin' && v === 'apps') { const phone = wname === 'phone', row = await page.evaluate(() => document.querySelector('.sc-apps tbody tr').offsetHeight); check(`${label}: filters wait behind a button on phones only`, (await page.isVisible('#fs')) !== phone && (await page.isVisible('#fToggle')) === phone); if (phone) { check(`${label}: a record card is short`, row < 130, row + 'px'); await page.click('#fToggle'); check(`${label}: the button shows the filters`, await page.isVisible('#fs')); check(`${label}: bulk actions wait for a tick`, !(await page.isVisible('#bulkAction'))); await page.click('.app-check'); check(`${label}: and appear after one`, await page.isVisible('#bulkAction')); await page.click('.app-check'); } }
       if (staffHome[key] === v) await myDetails(page, label);
-      if (key === 'admin' && v === 'integrations') { await heldEmails(page, label); await emailSender(page, label); await whatsappRoom(page, label); }
+      if (key === 'admin' && v === 'integrations') { await heldEmails(page, label); await emailSender(page, label); await emailDesignRoom(page, label); await whatsappRoom(page, label); }
       if (key === 'admin' && v === 'apps') await studentList(page, label);
       if (key === 'admin' && v === 'documents') await certificates(page, label);
       if (key === 'admin' && v === 'apps') { await page.evaluate(() => document.querySelector('#main tr.cl').click()); await page.waitForSelector('.mdl .kv'); const kv = await page.innerText('.mdl .kv'); check(`${label}: the record shows answers to added questions`, /How did you hear about us\?/i.test(kv) && /Facebook/.test(kv), kv.slice(0, 200)); await page.click('.mdl #cl'); }

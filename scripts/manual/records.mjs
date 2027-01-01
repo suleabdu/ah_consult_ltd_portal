@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { transformSync } from 'esbuild';
 // Invented people and records for the screens in the user manual. Nobody here is real.
 import { studentRpc, tutorTables, tutorRpc, adminTables, adminRpc, hrTables, hrRpc } from '../../tests/browser/portal-fixtures.mjs';
 const NOW = Date.now(), d = (n, h = 0) => new Date(NOW - n * 864e5 - h * 36e5).toISOString(), day = (n) => d(n).slice(0, 10);
@@ -178,3 +180,8 @@ export const examServer = (b) => {
 // WhatsApp, as an administrator sees it once it is connected.
 export const whatsapp = (b) => b?.action === 'templates' ? { templates: [{ name: 'class_reminder', language: 'en', text: 'Hello {{1}}, your class at the AH Student Hub starts on {{2}}. We look forward to seeing you.', vars: ['1', '2'], named: false, ok: true, why: '' }] }
   : { provider: { configured: true, enabled: true, number_label: 'AH Consult Ltd, +234 800 000 0000', chatbot_enabled: true }, recipients: { students: ['Amina Bello', 'Chinedu Okafor', 'Grace Danladi'].map((label, i) => ({ id: String(i), kind: 'student', label, reference: 'AHS-2027-00' + (i + 1), whatsapp_available: true, phone_hint: '+2348••••12' + i })), staff: [] }, handoffs: [], campaigns: [] };
+// The design of every email: the preview is drawn by the real server code.
+const mailText = await import('data:text/javascript;base64,' + Buffer.from(transformSync(readFileSync(new URL('../../supabase/functions/_shared/mail-text.ts', import.meta.url), 'utf8'), { loader: 'ts', format: 'esm' }).code).toString('base64'));
+const emailLook = { style: 'plain', align: 'left', color: '#945f08', show_logo: true, logo_path: null, name: 'AH Student Hub', tagline: '', greeting: 'Hello {name},', closing: 'Kind regards,\nAH Student Hub', note: '', show: ['address', 'phone', 'email'] }, emailContact = { address: '1 Sample Street, Bauchi', phone: '+234 800 000 0000', email: 'office@example.com', website: 'www.example.com' };
+Object.assign(adminR, { email_design_get: { design: emailLook, contact: emailContact, undo: false, default: emailLook, sender: true, me: 'maryam.sani@example.com' } });
+export const emailDesign = (b) => { const look = { ...mailText.readLook('https://x.example.com', { design: b.design, contact: emailContact }) }; if (look.logo) look.logo = '/assets/brand/ah-logo.png'; const m = mailText.sampleLetter(b.sample, look, 'Amina'); return { subject: m.subject, html: m.html }; };

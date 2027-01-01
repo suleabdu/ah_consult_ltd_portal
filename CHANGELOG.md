@@ -1,3 +1,11 @@
+## V20.48 — One design for every email (1 January 2027)
+
+- **Settings › Communications & AI settings › Email design and test** sets how every email of the portal looks: notices, results, account confirmations, forgotten-password links and staff invitations. The administrator chooses the header, position, colour and logo (the AH logo or an uploaded picture), the name and slogan, the greeting, the closing words, a note at the foot, and which contact details of the letterhead are shown.
+- **The preview is made by the code that builds the real emails**, for three kinds of email, and changes as you type. Undo brings the last design back; the AH default is one click away.
+- **A test goes to any address you type**, with the design on the page, before or after it is saved.
+- Emails greet people by first name. An email that already begins with a greeting, or ends with its own closing, does not get a second one. If the design cannot be read, the email goes out in the plain design.
+- Database: migration 144. Edge Functions: `admin-settings`, `communication-worker`, `auth-email`. Page cache `ah-pages-v81`.
+
 ## V20.47 — A result names its session and training programme (1 January 2027)
 
 - **The heading of a result has three lines:** Student Result, the session ("2026/2027 Session") and the training programme ("AH CAD Training Programs"). The same two lines stand on the exam result slip, the Statement of Results and the Academic Transcript, and in the public check of a result.

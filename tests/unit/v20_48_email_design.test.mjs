@@ -1,0 +1,15 @@
+// V20.48: every email takes its design from one place, and the design page never sends more than it shows.
+import assert from 'node:assert/strict'; import { readFileSync, readdirSync } from 'node:fs'; import { JSDOM } from 'jsdom';
+const read = (p) => readFileSync(p, 'utf8'), wait = (n = 5) => new Promise((r) => setTimeout(r, n)), esc = (x) => String(x ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+for (const f of ['communication-worker', 'auth-email', 'admin-settings']) assert.match(read(`supabase/functions/${f}/index.ts`), /loadLook\(db\)/, f + ' uses the design');
+for (const f of readdirSync('supabase/functions')) { if (f.startsWith('_') || !/^[a-z-]+$/.test(f)) continue; const s = read(`supabase/functions/${f}/index.ts`); if (/openMailer\(/.test(s)) assert.ok(['communication-worker', 'auth-email', 'admin-settings'].includes(f), f + ' opens the mailbox without the design'); }
+const design = { style: 'plain', align: 'left', color: '#123456', show_logo: true, logo_path: null, name: 'A "quoted" <b>', tagline: '', greeting: 'Hello {name},', closing: '', note: '', show: ['phone'] }, calls = [];
+const w = new JSDOM('<main id="r"></main>', { runScripts: 'outside-only' }).window, root = w.document.querySelector('#r'); w.eval(read('frontend/js/admin/email-design.js'));
+await w.AHEmailDesign.mount({ root, esc, toast() {}, sb: { rpc: async (n, a) => { calls.push([n, a]); return { data: { design, default: { ...design, color: '#945f08' }, contact: {}, undo: false, sender: true, me: 'me@x.test' } }; } }, api: async (n, b) => { calls.push([b.action, b]); return b.action === 'email_test' ? { tested_to: b.to } : { subject: 'S', html: '<p>Hi</p><a href="https://x.test">Go</a>' }; } });
+await wait(); const f = root.querySelector('.ed-form');
+assert.equal(f.elements.name.value, design.name); assert.equal(f.querySelector('[name=color]:checked').value, 'own', 'a colour outside the list is kept as your own'); assert.equal(f.elements.own.value, '#123456');
+assert.equal(root.querySelector('.ed-mail').shadowRoot.querySelector('a').getAttribute('href'), null, 'links in the preview lead nowhere');
+const t = root.querySelector('.ed-test'); t.elements.to.value = 'nope'; t.dispatchEvent(new w.Event('submit', { cancelable: true })); await wait(); assert.ok(!calls.some((c) => c[0] === 'email_test'), 'a wrong address sends nothing'); assert.match(root.querySelector('[data-ed-err]').textContent, /Enter the email address/);
+t.elements.to.value = 'you@x.test'; t.dispatchEvent(new w.Event('submit', { cancelable: true })); await wait(); assert.equal(calls.find((c) => c[0] === 'email_test')[1].to, 'you@x.test');
+f.dispatchEvent(new w.Event('submit', { cancelable: true })); await wait(); assert.deepEqual({ ...calls.find((c) => c[0] === 'email_design_save')[1].p_design, show: [...calls.find((c) => c[0] === 'email_design_save')[1].p_design.show] }, design, 'saving without a change keeps the design');
+console.log('PASS the email design page and the three senders');

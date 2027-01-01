@@ -18,7 +18,7 @@ const db={rpc:async(name,args)=>{
 let handler;const env={SUPABASE_SERVICE_ROLE_KEY:'service'};
 const Deno={env:{get:key=>env[key]},serve:fn=>{handler=fn}};
 const loadSender=async()=>({}),openMailer=async()=>({send:async()=>{state.fetches++;if(state.fail)throw state.fail;return 'provider-id';},close(){state.closed++;}});
-new Function('admin','json','decryptText','metaRecipient','normalizeTemplateLanguage','normalizeTemplateName','normalizeWhatsAppE164','Deno','loadSender','openMailer','isEmail','letter','mailProblem',code)(()=>db,(data,status)=>({data,status}),async()=>'',()=>{},()=>{},()=>{},()=>{},Deno,loadSender,openMailer,mailText.isEmail,mailText.letter,mailText.mailProblem);
+new Function('admin','json','decryptText','metaRecipient','normalizeTemplateLanguage','normalizeTemplateName','normalizeWhatsAppE164','Deno','loadSender','openMailer','isEmail','letter','mailProblem','loadLook','firstName',code)(()=>db,(data,status)=>({data,status}),async()=>'',()=>{},()=>{},()=>{},()=>{},Deno,loadSender,openMailer,mailText.isEmail,mailText.letter,mailText.mailProblem,async()=>mailText.PLAIN_LOOK,mailText.firstName);
 const run=(headers={authorization:'Bearer service'})=>handler(new Request('https://example.test',{method:'POST',headers}));
 let result=await run();assert.equal(state.fetches,0,'disabled channel never reaches a provider');assert.equal(state.release.length,1);assert.equal(result.data.sent,0);assert.equal(state.release[0].p_id,17);
 state.error=true;state.allowed=true;result=await run();assert.equal(state.fetches,0,'unavailable controls fail closed');assert.equal(state.release.length,2);

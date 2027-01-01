@@ -1,5 +1,6 @@
 // Sends email through the sender an administrator saved in Settings (table email_sender). The hosting blocks ports 25 and 587, so only the ports in MAIL_PORTS are used, and always encrypted.
 import { decryptText } from "./crypto.ts";
+import { type Look, PLAIN_LOOK, readLook } from "./mail-text.ts";
 export type Sender = { provider: string; host: string | null; port?: number | null; username: string | null; from_email: string; from_name: string; secret: string };
 export type Mail = { to: string; cc?: string[]; bcc?: string[]; subject: string; html: string; text: string };
 
@@ -8,6 +9,11 @@ export async function loadSender(db: any, activeOnly = true): Promise<Sender | n
   if (error) throw new Error("The email sender could not be read.");
   if (!data?.access_token_enc || (activeOnly && !data.active)) return null;
   return { provider: data.provider, host: data.host, port: data.port, username: data.username, from_email: data.from_email, from_name: data.from_name, secret: await decryptText(data.access_token_enc) };
+}
+
+/** The design of every email. If it cannot be read, the plain one is used: an email is never held back by its looks. */
+export async function loadLook(db: any): Promise<Look> {
+  try { const { data, error } = await db.rpc("email_design_now"); if (error || !data) return PLAIN_LOOK; return readLook(Deno.env.get("SUPABASE_URL") ?? "", data); } catch { return PLAIN_LOOK; }
 }
 
 /** Opens the sender once; call send() for each email, then close(). */

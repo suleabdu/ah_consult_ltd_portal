@@ -1,4 +1,6 @@
 // Synthetic records for tests/browser/portals.browser.mjs. Every name, email and number is invented.
+import { readFileSync } from 'node:fs';
+import { transformSync } from 'esbuild';
 const day = (d) => new Date(Date.now() - d * 864e5).toISOString();
 const SID = '00000000-0000-4000-8000-0000000000a1', TID = '00000000-0000-4000-8000-0000000000b1', AID = '00000000-0000-4000-8000-0000000000c1', FID = '00000000-0000-4000-8000-0000000000c2', HID = '00000000-0000-4000-8000-0000000000d1';
 const COURSES = [
@@ -230,6 +232,12 @@ Object.assign(tutorRpc, { results_move_targets: v31Rpc.results_move_targets, res
 // V20.40: a member of staff changes their own details.
 const mineNow = { full_name: 'Grace <b>Admin</b>', email: 'admin@example.test', phone: '+2348031234567', whatsapp: null, address: null, role: 'Administrator', signed: true };
 export const staffDetailsRpc = { my_staff_details: () => mineNow, my_staff_details_save: (b) => ({ ...mineNow, ...b.p_details }) };
+// V20.48: the design of every email. The preview is drawn by the real server code.
+const mailText = await import('data:text/javascript;base64,' + Buffer.from(transformSync(readFileSync(new URL('../../supabase/functions/_shared/mail-text.ts', import.meta.url), 'utf8'), { loader: 'ts', format: 'esm' }).code).toString('base64'));
+const DESIGN = { style: 'plain', align: 'left', color: '#945f08', show_logo: true, logo_path: null, name: 'AH Student Hub', tagline: '', greeting: 'Hello {name},', closing: '', note: '', show: ['address', 'phone', 'email', 'website'] }, CONTACT = { address: '1 Sample Street, Bauchi', phone: '+234 800 000 0000', email: 'office@example.test', website: '' };
+const mailDesign = { now: DESIGN, before: null }, designReply = () => ({ design: mailDesign.now, contact: CONTACT, undo: !!mailDesign.before, default: DESIGN, sender: true, me: 'admin@example.test' });
+export const resetMailDesign = () => { mailDesign.now = DESIGN; mailDesign.before = null; };
+export const emailDesign = (b) => { if (b.action === 'email_test') return { ok: true, tested_to: b.to }; const look = mailText.readLook('https://mock.example.test', { design: b.design, contact: CONTACT }); if (look.logo) look.logo = '/assets/brand/ah-logo.png'; const m = mailText.sampleLetter(b.sample, look, 'Amina'); return { subject: m.subject, html: m.html }; };
 // V20.36: the email sender. Saving goes through the admin-settings function (emailSave).
 const mail = { sender: null, waiting: 28 };
 export const emailSave = (b) => { mail.sender = { provider: b.provider, platform: b.platform, port: b.port, host: b.host, username: b.username, from_email: b.from_email, from_name: b.from_name, secret_hint: '••••op', active: !!mail.sender?.active, tested_at: day(0), tested_to: 'admin@example.test', last_error: null }; return { ok: true, tested_to: 'admin@example.test' }; };
@@ -248,6 +256,9 @@ export const whatsapp = (b) => {
 };
 export const adminRpc = {
   ...detailsRpc,
+  email_design_get: () => designReply(),
+  email_design_save: (b) => { mailDesign.before = mailDesign.now; mailDesign.now = b.p_design; return designReply(); },
+  email_design_undo: () => { [mailDesign.now, mailDesign.before] = [mailDesign.before, mailDesign.now]; return designReply(); },
   email_sender_get: () => ({ sender: mail.sender, allowed: true, waiting: mail.waiting, last_sent: null }),
   email_sender_start: () => { const n = mail.waiting; mail.waiting = 0; mail.sender.active = true; return n; },
   email_sender_stop: (b) => { if (b.p_forget) { mail.sender = null; mail.waiting = 28; } else mail.sender.active = false; return null; },

@@ -2,8 +2,8 @@
 // (communication_kick, migration 126); it is never called by a browser. WhatsApp provider credentials remain encrypted at rest.
 import { admin, json } from "../_shared/lib.ts";
 import { decryptText } from "../_shared/crypto.ts";
-import { loadSender, openMailer } from "../_shared/mailer.ts";
-import { isEmail, letter, mailProblem } from "../_shared/mail-text.ts";
+import { loadLook, loadSender, openMailer } from "../_shared/mailer.ts";
+import { firstName, isEmail, letter, type Look, mailProblem } from "../_shared/mail-text.ts";
 import { meta, metaRecipient, META_VERSION, normalizeTemplateLanguage, normalizeTemplateName, normalizeWhatsAppE164, templatePayload } from "../_shared/whatsapp.ts";
 
 const db = admin();
@@ -14,16 +14,25 @@ type WhatsAppProvider = {
 };
 
 // One connection serves the whole batch. It is opened by the first email.
-type Post={box:Awaited<ReturnType<typeof openMailer>>|null};
+type Post={box:Awaited<ReturnType<typeof openMailer>>|null;look?:Look};
+// The first name for the greeting. Without one the email still goes out.
+async function greeted(job:any):Promise<string> {
+  if(!job.user_id) return "";
+  try {
+    for(const table of ["staff","profiles"]) { const {data}=await db.from(table).select("full_name").eq("id",job.user_id).maybeSingle(); if(data?.full_name) return firstName(data.full_name); }
+  } catch { /* greeted without a name */ }
+  return "";
+}
 async function sendEmail(job:any,post:Post) {
   if(!isEmail(job.recipient)) throw new Error("The email address is not valid.");
   if(!post.box) {
     const sender=await loadSender(db);
     if(!sender) throw new SenderProblem("Set up the email sender in Settings.");
+    post.look=await loadLook(db);
     post.box=await openMailer(sender);
   }
   const subject=job.subject||"AH Student Hub",m=job.metadata||{},copies=m.source==="recruitment_feedback"?{cc:m.cc||[],bcc:m.bcc||[]}:{};
-  try { return {provider:"email",id:await post.box.send({to:job.recipient,...copies,subject,...letter(subject,String(job.message||""),m.action_url?{url:m.action_url,label:m.action_label||"Open AH Student Hub"}:undefined)})}; }
+  try { return {provider:"email",id:await post.box.send({to:job.recipient,...copies,subject,...letter(subject,String(job.message||""),m.action_url?{url:m.action_url,label:m.action_label||"Open AH Student Hub"}:undefined,post.look,await greeted(job))})}; }
   catch(e) { const p=mailProblem(e); throw p.sender?new SenderProblem(p.message):new Error(p.message); }
 }
 // The mailbox itself does not work: the message is kept and no other email is tried now.

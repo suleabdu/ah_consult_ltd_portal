@@ -8,10 +8,46 @@ export const MAIL_PORTS = [465, 2465, 2525, 2587];
 /** Microsoft's own mailboxes only take messages on port 587, which the hosting blocks. */
 export const isBlockedHost = (v: unknown) => /(^|\.)(office365\.com|smtp-mail\.outlook\.com|outlook\.office365\.com)$/i.test(String(v ?? ""));
 
-export function letter(subject: string, message: string, action?: { url: string; label: string }) {
-  const ok = action && /^https?:\/\//i.test(action.url);
-  const html = `<div style="background:#f6f5f2;padding:24px 12px"><div style="max-width:560px;margin:0 auto;background:#fff;border:1px solid #e4e1da;border-top:4px solid #945f08;border-radius:10px;padding:26px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.6;color:#17212b"><h1 style="font-size:20px;line-height:1.35;margin:0 0 14px">${escapeHtml(subject)}</h1><p style="margin:0 0 18px">${escapeHtml(message).replace(/\r?\n/g, "<br>")}</p>${ok ? `<p style="margin:0 0 18px"><a href="${escapeHtml(action!.url)}" style="display:inline-block;background:#945f08;color:#fff;text-decoration:none;font-weight:bold;padding:12px 20px;border-radius:8px">${escapeHtml(action!.label)}</a></p>` : ""}<p style="margin:0;padding-top:14px;border-top:1px solid #e4e1da;font-size:13px;color:#5b5a55">AH Consult Ltd &middot; AH Student Hub</p></div></div>`;
-  return { html, text: `${subject}\n\n${message}${ok ? `\n\n${action!.label}: ${action!.url}` : ""}\n\nAH Consult Ltd - AH Student Hub` };
+/** The design that an administrator chose for every email (migration 144). */
+export type Look = { style: "plain" | "band"; align: "left" | "center"; color: string; logo: string | null; name: string; tagline: string; greeting: string; closing: string; note: string; contact: string[] };
+export const LIVE_SITE = "https://ahconsultportal.vercel.app";
+export const PLAIN_LOOK: Look = { style: "plain", align: "left", color: "#945f08", logo: null, name: "AH Student Hub", tagline: "", greeting: "", closing: "", note: "", contact: [] };
+/** Reads a design from the database or the design page. Anything that does not fit falls back, so an email is never lost to its looks. */
+export function readLook(base: string, row: any): Look {
+  const d = row?.design && typeof row.design === "object" ? row.design : {}, c = row?.contact ?? {}, text = (v: unknown, n: number) => typeof v === "string" ? v.trim().slice(0, n) : "";
+  const own = /^email\/[a-z0-9-]{8,60}\.(png|jpg)$/.test(String(d.logo_path ?? "")) ? `${base.replace(/\/$/, "")}/storage/v1/object/public/site-assets/${d.logo_path}` : null;
+  return { style: d.style === "band" ? "band" : "plain", align: d.align === "center" ? "center" : "left", color: /^#[0-9a-f]{6}$/.test(d.color) ? d.color : PLAIN_LOOK.color, logo: d.show_logo === false ? null : own ?? LIVE_SITE + "/assets/brand/ah-logo.png",
+    name: text(d.name, 60), tagline: text(d.tagline, 100), greeting: text(d.greeting, 80), closing: text(d.closing, 300), note: text(d.note, 300), contact: ["address", "phone", "email", "website"].filter((k) => Array.isArray(d.show) && d.show.includes(k)).map((k) => text(c[k], 200).replace(/\s*\n\s*/g, ", ")).filter(Boolean) };
+}
+/** Black or white, whichever reads better on the chosen colour. */
+export function inkOn(color: string): string {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16) / 255).map((v) => v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+  return 1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05) >= 4.5 ? "#ffffff" : "#000000";
+}
+/** A first name for the greeting. People type their own name, so only letters are kept: it can never carry a link. */
+export function firstName(full: unknown): string {
+  const words = String(full ?? "").normalize("NFC").trim().split(/\s+/).filter((w) => !/^(mr|mrs|miss|ms|dr|prof|engr|arc|alh|alhaji|hajiya|mal|mallam|malam)\.?$/i.test(w)), w = words[0] ?? "";
+  return /^[\p{L}\p{M}'’-]{2,30}$/u.test(w) ? w : "";
+}
+
+export function letter(subject: string, message: string, action?: { url: string; label: string }, look: Look = PLAIN_LOOK, person = "") {
+  const ok = action && /^https?:\/\//i.test(action.url), ink = inkOn(look.color), band = look.style === "band", lines = (v: string) => escapeHtml(v).replace(/\r?\n/g, "<br>");
+  const hello = !look.greeting || /^\s*(dear|hello|hi|good (morning|afternoon|evening|day))\b/i.test(message) ? "" : person ? look.greeting.replace(/\{name\}/gi, () => person) : look.greeting.replace(/\s*\{name\}/gi, "");
+  const bye = /\b(regards|sincerely|faithfully)\b[^.]{0,80}$/i.test(message) ? "" : look.closing;
+  const p = (html: string, more = "") => `<p style="margin:0 0 18px;${more}">${html}</p>`;
+  const logo = look.logo ? `<img src="${escapeHtml(look.logo)}" alt="${escapeHtml(look.name || "AH Consult Ltd")}" height="48" style="display:inline-block;height:48px;width:auto;max-width:220px;border:0;${band ? "background:#ffffff;padding:8px 10px;border-radius:8px;" : ""}">` : "";
+  const title = look.name ? `<div style="font-size:18px;line-height:1.3;font-weight:bold;color:${band ? ink : "#17212b"};${logo ? "padding-top:10px;" : ""}">${escapeHtml(look.name)}</div>` : "", tag = look.tagline ? `<div style="font-size:13px;line-height:1.4;color:${band ? ink : "#5b5a55"}">${escapeHtml(look.tagline)}</div>` : "";
+  const head = logo || title || tag ? `<tr><td align="${look.align}" style="padding:20px 26px;text-align:${look.align};${band ? `background:${look.color};` : "border-bottom:1px solid #e4e1da;"}">${logo}${title}${tag}</td></tr>` : "";
+  const foot = [look.note && lines(look.note), look.contact.map(escapeHtml).join(" &middot; "), "AH Consult Ltd &middot; AH Student Hub"].filter(Boolean).map((x) => `<div style="padding-top:6px">${x}</div>`).join("");
+  const html = `<div style="background:#f6f5f2;padding:24px 12px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #e4e1da;border-top:4px solid ${look.color};border-collapse:separate;border-radius:10px;overflow:hidden;font-family:Arial,Helvetica,sans-serif;color:#17212b">${head}<tr><td style="padding:26px;font-size:16px;line-height:1.6;color:#17212b"><h1 style="font-size:20px;line-height:1.35;margin:0 0 14px;color:#17212b">${escapeHtml(subject)}</h1>${hello ? p(escapeHtml(hello)) : ""}${p(lines(message))}${ok ? p(`<a href="${escapeHtml(action!.url)}" style="display:inline-block;background:${look.color};color:${ink};text-decoration:none;font-weight:bold;padding:12px 20px;border-radius:8px">${escapeHtml(action!.label)}</a>`) : ""}${bye ? p(lines(bye), "margin-bottom:0;") : ""}</td></tr><tr><td align="${look.align}" style="padding:12px 26px 20px;border-top:1px solid #e4e1da;font-size:13px;line-height:1.5;color:#5b5a55;text-align:${look.align};word-break:break-word">${foot}</td></tr></table></div>`;
+  return { html, text: [subject, hello, message, ok ? `${action!.label}: ${action!.url}` : "", bye, [look.note, look.contact.join(" | "), "AH Consult Ltd - AH Student Hub"].filter(Boolean).join("\n")].filter(Boolean).join("\n\n") };
+}
+/** Three emails as people get them, for the design page and its test. */
+export function sampleLetter(kind: unknown, look: Look, person: string) {
+  const url = LIVE_SITE + "/student-login";
+  const [subject, message, label] = kind === "password" ? [AUTH.recovery[0], AUTH.recovery[1], AUTH.recovery[2]] : kind === "account" ? ["Your AH Student Hub account is ready", "An account was opened at the AH Student Hub with this email address. Sign in with this address and the password you chose. If you did not open it, please tell the office.", ""]
+    : ["Your result is ready", "Your result for AutoCAD Essentials has been published. Open the Student Portal to see it and to print your result slip.", "Open AH Student Hub"];
+  return { subject, ...letter(subject, message, label ? { url, label } : undefined, look, person) };
 }
 
 /** What went wrong, in plain words. "sender" means the mailbox itself, so every other email would fail too. */
@@ -57,10 +93,10 @@ const AUTH: Record<string, [string, string, string]> = {
   magiclink: ["Your sign-in link", "Press the button to sign in. The link works once. If you did not ask for it, ignore this email.", "Sign in"],
 };
 /** The sign-in emails: the link goes through the sign-in service, which checks the return address again. */
-export function authLetter(base: string, d: { email_action_type?: string; token_hash?: string; redirect_to?: string }) {
+export function authLetter(base: string, d: { email_action_type?: string; token_hash?: string; redirect_to?: string }, look?: Look, person = "") {
   const kind = String(d.email_action_type ?? ""), words = Object.hasOwn(AUTH, kind) ? AUTH[kind] : null; if (!words || !d.token_hash) return null;
   const url = `${base.replace(/\/$/, "")}/auth/v1/verify?token=${encodeURIComponent(d.token_hash)}&type=${kind}&redirect_to=${encodeURIComponent(d.redirect_to ?? "")}`;
-  return { subject: words[0], ...letter(words[0], words[1], { url, label: words[2] }) };
+  return { subject: words[0], ...letter(words[0], words[1], { url, label: words[2] }, look, person) };
 }
 
 /** Checks that a request really comes from the sign-in service (Standard Webhooks signature, five minutes). */

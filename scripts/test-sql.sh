@@ -67,6 +67,7 @@ echo "v20.45   v20_45_signer_name_regression.sql"; psql -At -f tests/sql/v20_45_
 echo "v20.46   v20_46_speed_regression.sql"; psql -At -f tests/sql/v20_46_speed_regression.sql | grep -E "^(PASS|FAIL)"
 echo "v20.47   v20_47_programme_session_regression.sql"; psql -At -f tests/sql/v20_47_programme_session_regression.sql | grep -E "^(PASS|FAIL)"
 echo "v20.47   v20_47_whatsapp_sending_regression.sql"; psql -At -f tests/sql/v20_47_whatsapp_sending_regression.sql | grep -E "^(PASS|FAIL)"
+echo "v20.48   v20_48_email_design_regression.sql"; psql -At -f tests/sql/v20_48_email_design_regression.sql | grep -E "^(PASS|FAIL)"
 echo "native   native_identity_profiles_posture.sql"; psql -f tests/sql/native_identity_profiles_posture.sql
 # While the complete database is still here: back it up, restore the copy and compare the two.
 bash scripts/backup-drill.sh

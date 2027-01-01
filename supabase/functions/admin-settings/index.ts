@@ -1,8 +1,8 @@
 // Administrator-only: payment methods (secrets encrypted), staff access codes, staff authenticator reset.
 import { admin, json, safe, userFrom, sessionAal, withinRateLimit } from "../_shared/lib.ts";
 import { decryptText, encryptText, sha256Hex } from "../_shared/crypto.ts";
-import { openMailer } from "../_shared/mailer.ts";
-import { isBlockedHost, isEmail, isMailHost, letter, MAIL_PORTS, signInHelp } from "../_shared/mail-text.ts";
+import { loadLook, loadSender, openMailer } from "../_shared/mailer.ts";
+import { firstName, isBlockedHost, isEmail, isMailHost, letter, MAIL_PORTS, readLook, sampleLetter, signInHelp } from "../_shared/mail-text.ts";
 import { loadProvider, testProvider } from "../_shared/pay.ts";
 const CONFIG_KEYS: Record<string, string[]> = { manual: ["bank_name", "account_name", "account_number"], monnify: ["contract_code", "base_url"], upperlink: ["merchant_id", "init_url", "verify_url", "verify_method", "auth_style", "auth_header", "redirect_url"] };
 const SECRET_KEYS: Record<string, string[]> = { manual: [], monnify: ["api_key", "secret_key"], upperlink: ["secret_key"] };
@@ -43,6 +43,20 @@ Deno.serve(safe(async (req) => {
   }
   if (b.action === "provider_test") { const p = await loadProvider(db, b.id, true); if (!p) return json({ error: "Not found." }, 404); return json(await testProvider(p)); }
 
+  // The design of every email: shown exactly as it will be sent, and sent as a test to an address of the administrator's choice.
+  if (b.action === "email_preview" || b.action === "email_test") {
+    const now = await db.rpc("email_design_now"); if (now.error) return json({ error: "The design could not be read. Try again." }, 503);
+    const look = readLook(Deno.env.get("SUPABASE_URL") ?? "", { ...now.data, design: b.design ?? now.data.design });
+    if (b.action === "email_preview") { const m = sampleLetter(b.sample, look, "Amina"); return json({ subject: m.subject, html: m.html }); }
+    const to = String(b.to ?? user.email ?? "").trim(); if (!isEmail(to)) return json({ error: "Enter the email address for the test." }, 422);
+    if (!await withinRateLimit(db, "email-sender:" + me.id, 10, 900)) return json({ error: "Too many tests. Wait 15 minutes and try again." }, 429);
+    const sender = await loadSender(db, false); if (!sender) return json({ error: "Set up the email sender first." }, 422);
+    let mailer: Awaited<ReturnType<typeof openMailer>> | null = null;
+    try { mailer = await openMailer(sender); const m = sampleLetter(b.sample, look, firstName(me.full_name)); await mailer.send({ to, subject: "Test: " + m.subject, html: m.html, text: m.text }); }
+    catch (e) { return json({ error: signInHelp(sender, e) }, 422); } finally { mailer?.close(); }
+    await audit("email_test_sent", to, "Design of the emails"); return json({ ok: true, tested_to: to });
+  }
+
   // The email sender. Nothing is saved unless a test email really goes out to the signed-in administrator.
   if (b.action === "email_save") {
     const provider = String(b.provider ?? ""), from_email = String(b.from_email ?? "").trim(), from_name = String(b.from_name ?? "").replace(/[\r\n<>"]/g, " ").replace(/\s+/g, " ").trim().slice(0, 80) || "AH Student Hub";
@@ -66,7 +80,7 @@ Deno.serve(safe(async (req) => {
     let mailer: Awaited<ReturnType<typeof openMailer>> | null = null;
     try {
       mailer = await openMailer({ provider, host, port, username, from_email, from_name, secret }); const subject = "Your email sender works";
-      await mailer.send({ to: user.email, subject, ...letter(subject, "This is the test from Settings in the AH Student Hub. Students and staff will receive messages from this address.") });
+      await mailer.send({ to: user.email, subject, ...letter(subject, "This is the test from Settings in the AH Student Hub. Students and staff will receive messages from this address.", undefined, await loadLook(db), firstName(me.full_name)) });
     } catch (e) { console.warn("email sender test:", platform || provider, port, (e as any)?.code ?? "", (e as any)?.responseCode ?? (e as any)?.status ?? ""); return json({ error: signInHelp({ provider, host, username, from_email, secret }, e) }, 422); } finally { mailer?.close(); }
     const url = (Deno.env.get("SUPABASE_URL") ?? "").replace(/\/$/, "") + "/functions/v1/communication-worker", now = new Date().toISOString();
     const k = await db.from("communication_worker_key").upsert({ id: true, url }); if (k.error) return json({ error: "The sender could not be saved. Try again." }, 503);
