@@ -37,3 +37,9 @@ html[data-ah-theme="dark"] :is(.es-state,.es-help){background:#1c1c1f;color:#e7e
 .pc-switch{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-top:18px}.pc-switch>div{flex:1 1 260px;min-width:0}.pc-switch .sub{margin:4px 0 0}.pc-switch .btn{min-height:44px}
 @media(max-width:560px){.pc-ch{grid-template-columns:1fr 1fr}.pc-ch>b{grid-column:1/-1}}
 html[data-ah-theme="dark"] :is(.pc-ch,.pc-again) small{color:#c4c4cc}
+/* V20.47: WhatsApp messages */
+.wa section{margin-top:26px;padding-top:18px;border-top:1px solid #e7e5e4}.wa h3{margin:0 0 6px}.wa .es-form>.wa-wide{grid-column:1/-1}.wa textarea.in{min-height:76px}.wa [data-wa=copy]{justify-self:start}
+.wa .wa-tick{display:flex;gap:12px;align-items:center;min-height:46px;font-weight:600}.wa .wa-tick input{width:22px;height:22px;flex:none;margin:0}.wa .wa-tick small{display:block;font-weight:400;color:var(--muted,#52514c)}
+.wa-people{border:1px solid #d6d3d1;border-radius:10px;padding:8px 14px;margin:0;min-width:0}.wa-people legend{font-weight:700;padding:0 6px}.wa-list{max-height:300px;overflow:auto;border-top:1px solid #e7e5e4}
+.wa-bubble{white-space:pre-wrap;overflow-wrap:anywhere;max-width:520px;padding:12px 14px;border-radius:4px 14px 14px;background:#e4f6e0;color:#14281a;border:1px solid #b9dcb2}.wa-why{color:#b91c1c;font-weight:600}.wa .item label{display:grid;gap:6px;font-weight:600}.wa .item{overflow-wrap:anywhere}.wa .item+.item{margin-top:12px}
+html[data-ah-theme="dark"] .wa section{border-color:#3f3f46}html[data-ah-theme="dark"] .wa-people{border-color:#52525b}html[data-ah-theme="dark"] .wa-list{border-color:#3f3f46}html[data-ah-theme="dark"] .wa-bubble{background:#12301c;color:#dcfce7;border-color:#2f6b43}html[data-ah-theme="dark"] .wa .item .wa-why{color:#fca5a5}html[data-ah-theme="dark"] .wa .wa-tick small{color:#c4c4cc}

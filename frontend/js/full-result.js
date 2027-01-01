@@ -41,7 +41,7 @@
     var sum = list.reduce(function (n, c) { return n + (c.absent ? 0 : Number(c.total) || 0); }, 0), cols = columns(d);
     var field = function (l, v) { return "<div><dt>" + l + "</dt><dd>" + esc(v || "—") + "</dd></div>"; };
     return '<article class="ex-slip frs' + S.look(i) + ' aria-label="Statement of results">' + S.head(i) +
-      '<h1 class="ex-slip-title">Student Result</h1>' +
+      S.title("Student Result", d.session, i) +
       '<div class="frs-who"><dl class="ex-slip-grid">' + field("Name", s.name) + field("Student ID", s.student_id) + field("Gender", s.gender) + field("Date of birth", birth(s.dob)) + field("Intake", s.intake) + field("Result reference", d.reference) + "</dl>" +
       '<div class="frs-photo" data-frs-photo>' + (s.photo_url ? '<img src="' + esc(s.photo_url) + '" alt="Passport photograph of ' + esc(s.name) + '">' : "<span>Passport photograph</span>") + "</div></div>" +
       '<table class="ex-slip-table frs-table' + (cols.length > 4 ? " frs-most" : "") + '"><thead><tr><th scope="col">S/N</th><th scope="col">Course</th>' + cols.map(function (p) { return '<th scope="col">' + esc(p.name) + (p.limit != null ? " <small>/" + esc(p.limit) + "</small>" : "") + "</th>"; }).join("") + '<th scope="col">Score <small>/100</small></th><th scope="col">Grade</th><th scope="col">Remarks</th></tr></thead><tbody>' +
@@ -53,9 +53,9 @@
       '<div class="ex-slip-summary"><div><span>' + (d.complete === false ? "Completed" : "Courses") + "</span><b>" + (d.complete === false ? esc(list.length) + " of " + esc(d.total) : esc(list.length)) + "</b></div><div><span>Average</span><b>" + esc(num(d.average)) + '%</b></div><div><span>Overall grade</span><b class="frs-g is-' + tone(d, d.grade) + '">' + esc(G.letter(d.grade, d.bands)) + " · " + esc(d.grade) + "</b></div></div>" +
       (d.complete === false ? '<p class="frs-left"><b>' + esc(d.package || "Courses") + ": " + esc(d.published) + " of " + esc(d.total) + " completed.</b> Still to complete: " + esc((d.left || []).map(function (c) { return c.name + (c.category ? " (" + c.category + ")" : ""); }).join(", ")) + ".</p>" : "") +
       '<p class="frs-key"><b>Grades:</b> ' + esc((d.bands || []).map(function (b, n, all) { return G.letter(b.name, all) + " " + b.name + " " + b.min + "–" + (n ? all[n - 1].min - 1 : 100); }).join(" · ")) + "." + (between(d) ? " An average between two grades takes the lower one." : "") + "</p>" +
-      '<footer class="ex-slip-foot frs-foot"><div class="frs-sign">' + (sign && sign.image ? '<img src="' + esc(sign.image) + '" alt="Signature of ' + esc(sign.name) + '">' : "") + "<b>" + esc(sign ? sign.name : "") + "</b><span>" + esc(sign ? sign.title : "Academic Coordinator") + "</span>" + "</div>" +
-      '<div class="frs-qr"><div data-frs-qr></div><span>Scan to check this result</span></div>' +
-      "<p>This is the student's own copy. Confirm it by scanning the code, or at " + esc(location.host) + "/verify-document.</p></footer></article>";
+      '<div class="frs-end"><div class="frs-sign">' + (sign && sign.image ? '<img src="' + esc(sign.image) + '" alt="Signature of ' + esc(sign.name) + '">' : "") + "<b>" + esc(sign ? sign.name : "") + "</b><span>" + esc(sign ? sign.title : "Academic Coordinator") + "</span></div>" +
+      '<div class="frs-qr"><div data-frs-qr></div><span>Scan to check this result</span></div></div>' +
+      '<footer class="ex-slip-foot frs-foot">' + "<p>This is the student's own copy. Confirm it by scanning the code, or at " + esc(location.host) + "/verify-document.</p></footer></article>";
   }
   function open(d) {
     var from = document.activeElement, host = document.createElement("div");
@@ -82,6 +82,7 @@
     if (d.state === "ready") {
       var part = d.complete === false;
       return '<div class="frs-card is-ready"><div class="frs-top"><div><h3>' + (part ? "Your result is ready" : "Your full result is ready") + '</h3><p class="sub">' + (part ? "<b>" + esc(d.published) + " of " + esc(d.total) + "</b> " + (d.package ? "courses of your " + esc(d.package) : "courses") + " completed." : d.total === 1 ? "Your course is published." : "All " + esc(d.total) + " of your courses are published.") + '</p></div><span class="pill ' + tone(d, d.grade) + '">' + esc(d.grade) + "</span></div>" +
+        (d.session ? '<p class="frs-of">' + esc([d.session, d.institution && d.institution.programme_name].filter(Boolean).join(" · ")) + "</p>" : "") +
         '<p class="frs-avg"><b>' + esc(num(d.average)) + "%</b> average" + (part ? " so far" : "") + "</p>" +
         '<ul class="frs-list">' + d.courses.map(function (c) { return "<li><span>" + esc(c.name) + (c.category ? " (" + esc(c.category) + ")" : "") + "</span><b>" + (c.absent ? "Absent" : esc(num(c.total)) + "%") + "</b></li>"; }).join("") + "</ul>" +
         '<button class="btn" type="button" data-frs-open>View and print ' + (part ? "result" : "full result") + "</button>" +

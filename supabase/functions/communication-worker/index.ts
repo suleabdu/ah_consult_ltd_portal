@@ -4,7 +4,7 @@ import { admin, json } from "../_shared/lib.ts";
 import { decryptText } from "../_shared/crypto.ts";
 import { loadSender, openMailer } from "../_shared/mailer.ts";
 import { isEmail, letter, mailProblem } from "../_shared/mail-text.ts";
-import { metaRecipient, normalizeTemplateLanguage, normalizeTemplateName, normalizeWhatsAppE164 } from "../_shared/whatsapp.ts";
+import { meta, metaRecipient, META_VERSION, normalizeTemplateLanguage, normalizeTemplateName, normalizeWhatsAppE164, templatePayload } from "../_shared/whatsapp.ts";
 
 const db = admin();
 const sleep = (ms:number) => new Promise(r=>setTimeout(r,ms));
@@ -40,7 +40,7 @@ async function loadWhatsAppProvider():Promise<WhatsAppProvider|null> {
   try { token=data.access_token_enc?await decryptText(data.access_token_enc):""; }
   catch { throw new Error("WhatsApp access token cannot be decrypted. Re-save it in Admin settings."); }
   return {
-    enabled:true,graph_version:String(data.graph_version||"v22.0"),phone_number_id:String(data.phone_number_id||""),
+    enabled:true,graph_version:META_VERSION,phone_number_id:String(data.phone_number_id||""),
     access_token:token,
     default_template_name:String(data.default_template_name||""),default_template_language:String(data.default_template_language||"en_US")
   };
@@ -106,14 +106,11 @@ async function sendWhatsApp(job:any) {
   if(!/^v\d+\.\d+$/.test(provider.graph_version)) throw new Error("Invalid Meta Graph API version in WhatsApp settings.");
   let payload:any;
   if(mode==="template") {
-    payload={messaging_product:"whatsapp",to,type:"template",template:{name:templateName,language:{code:templateLanguage}}};
+    payload=templatePayload(to,templateName!,templateLanguage!,metadata.template_params);
   } else {
     payload={messaging_product:"whatsapp",to,type:"text",text:{preview_url:false,body}};
   }
-  const url="https://graph.facebook.com/"+provider.graph_version+"/"+encodeURIComponent(provider.phone_number_id)+"/messages";
-  const r=await fetch(url,{method:"POST",headers:{Authorization:"Bearer "+provider.access_token,"Content-Type":"application/json"},body:JSON.stringify(payload),signal:AbortSignal.timeout(20000)});
-  const data=await r.json().catch(()=>({}));
-  if(!r.ok) throw new Error("Meta WhatsApp "+r.status+": "+String(data?.error?.message||"request failed").slice(0,180));
+  const data=await meta(provider.access_token,encodeURIComponent(provider.phone_number_id)+"/messages",payload);
   return {provider:"meta_cloud",id:String(data?.messages?.[0]?.id||"")||null,mode};
 }
 
@@ -218,6 +215,8 @@ Deno.serve(async (req)=>{
     }catch(e){
       if(e instanceof SenderProblem){ broken=e.message; await db.rpc("email_sender_result",{p_error:broken}); await keep(job); continue; }
       failed++;
+      // Trying again cannot help a wrong key or a missing template: it is reported at once.
+      if(job.channel==="whatsapp"&&(e as any)?.final===true) await db.from("communication_outbox").update({attempts:8}).eq("id",job.id).eq("status","processing");
       const failedJob=await db.rpc("fail_communication_job",{p_id:job.id,p_error:e instanceof Error?e.message:String(e),p_provider:job.channel});
       if(job.channel==="whatsapp"&&failedJob.data?.status==="failed"){
         await db.from("whatsapp_campaign_recipients").update({status:"failed",last_error:e instanceof Error?e.message.slice(0,500):String(e).slice(0,500),updated_at:new Date().toISOString()}).eq("communication_id",job.id);

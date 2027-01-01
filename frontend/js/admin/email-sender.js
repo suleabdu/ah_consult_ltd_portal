@@ -4,8 +4,10 @@
   'use strict';
   // Known platforms: the server is filled in. "user" is what to type as the user name (a value in "login" is always the same).
   var LIST = [
-    { k: 'brevo', n: 'Brevo', host: 'smtp-relay.brevo.com', user: 'The SMTP login Brevo shows you, not your own email.', secret: 'SMTP key', help: ['Create an account at <a href="https://www.brevo.com" target="_blank" rel="noopener noreferrer">brevo.com</a> and add your email address as a sender.', 'Open <b>SMTP &amp; API</b> in Brevo’s settings and create an SMTP key.', 'Copy the SMTP login and the key here.'] },
-    { k: 'zoho', n: 'Zoho Mail', host: 'smtp.zoho.com', secret: 'Password', help: ['Use the address and password of the Zoho mailbox.', 'If that account has two-step sign-in, create an app password in Zoho and use it here.'] },
+    { k: 'brevo', n: 'Brevo, with an API key', secret: 'API key', help: ['Create an account at <a href="https://www.brevo.com" target="_blank" rel="noopener noreferrer">brevo.com</a> and add your email address as a sender.', 'Open <b>SMTP &amp; API</b>, then <b>API keys</b>, and create a key. It starts with <b>xkeysib-</b>.', 'In Brevo, open <b>Settings</b>, <b>Security</b>, then <b>Authorized IPs</b>, and turn off the blocking of unknown addresses. The portal’s server does not have one fixed address.', 'Copy the whole key here. No user name is needed.'] },
+    { k: 'brevosmtp', n: 'Brevo, with an SMTP key', host: 'smtp-relay.brevo.com', user: 'The Login on Brevo’s SMTP tab. Often it is not your own email.', secret: 'SMTP key', help: ['Create an account at <a href="https://www.brevo.com" target="_blank" rel="noopener noreferrer">brevo.com</a> and add your email address as a sender.', 'Open <b>SMTP &amp; API</b>, then <b>SMTP</b>, and create an SMTP key. It starts with <b>xsmtpsib-</b>.', 'In Brevo, open <b>Settings</b>, <b>Security</b>, then <b>Authorized IPs</b>, and turn off the blocking of unknown addresses. The portal’s server does not have one fixed address.', 'Copy the login and the key here.'] },
+    { k: 'zohopro', n: 'Zoho Mail, paid with your own domain', host: 'smtppro.zoho.com', secret: 'Password', help: ['Use the full address and the password of the Zoho mailbox.', 'If that account has two-step sign-in, create an app password in Zoho and use it here.', 'Zoho shows your server in its mail settings. If it is another one, choose <b>Add another platform</b> and type it.'] },
+    { k: 'zoho', n: 'Zoho Mail, free or personal', host: 'smtp.zoho.com', secret: 'Password', help: ['Use the address and password of the Zoho mailbox.', 'If that account has two-step sign-in, create an app password in Zoho and use it here.'] },
     { k: 'sendgrid', n: 'SendGrid', host: 'smtp.sendgrid.net', login: 'apikey', secret: 'API key', help: ['Verify your email address as a sender in SendGrid.', 'Create an API key that may send mail, and copy it here.'] },
     { k: 'mailgun', n: 'Mailgun', host: 'smtp.mailgun.org', user: 'The SMTP login of your domain in Mailgun.', secret: 'SMTP password', help: ['Mailgun needs a web domain that you own and have verified there.', 'Copy the SMTP login and password of that domain here.'] },
     { k: 'mailjet', n: 'Mailjet', host: 'in-v3.mailjet.com', user: 'Your Mailjet API key.', secret: 'Secret key', help: ['Add your email address as a sender in Mailjet.', 'Copy the API key and the secret key here.'] },
@@ -38,7 +40,7 @@
       else if (s.last_error && s.active) state = '<p class="es-state is-bad"><b>Not working</b> ' + esc(s.last_error) + '</p>';
       else if (on) state = '<p class="es-state is-on"><b>On</b> Emails are sent from ' + esc(s.from_name) + ', ' + esc(s.from_email) + (which(s) === 'other' && !s.platform ? '' : ', through ' + esc(title(s))) + '</p>';
       else state = '<p class="es-state is-off"><b>Off</b> ' + esc(s.from_email) + ' is saved, but no email is being sent.</p>';
-      root.innerHTML = '<section class="panel es" aria-labelledby="esTitle"><h2 id="esTitle">Email sender</h2><p class="sub">One email platform sends every message to students and staff, including forgotten-password links and staff invitations.</p>' + state +
+      root.innerHTML = '<section class="panel es" aria-labelledby="esTitle"><h2 id="esTitle">Email sender</h2><p class="sub">One email platform sends every message to students and staff, including account confirmations, forgotten-password links and staff invitations.</p>' + state +
         (said ? '<p class="es-said" role="status">' + esc(said) + '</p>' : '') + (s && !form ? saved(s, on) : fields(s)) + '<p class="ih-err" role="alert" data-es-err hidden></p></section>';
       if (form) wireForm(s); else wireSaved(s);
     }
@@ -73,11 +75,12 @@
       var back = f.querySelector('[data-es=back]'); if (back) back.onclick = function () { editing = false; draw(); };
       f.onsubmit = function (e) {
         e.preventDefault(); var v = {}, p = one(); ['platform', 'from_email', 'from_name', 'host', 'port', 'username', 'secret'].forEach(function (k) { v[k] = f.elements[k].value.trim(); });
-        v.port = Number(v.port); v.provider = p.k === 'gmail' || p.k === 'resend' ? p.k : 'smtp'; if (p.host) { v.host = p.host; v.port = 465; v.platform = p.n; } if (!p.user) v.username = p.login || '';
+        v.port = Number(v.port); v.provider = /^(gmail|resend|brevo)$/.test(p.k) ? p.k : 'smtp'; if (p.host) { v.host = p.host; v.port = 465; v.platform = p.n; } if (!p.user) v.username = p.login || '';
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.from_email)) { say('Enter the email address that messages come from.'); f.elements.from_email.focus(); return; }
         if (p.k === 'other' && !v.platform) { say('Type the name of the platform.'); f.elements.platform.focus(); return; }
         if (p.k === 'other' && !v.host) { say('Type the mail server, for example mail.example.com.'); f.elements.host.focus(); return; }
         if (p.user && p.k !== 'other' && !v.username) { say('Enter the user name. ' + p.user); f.elements.username.focus(); return; }
+        if (!v.secret && !(d.sender && d.sender.secret_hint && which(d.sender) === p.k)) { say('Enter the ' + p.secret.replace(/^[A-Z](?=[a-z])/, function (c) { return c.toLowerCase(); }) + '.'); f.elements.secret.focus(); return; }
         b.textContent = 'Testing…';
         act(async function () {
           var r = await send(v); said = 'The test email was sent to ' + r.tested_to + '. Check that it arrived.';

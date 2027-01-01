@@ -9,6 +9,6 @@ let m = make({ signed_by: [a] }, { data: 'ab12' }); assert.deepEqual(m.signedRow
 m = make({ signed_by: [empty] }, {}); assert.deepEqual(m.signedRows([a]), [a], 'an empty place takes the signature added since');
 m = make({ signed_by: [a] }, { data: 'x' }); assert.deepEqual(m.signedRows([]), [a], 'a receipt has its signer in its own record');
 m = make(null, { error: {} }); assert.deepEqual(m.signedRows([empty, a]), [a]); assert.deepEqual(await m.nameMark([]), []); assert.equal(m.asked.length, 0); assert.deepEqual(await m.nameMark([a]), ['nx']);
-assert.match(src, /look=\[DRAWING,published\.revision[^\n]*\.\.\.signMark\(signRecord\),\.\.\.names\]/); assert.match(src, /look=\[DRAWING,identity\.revision[^\n]*\.\.\.await nameMark\(signedBy\)\]/, 'the first issue carries the same mark');
+assert.match(src, /look=\[DRAWING,published\.revision[^\n]*\.\.\.signMark\(signRecord\),\.\.\.names[,\]]/); assert.match(src, /look=\[DRAWING,identity\.revision[^\n]*\.\.\.await nameMark\(signedBy\)[,\]]/, 'the first issue carries the same mark');
 assert.match(read('frontend/js/my-details.js'), /printed on every document you have signed, old and new/); assert.doesNotMatch(read('frontend/js/my-details.js'), /Earlier ones keep the old name/);
 console.log('PASS a corrected signer name');

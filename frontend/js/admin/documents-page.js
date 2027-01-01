@@ -69,7 +69,7 @@
     function design(on) {
       var url = o.fnUrl('document-branding'), live, all = [], logoUrl = '', file = null, noLogo = false, picked = '', markUrl = '', markFile = null, markPicked = '', look = {};
       var act = async function (action, extra) { return (await post(url, Object.assign({ action: action }, extra))).json(); }, drop = function (u) { if (u) URL.revokeObjectURL(u); };
-      room.innerHTML = '<div class="panel" id="letterheadPanel"><p class="sub" id="lhState" role="status">Loading the design…</p><form id="lhForm" class="lh-form" novalidate hidden><div class="lh-fields">' +
+      room.innerHTML = '<div class="panel" id="programmePanel" hidden><h3>Training programme</h3><form id="pgForm" class="cert-form" novalidate><label>Programme name<input class="in" name="programme_name" maxlength="60" autocomplete="off"><small>Printed under the heading of every result, result slip, statement and transcript, and shown on the Student Hub and the dashboards.</small></label><p class="sub" id="pgSession"></p><p class="lh-err" id="pgErr" role="alert"></p><div class="row"><button class="btn" type="submit">Save programme name</button></div></form></div><div class="panel" id="letterheadPanel"><p class="sub" id="lhState" role="status">Loading the design…</p><form id="lhForm" class="lh-form" novalidate hidden><div class="lh-fields">' +
         '<div><b class="dd-label" id="ddT">Design</b><div class="dd-gallery" role="radiogroup" aria-labelledby="ddT" id="ddCards"></div></div><div><b class="dd-label" id="ddC">Colour</b><div class="dd-swatches" role="radiogroup" aria-labelledby="ddC" id="ddInks"></div><div class="row"><button type="button" class="btn s g" id="ddDefault">Use the AH default</button></div><small>AH Consult diagonal, brand gold, the AH logo and its faint copy. Your letterhead position, and how the contact details appear stay.</small></div>' +
         FIELDS.map(function (f) { var many = f[0] === 'phone'; return (many ? '<fieldset class="lh-phones"><legend>' + esc(f[1]) + '</legend>' : '<label>' + esc(f[1])) + (many ? phones() : f[0] === 'postal_address' ? '<textarea class="in" rows="2" maxlength="300" name="postal_address"></textarea>' : '<input class="in" name="' + f[0] + '" maxlength="' + f[2] + '"' + (f[0] === 'email' ? ' type="email"' : f[0] === 'website' ? ' type="url"' : '') + '>') + (f[3] ? '<small>' + esc(f[3]) + '</small>' : '') + (many ? '</fieldset>' : '</label>'); }).join('') +
         '<fieldset class="lh-show" id="lhContacts"><legend>How the contact details appear</legend><b class="dd-label">Letterhead position</b><div class="row lh-place" role="radiogroup" aria-label="Letterhead position">' + [['left', 'Logo on the left'], ['center', 'Logo on top, centred']].map(function (p) { return '<label><input type="radio" name="header_alignment" value="' + p[0] + '"> ' + p[1] + '</label>'; }).join('') + '</div>' +
@@ -127,8 +127,24 @@
       }
       function paint(x) {
         all = x.profiles || []; var base = all.filter(function (p) { return p.is_default; })[0]; live = Object.assign({}, x.identity, { profile_id: base ? base.id : null });
-        pictureOf('logo_path', function (u) { logoUrl = u; }); pictureOf('watermark_path', function (u) { markUrl = u; }); form.hidden = false; state.hidden = true; fill(); list();
+        pictureOf('logo_path', function (u) { logoUrl = u; }); pictureOf('watermark_path', function (u) { markUrl = u; }); form.hidden = false; state.hidden = true; fill(); list(); programme(x);
       }
+      var pg = room.querySelector('#pgForm'), pgErr = room.querySelector('#pgErr');
+      function programme(x) {
+        pg.elements.programme_name.value = x.identity && x.identity.programme_name || 'AH CAD Training Programs'; room.querySelector('#programmePanel').hidden = false;
+        room.querySelector('#pgSession').innerHTML = x.session ? 'Session now: <b>' + esc(x.session) + '</b>. It comes from the published academic calendar, and each result carries the session of its own intake.' : '';
+      }
+      // The new name shows at once on this screen; other visitors get it within about a minute.
+      async function rename(name) {
+        name = await rpc('admin_set_programme_name', { p_name: name }); try { localStorage.removeItem('ahct_site'); } catch (e) { /* storage blocked */ }
+        window.SITE = window.SITE || {}; (window.SITE.branding = window.SITE.branding || {}).programme = name; document.querySelectorAll('[data-programme]').forEach(function (e) { e.textContent = name; });
+        if (kept && kept.identity) kept.identity.programme_name = name; pg.elements.programme_name.value = name;
+      }
+      pg.onsubmit = function (e) {
+        e.preventDefault(); pgErr.textContent = ''; var name = pg.elements.programme_name.value.replace(/\s+/g, ' ').trim(), before = live.programme_name || kept && kept.identity && kept.identity.programme_name;
+        if (name.length < 3 || /[<>]/.test(name)) { pgErr.textContent = 'Enter a programme name of 3 to 60 characters.'; pg.elements.programme_name.focus(); return; }
+        busy(pg.querySelector('button'), 'Saving…', async function () { await rename(name); live.programme_name = name; tell('Saved. Results, old and new, and the dashboards now say “' + name + '”.', before && before !== name && async function () { await rename(before); live.programme_name = before; tell('The earlier programme name is back.'); }); }, function (m) { pgErr.textContent = m; });
+      };
       // Read straight from the database, which answers an administrator only.
       async function load(first) {
         try {

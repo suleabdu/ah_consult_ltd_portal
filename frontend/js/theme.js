@@ -33,7 +33,7 @@
   }
   function normaliseSettings(raw) {
     raw = plain(raw); var b = plain(raw.branding), im = plain(raw.images), t = plain(raw.theme), l = plain(raw.location), out = { branding: {}, images: {}, theme: {}, location: {}, gallery: [], contacts: null };
-    out.branding.org = string(b.org, 160); out.branding.tagline = string(b.tagline, 240); out.branding.logo = publicUrl(b.logo); out.branding.favicon = publicUrl(b.favicon);
+    out.branding.org = string(b.org, 160); out.branding.tagline = string(b.tagline, 240); out.branding.programme = string(b.programme, 60); out.branding.logo = publicUrl(b.logo); out.branding.favicon = publicUrl(b.favicon);
     Object.keys(IMAGE_KEYS).forEach(function (key) { var url = publicUrl(im[key]); if (url) out.images[key] = url; });
     out.theme.primary = colour(t.primary); out.theme.primaryDark = colour(t.primaryDark); out.theme.dark = colour(t.dark); out.theme.fontBody = font(t.fontBody); out.theme.fontHeading = font(t.fontHeading);
     out.theme.baseSize = ["13", "14", "15", "16", "18"].indexOf(String(t.baseSize)) >= 0 ? String(t.baseSize) : "";
@@ -118,11 +118,14 @@
       if (contacts.emails.length) { if (a.textContent.trim().indexOf("@") >= 0) a.textContent = contacts.emails[0]; a.href = "mailto:" + contacts.emails[0]; }
     });
   }
+  // The name of the training programme (Settings > Documents), for the dashboards and the Student Hub. Returns safe HTML.
+  window.AHProgramme = function () { var s = document.createElement("span"); s.setAttribute("data-programme", ""); s.textContent = (window.SITE && window.SITE.branding && window.SITE.branding.programme) || "AH CAD Training Programs"; return s.outerHTML; };
   function paint() {
     var b = S.branding || {}, im = S.images || {};
     if (b.logo) document.querySelectorAll("img.lg, img[data-slot=logo], .top > img, .hbrand img").forEach(function (i) { i.src = b.logo; i.style.display = ""; });
     if (b.favicon) { var l = document.querySelector("link[rel~=icon]"); if (!l) { l = document.createElement("link"); l.rel = "icon"; document.head.appendChild(l); } l.href = b.favicon; }
     if (b.org) document.querySelectorAll("[data-org]").forEach(function (e) { e.textContent = b.org; });
+    if (b.programme) document.querySelectorAll("[data-programme]").forEach(function (e) { e.textContent = b.programme; });
     if (im.training) document.querySelectorAll("img[data-slot=training]").forEach(function(i){i.src=im.training;});
     if (im.hero) document.querySelectorAll("img[data-slot=hero]").forEach(function (i) { i.src = im.hero; });
     if (im.auth) document.querySelectorAll("body.ahds .hero").forEach(function (h) { h.style.backgroundImage = "linear-gradient(180deg,rgba(21,31,40,.55),rgba(21,31,40,.85)),url('" + im.auth + "')"; });

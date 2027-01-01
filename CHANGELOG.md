@@ -1,3 +1,15 @@
+## V20.47 — A result names its session and training programme (1 January 2027)
+
+- **The heading of a result has three lines:** Student Result, the session ("2026/2027 Session") and the training programme ("AH CAD Training Programs"). The same two lines stand on the exam result slip, the Statement of Results and the Academic Transcript, and in the public check of a result.
+- **The session comes from the academic calendar:** the calendar made for the student's intake, otherwise the general calendar that covers its month. A draft calendar is not used. Without a calendar it is the academic year that starts in September. Courses of two sessions on one result name both.
+- **The signature stands in the middle at the foot of the page, just above the closing line**, on the result page and on the PDF of the statement and transcript. Copies already issued are drawn again the next time they are opened; the PDF first issued is kept for the records.
+- **Settings › Documents › Training programme** changes the name, with Undo. It shows on the Student Hub, in the top bar and Home of the student, tutor and staff dashboards, on the Results page and on every result.
+- The record of scheduled background jobs is kept for 30 days and cleared every night.
+- **Email sender: Brevo works with an API key**, which needs no user name. The SMTP key stays as a second choice. Zoho with your own domain has its own entry. When a platform refuses the test, the page says what to put right on that platform and shows its answer.
+- **Every email of the portal goes through the email sender:** forgotten passwords, staff invitations, notices and, new, a confirmation to everyone who opens an account. Forgotten passwords and invitations use it once the Send Email hook is on (see the runbook).
+- **WhatsApp messages were rebuilt** (Settings › Communications & AI settings). The details are checked with Meta before they are saved. Approved templates are listed and read from Meta, their blanks are filled in on the page ({name} becomes the first name), and a test goes to your own number. Messages go out within a minute or two, whether or not email is set up; until now they waited for an email. A failure shows its reason.
+- Database: migrations 142 and 143. Edge Functions: `student-document`, `admin-settings`, `admin-communications`, `communication-worker`, `whatsapp-webhook`, `auth-email`, `staff-invite`. Page cache `ah-pages-v80`.
+
 ## V20.46 — A faster portal (1 January 2027)
 
 - **Opening a dashboard again in the same tab is 25% to 45% quicker** (a mid-range phone on a slow connection: student 1.5 s to 1.1 s, tutor 1.9 s to 1.1 s, administrator 2.4 s to 1.3 s, HR 2.0 s to 1.2 s). The last figures show at once and the new ones replace them quietly. Each figure is asked for once: the student portal sends 16 requests where it sent 24. A figure from before your own last change is never shown, and the account is checked with the server every time.

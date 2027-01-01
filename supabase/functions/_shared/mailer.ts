@@ -15,7 +15,15 @@ export async function openMailer(s: Sender, timeout = 15000): Promise<{ send(m: 
   if (s.provider === "resend") return {
     async send(m) {
       const r = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${s.secret}`, "Content-Type": "application/json" }, body: JSON.stringify({ from: `${s.from_name.replace(/["<>\r\n]/g, "")} <${s.from_email}>`, to: [m.to], cc: m.cc, bcc: m.bcc, subject: m.subject, html: m.html, text: m.text }), signal: AbortSignal.timeout(timeout) });
-      const d = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error("resend"), { status: r.status }); return d?.id ?? null;
+      const d = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error("resend"), { status: r.status, detail: typeof d?.message === "string" ? d.message : "" }); return d?.id ?? null;
+    }, close() {},
+  };
+  // Brevo's own web address with an API key: no user name, and no mail port to be blocked.
+  if (s.provider === "brevo") return {
+    async send(m) {
+      const many = (x?: string[]) => x?.length ? x.map((email) => ({ email })) : undefined;
+      const r = await fetch("https://api.brevo.com/v3/smtp/email", { method: "POST", headers: { "api-key": s.secret, Accept: "application/json", "Content-Type": "application/json" }, body: JSON.stringify({ sender: { name: s.from_name, email: s.from_email }, to: [{ email: m.to }], cc: many(m.cc), bcc: many(m.bcc), subject: m.subject, htmlContent: m.html, textContent: m.text }), signal: AbortSignal.timeout(timeout) });
+      const d = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error("brevo"), { status: r.status, detail: typeof d?.message === "string" ? d.message : "" }); return d?.messageId ?? null;
     }, close() {},
   };
   const { default: nodemailer } = await import("npm:nodemailer@7.0.11");

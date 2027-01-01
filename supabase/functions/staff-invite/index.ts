@@ -56,7 +56,7 @@ Deno.serve(safe(async (req) => {
   // an existing user's account. The password is random and never disclosed.
   const created = await db.auth.admin.createUser({
     email, password: crypto.randomUUID() + crypto.randomUUID(), email_confirm: false,
-    user_metadata: { full_name: name, phone },
+    user_metadata: { full_name: name, phone, own_message: "staff_invitation" },
   });
   if (created.error || !created.data.user) return json({ error: "Could not create a new account. The email may already be registered; contact an administrator." }, 409);
   const invitedUser = created.data.user;

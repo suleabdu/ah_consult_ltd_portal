@@ -40,6 +40,11 @@
     return '<i class="slip-band" aria-hidden="true"></i><header class="ex-slip-head' + (place ? ' has-top">' + number : '">') + logo(inst) + "<div>" + letterhead(inst) + (apart ? tag + reg : reg + tag) +
       (lines.length ? '<p class="ex-slip-contact">' + lines.map(esc).join("<br>") + "</p>" : "") + "</div></header>";
   }
+  // The name of the document, its session (from the academic calendar) and the training programme (Settings > Documents).
+  function title(name, session, inst) {
+    var under = [session, inst && inst.programme_name].filter(Boolean);
+    return '<div class="ex-slip-titles"><h1 class="ex-slip-title">' + esc(name) + "</h1>" + under.map(function (x, n) { return '<p class="' + (n === under.length - 1 && inst && inst.programme_name ? "ex-slip-programme" : "ex-slip-session") + '">' + esc(x) + "</p>"; }).join("") + "</div>";
+  }
   // A code that opens the public check of this document. The small library is fetched the first time a code is needed.
   var asked = null;
   function qrLibrary() {
@@ -59,7 +64,7 @@
     var r = x.result || {}, inst = data.institution || {};
     return '<article class="ex-slip' + look(inst) + ' aria-label="Result slip">' +
       head(inst) +
-      '<h1 class="ex-slip-title">Examination Result Slip</h1>' +
+      title("Examination Result Slip", x.session, inst) +
       '<dl class="ex-slip-grid"><div><dt>Name</dt><dd>' + esc(data.name) + "</dd></div><div><dt>Candidate ID</dt><dd>" + esc(data.candidate_ref) + "</dd></div>" +
       "<div><dt>Examination</dt><dd>" + esc(x.title) + "</dd></div><div><dt>Course</dt><dd>" + esc(x.course_name || x.course_code || "—") + "</dd></div>" +
       "<div><dt>Date sat</dt><dd>" + esc(when(x.submitted_at)) + "</dd></div><div><dt>Slip reference</dt><dd>" + esc(r.slip_ref) + "</dd></div></dl>" +
@@ -85,5 +90,5 @@
     host.querySelector("[data-slip-print]").onclick = function () { window.print(); };
     document.addEventListener("keydown", key); host.scrollTop = 0; host.querySelector("[data-slip-close]").focus();
   }
-  window.AHExamSlip = { look: look, PAPER: PAPER, html: html, open: open, head: head, qr: qr, letterhead: letterhead, logo: logo, withLogo: withLogo };
+  window.AHExamSlip = { title: title, look: look, PAPER: PAPER, html: html, open: open, head: head, qr: qr, letterhead: letterhead, logo: logo, withLogo: withLogo };
 })();

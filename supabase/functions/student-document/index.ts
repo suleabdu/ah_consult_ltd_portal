@@ -28,7 +28,7 @@ const stripDocumentSubject = (value: unknown): string => String(value ?? "")
   .join("\n").replace(/^\s*\n+/, "").trim();
 
 type Draw = {
-  pdf: PDFDocument; page: any; regular: any; bold: any; y: number; width: number; height: number;
+  pdf: PDFDocument; page: any; regular: any; bold: any; y: number; width: number; height: number; floor: number;
   newPage: () => void; ensure: (height: number) => void; wrap: (text: string, size: number, font?: any, maxWidth?: number) => string[];
   write: (text: string, size?: number, opts?: { bold?: boolean; color?: any; x?: number; maxWidth?: number; leading?: number; align?: "left" | "center" | "right" }) => void;
   heading: (text: string) => void; rule: () => void;
@@ -38,7 +38,7 @@ type Draw = {
 
 type InstitutionIdentity = {
   letterhead_name?: string; organisation_name: string; registration_no?: string; organisation_tagline: string; postal_address: string;
-  phone: string; email: string; website: string; header_alignment: "left" | "center";
+  programme_name?: string; phone: string; email: string; website: string; header_alignment: "left" | "center";
   stationery_style?: "native" | "ah_consult_diagonal" | "classic_frame" | "modern_band" | "executive_sidebar" | "minimal_corner";
   accent_color?: string; show_watermark?: boolean; watermark_size?: number; watermark_opacity?: number; contact_size?: number; registration_align?: string; contact_align?: string; contact_layout?: string; contact_hidden?: string[];
   revision: number; logo_path?: string | null; logo_mime?: string | null; watermark_path?: string | null; watermark_mime?: string | null;
@@ -240,7 +240,7 @@ function makeDraw(pdf: PDFDocument, regular: any, bold: any, identity: Instituti
     target.drawText(safe, { x, y: baseline, size, font, color });
   };
   const draw: Draw = {
-    pdf, page, regular, bold, get y() { return y; }, set y(value: number) { y = value; }, width, height,
+    pdf, page, regular, bold, get y() { return y; }, set y(value: number) { y = value; }, width, height, floor: contentFloor,
     newPage() {
       page = pdf.addPage([width, height]);
       y = drawMasthead(page);
@@ -452,21 +452,25 @@ function resultsTable(d: Draw, rows: ResultRow[]) {
   d.write(`Score = ${names.join(" + ")}. Average = ${score(sum)} / ${rows.length} ${rows.length === 1 ? "course" : "courses"} = ${(Math.round(sum / Math.max(1, rows.length) * 10) / 10)}%.`, 9, { color: MUTED });
 }
 // The end of a document: who signed it, and the code that opens its public check.
-async function closing(d: Draw, pdf: PDFDocument, signatures: Signature[], verifyUrl: string, note: string) {
+async function closing(d: Draw, pdf: PDFDocument, signatures: Signature[], verifyUrl: string, note: string, seal = false) {
   const height = 82, size = 66, left = 52, right = d.width - 52;
   d.ensure(height + 4);
-  const floor = d.y - height;
+  // On a result the signatures stand in the middle, at the foot of the page, above the closing line.
+  const floor = seal ? d.floor : d.y - height;
   drawQr(d.page, verifyUrl, right - size, floor + 13, size);
   const caption = "Scan to check"; d.page.drawText(caption, { x: right - size / 2 - d.regular.widthOfTextAtSize(caption, 7) / 2, y: floor + 5, size: 7, font: d.regular, color: MUTED });
   if (note) d.wrap(note, 9, d.regular, right - left - size - 30).forEach((line, i) => d.page.drawText(line, { x: left, y: floor + 62 - i * 13, size: 9, font: d.regular, color: MUTED }));
-  let x = left;
-  for (const s of signatures.filter(Boolean).slice(0, 2)) {
+  const list = signatures.filter(Boolean).slice(0, 2), across = list.length * 200 - 22;
+  let x = seal ? Math.min((d.width - across) / 2, right - size - 16 - across) : left;
+  for (const s of list) {
     const width = 178, lineY = floor + 35;
     await drawSignature(pdf, d.page, s, x, lineY, width, 44);
     d.page.drawLine({ start: { x, y: lineY }, end: { x: x + width, y: lineY }, thickness: 0.8, color: INK });
     let size = 10; const name = textSafe(s!.name); while (size > 7 && d.bold.widthOfTextAtSize(name, size) > width) size -= 0.5;
-    d.page.drawText(name, { x, y: lineY - 12, size, font: d.bold, color: INK });
-    d.page.drawText(d.wrap([s!.title, s!.signed_at ? `signed ${date(s!.signed_at)}` : ""].filter(Boolean).join(", ") || " ", 8, d.regular, width)[0] || "", { x, y: lineY - 23, size: 8, font: d.regular, color: MUTED });
+    const middle = (text: string, size: number, font: any) => seal ? x + (width - font.widthOfTextAtSize(text, size)) / 2 : x;
+    d.page.drawText(name, { x: middle(name, size, d.bold), y: lineY - 12, size, font: d.bold, color: INK });
+    const under = d.wrap([s!.title, s!.signed_at ? `signed ${date(s!.signed_at)}` : ""].filter(Boolean).join(", ") || " ", 8, d.regular, width)[0] || "";
+    d.page.drawText(under, { x: middle(under, 8, d.regular), y: lineY - 23, size: 8, font: d.regular, color: MUTED });
     x += width + 22;
   }
   d.y = floor;
@@ -601,18 +605,25 @@ async function prepare(req: Request, receipt: Ask): Promise<Response> {
   const signedRows=(now:unknown[][]):unknown[][]=>{const was:unknown[][]=doc.metadata?.facts?.signed_by||[];return was.length?was.map((x,i)=>x[0]||!now[i]?.[0]?x:now[i]):now.filter(x=>x[0]);};
   // A signer's corrected name is one more reason to draw a new copy.
   const nameMark=async(rows:unknown[][]):Promise<string[]>=>{if(!rows.length)return [];const {data,error}=await db.rpc('signature_names_mark',{p_rows:rows});return ['n'+(error||!data?'x':String(data))];};
+  // A result names its session, from the academic calendar. Corrected there, it is one more reason to draw a new copy.
+  // A document already issued keeps its courses, so it is the session of those courses.
+  const isResult=key==='result_statement'||key==='academic_transcript',heldResults:any[]=doc.metadata?.facts?.results||[];
+  const sessionLookup:Promise<string>=isResult&&doc.application_id?Promise.resolve(db.rpc('application_session',{p_application:doc.application_id,p_courses:heldResults.length?heldResults.map(r=>String(r.course_code)):null})).then(({data,error})=>{if(error)throw Error('The session of this result could not be read. Please try again.');return textSafe(data||'');}):Promise.resolve('');
+  sessionLookup.catch(()=>{});
+  const sessionMark=async():Promise<string[]>=>isResult?['r1'+(await sha256(new TextEncoder().encode(await sessionLookup))).slice(0,8)]:[];
   let look='';
   if(restyle){
-    const [{data:published},{data:wording},{data:award},signRecord,names]=await Promise.all([
+    const [{data:published},{data:wording},{data:award},signRecord,names,session]=await Promise.all([
       db.from('institution_document_identity').select('revision').eq('id',true).maybeSingle(),
       db.from('document_templates').select('version').eq('key',key).eq('active',true).maybeSingle(),
       key==='certificate'?db.from('certificate_settings').select('revision').eq('id',true).maybeSingle():Promise.resolve({data:null}),
       signRows,
-      signRows.then(now=>nameMark(signedRows(now)))
+      signRows.then(now=>nameMark(signedRows(now))),
+      sessionMark()
     ]);
     if(!published||!wording)return (await readArchived())!;
     // A correction of the student's details, approved with "issue again", is one more reason to draw a new copy.
-    look=[DRAWING,published.revision,wording.version,award?.revision||0,...(doc.metadata?.details_revision?['d'+doc.metadata.details_revision]:[]),...signMark(signRecord),...names].join('.');
+    look=[DRAWING,published.revision,wording.version,award?.revision||0,...(doc.metadata?.details_revision?['d'+doc.metadata.details_revision]:[]),...signMark(signRecord),...names,...session].join('.');
     if(doc.metadata?.look===look)return (await readArchived())!;
     const {data:copy}=await db.from('document_style_reprints').select('pdf_path,sha256,original_sha256').eq('document_id',doc.id).eq('look',look).maybeSingle();
     if(copy&&copy.original_sha256===doc.metadata?.sha256){
@@ -845,6 +856,12 @@ async function prepare(req: Request, receipt: Ask): Promise<Response> {
   if (key !== "result_statement") d.write(`Date: ${issuedDate}`, 9, { align: "right", color: MUTED });
   d.y -= 11;
   d.heading(documentName);
+  if (isResult) {
+    const session = await sessionLookup, programme = textSafe(identity.programme_name || "");
+    d.y += 7;
+    if (session) d.write(session, 11, { align: "center", leading: 16 });
+    if (programme) d.write(programme, 12, { bold: true, align: "center", color: ORANGE, leading: 17 });
+  }
   d.y -= 12;
 
   if (key === "admission_letter") {
@@ -906,7 +923,7 @@ async function prepare(req: Request, receipt: Ask): Promise<Response> {
   // Published template body appears in its intended narrative position above, not as a duplicated appendix.
   const signers=key==='result_statement'?signatures.map(s=>s&&({...s,signed_at:null})):signatures;
   await closing(d,pdf,signers.length?signers:manualReceipt||key!=="payment_receipt"?[office]:[],verifyUrl,
-    key==="payment_receipt"&&!manualReceipt?`Confirmed electronically by ${safeProviderField(receiptPayment?.provider)||"the payment provider"}. This receipt is issued automatically and needs no signature. It acknowledges the provider-verified transaction and is not a provider-issued PDF. Quote the payment reference for enquiries.`:"");
+    key==="payment_receipt"&&!manualReceipt?`Confirmed electronically by ${safeProviderField(receiptPayment?.provider)||"the payment provider"}. This receipt is issued automatically and needs no signature. It acknowledges the provider-verified transaction and is not a provider-issued PDF. Quote the payment reference for enquiries.`:"",isResult);
   d.footer(documentName, preview ? "SAMPLE - NOT ISSUED" : String(doc.id), officialWebsite,
     interpolate(template?.footer_text));
   }
@@ -949,7 +966,7 @@ async function prepare(req: Request, receipt: Ask): Promise<Response> {
     return new Response(bytes as unknown as BodyInit,{headers:{...corsHeaders(req),'Content-Type':'application/pdf','Content-Disposition':`attachment; filename="${savedFilename}"`,
       'Cache-Control':'private, no-store','X-Document-SHA256':fingerprint,'X-Content-Type-Options':'nosniff'}});
   }
-  look=[DRAWING,identity.revision,template?.version||0,certificateRevision,...signMark(await signRows),...await nameMark(signedBy)].join('.');
+  look=[DRAWING,identity.revision,template?.version||0,certificateRevision,...signMark(await signRows),...await nameMark(signedBy),...await sessionMark()].join('.');
   const storagePath=`${doc.user_id}/${doc.id}.pdf`;
   const {error:storeError}=await db.storage.from('issued-documents').upload(storagePath,bytes,{contentType:'application/pdf',upsert:false});
   if(storeError){

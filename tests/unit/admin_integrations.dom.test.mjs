@@ -19,7 +19,7 @@ const sb={async rpc(name,args){calls.push([name,args]);
 let held={total:3,held:2,groups:[{subject:'Payment <b>verified</b>',held:true,n:2,oldest:'2026-10-26T10:00:00Z',newest:'2026-10-28T10:00:00Z'},{subject:'New today',held:false,n:1,oldest:'2026-12-27T10:00:00Z',newest:'2026-12-27T10:00:00Z'}]};
 const flush=()=>new Promise(r=>setTimeout(r,0));
 w.AHAdminIntegrations.mount({root,sb,toast:x=>notifications.push(x)});await flush();
-assert.match(root.textContent,/expandable WhatsApp communications section in this workspace/);
+assert.match(root.textContent,/Open WhatsApp messages further down/);
 assert.doesNotMatch(root.textContent,/separate WhatsApp communications area/);
 assert.equal(root.querySelector('[data-channel="email"]').checked,true,'existing channel setting is loaded');
 assert.equal(root.querySelector('[data-channel="whatsapp_api"]').checked,false);

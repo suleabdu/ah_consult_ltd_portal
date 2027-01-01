@@ -22,7 +22,7 @@
    '<label class="f"><input type="checkbox" data-channel="whatsapp_api"> WhatsApp API delivery</label>'+
    '<label class="f"><input type="checkbox" data-channel="whatsapp_manual"> Manual WhatsApp links for Careers feedback</label>'+
    '<div class="row"><button type="button" class="btn" data-channel-save>Save channel settings</button></div></fieldset><button type="button" class="btn g" data-channel-refresh>Refresh settings and queue</button>'+
-   '<p class="sub">The mailbox that sends emails is set under Email sender on this page. Configure WhatsApp provider settings and templates in the expandable WhatsApp communications section in this workspace. A manual WhatsApp link cannot confirm that a message was sent or received.</p>'+
+   '<p class="sub">The mailbox that sends emails is set under Email sender on this page. Open WhatsApp messages further down to connect WhatsApp and to send. A manual WhatsApp link cannot confirm that a message was sent or received.</p>'+
    '<div data-queue-status aria-live="polite"></div></section></div>';
   const aiStatus=root.querySelector('[data-ai-status]'),aiFields=root.querySelector('[data-ai-fields]'),aiEnabled=root.querySelector('[data-ai-enabled]'),aiModel=root.querySelector('[data-ai-model]');
   const channelStatus=root.querySelector('[data-channel-status]'),channelFields=root.querySelector('[data-channel-fields]'),channelRefresh=root.querySelector('[data-channel-refresh]'),queue=root.querySelector('[data-queue-status]');

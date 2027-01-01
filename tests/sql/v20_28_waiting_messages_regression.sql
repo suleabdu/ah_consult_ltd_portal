@@ -12,6 +12,7 @@ insert into public.communication_outbox(channel, status, attempts, recipient, su
  ('email','queued',0,'private@v2028.test','New today','secret text',now()), ('email','failed',2,'private@v2028.test','Tried before','secret text',now() - interval '30 days'), ('whatsapp','queued',0,'+2348000000000','Campaign','secret text',now() - interval '30 days');
 insert into public.email_sender(provider, from_email, from_name, access_token_enc, active) values ('gmail','x@v2028.test','X','x',true) on conflict (id) do update set active = true, access_token_enc = 'x', paused_until = null;
 set local role service_role;
+insert into public.whatsapp_provider_settings(id, enabled, phone_number_id, access_token_enc) values (true, true, '12345', 'ciphertext') on conflict (id) do update set enabled = true, phone_number_id = '12345', access_token_enc = 'ciphertext';
 create temp table got as select subject from public.claim_communication_jobs('test-worker', 50);
 insert into r select 'a week-old email is held; new, retried and WhatsApp messages go on', (select array_agg(subject order by subject) from got) = array['Campaign','New today','Tried before'];
 reset role; select pg_temp.be(2); set local role authenticated;

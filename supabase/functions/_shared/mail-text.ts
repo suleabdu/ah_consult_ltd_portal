@@ -17,11 +17,37 @@ export function letter(subject: string, message: string, action?: { url: string;
 /** What went wrong, in plain words. "sender" means the mailbox itself, so every other email would fail too. */
 export function mailProblem(e: any): { sender: boolean; message: string } {
   const code = String(e?.code ?? ""), status = Number(e?.responseCode ?? e?.status ?? 0);
-  if (code === "EAUTH" || status === 401 || status === 403 || status === 535 || status === 534) return { sender: true, message: "The mailbox refused the sign-in. Check the user name and the password or key." };
+  if (code === "EAUTH" || status === 401 || status === 403 || status === 535 || status === 534 || status === 525) return { sender: true, message: "The mailbox refused the sign-in. Check the user name and the password or key." };
+  if (status === 402) return { sender: true, message: "The email platform has no credit left. Top it up, or wait for the next free emails." };
   if (["EDNS", "ENOTFOUND"].includes(code)) return { sender: true, message: "The mail server was not found. Check its name." };
   if (["ECONNECTION", "ETIMEDOUT", "ESOCKET", "ECONNREFUSED", "ECONNRESET", "ETLS"].includes(code) || e?.name === "TimeoutError") return { sender: true, message: "The mail server did not answer securely. Check its name and port." };
   if (code === "EENVELOPE" && status === 0) return { sender: false, message: "The address was not accepted." };
   return { sender: false, message: "The mail server refused this email" + (status ? ` (${status})` : "") + "." };
+}
+
+/** For the administrator who is testing a sender: what to put right on that platform, and what its server answered. Never the key. */
+export function signInHelp(s: { provider: string; host?: string | null; username?: string | null; from_email: string; secret: string }, e: any): string {
+  const p = mailProblem(e), status = Number(e?.responseCode ?? e?.status ?? 0), said = String(e?.response ?? e?.detail ?? "");
+  const host = String(s.host ?? "").toLowerCase(), key = s.secret, at = (d: string) => host === d || host.endsWith("." + d);
+  const blocked = status === 525 || /(unauthori[sz]ed|not authori[sz]ed|unknown|unrecogni[sz]ed) ip|ip address/i.test(said);
+  const hide = [key, btoa(unescape(encodeURIComponent(key)))].filter((x) => x.length > 2);
+  const answer = hide.reduce((t, x) => t.split(x).join("…"), said).replace(/[\u0000-\u001f<>]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 160), tail = answer ? ` The platform answered: “${answer}”.` : status ? ` The platform answered with code ${status}.` : "";
+  if (!p.sender && !blocked) return p.message + tail;
+  if (!blocked && !p.message.startsWith("The mailbox refused")) return p.message;
+  let help = "Check the user name and the password or key.";
+  if (s.provider === "brevo" || at("brevo.com") || at("sendinblue.com")) help = blocked ? "Brevo blocked the portal’s server because it does not know its address. The address can change, so in Brevo open Settings, Security, Authorized IPs and turn off the blocking of unknown addresses, for API keys and for SMTP keys. Then test again."
+    : s.provider === "brevo" ? (key.startsWith("xsmtpsib-") ? "This is a Brevo SMTP key. Choose Brevo with an SMTP key in the list, or create an API key, which starts with xkeysib-." : "Use an API key from Brevo: SMTP & API, then API keys. It starts with xkeysib-. Copy all of it, and check that it was not deleted.")
+    : key.startsWith("xkeysib-") ? "This is a Brevo API key. Choose Brevo with an API key in the list, and enter the same key there."
+    : host === String(s.username ?? "").toLowerCase() ? "The user name is the name of the mail server. Use the SMTP login that Brevo shows under SMTP & API."
+    : "In Brevo, open SMTP & API and copy the Login on the SMTP tab, which is often not your own email address. Use an SMTP key, which starts with xsmtpsib-, not your Brevo password.";
+  else if (blocked) help = "The platform blocked the portal’s server because it does not know its address. Turn off its list of allowed IP addresses, then test again.";
+  else if (s.provider === "gmail") help = (/^[a-z]{16}$/i.test(key) ? "The app password is not accepted. It may have been removed, or belong to another Google account. Create a new one in the account of " + s.from_email + "." : "Google needs an app password of 16 letters here, not the normal password.") + " If Google does not offer app passwords for this account, choose another platform, such as Brevo.";
+  else if (/(^|\.)zoho\.[a-z.]+$/.test(host)) help = "Use the full email address and, with two-step sign-in, an app password made in Zoho. A paid Zoho account with your own domain uses another server: choose that in the list. Zoho shows your server in its mail settings, under Server Configuration.";
+  else if (at("sendgrid.net")) help = key.startsWith("SG.") ? "SendGrid did not accept the API key. Create one that may send mail." : "A SendGrid API key starts with SG. Create one that may send mail, and copy all of it.";
+  else if (at("mailgun.org")) help = "Use the SMTP login and password of your domain in Mailgun, not the ones you sign in to Mailgun with. A domain in the EU region uses the server smtp.eu.mailgun.org: choose Add another platform for it.";
+  else if (at("mailjet.com")) help = "The user name is the Mailjet API key and the password is its Secret key.";
+  else if (s.provider === "resend") help = key.startsWith("re_") ? "Check that the key is still active, may send, and that the domain of " + s.from_email + " is verified in Resend." : "A Resend API key starts with re_.";
+  return "The platform refused the sign-in. " + help + tail;
 }
 
 const AUTH: Record<string, [string, string, string]> = {
