@@ -40,6 +40,15 @@
   // ---------- state ----------
   var S = { dlg: null, body: null, foot: null, step: 1, mode: "course", courses: [], pkgs: [], intakes: [], intake: "", cat: "", picked: [], extra: [], extraOpen: false, part: 1, choose: false, editing: false, user: null, app: null, photo: null, photoUrl: null, form: {} };
 
+  // The database library arrives with the first application somebody opens, not with the page.
+  var library = null;
+  function needLibrary() {
+    if (window.supabase) return Promise.resolve();
+    return library = library || new Promise(function (ok) {
+      var s = document.createElement("script"); s.src = "/vendor/supabase.min.js"; s.onload = ok;
+      s.onerror = function () { library = null; s.remove(); ok(); }; document.head.appendChild(s);
+    });
+  }
   function client() {
     if (sb) return sb;
     if (!window.supabase || !/^https:\/\//.test(C.SUPABASE_URL || "") || !C.SUPABASE_ANON_KEY) return null;
@@ -140,10 +149,11 @@
   // ---------- open ----------
   async function open(opts) {
     opts = opts || {};
-    if (!client()) { location.href = "/apply?mode=up"; return; }
     frame(); document.documentElement.classList.add("aw-lock");
     if (!S.dlg.open) S.dlg.showModal();
     loading("Opening the application…");
+    if (!window.supabase) await needLibrary();
+    if (!client()) { location.href = "/apply?mode=up"; return; }
     try {
       var s = await sb.auth.getSession(); S.user = s.data && s.data.session ? s.data.session.user : null;
       await loadCatalogue();

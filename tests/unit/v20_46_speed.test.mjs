@@ -33,12 +33,12 @@ for (const p of ['tutor', 'hr-dashboard']) assert.match(read(`js/pages/${p}.js`)
 // The slow password comparison never holds up the first screen.
 assert.doesNotMatch(/await Promise\.all\(\[[\s\S]*?\]\)/.exec(read('js/pages/portal.js'))[0], /student_password_is_id/);
 // Public pages do not download the database library to show photographs.
-assert.doesNotMatch(read('js/home.js'), /supabase\.min\.js|\.channel\(/);
+assert.doesNotMatch(read('js/home.js') + read('student-hub.html'), /supabase\.min\.js|\.channel\(/); assert.match(read('js/apply-window.js'), /await needLibrary\(\)/);
 // Published addresses follow the contents, the settings file is never kept, and only such addresses are kept for a year.
 {
   const { html } = combine(DIR), v = JSON.parse(read('vercel.json'));
   for (const [name, t] of html) for (const [, u, mark] of t.matchAll(/(?:src|href)="(\/(?:js|css|assets)\/[^"?#]+)(?:\?v=([^"]*))?"/g)) assert.equal(mark, u === '/js/config.js' ? undefined : createHash('sha256').update(readFileSync(DIR + u)).digest('hex').slice(0, 10), `${name}: ${u}`);
-  assert.equal(html.size, 25); assert.match(html.get('student-login.html'), /<link rel="prefetch" href="\/bundle\/portal-/);
+  assert.equal(html.size, 25); assert.match(html.get('apply.html'), /<link rel="ah-next" href="\/bundle\/portal-/);
   const rule = v.headers.find((h) => h.source === '/(js|css|assets)/(.*)'); assert.deepEqual(rule.has, [{ type: 'query', key: 'v', value: '[0-9a-f]{10}' }]); assert.match(rule.headers[0].value, /immutable/);
   const settled = new Function('url', /function settled\(url\) \{(.*)\}/.exec(read('sw.js'))[1]), at = (u) => settled(new URL(u, 'https://x.test'));
   assert.ok(at('/js/a.js?v=0123456789') && at('/bundle/a.js?v=1') && at('/vendor/a.js')); assert.ok(!at('/js/a.js?v=20.45') && !at('/js/config.js') && !at('/portal'));

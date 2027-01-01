@@ -45,5 +45,9 @@
   document.addEventListener("pointerover", warm, { passive: true });
   document.addEventListener("touchstart", warm, { passive: true });
   document.addEventListener("focusin", warm);
+  // The page after signing in is known (scripts/combine-pages.mjs lists its files): they come quietly while the form is filled in.
+  if (/^#(signin|results)$/.test(location.hash) && !frugal()) addEventListener("load", function () {
+    [].forEach.call(document.querySelectorAll('link[rel="ah-next"]'), function (l) { l.rel = "prefetch"; });
+  });
   window.AHInstant = { warm: function (url) { warm({ target: { closest: function () { var a = document.createElement("a"); a.href = url; return a; } } }); } };
 })();

@@ -68,9 +68,9 @@ export function combine(dir) {
     const t = html.get(name) ?? readFileSync(join(dir, name), 'utf8');
     html.set(name, t.replace(/\b(src|href)="(\/(?:js|css|assets)\/[^"?#]+)(?:\?v=[^"#]*)?"/g, (all, attr, u) => (u === '/js/config.js' || !print(u) ? all : `${attr}="${u}?v=${print(u)}"`)));
   }
-  // A student signs in and lands on the Student Portal: its files come quietly while the form is filled in.
-  const next = [...(html.get('portal.html') || '').matchAll(/<(?:script src|link rel="stylesheet" href)="(\/(?:bundle|vendor)\/[^"]+)"/g)].map((m) => m[1]), login = html.get('student-login.html');
-  if (login) html.set('student-login.html', login.replace('</head>', next.filter((u) => !login.includes(`"${u}"`)).map((u) => `<link rel="prefetch" href="${u}">`).join('') + '</head>'));
+  // A student signs in on /apply and lands on the Student Portal: js/instant-pages.js fetches these while the form is filled in.
+  const next = [...(html.get('portal.html') || '').matchAll(/<(?:script src|link rel="stylesheet" href)="(\/(?:bundle|vendor)\/[^"]+)"/g)].map((m) => m[1]), login = html.get('apply.html');
+  if (login) html.set('apply.html', login.replace('</head>', next.filter((u) => !login.includes(`"${u}"`)).map((u) => `<link rel="ah-next" href="${u}">`).join('') + '</head>'));
   return { files, html };
 }
 
