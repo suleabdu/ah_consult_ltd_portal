@@ -116,12 +116,13 @@
   if (id === 'profile') M.querySelector('#myDetails').onclick = () => window.AHAccount.details();
   if (id === 'profile') M.querySelector('#pw').onclick = async () => { const base = location.origin + location.pathname.replace(/[^/]*$/, ''), r = await sb.auth.resetPasswordForEmail(staff.email, { redirectTo: base + '/forgot-password?next=staff-login' }); toast(r.error ? r.error.message : 'A reset link has been sent to ' + staff.email + '.', !!r.error); };
  }
- try { await load(); await roleReady; } catch (e) { root.innerHTML = '<div class="gate"><b>We could not load your portal.</b><br>' + esc(e.message) + '<br><br><button class="btn" data-reload-page>Try again</button></div>'; return; }
- if (!L) { root.innerHTML = '<div class="gate"><b>Your tutor profile is not linked yet.</b><br>Ask an Administrator to approve your account again in Admin Dashboard, Team &amp; Access.<br><br><button class="btn" id="so2">Sign out</button></div>'; document.getElementById('so2').onclick = () => ctx.signOut(); return; }
+ try { await load(); await roleReady; } catch (e) { PC.savedFirst?.stop(); root.innerHTML = '<div class="gate"><b>We could not load your portal.</b><br>' + esc(e.message) + '<br><br><button class="btn" data-reload-page>Try again</button></div>'; return; }
+ if (!L) { PC.savedFirst?.stop(); root.innerHTML = '<div class="gate"><b>Your tutor profile is not linked yet.</b><br>Ask an Administrator to approve your account again in Admin Dashboard, Team &amp; Access.<br><br><button class="btn" id="so2">Sign out</button></div>'; document.getElementById('so2').onclick = () => ctx.signOut(); return; }
  ui = PC.shell({ cap: 'Tutor portal', who: staff.full_name, footer: 'Tutor Portal', calendar: { sb, role: 'tutor', view: 'calendar' }, nav: NAV, hubs: true, purpose: PURPOSE, icons: ICONS, badgeWords: { assign: 'submissions to mark' }, start: 'dash', render: id => V[id](), wire, signOut: ctx.signOut });
  window.AHAccount?.start({ sb, modal, toast, esc, saved: d => { staff.full_name = d.full_name; staff.phone = d.phone; if (document.getElementById('myDetails')) ui.go('profile'); } });
  // The Exam Portal gets its tools and exam list quietly, so opening it is instant.
  if (AHLater.spare()) setTimeout(() => AHLater('exams').then(() => window.AHExamManager.prefetch({ sb, mode: 'tutor', userId: user.id, courses: taught.map(c => ({ code: c, name: (courses.find(x => x.code === c) || {}).name || c })) })).catch(() => {}), 2500);
  // Quiet background refresh (js/ah-refresh.js): data stays current without loading messages.
- if (PC.autoRefresh) PC.autoRefresh({ name: 'tutor', ui, load, skip: ['xportal', 'calendar'], snapshot: () => [L, courses, taught, intakes, roster, lectures, assigns, exams, fb, xstats] });
+ const watch = PC.autoRefresh && PC.autoRefresh({ name: 'tutor', ui, load, skip: ['xportal', 'calendar'], snapshot: () => [L, courses, taught, intakes, roster, lectures, assigns, exams, fb, xstats] });
+ PC.savedFirst?.done({ sb, staff, watch });
 })();

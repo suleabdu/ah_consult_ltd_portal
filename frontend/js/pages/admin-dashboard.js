@@ -9,7 +9,7 @@ const NAV=[['overview','Overview',READ],['apps',L.people,READ],['deferments','De
 const $=s=>document.querySelector(s),C=window.APPLY_CONFIG,esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),naira=n=>'\u20A6'+Number(n||0).toLocaleString();
 const gate=t=>{if(window.AHLoader)window.AHLoader.fail();$('#gate').hidden=false;$('#gate').innerHTML=t};
 if(!window.supabase||!C||!C.SUPABASE_URL){gate('Setup problem: js/config.js did not load.')}
-else start().catch(e=>gate('Error: '+esc(e.message)+' <br><a href="/staff-login">Back to sign in</a>'));
+else start().catch(e=>{window.AHOfflineCache?.prefer?.(false);gate('Error: '+esc(e.message)+' <br><a href="/staff-login">Back to sign in</a>')});
 async function start(){
  const sb=supabase.createClient(C.SUPABASE_URL,C.SUPABASE_ANON_KEY),{data:{session}}=await sb.auth.getSession();
  if(!session){if(/^#[A-Za-z]{2,30}$/.test(location.hash))try{sessionStorage.setItem('ah-after-login',location.hash)}catch(_){/* private window */}return location.replace('/staff-login')}
@@ -18,12 +18,20 @@ async function start(){
  if(assurance.error||(assurance.data?.nextLevel==='aal2'&&assurance.data?.currentLevel!=='aal2'))return location.replace('/staff-login');
  // What every role asks for goes out together with the approval check, not after it. The database decides what each
  // answer may hold, and nothing is shown unless the check passes. The first load() uses these answers; later loads ask again.
+ // A dashboard opened before in this tab shows its saved copy first and brings itself up to date (js/offline-cache.js).
+ window.AHOfflineCache?.prefer?.(true);
  const ASK={applications:()=>sb.from('applications').select('*, intakes(label), application_courses(course_code,fee_ngn)').order('created_at',{ascending:false}).range(0,999),intakes:()=>sb.from('intakes').select('*').order('opens_at',{ascending:false}),payment_providers:()=>sb.from('payment_providers').select('id,kind,label,mode,enabled,is_default,config,secret_hints,updated_at'),course_additions:()=>sb.from('course_additions').select('*, courses(name,category)').order('created_at',{ascending:false}).limit(60),identity:()=>sb.rpc('admin_staff_identity_ids'),payment_totals:()=>sb.rpc('payment_totals'),grading:()=>window.AHGrading?window.AHGrading.load(sb):null};
+ // Any student list needs names, so they are asked for together with the applications.
+ ASK.profiles=()=>sb.from('profiles').select('id,full_name,phone,email').range(0,999);
+ const adminAsk={staff:()=>sb.from('staff').select('*'),site_settings:()=>sb.from('site_settings').select('*'),access_codes:()=>sb.from('access_codes').select('id,label,hint,allowed_roles,max_uses,uses,expires_at,active,created_at').order('created_at',{ascending:false}),audit:()=>sb.from('audit_log').select('*').order('id',{ascending:false}).limit(60),center:()=>sb.rpc('admin_action_center'),alerts:()=>sb.rpc('system_alerts_list'),lecturer_stats:()=>sb.rpc('admin_lecturer_stats'),tutor_accounts:()=>sb.rpc('admin_tutor_accounts'),deferments:()=>sb.from('deferments').select('*, intakes(label)').order('created_at',{ascending:false}).limit(100),profile_changes:()=>sb.rpc('profile_changes_waiting')};
+ // The role this account had last time decides only what is asked early; the database still decides every answer.
+ let lastRole='';try{const h=JSON.parse(localStorage.getItem('ah-last-role')||'null');if(h&&h.id===session.user.id)lastRole=h.role}catch(_){/* storage blocked */}
  ['courses','lecturers','lecturer_courses','lectures','assignments','student_feedback','role_permissions','staff_roles'].forEach(n=>ASK[n]=()=>sb.from(n).select('*'));
- const begun={},ask=n=>{const p=begun[n]||Promise.resolve(ASK[n]()).then(r=>r,error=>({data:null,error}));delete begun[n];return p};Object.keys(ASK).forEach(n=>{begun[n]=ask(n)});
+ const begun={},ask=n=>{const p=begun[n]||Promise.resolve(ASK[n]()).then(r=>r,error=>({data:null,error}));delete begun[n];return p};Object.keys(ASK).forEach(n=>{begun[n]=ask(n)});Object.assign(ASK,adminAsk);if(lastRole==='administrator')Object.keys(adminAsk).forEach(n=>{begun[n]=ask(n)});
  const {data:me}=await sb.from('staff').select('*').eq('id',session.user.id).maybeSingle();
  if(!me||me.status!=='approved'){await sb.auth.signOut();return location.replace('/staff-login')}
  if(me.role==='tutor')return location.replace('/tutor');
+ try{localStorage.setItem('ah-last-role',JSON.stringify({id:session.user.id,role:me.role}))}catch(_){/* storage blocked */}
  const isAdmin=me.role==='administrator',lvl=m=>isAdmin?'write':(((D.perms||[]).find(p=>p.role===me.role&&p.module===m)||{}).level||((FALLBACK[me.role]||{})[m])||'none'),can=k=>({pay:lvl('payments')==='write',adm:lvl('applications')==='write',intake:lvl('intakes')==='write',lect:lvl('lecturers')==='write',course:lvl('courses')==='write',media:lvl('media')==='write',del:isAdmin})[k];
  $('#gate').hidden=true;$('#app').hidden=false;$('#me').innerHTML=esc(me.full_name)+' <span class="role">'+esc(ROLES[me.role]||me.role)+'</span>';$('#orgName').textContent=L.org;$('#yr').textContent=new Date().getFullYear();
  let ovxHtml='';
@@ -42,26 +50,28 @@ async function start(){
  // update quietly when the new ones arrive (kept in memory for this tab only).
  const SWR={},swr=(key,fetch,draw,fail)=>{const hit=SWR[key];if(hit){try{draw(hit)}catch(_){}}
   Promise.resolve().then(fetch).then(r=>{const bad=(Array.isArray(r)?r:[r]).find(x=>x&&x.error);if(bad)throw bad.error;const f=JSON.stringify(r);if(hit&&hit.__f===f)return;SWR[key]=Object.assign(Array.isArray(r)?r.slice():Object.assign({},r),{__f:f});draw(r)}).catch(e=>{if(!hit&&fail)fail(e)})};
- async function load(){const errs=[],g=async(p,l)=>{try{const r=await p;if(r.error){errs.push(l+': '+r.error.message);return[]}return r.data||[]}catch(e){errs.push(l+': '+e.message);return[]}},t=n=>sb.from(n).select('*');
+ async function load(){const errs=[],g=async(p,l)=>{try{const r=await p;if(r.error){errs.push(l+': '+r.error.message);return[]}return r.data||[]}catch(e){errs.push(l+': '+e.message);return[]}};
   // Do not rely on PostgREST's nested applications->profiles embedding here. Some existing
   // Supabase projects are missing that FK from their live schema cache; load profiles by id
   // and join them in memory so the whole admin screen still renders while migration 020 repairs it.
   // Every request that does not depend on another starts at once (one wait instead of six in a row):
   // this load runs after each action, so it decides how quickly the dashboard responds.
   ask('grading');
-  const restP=Promise.all([g(ask('role_permissions'),'permissions'),g(ask('payment_providers'),'payment methods'),(isAdmin||me.role==='operations')?g(t('site_settings'),'site settings'):Promise.resolve([]),isAdmin?g(sb.from('access_codes').select('id,label,hint,allowed_roles,max_uses,uses,expires_at,active,created_at').order('created_at',{ascending:false}),'access codes'):Promise.resolve([]),g(ask('course_additions'),'course additions'),can('lect')?g(sb.rpc('admin_lecturer_stats'),'lecturer stats'):Promise.resolve([]),can('lect')?g(sb.rpc('admin_tutor_accounts'),'registered tutor accounts'):Promise.resolve([]),can('adm')?g(sb.from('deferments').select('*, intakes(label)').order('created_at',{ascending:false}).limit(100),'deferments'):Promise.resolve([]),g(ask('staff_roles'),'role catalog')]);
-  const idP=ask('identity'),payP=ask('payment_totals');
-  const adminP=isAdmin?Promise.all([g(t('staff'),'staff'),g(sb.from('audit_log').select('*').order('id',{ascending:false}).limit(60),'audit log'),sb.rpc('admin_action_center'),sb.rpc('system_alerts_list')]):null;
+  const restP=Promise.all([g(ask('role_permissions'),'permissions'),g(ask('payment_providers'),'payment methods'),(isAdmin||me.role==='operations')?g(ask('site_settings'),'site settings'):Promise.resolve([]),isAdmin?g(ask('access_codes'),'access codes'):Promise.resolve([]),g(ask('course_additions'),'course additions'),can('lect')?g(ask('lecturer_stats'),'lecturer stats'):Promise.resolve([]),can('lect')?g(ask('tutor_accounts'),'registered tutor accounts'):Promise.resolve([]),can('adm')?g(ask('deferments'),'deferments'):Promise.resolve([]),g(ask('staff_roles'),'role catalog')]);
+  const namesP=ask('profiles'),idP=ask('identity'),payP=ask('payment_totals');
+  const adminP=isAdmin?Promise.all([g(ask('staff'),'staff'),g(ask('audit'),'audit log'),ask('center'),ask('alerts')]):null;
   const waitP=['academic','exam_officer'].includes(me.role)?sb.rpc('results_waiting'):null;
-  const profileP=can('adm')?sb.rpc('profile_changes_waiting'):null;
+  const profileP=can('adm')?ask('profile_changes'):null;
   const hiddenP=isAdmin?null:sb.from('role_dashboard_hidden_tabs').select('tab').eq('role',me.role);
   const [a,c,i,l,lc,lec,as,fb]=await Promise.all([g(ask('applications'),'applications'),g(ask('courses'),'courses'),g(ask('intakes'),'intakes'),g(ask('lecturers'),'lecturers'),g(ask('lecturer_courses'),'lecturer_courses'),g(ask('lectures'),'lectures'),g(ask('assignments'),'assignments'),g(ask('student_feedback'),'feedback')]);
-  const profileIds=[...new Set(a.map(x=>x.user_id).filter(Boolean))];
+  // Above 1,000 profiles (the most one answer holds), or after a failure, the missing ones are asked for by id.
+  const names=await namesP,known=!names.error&&names.data||[],have=new Set(known.map(p=>p.id)),all=!names.error&&known.length<1000;
+  const profileIds=all?[]:[...new Set(a.map(x=>x.user_id).filter(id=>id&&!have.has(id)))];
   // Batch the IN clause to keep request URLs well below browser/proxy limits on larger cohorts.
   const profileBatches=[];
   for(let i=0;i<profileIds.length;i+=150)profileBatches.push(profileIds.slice(i,i+150));
   const profileResults=await Promise.all(profileBatches.map((ids,i)=>g(sb.from('profiles').select('id,full_name,phone,email').in('id',ids),'application profiles batch '+(i+1))));
-  const profRows=profileResults.flat();
+  const profRows=known.concat(profileResults.flat());
   const profMap=Object.fromEntries(profRows.map(p=>[p.id,p]));
   // Staff account profiles must never appear in applicant/student records.
   const {data:staffIdentityRows,error:staffIdentityError}=await idP;
@@ -440,7 +450,7 @@ if(view==='calendar'){if(window.AHCalendar)window.AHCalendar.view({root:M.queryS
  $('#burger').onclick=()=>$('#nav').classList.toggle('open');
  const globalSearch=document.getElementById('globalSearch');
  globalSearch?.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const q=globalSearch.value.trim();if(!q)return;openStudent360(q);globalSearch.value='';});
- await load();window.AHLoader?.stage(2,'Arranging your dashboard items…');{const h=moved(decodeURIComponent((location.hash||'').slice(1)));view=h&&isView(h)?h:landing();history.replaceState({v:view},'','#'+view)}render();window.AHLoader?.done();window.AHSignature?.start({sb,modal,toast,esc,role:me.role});window.AHAccount?.start({sb,modal,toast,esc,saved:d=>{me.full_name=d.full_name;}});
+ await load();window.AHLoader?.stage(2,'Arranging your dashboard items…');{const h=moved(decodeURIComponent((location.hash||'').slice(1)));view=h&&isView(h)?h:landing();history.replaceState({v:view},'','#'+view)}render();window.AHLoader?.done();const usedSaved=!!(window.AHRefresh&&window.AHOfflineCache?.prefer?.(false));window.AHSignature?.start({sb,modal,toast,esc,role:me.role});window.AHAccount?.start({sb,modal,toast,esc,saved:d=>{me.full_name=d.full_name;}});
   // The Exam Portal tab gets its tools and exam list quietly once the dashboard is drawn,
   // so opening it (or an exam in it) is instant.
   if(navf().some(n=>n[0]==='examPortal')&&AHLater.spare())setTimeout(()=>AHLater('exams').then(()=>window.AHExamManager.prefetch({sb,mode:'coordinator',canCreate:true,isAdmin:me.role==='administrator',userId:me.id,courses:(D.courses||[]).map(c=>({code:c.code,name:c.name,category:c.category}))})).catch(()=>{}),2500);
@@ -452,5 +462,9 @@ if(view==='calendar'){if(window.AHCalendar)window.AHCalendar.view({root:M.queryS
    const fp=()=>window.AHRefresh.fingerprint([D.apps,D.courses,D.allIntakes,D.payTotals,D.lects,D.lc,D.lectures,D.assigns,D.fb,D.staff,D.deferments,D.adds,D.codes,D.prov,D.site,D.lectStats,D.errs]);
    const before=fp();await load();if(fp()===before||!QUIET_VIEWS.has(view)||!window.AHRefresh.idle($('#main')))return;
    window.AHRefresh.preserve($('#main'),()=>render(true))}});if(window.AHCalendar)window.AHCalendar.guard({sb,role:me.role,toast});// Synchronization is a separate operational task; dashboard loading never runs the worker.
- sb.channel('adm').on('postgres_changes',{event:'*',schema:'public',table:'applications'},async()=>{await load();if(!document.querySelector('.mdl')&&!(document.activeElement||{}).matches?.('input,textarea,select'))render(true)}).subscribe();
+ // Many changes at once (an import, a bulk decision) are one refresh.
+ let changed=0;sb.channel('adm').on('postgres_changes',{event:'*',schema:'public',table:'applications'},()=>{clearTimeout(changed);changed=setTimeout(async()=>{await load();if(!document.querySelector('.mdl')&&!(document.activeElement||{}).matches?.('input,textarea,select'))render(true)},1500)}).subscribe();
+ // The first screen came from the saved copy: show the real answers, and check the account with the server.
+ if(usedSaved){const all=()=>window.AHRefresh.fingerprint(D);window.AHOfflineCache.renew(async()=>{const before=all();await load();if(all()!==before&&window.AHRefresh.idle($('#main')))window.AHRefresh.preserve($('#main'),()=>render(true))}).catch(()=>{});
+  sb.from('staff').select('status,role').eq('id',me.id).maybeSingle().then(r=>{if(r.error||(r.data&&r.data.status===me.status&&r.data.role===me.role))return;window.AHOfflineCache.clear();location.reload()},()=>{})}
 }

@@ -6,7 +6,10 @@
  // Everything is asked for at once, and a copy saved in this tab is shown first (js/offline-cache.js): the first screen is quick.
  const savedFirst=on=>!!(window.AHOfflineCache&&window.AHOfflineCache.prefer&&window.AHOfflineCache.prefer(on));
  savedFirst(true);
- let D = null, cur = null, ui = null, first = true;
+ let D = null, cur = null, ui = null, first = true, passwordIsId = false;
+ // Comparing a password is slow on purpose, so it is asked once, only when the note may show, and nothing waits for it.
+ const askPassword = () => { if (Date.now() - pwHidden() > 30 * 864e5) sb.rpc('student_password_is_id').then(r => { if (r.error || r.data !== true) return; passwordIsId = true; if (D) D.passwordIsId = true; if (ui && ui.current() === 'home' && (!window.AHRefresh || window.AHRefresh.idle(ui.main))) ui.quiet(); }, () => {}); };
+ askPassword();
  const starting=load().then(()=>null,e=>e||new Error('Could not load.'));
  // An admitted student is taken in without a separate confirmation. Only a definite "no" goes back to the application
  // page, and that page never sends the same student here again, so the two can never call each other in a loop.
@@ -15,13 +18,12 @@
  if(gate.error){root.innerHTML='<div class="gate">Student portal access could not be verified. Please return to your application and try again.</div>';return}
  if(gate.data!==true){location.replace(wantResults?'/apply#results':'/apply#status');return}
  async function load() {
-  const [r,ar,phase5,px,idPw,full] = await Promise.all([
+  const [r,ar,phase5,px,full] = await Promise.all([
    sb.rpc('portal_data'),
    sb.rpc('student_academic_record', { p_application: null }),
    sb.rpc('portal_phase5_data'),
    // Exam Portal exams this student is registered for (matched to their account by email).
    sb.rpc('student_portal_exams'),
-   sb.rpc('student_password_is_id'),
    sb.rpc('my_full_result'),
    window.AHGrading.load(sb)
   ]);
@@ -29,7 +31,7 @@
   D = r.data || {};
   D.portalExams = !px.error && Array.isArray(px.data) ? px.data : [];
   D.fullResult = !full.error && full.data ? full.data : null;
-  D.passwordIsId = !idPw.error && idPw.data === true;
+  D.passwordIsId = passwordIsId;
   if (!ar.error) D.academic = ar.data;
   D.phase5 = !phase5.error && phase5.data ? phase5.data : {documents:[],timeline:[],notifications:[]};
   D.documents = Array.isArray(D.phase5.documents) ? D.phase5.documents : [];
@@ -78,8 +80,9 @@
  const tbl = (h, rows) => `<div class="tw"><table class="rt"><thead><tr>${h.map(x => `<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.length ? rows.join('') : `<tr><td colspan="${h.length}" style="text-align:center;color:#9ca3af;padding:24px">Nothing here yet.</td></tr>`}</tbody></table></div>`;
  const trow = (h, c) => '<tr>' + c.map((x, i) => `<td data-l="${h[i]}">${x}</td>`).join('') + '</tr>';
  // A gentle reminder, never a demand: it can be hidden for a month.
- const pwReminder = () => { let last = 0; try { last = Number(localStorage.getItem('ahct_pw_reminder')) || 0; } catch (_) { /* storage blocked */ }
-  return D.passwordIsId && Date.now() - last > 30 * 864e5 ? '<div class="notice i pw-note"><b>Keep your account private.</b> Your password is still your student ID. You can choose your own at any time.<div class="row"><button class="btn s" type="button" data-pw-change>Change password</button><button class="btn g s" type="button" data-pw-hide>Not now</button></div></div>' : ''; };
+ function pwHidden() { try { return Number(localStorage.getItem('ahct_pw_reminder')) || 0; } catch (_) { return 0; /* storage blocked */ } }
+ const pwReminder = () => {
+  return D.passwordIsId && Date.now() - pwHidden() > 30 * 864e5 ? '<div class="notice i pw-note"><b>Keep your account private.</b> Your password is still your student ID. You can choose your own at any time.<div class="row"><button class="btn s" type="button" data-pw-change>Change password</button><button class="btn g s" type="button" data-pw-hide>Not now</button></div></div>' : ''; };
  const V = {};
  V.calendar = () => '<h1>Academic calendar</h1><p class="sub">Key dates for this session: registration, lectures, continuous assessment, exams and results.</p><div id="calRoot" aria-live="polite"></div>';
  V.home = () => {
@@ -247,7 +250,7 @@
   if (id === 'tutors') M.querySelectorAll('.item[data-t]').forEach(box => { const st = box.querySelector('.stars'); st.querySelectorAll('button').forEach(b => b.onclick = () => { st.dataset.v = b.dataset.n; st.querySelectorAll('button').forEach(x => x.classList.toggle('on', +x.dataset.n <= +b.dataset.n)); });
    box.querySelector('[data-rate]').onclick = async e => { const n = +st.dataset.v; if (!n) return toast('Tap the stars to choose a rating.', 1); e.target.disabled = true; const r = await sb.rpc('rate_tutor', { p_application: aid(), p_course: box.querySelector('select')?.value || st.dataset.c, p_lecturer: box.dataset.t, p_rating: n, p_comment: box.querySelector('textarea').value.trim() || null }); e.target.disabled = false; if (r.error) return toast(r.error.message, 1); toast('Thank you for your feedback.'); }; });
   M.querySelectorAll('[data-pw-hide]').forEach(b => b.onclick = () => { try { localStorage.setItem('ahct_pw_reminder', String(Date.now())); } catch (_) { /* storage blocked: the reminder simply shows again */ } b.closest('.notice').remove(); });
-  M.querySelectorAll('#pwChange,[data-pw-change]').forEach(b => b.onclick = () => window.AHPasswordGuard && window.AHPasswordGuard.open({ sb, onSaved: () => { D.passwordIsId = false; toast('Your new password is saved. Use it with your email address from now on.'); ui.refresh(); } }));
+  M.querySelectorAll('#pwChange,[data-pw-change]').forEach(b => b.onclick = () => window.AHPasswordGuard && window.AHPasswordGuard.open({ sb, onSaved: () => { passwordIsId = D.passwordIsId = false; toast('Your new password is saved. Use it with your email address from now on.'); ui.refresh(); } }));
   if (id === 'profile') { const room = M.querySelector('#pfOpen'); if (room && window.AHLater) AHLater('profile').then(() => room.isConnected && window.AHProfileEdit.mount({ button: room, view: M.querySelector('#pfView'), note: M.querySelector('#pfNote'), sb, esc, toast, reload, user, app: cur, phone: D.profile?.phone })).catch(e => toast(e.message, 1));
    if (window.AHMyData) window.AHMyData.mount(M.querySelector('#myData'), { email: user.email, config: window.APPLY_CONFIG }); const pw = M.querySelector('#pw'); if (pw) pw.onclick = async () => { const base = location.origin + location.pathname.replace(/[^/]*$/, ''), r = await sb.auth.resetPasswordForEmail(user.email, { redirectTo: base + '/forgot-password?next=apply' }); toast(r.error ? r.error.message : 'A reset link has been sent to ' + user.email + '.', !!r.error); };
    const np = M.querySelector('#ppNew'), ng = M.querySelector('#ppGo'); if (np) { ng.onclick = () => np.click(); np.onchange = async () => { const f = np.files[0]; if (!f) return; ng.disabled = true; ng.textContent = 'Saving…';
@@ -255,10 +258,10 @@
     catch (e) { np.value = ''; ng.disabled = false; ng.textContent = 'Try again'; toast(e.message, 1); } }; }
    if (cur && cur.passport_path) sb.storage.from('passports').createSignedUrl(cur.passport_path, 600).then(r => { if (r.data && r.data.signedUrl) { const i = M.querySelector('#pp'); i.src = r.data.signedUrl; i.hidden = false; } }); }
  }
- try { const problem = await starting; if (entered) await load(); else if (problem) throw problem; } catch (e) { savedFirst(false); root.innerHTML = '<div class="gate"><b>We could not load your portal.</b><br>' + esc(e.message) + '<br><br><button class="btn" data-reload-page>Try again</button></div>'; return; }
+ try { const problem = await starting; if (entered) { savedFirst(false); await load(); } else if (problem) throw problem; } catch (e) { savedFirst(false); root.innerHTML = '<div class="gate"><b>We could not load your portal.</b><br>' + esc(e.message) + '<br><br><button class="btn" data-reload-page>Try again</button></div>'; return; }
  ui = PC.shell({ cap: 'Student portal', who: fullName(), footer: 'Student Portal', calendar: { sb, role: 'student', view: admitted() ? 'calendar' : '' }, nav: NAV, hubs: true, purpose: PURPOSE, icons: ICONS, badgeWords: { assignments: 'assignments to do' }, start: 'home', render: id => V[id](), wire, signOut: ctx.signOut });
  // Quiet background refresh (js/ah-refresh.js). The application the student is looking at stays selected.
  const usedSaved = savedFirst(false), quiet = PC.autoRefresh && PC.autoRefresh({ name: 'student', ui, skip: ['calendar'], snapshot: () => D, load: async () => { const keep = cur && cur.id; await load(); const again = keep && (D.applications || []).find(a => a.id === keep); if (again) cur = again; } });
  setTimeout(() => readyDocuments(true), 1500);
- if (usedSaved && quiet) quiet.now(); // the screen came from the saved copy: bring it up to date straight away
+ if (usedSaved && quiet) window.AHOfflineCache.renew(() => quiet.now()).catch(() => {}); // the screen came from the saved copy: bring it up to date straight away
 })();

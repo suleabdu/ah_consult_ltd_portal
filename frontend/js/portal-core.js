@@ -22,6 +22,24 @@
   var BANDS = function (t, rules) { return window.AHGrading.band(t, rules); };
   var bandPill = function (b) { return '<span class="pill ' + window.AHGrading.tone(b) + '">' + esc(b) + "</span>"; };
 
+  // Saved copies first (js/offline-cache.js): a dashboard opened before in this tab shows at once, then brings itself up
+  // to date. The account is checked with the server every time; a changed role or a closed account starts the page again.
+  var savedFirst = {
+    start: function () { var k = window.AHOfflineCache; if (k && k.prefer) k.prefer(true); },
+    stop: function () { var k = window.AHOfflineCache; return !!(k && k.prefer && k.prefer(false)); },
+    done: function (o) {
+      if (!savedFirst.stop()) return;
+      var k = window.AHOfflineCache;
+      k.renew(function () { return o.watch ? o.watch.now() : null; }).catch(function () {});
+      if (o.staff) savedFirst.check(o.sb, o.staff);
+    },
+    check: function (sb, was) {
+      return sb.from("staff").select("status,role").eq("id", was.id).maybeSingle().then(function (r) {
+        if (r.error || (r.data && r.data.status === was.status && r.data.role === was.role)) return;
+        window.AHOfflineCache.clear(); location.reload();
+      }, function () {});
+    }
+  };
   // Sign-in gate. role "tutor" additionally needs an approved tutor staff record.
   async function boot(o) {
     var root = document.getElementById("root");
@@ -37,6 +55,7 @@
       }
       // The page's own questions go out with this check instead of after it. The database decides what each one
       // may return, and nothing is shown unless the check below passes.
+      savedFirst.start();
       if (o.begin) begun = o.begin(sb, session.user);
       var s = await sb.from("staff").select("*").eq("id", session.user.id).maybeSingle(); staff = s.data;
       if (!staff || staff.status !== "approved" || staff.role !== "tutor") {
@@ -180,5 +199,5 @@
       }
     });
   }
-  window.PC = { esc: esc, naira: naira, day: day, dt: dt, toast: toast, modal: modal, boot: boot, shell: shell, autoRefresh: autoRefresh, band: BANDS, bandPill: bandPill };
+  window.PC = { esc: esc, naira: naira, day: day, dt: dt, toast: toast, modal: modal, boot: boot, savedFirst: savedFirst, shell: shell, autoRefresh: autoRefresh, band: BANDS, bandPill: bandPill };
 })();

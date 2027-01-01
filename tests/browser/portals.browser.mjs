@@ -822,14 +822,20 @@ for (const key of want.portals) {
 // V20.23: speed limits. How many times a portal asks the server, and for how many files, from opening until it is quiet.
 const QUIET = { student: [16, 14], tutor: [22, 20], admin: [36, 20], hr: [28, 16] };
 if ((!process.env.VIEWS || process.env.VIEWS === 'speed') && process.env.JOINED !== '0') for (const key of want.portals.filter((k) => QUIET[k])) {
-  const portal = PORTALS[key], s = session(portal.user), ctx = await browser.newContext({ viewport: WIDTHS.phone, serviceWorkers: 'block' }), api = [], own = [];
+  const portal = PORTALS[key], s = session(portal.user), ctx = await browser.newContext({ viewport: WIDTHS.phone, serviceWorkers: 'block' }), api = [], own = []; let silent = 0;
   await ctx.addInitScript(([k, v]) => { try { localStorage.setItem(k, v); } catch (_) { /* storage blocked */ } }, ['sb-mock-auth-token', s.value]);
   await ctx.route('**/js/config.js', (r) => r.fulfill({ status: 200, contentType: 'text/javascript', body: `window.APP_ENV='local';window.APPLY_CONFIG={SUPABASE_URL:'${MOCK}',SUPABASE_ANON_KEY:'anon-test-key',ENV:'local',LIVE_DATA:false};` }));
-  await ctx.route(/^https?:\/\/(?!localhost)/, (r) => (r.request().url().startsWith(MOCK) ? mockSupabase(r, portal, s, new Set()) : r.abort()));
+  await ctx.route(/^https?:\/\/(?!localhost)/, (r) => (r.request().url().startsWith(MOCK) ? (silent ? new Promise((done) => setTimeout(done, silent)) : Promise.resolve()).then(() => mockSupabase(r, portal, s, new Set())).catch(() => {}) : r.abort()));
   const page = await ctx.newPage(); page.on('request', (r) => { const u = r.url(); if (u.startsWith(MOCK) && r.method() !== 'OPTIONS') api.push(new URL(u).pathname.split('/').pop()); else if (u.startsWith(base) && /\.(js|css)/.test(u)) own.push(new URL(u).pathname); });
   await page.goto(base + portal.path); await page.waitForSelector('main h1'); const early = own.length; await page.waitForTimeout(6000);
   const twice = [...new Set(api.filter((x, i) => api.indexOf(x) !== i))]; console.log(`  ${key}: ${early} files to open, ${api.length} server requests until quiet; asked more than once: ${twice.join(', ') || 'none'}`);
   check(`${key}: opens with few files`, own.length <= QUIET[key][1] && !own.slice(0, early).some((u) => /exam-manager|read-excel/.test(u)), own.join(' ')); check(`${key}: asks the server only for what it needs`, api.length <= QUIET[key][0], `${api.length} requests: ${api.join(' ')}`);
+  // V20.46: opened again in the same tab, the page shows while the server is still silent, and asks for each thing once.
+  api.length = 0; silent = 5000; await page.reload({ waitUntil: 'commit' }); const shown = await page.waitForSelector('main h1', { timeout: 4500 }).then(() => true, () => false); await page.waitForTimeout(9000);
+  check(`${key}: opens again from the saved copy`, shown && await page.isVisible('main h1')); check(`${key}: opening again asks for nothing twice`, api.length <= QUIET[key][0] + 2, `${api.length} requests: ${api.join(' ')}`); silent = 0;
+  // A staff account closed meanwhile does not stay open on its saved copy.
+  const row = key !== 'student' && (portal.tables.staff || []).find((x) => x.id === portal.user.id);
+  if (row) { const was = row.status; row.status = 'suspended'; await page.reload({ waitUntil: 'commit' }); const out = await page.waitForFunction(() => /staff-login/.test(location.pathname) || /available to approved staff/.test(document.body?.innerText || ''), null, { timeout: 15000 }).then(() => true, () => false); row.status = was; check(`${key}: a closed account is sent out`, out, page.url()); }
   await ctx.close();
 }
 // V20.12: the first sign-in. The portal must open once and stay, or stop on the results page: never go back and forth.

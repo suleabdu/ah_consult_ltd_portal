@@ -20,7 +20,7 @@ assert.match(xcss, /\.ex-paper-bar\{position:sticky;top:0/);
 const oc = read('frontend/js/offline-cache.js');
 assert.match(oc, /STALL_MS = 10000/); assert.match(oc, /clearTimeout\(timer\); if \(!done\)/);
 assert.doesNotMatch(oc, /Promise\.race\(\[guarded/);
-for (const f of ['admin-dashboard', 'hr-dashboard', 'portal', 'tutor']) assert.match(read('frontend/' + f + '.html'), /offline-cache\.js\?v=4/);
+for (const f of ['admin-dashboard', 'hr-dashboard', 'portal', 'tutor']) assert.match(read('frontend/' + f + '.html'), /offline-cache\.js\?v=5/);
 
 // Validation: phone numbers typed with spaces, dashes, brackets or 234 are accepted and cleaned;
 // signing in never applies the new-password length rule.

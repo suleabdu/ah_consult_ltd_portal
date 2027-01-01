@@ -71,7 +71,7 @@
     var every = o.every || 60000, minGap = o.minGap || 20000, last = Date.now(), running = false, timer = null, stopped = false, retry = null;
     var w = {
       stop: function () { stopped = true; clearTimeout(timer); clearTimeout(retry); watchers = watchers.filter(function (x) { return x !== w; }); },
-      now: function () { attempt(true); }
+      now: function () { return attempt(true); }
     };
     function schedule() { clearTimeout(timer); if (!stopped) timer = setTimeout(function () { attempt(false); }, every); }
     function attempt(force) {
@@ -84,7 +84,7 @@
         clearTimeout(retry); retry = setTimeout(function () { attempt(force); }, 5000); return;
       }
       running = true;
-      Promise.resolve().then(o.run).catch(function (e) { if (window.console) console.debug("[refresh] " + (o.name || "") + ":", e && e.message || e); })
+      return Promise.resolve().then(o.run).catch(function (e) { if (window.console) console.debug("[refresh] " + (o.name || "") + ":", e && e.message || e); })
         .then(function () { running = false; last = Date.now(); schedule(); });
     }
     w.wake = function () { if (Date.now() - last > minGap) attempt(false); };

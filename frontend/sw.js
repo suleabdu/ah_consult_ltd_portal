@@ -11,7 +11,7 @@
    - changing VERSION replaces the saved pages, but files whose address did not change (styles, scripts,
      images, the joined /bundle/ files) move to the new cache, so an update downloads only what is new (V20.23). */
 "use strict";
-var VERSION = "ah-pages-v77";
+var VERSION = "ah-pages-v78";
 // The main public pages are saved when the worker is installed, so the first click is fast too.
 var CORE = ["/", "/student-hub", "/how-to-apply", "/apply", "/exams", "/student-login", "/staff-login", "/careers",
   "/services/architecture", "/services/construction", "/services/interior-design", "/services/consultancy"];
@@ -35,6 +35,9 @@ self.addEventListener("activate", function (event) {
 
 // Files with their version in the address (?v=…), and images, are still right after an update; pages are not.
 function lasting(url) { return /[?&]v=/.test(url.search) || /^\/(assets|vendor)\//.test(url.pathname); }
+// The address holds a fingerprint of the file's contents (scripts/combine-pages.mjs), or names one release of a shared
+// library: what is saved under it can never be out of date.
+function settled(url) { return /^\/(bundle|vendor)\//.test(url.pathname) || /[?&]v=[0-9a-f]{10}(&|$)/.test(url.search); }
 function moveFiles(name) {
   return Promise.all([caches.open(name), caches.open(VERSION)]).then(function (c) {
     return c[0].keys().then(function (reqs) {
@@ -92,11 +95,11 @@ self.addEventListener("fetch", function (event) {
     return;
   }
 
-  // Everything else from this site: the saved copy at once, refreshed in the background. A joined file's address
-  // is made from its contents, so its saved copy never needs refreshing.
+  // Everything else from this site: the saved copy at once, refreshed in the background. An address made from
+  // the file's contents never needs refreshing.
   event.respondWith(caches.open(VERSION).then(function (cache) {
     return cache.match(key).then(function (hit) {
-      if (hit && url.pathname.indexOf("/bundle/") === 0) return hit;
+      if (hit && settled(url)) return hit;
       var fresh = fetchFresh(req, url).then(function (res) {
         if (saveable(res)) { var copy = res.clone(); event.waitUntil(save(cache, key, copy).catch(function () {})); }
         return res;

@@ -50,3 +50,10 @@ The repository can show the design is sound. Only a rehearsal on staging can sho
 - A script written as `<script type="text/x-later" data-later="name" src="…">` loads only after `AHLater("name")`.
 - Limits are in `tests/unit/v20_23_speed.test.mjs` (files and kilobytes) and `tests/browser/portals.browser.mjs` (server requests). Raise one only on purpose.
 - Browser tests open the joined site; `JOINED=0` opens the source files.
+
+## What keeps the portals quick (V20.46)
+
+- **Saved copies first.** `AHOfflineCache.prefer(true)` before a dashboard's first questions, `prefer(false)` once it is drawn, then `renew(load)`: it waits for the real answers already on their way and runs the load with exactly those. A read-only function belongs in `READS` in `js/offline-cache.js`; any other request counts as a change and ends the use of earlier copies.
+- **Access rules.** In a policy write `(select auth.uid())`, `(select can_read('x'))`, `(select is_admin())`. Without the `select` the function runs once for every row. `tests/sql/v20_46_speed_regression.sql` fails when one is missed.
+- **File addresses.** When the site is published, every style, script and picture in a page gets `?v=` and a fingerprint of its contents. Only those addresses are kept for a year (`vercel.json`, `sw.js`). `js/config.js` never is.
+- **The password comparison** (`student_password_is_id`) is slow on purpose: ask it once, and never make the first screen wait for it.

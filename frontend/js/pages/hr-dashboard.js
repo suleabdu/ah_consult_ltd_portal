@@ -4,6 +4,7 @@
  const {sb,user}=ctx;
  const assurance=await sb.auth.mfa.getAuthenticatorAssuranceLevel();
  if(assurance.error||(assurance.data?.nextLevel==='aal2'&&assurance.data?.currentLevel!=='aal2')){location.replace('/staff-login');return;}
+ PC.savedFirst?.start();
  const [staffResult,recruitmentPermission,recruitmentWrite,activityWrite,teamRead,teamWrite,rolesRead,rolesWrite,auditRead,healthRead,inviteWrite,roleResult]=await Promise.all([
   sb.from('staff').select('full_name,status,role').eq('id',user.id).maybeSingle(),
   sb.rpc('can_read',{m:'recruitment'}),
@@ -14,7 +15,7 @@
   sb.from('staff_roles').select('code,name,description,duties,dashboard_highlight,dashboard_modules,is_system')
  ]);
  const staff=staffResult.data;
- if(!staff||staff.status!=='approved'){root.innerHTML='<div class="gate">This workspace is available to approved staff.</div>';return;}
+ if(!staff||staff.status!=='approved'){PC.savedFirst?.stop();root.innerHTML='<div class="gate">This workspace is available to approved staff.</div>';return;}
  const superAdmin=staff.role==='administrator';
  let roleRows=roleResult.error?[]:(roleResult.data||[]);const currentRole=roleRows.find(r=>r.code===staff.role), selected=currentRole?.dashboard_modules||[];
  const hrTabIds=['vacancies','applications','activities','email','team','roles','invite','audit','health'];
@@ -183,7 +184,8 @@
  function wire(id,m){wireGovernance(id,m);if(id==='vacancies'){m.querySelector('#newVacancy')?.addEventListener('click',()=>editVacancy());m.querySelectorAll('[data-edit-v]').forEach(b=>b.onclick=()=>editVacancy(vacancies.find(v=>v.id===b.dataset.editV)));m.querySelectorAll('[data-publish]').forEach(b=>b.onclick=()=>publishVacancy(vacancies.find(v=>v.id===b.dataset.publish)));m.querySelectorAll('[data-questions]').forEach(b=>b.onclick=()=>manageQuestions(vacancies.find(v=>v.id===b.dataset.questions)));m.querySelectorAll('[data-delete-v]').forEach(b=>b.onclick=async()=>{if(!confirm('Delete this vacancy? Vacancies with applications cannot be deleted.'))return;const r=await sb.from('recruitment_vacancies').delete().eq('id',b.dataset.deleteV).select('id');if(r.error)return toast(r.error.message,1);if(!r.data?.length)return toast('You do not have permission to delete this vacancy, or it is no longer available.',1);await reload()})}if(id==='applications')m.querySelectorAll('[data-application]').forEach(b=>b.onclick=()=>showApplication(applications.find(a=>a.id===b.dataset.application)));if(id==='activities'){m.querySelector('#newActivity')?.addEventListener('click',()=>editActivity());m.querySelectorAll('[data-edit-a]').forEach(b=>b.onclick=()=>editActivity(activities.find(a=>a.id===b.dataset.editA)));m.querySelectorAll('[data-delete-a]').forEach(b=>b.onclick=async()=>{if(!confirm('Delete this activity?'))return;const r=await sb.from('hr_activities').delete().eq('id',b.dataset.deleteA).select('id');if(r.error)return toast(r.error.message,1);if(!r.data?.length)return toast('You do not have permission to delete this activity, or it is no longer available.',1);await reload()})}if(id==='email')m.querySelector('#sendTeam')?.addEventListener('click',async e=>{const subject=m.querySelector('#emailSubject').value.trim(),message=m.querySelector('#emailBody').value.trim();if(!subject||!message)return toast('Enter a subject and message.',1);if(!confirm('Queue this email for all approved team members?'))return;e.target.disabled=true;const r=await sb.rpc('hr_email_team',{p_subject:subject,p_message:message});e.target.disabled=false;if(r.error)return toast(r.error.message,1);m.querySelector('#emailResult').textContent='Queued for '+r.data+' team member(s).';toast('Email queued.')})}
  try{await Promise.all([load(),menuReady])}catch(e){root.innerHTML='<div class="gate">Could not load HR workspace: '+esc(e.message)+'</div>';return;}
  ui=PC.shell({cap:'HR workspace',who:staff.full_name,footer:'HR Workspace',nav,start:'home',calendar:{sb,role:'hr'},render:id=>views[id](),wire,signOut:ctx.signOut});
- if (PC.autoRefresh) PC.autoRefresh({name:'hr',ui,load,every:180000,snapshot:()=>[vacancies,questions,applications,activities,team,permissions,roleRows,deletionRequests,assignableRoles.map(r=>r.code)]});
+ const watch=PC.autoRefresh&&PC.autoRefresh({name:'hr',ui,load,every:180000,snapshot:()=>[vacancies,questions,applications,activities,team,permissions,roleRows,deletionRequests,assignableRoles.map(r=>r.code)]});
+ PC.savedFirst?.done({sb,staff:{id:user.id,status:staff.status,role:staff.role},watch});
  if(superAdmin){const header=root.querySelector('.top'),adminLink=document.createElement('a');adminLink.className='btn g';adminLink.href='/admin-dashboard';adminLink.textContent='Admin workspace';header.insertBefore(adminLink,header.querySelector('#so'));}
  window.AHAccount?.start({sb,modal,toast,esc,saved:d=>{staff.full_name=d.full_name;}});
 })();

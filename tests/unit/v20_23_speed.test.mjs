@@ -8,7 +8,7 @@ import { JSDOM } from 'jsdom';
 import { combine, PAGES } from '../../scripts/combine-pages.mjs';
 const DIR = fileURLToPath(new URL('../../frontend', import.meta.url)), read = (p) => readFileSync(join(DIR, p.split('?')[0]), 'utf8').replace(/^\uFEFF/, ''), { files, html } = combine(DIR);
 // [files, compressed KB] before the page can open. Raise a limit only on purpose: a slow phone needs about 1 second for every 200 KB.
-const LIMITS = { portal: [8, 200], tutor: [10, 190], 'admin-dashboard': [10, 310], 'hr-dashboard': [8, 185], exams: [7, 115], apply: [8, 185], 'staff-login': [8, 125], 'student-login': [8, 50] };
+const LIMITS = { portal: [8, 195], tutor: [10, 180], 'admin-dashboard': [10, 295], 'hr-dashboard': [8, 175], exams: [7, 95], apply: [8, 185], 'staff-login': [8, 125], 'student-login': [8, 50] };
 const body = (u) => files.get(u.split('?')[0]) ?? read(u), over = [];
 for (const p of PAGES) {
   const src = read(p + '.html'), out = html.get(p + '.html'), at = (t, later) => [...t.matchAll(/<script([^>]*)src="(\/[^"]+)"|<link rel="stylesheet" href="(\/[^"]+)"/g)].filter((m) => /data-later/.test(m[1] || '') === later).map((m) => m[2] || m[3]);

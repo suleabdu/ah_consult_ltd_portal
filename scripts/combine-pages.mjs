@@ -7,7 +7,7 @@
  * deployment), the shared Supabase library on its own (all pages use one saved copy), and every original file, which
  * stays available at its address. Scripts marked data-later="name" are joined too, but still only load when asked for
  * (js/later.js). Everything is worked out before anything is written: an error stops the build and the live site stays. */
-import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join, resolve } from 'node:path';
 import { Script } from 'node:vm';
@@ -16,6 +16,9 @@ import { pathToFileURL } from 'node:url';
 export const PAGES = ['portal', 'tutor', 'admin-dashboard', 'hr-dashboard', 'exams', 'apply', 'staff-login', 'student-login'];
 const ALONE = ['/js/config.js', '/vendor/supabase.min.js'];
 const SCRIPT = /<script([^>]*?)\ssrc="(\/[^"]+)"([^>]*)><\/script>/g, STYLE = /<link rel="stylesheet" href="(\/css\/[^"]+)">/g;
+// Notes for developers stay in the source files: style comments and the note at the top of a script are not published.
+const plainCss = (t) => t.replace(/("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')|\/\*[\s\S]*?\*\//g, (m, text) => text || '').replace(/\n\s*\n+/g, '\n');
+const plainJs = (t) => t.replace(/^(?:\s*\/\*[\s\S]*?\*\/)+\s*/, '');
 const bare = (u) => u.split('?')[0], hash = (t) => createHash('sha256').update(t).digest('hex').slice(0, 10);
 
 export function combine(dir) {
@@ -35,7 +38,7 @@ export function combine(dir) {
       if (outside >= 0) throw new Error(`${page}: a style from another site comes after our own, so joining would change the order`);
       const text = css.map((u) => {
         const s = read(u); if (/@import|@charset/.test(s)) throw new Error(`${u}: @import cannot be joined`);
-        return s.replace(/url\((['"]?)\.\.\//g, 'url($1/').replace(/url\((['"]?)(?!\/|data:|https?:|#|['"])/g, 'url($1/css/');
+        return plainCss(s).replace(/url\((['"]?)\.\.\//g, 'url($1/').replace(/url\((['"]?)(?!\/|data:|https?:|#|['"])/g, 'url($1/css/');
       }).join('\n');
       let n = 0; t = t.replace(STYLE, () => (n++ ? '' : `<link rel="stylesheet" href="${add(page, 'css', css, text)}">`));
     }
@@ -49,7 +52,7 @@ export function combine(dir) {
     }
     for (const r of runs) {
       if (r.alone || r.list.length < 2) continue;
-      const text = r.list.map((u) => `/* ${bare(u)} */\n${read(u)}`).join('\n;\n');
+      const text = r.list.map((u) => `/* ${bare(u)} */\n${plainJs(read(u))}`).join('\n;\n');
       new Script(text, { filename: page });          // stops the build if the joined file cannot be read by a browser
       const src = add(page, 'js', r.list, text);
       out.push(t.slice(last, r.start), r.later ? `<script type="text/x-later" data-later="${r.later}" data-parts="${r.list.join(' ')}" src="${src}"></script>` : `<script src="${src}"></script>`); last = r.end;
@@ -58,6 +61,16 @@ export function combine(dir) {
     if (host) t = t.replace('<title>', `<link rel="preconnect" href="${host}" crossorigin><title>`);
     html.set(page + '.html', t);
   }
+  // Every page: a file's address carries a fingerprint of its contents, so a browser may keep it for a year and still
+  // gets a changed file at once. js/config.js is left out: it is written for each deployment.
+  const prints = new Map(), print = (u) => { if (!prints.has(u)) prints.set(u, existsSync(join(dir, u)) ? hash(readFileSync(join(dir, u))) : ''); return prints.get(u); };
+  for (const name of readdirSync(dir).filter((f) => f.endsWith('.html'))) {
+    const t = html.get(name) ?? readFileSync(join(dir, name), 'utf8');
+    html.set(name, t.replace(/\b(src|href)="(\/(?:js|css|assets)\/[^"?#]+)(?:\?v=[^"#]*)?"/g, (all, attr, u) => (u === '/js/config.js' || !print(u) ? all : `${attr}="${u}?v=${print(u)}"`)));
+  }
+  // A student signs in and lands on the Student Portal: its files come quietly while the form is filled in.
+  const next = [...(html.get('portal.html') || '').matchAll(/<(?:script src|link rel="stylesheet" href)="(\/(?:bundle|vendor)\/[^"]+)"/g)].map((m) => m[1]), login = html.get('student-login.html');
+  if (login) html.set('student-login.html', login.replace('</head>', next.filter((u) => !login.includes(`"${u}"`)).map((u) => `<link rel="prefetch" href="${u}">`).join('') + '</head>'));
   return { files, html };
 }
 
@@ -75,5 +88,5 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (!existsSync(join(from, 'portal.html'))) throw new Error('No portal.html in ' + resolve(from));
   // Joining changes the pages, so on a developer's computer it only ever writes to another folder.
   if (!to && !process.env.VERCEL) throw new Error('Name an output folder: node scripts/combine-pages.mjs frontend dist');
-  const { files, html } = build(from, to); console.log(`Joined ${html.size} pages into ${files.size} files.`);
+  const { files, html } = build(from, to); console.log(`Prepared ${html.size} pages and ${files.size} joined files.`);
 }

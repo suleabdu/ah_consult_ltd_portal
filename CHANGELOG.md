@@ -1,3 +1,12 @@
+## V20.46 — A faster portal (1 January 2027)
+
+- **Opening a dashboard again in the same tab is 25% to 45% quicker** (a mid-range phone on a slow connection: student 1.5 s to 1.1 s, tutor 1.9 s to 1.1 s, administrator 2.4 s to 1.3 s, HR 2.0 s to 1.2 s). The last figures show at once and the new ones replace them quietly. Each figure is asked for once: the student portal sends 16 requests where it sent 24. A figure from before your own last change is never shown, and the account is checked with the server every time.
+- **The database stays fast as students are added.** Access rules are worked out once for a question instead of once for every row: a list of 3,000 applications took 644 ms and now takes 1.3 ms on a test computer. Who may see what is unchanged. Eleven lookups that grow with every student have an index.
+- **Less to download.** The portal pages are 5% to 12% smaller. The Student Hub photographs no longer need the database library (230 KB) and look for new pictures every 5 minutes, or when the visitor comes back. A file that has not changed is kept for a year and not asked for again; a changed one has a new address and arrives at once.
+- While a student fills in the sign-in form, the Student Portal is already being fetched.
+- Many changes to applications at once refresh the admin dashboard once. The five-minute health check reads only recent scheduled runs.
+- Database: migration 141. Page cache `ah-pages-v78`.
+
 ## V20.45 — A corrected staff name shows on every document they signed (1 January 2027)
 
 - **When a coordinator, or anyone who signs, corrects their name in My details, every document they signed follows:** admission and deferral letters, result slips and statements, transcripts, certificates and receipts, old and new. Until now only later documents did (V20.40). A document already downloaded is drawn again at the next download.

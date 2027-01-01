@@ -306,7 +306,7 @@
       dlg.addEventListener('close', function () { if (view.length) { active = cur; drawSlides(); } if (lastTrigger && lastTrigger.isConnected) lastTrigger.focus(); if (pending) { var p = pending; pending = null; ingest(p); } });
     }
 
-    /* Cache-first published data; retain existing polling and Realtime synchronization. */
+    /* Saved photographs first, then the published ones: now, every 5 minutes, and when the visitor comes back to the page. */
     function ingest(rows) {
       var sig = JSON.stringify(rows.map(function (r) { return [r.id, r.image_url, r.caption, r.alt_text, r.category, r.featured, r.sort_order]; }));
       if (sig === signature) return;
@@ -325,21 +325,7 @@
     }
     try { var c = JSON.parse(localStorage.getItem(CACHE) || 'null'); if (c && c.rows && c.rows.length) ingest(c.rows); } catch (e) { /* ignore */ }
     refresh();
-    setInterval(function () { if (!document.hidden) refresh(); }, 60000);
+    setInterval(function () { if (!document.hidden) refresh(); }, 300000);
     document.addEventListener('visibilitychange', function () { if (!document.hidden && Date.now() - lastFetch > 30000) refresh(); });
-    var debounce = null, onChange = function () { clearTimeout(debounce); debounce = setTimeout(refresh, 600); };
-    function subscribe() {
-      try {
-        var cl = window.supabase.createClient(BASE, KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
-        cl.channel('home-gallery').on('postgres_changes', { event: '*', schema: 'public', table: 'gallery_items' }, onChange).subscribe();
-      } catch (e) { /* polling continues */ }
-    }
-    function startRealtime() {
-      var conn = navigator.connection || {};
-      if (!BASE || conn.saveData) return;
-      if (window.supabase && window.supabase.createClient) return subscribe();
-      var s = el('script', { src: '/vendor/supabase.min.js' }); s.onload = subscribe; document.head.appendChild(s);
-    }
-    window.addEventListener('load', function () { (window.requestIdleCallback || function (f) { setTimeout(f, 2500); })(startRealtime); });
   })();
 })();
