@@ -11,7 +11,7 @@
     var row = function (id, label, v, attrs, hint) { return '<div class="pf-f' + (id === 'address' ? ' pf-wide' : '') + '"><label for="md-' + id + '">' + label + '</label><input class="in" id="md-' + id + '" name="' + id + '" value="' + esc(v || '') + '" ' + attrs + (hint ? ' aria-describedby="md-' + id + '-h"' : '') + '>' + (hint ? '<small id="md-' + id + '-h">' + hint + '</small>' : '') + '</div>'; };
     rpc('my_staff_details').then(function (d) {
       if (!m.isConnected) return;
-      body.innerHTML = '<form class="pf pf-form" novalidate>' + row('full_name', 'Full name', d.full_name, 'autocomplete="name" maxlength="120"', d.signed ? 'Documents you sign from now on carry this name. Earlier ones keep the old name.' : '') +
+      body.innerHTML = '<form class="pf pf-form" novalidate>' + row('full_name', 'Full name', d.full_name, 'autocomplete="name" maxlength="120"', d.signed ? 'This name is printed on every document you have signed, old and new. If you are taking over from someone else, ask the administrator for your own account.' : '') +
         row('phone', 'Phone number', d.phone, 'type="tel" inputmode="tel" autocomplete="tel" maxlength="24"') + row('whatsapp', 'WhatsApp number (optional)', d.whatsapp, 'type="tel" inputmode="tel" maxlength="24"') +
         row('address', 'Address (optional)', d.address, 'autocomplete="street-address" maxlength="250"') +
         '<p class="sub pf-wide pf-mail"><b>Email:</b> ' + esc(d.email) + '. You sign in with this address, so it cannot be changed here.<br><b>Role:</b> ' + esc(d.role) + '. Only an administrator can change it.</p>' +

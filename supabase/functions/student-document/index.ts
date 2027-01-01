@@ -597,17 +597,22 @@ async function prepare(req: Request, receipt: Ask): Promise<Response> {
   const signs=!preview||realPreview, signedKeys=new Set(['admission_letter','deferment_letter','academic_transcript','result_statement','certificate']);
   const signRows=signs&&doc.application_id&&signedKeys.has(key)?db.rpc('document_signatures',{p_application:doc.application_id,p_key:key}).then((r:any)=>Array.isArray(r.data)?r.data as unknown[][]:[]):Promise.resolve([] as unknown[][]);
   const signMark=(rows:unknown[][])=>rows.filter(x=>x[0]).map(x=>'s'+String(x[0]).slice(0,8));
+  // A signature on the document as issued stays. A place that was empty takes the signature added since.
+  const signedRows=(now:unknown[][]):unknown[][]=>{const was:unknown[][]=doc.metadata?.facts?.signed_by||[];return was.length?was.map((x,i)=>x[0]||!now[i]?.[0]?x:now[i]):now.filter(x=>x[0]);};
+  // A signer's corrected name is one more reason to draw a new copy.
+  const nameMark=async(rows:unknown[][]):Promise<string[]>=>{if(!rows.length)return [];const {data,error}=await db.rpc('signature_names_mark',{p_rows:rows});return ['n'+(error||!data?'x':String(data))];};
   let look='';
   if(restyle){
-    const [{data:published},{data:wording},{data:award},signRecord]=await Promise.all([
+    const [{data:published},{data:wording},{data:award},signRecord,names]=await Promise.all([
       db.from('institution_document_identity').select('revision').eq('id',true).maybeSingle(),
       db.from('document_templates').select('version').eq('key',key).eq('active',true).maybeSingle(),
       key==='certificate'?db.from('certificate_settings').select('revision').eq('id',true).maybeSingle():Promise.resolve({data:null}),
-      signRows
+      signRows,
+      signRows.then(now=>nameMark(signedRows(now)))
     ]);
     if(!published||!wording)return (await readArchived())!;
     // A correction of the student's details, approved with "issue again", is one more reason to draw a new copy.
-    look=[DRAWING,published.revision,wording.version,award?.revision||0,...(doc.metadata?.details_revision?['d'+doc.metadata.details_revision]:[]),...signMark(signRecord)].join('.');
+    look=[DRAWING,published.revision,wording.version,award?.revision||0,...(doc.metadata?.details_revision?['d'+doc.metadata.details_revision]:[]),...signMark(signRecord),...names].join('.');
     if(doc.metadata?.look===look)return (await readArchived())!;
     const {data:copy}=await db.from('document_style_reprints').select('pdf_path,sha256,original_sha256').eq('document_id',doc.id).eq('look',look).maybeSingle();
     if(copy&&copy.original_sha256===doc.metadata?.sha256){
@@ -707,8 +712,7 @@ async function prepare(req: Request, receipt: Ask): Promise<Response> {
   };
   let signatures:Signature[]=[];
   if(facts){
-    // A signature on the document as issued stays. A place that was empty takes the signature added since.
-    const was:unknown[][]=facts.signed_by||[], now=await signRows, rows=was.length?was.map((x,i)=>x[0]||!now[i]?.[0]?x:now[i]):now.filter(x=>x[0]);
+    const rows=signedRows(await signRows);
     signatures=await Promise.all(rows.map(x=>signer(x[0],x[1],x[2],String(x[3]||''))));
   }
   else if(!preview && (key==='academic_transcript'||key==='result_statement'||key==='certificate')){
@@ -945,7 +949,7 @@ async function prepare(req: Request, receipt: Ask): Promise<Response> {
     return new Response(bytes as unknown as BodyInit,{headers:{...corsHeaders(req),'Content-Type':'application/pdf','Content-Disposition':`attachment; filename="${savedFilename}"`,
       'Cache-Control':'private, no-store','X-Document-SHA256':fingerprint,'X-Content-Type-Options':'nosniff'}});
   }
-  look=[DRAWING,identity.revision,template?.version||0,certificateRevision,...signMark(await signRows)].join('.');
+  look=[DRAWING,identity.revision,template?.version||0,certificateRevision,...signMark(await signRows),...await nameMark(signedBy)].join('.');
   const storagePath=`${doc.user_id}/${doc.id}.pdf`;
   const {error:storeError}=await db.storage.from('issued-documents').upload(storagePath,bytes,{contentType:'application/pdf',upsert:false});
   if(storeError){

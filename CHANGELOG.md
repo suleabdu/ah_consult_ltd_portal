@@ -1,3 +1,10 @@
+## V20.45 — A corrected staff name shows on every document they signed (1 January 2027)
+
+- **When a coordinator, or anyone who signs, corrects their name in My details, every document they signed follows:** admission and deferral letters, result slips and statements, transcripts, certificates and receipts, old and new. Until now only later documents did (V20.40). A document already downloaded is drawn again at the next download.
+- The signature picture, the position and the approval dates stay as approved. The PDF first issued is kept unchanged for the records, and the activity log shows the old and the new name.
+- Someone who takes over from a colleague needs their own account; the My details window says so.
+- Database: migration 140. Edge Function: `student-document`. Page cache `ah-pages-v77`.
+
 ## V20.44 — A watermark picture of its own, and only ongoing courses are deferred (1 January 2027)
 
 - **Settings › Documents › Watermark behind the text** has a choice: **Use the logo**, as before, or **Use another picture**, uploaded as PNG or JPEG. The logo at the top of the page stays as it is. Size and faintness apply to either.

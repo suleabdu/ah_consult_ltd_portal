@@ -33,8 +33,7 @@ select pg_temp.be(9); insert into r select 'an account that is not approved cann
 reset role;
 insert into r select 'an old agreement does not follow a new number', whatsapp_opt_in_at is null from public.staff where id = '00000000-0000-0000-0000-000000040003';
 insert into r select 'nobody else was changed', (select full_name = 'Old Name I' from public.staff where id = '00000000-0000-0000-0000-000000040009');
-insert into r select 'the earlier signature keeps its name, the next carries the new one', (select count(*) from public.staff_signatures where staff_id = '00000000-0000-0000-0000-000000040004' and signer_name = 'Old Name D' and retired_at is not null) = 1
-  and (select count(*) from public.staff_signatures where staff_id = '00000000-0000-0000-0000-000000040004' and signer_name = 'New Name D' and signer_title = 'Academic Coordinator' and retired_at is null) = 1;
+insert into r select 'the same signature goes on, and prints the new name (V20.45)', (select count(*) = 1 and bool_and(retired_at is null and signer_name = 'Old Name D' and public.signature_json(id)->>'name' = 'New Name D' and public.signature_json(id)->>'title' = 'Academic Coordinator') from public.staff_signatures where staff_id = '00000000-0000-0000-0000-000000040004');
 insert into r select 'students see the tutor''s new name', (select full_name = 'New Name H' and phone = '+2348031234567' from public.lecturers where user_id = '00000000-0000-0000-0000-000000040008');
 insert into r select 'each change is written down with the old name', exists (select 1 from public.audit_log where action = 'staff_details_changed' and actor = '00000000-0000-0000-0000-000000040004' and note like 'Name: Old Name D to New Name D.%');
 insert into r select 'visitors cannot call it', not has_function_privilege('anon', 'public.my_staff_details_save(jsonb)', 'execute') and not has_function_privilege('anon', 'public.my_staff_details()', 'execute');
